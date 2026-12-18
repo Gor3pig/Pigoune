@@ -161,7 +161,7 @@ chmod +x Pigoune-*-x86_64.AppImage
 ```
 
 It needs FUSE 3 (the `fusermount3` command, installed on most desktops); without it, start it with
-`APPIMAGE_EXTRACT_AND_RUN=1`. It does not update itself, it does not appear in the application
+`APPIMAGE_EXTRACT_AND_RUN=1`. It does not update itself (see below), it does not appear in the application
 menu or in the GNOME search, and, unlike the other formats, it decodes images without the extra
 sandbox. Prefer Flatpak when you can.
 
@@ -170,8 +170,6 @@ It carries update information, and each release attaches a `.AppImage.zsync` fil
 [AppManager](https://github.com/kem-a/AppManager) can find new versions and download only what
 changed. Pigoune itself never checks for updates, and these updates are not signed, unlike those of
 the Flatpak repository.
-
-This package does not update itself: install the next one the same way.
 
 ## User guide
 
