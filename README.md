@@ -109,33 +109,45 @@ is no version for Windows, macOS or ARM devices.
 ### Other formats
 
 Each release also carries an RPM package, a DEB package and an AppImage. They are secondary choices
-for people who cannot use Flatpak: none of them updates itself (the AppImage can be updated
-with an AppImage manager, see below), and Flatpak remains the recommended and best supported format.
+for people who cannot use Flatpak: only the Flatpak updates itself from Software, but the RPM and DEB packages
+come with a signed repository you add once, and the AppImage can be updated with an AppImage
+manager. Flatpak remains the recommended and best supported format.
 
 #### RPM package
 
 Each [release](https://github.com/Gor3pig/Pigoune/releases) also carries an `.rpm` package for
 Fedora 44 and later and for openSUSE Tumbleweed, which provide the GTK 4.22 and libadwaita 1.9
 that Pigoune needs. Older distributions, such as openSUSE Leap, RHEL, AlmaLinux and Rocky Linux,
-are too old for it. Download the package and install it with:
+are too old for it. To receive updates with the rest of your system, add the signed Pigoune
+repository and install from it:
 
 ```sh
-sudo dnf install ./pigoune-*.rpm
+sudo curl -fsSL https://gor3pig.github.io/Pigoune/rpm/pigoune.repo -o /etc/yum.repos.d/pigoune.repo
+sudo dnf install pigoune
 ```
 
-On openSUSE Tumbleweed, use `sudo zypper install ./pigoune-*.rpm` instead.
+On openSUSE Tumbleweed, run `sudo zypper addrepo https://gor3pig.github.io/Pigoune/rpm/pigoune.repo` and then
+`sudo zypper install pigoune` instead. You can also download the package from the release and
+install it with `sudo dnf install ./pigoune-*.rpm` (`zypper install` on openSUSE); it then does not
+update itself.
 
 #### DEB package
 
 Each release also carries a `.deb` package for Ubuntu 26.04 LTS and later and for Debian testing
 (and the next stable Debian), which provide the GTK 4.22 and libadwaita 1.9 that Pigoune needs.
-Ubuntu 24.04 LTS and Debian 13 are too old for it. Download it and install it with:
+Ubuntu 24.04 LTS and Debian 13 are too old for it. To receive updates with `apt upgrade`, add the
+signed Pigoune repository and install from it:
 
 ```sh
-sudo apt install ./pigoune_*_amd64.deb
+sudo install -d -m 0755 /etc/apt/keyrings
+sudo curl -fsSL https://gor3pig.github.io/Pigoune/pigoune-packages.asc -o /etc/apt/keyrings/pigoune.asc
+echo "deb [signed-by=/etc/apt/keyrings/pigoune.asc] https://gor3pig.github.io/Pigoune/apt stable main" | sudo tee /etc/apt/sources.list.d/pigoune.list
+sudo apt update
+sudo apt install pigoune
 ```
 
-This package does not update itself either: install the next one the same way.
+You can also download the package from the release and install it with
+`sudo apt install ./pigoune_*_amd64.deb`; it then does not update itself.
 
 #### AppImage
 

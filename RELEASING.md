@@ -22,12 +22,24 @@ maintainer of the repository.
    at a pinned version and checks its `sha256`, to update together when the runtime changes). The `Version` of the spec must match the tag, which the first
    job checks. Write the release notes there, following the layout below, then publish it.
 5. Publishing the release starts the `Website` workflow, which puts the package in the signed
-   Flatpak repository at `https://gor3pig.github.io/Pigoune/repo/`. Installed copies of
-   Pigoune then offer the update. This run starts from the release tag, which is why the
+   Flatpak repository at `https://gor3pig.github.io/Pigoune/repo/`, and the DEB and RPM packages in the
+   signed APT and RPM repositories at `https://gor3pig.github.io/Pigoune/apt/` and `/rpm/`. Installed
+   copies of Pigoune then offer the update. This run starts from the release tag, which is why the
    `github-pages` environment accepts deployments from `main` and from `v*` tags. GitHub Pages
    ignores a second deployment of the same commit, so pushing the release commit to `main`
    does not publish the website: its title must start with `Release version`, and the
    website is published once, when the release is.
+
+## The package repositories
+
+`website/apt-repo.sh` and `website/rpm-repo.sh` build the APT and RPM repositories from the DEB and
+RPM packages of the latest release, which the `Website` workflow downloads: `apt-ftparchive` for APT
+(suite `stable`, component `main`, `amd64`, a signed `InRelease` and `Release.gpg`) and `createrepo_c`
+for RPM (a signed `repomd.xml`, and the RPM itself signed with `rpmsign`). They only hold the latest
+version. The signing key is the one stored in the `PACKAGES_REPO_SIGNING_KEY` secret, separate from the
+Flatpak key; its public part is `website/pigoune-packages.asc`. The maintainer keeps an offline backup
+of the private key and of its revocation certificate; if the key is ever lost or stolen, create a new
+one, publish its public part and ask users to import it again.
 
 ## The Flatpak repository
 
@@ -59,9 +71,11 @@ content in both languages:
    `https://gor3pig.github.io/Pigoune/pigoune.flatpakref` with Software or with
    `flatpak install --user`. The attached `.flatpak` file remains an alternative. The other
    formats come after it as secondary choices: the attached `.rpm` file is for Fedora 44 and later and openSUSE Tumbleweed
-   (`sudo dnf install ./pigoune-*.rpm`, or `zypper install` on openSUSE, no automatic updates),
+   (added through the signed repository at `/rpm/pigoune.repo` to receive updates, or installed from the
+   file with `sudo dnf install ./pigoune-*.rpm`, `zypper install` on openSUSE, without updates),
    the attached `.deb` file is for Ubuntu 26.04 LTS and later and Debian testing
-   (`sudo apt install ./pigoune_*_amd64.deb`, no automatic updates), and the attached
+   (added through the signed repository at `/apt/` to receive updates, or installed from the file with
+   `sudo apt install ./pigoune_*_amd64.deb`, without updates), and the attached
    `AppImage` runs on most recent distributions (needs FUSE 3, updated only through an AppImage
    manager such as AppImageUpdate or AppManager).
 4. **Update**: installations from the repository update themselves. Remind people who
