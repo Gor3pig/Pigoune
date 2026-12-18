@@ -38,6 +38,14 @@ of that release into a new repository and signs it with the key stored in the
 private key; if it is ever lost or stolen, a new key must be created and users must install
 Pigoune again from the new `.flatpakref` file.
 
+## The four packages of a release
+
+Every release carries four packages, and a release is published only when all of them are
+attached to the draft: the Flatpak package `pigoune-X.Y.Z.flatpak` (the recommended format),
+`pigoune-X.Y.Z-*.rpm`, `pigoune_X.Y.Z_amd64.deb` and `Pigoune-X.Y.Z-x86_64.AppImage`. The last
+job of the release workflow, `complete`, fails when one of them is missing, so a failed
+package job must be fixed and rebuilt (see the last section) before publishing.
+
 ## Release notes layout
 
 The notes of a GitHub release are written in English first, then in French, with the same
@@ -45,10 +53,11 @@ content in both languages:
 
 1. A short summary of the release.
 2. The changes, grouped under headings such as *New*, *Improved* and *Fixed*.
-3. **Install**: how to set up Flatpak if needed, then install Pigoune from
+3. **Install**: Flatpak comes first and is said to be the recommended format: how to set up
+   Flatpak if needed, then install Pigoune from
    `https://gor3pig.github.io/Pigoune/pigoune.flatpakref` with Software or with
-   `flatpak install --user`. The attached `.flatpak` file remains an alternative, and the
-   attached `.rpm` file is for Fedora 44 and later and openSUSE Tumbleweed
+   `flatpak install --user`. The attached `.flatpak` file remains an alternative. The other
+   formats come after it as secondary choices: the attached `.rpm` file is for Fedora 44 and later and openSUSE Tumbleweed
    (`sudo dnf install ./pigoune-*.rpm`, or `zypper install` on openSUSE, no automatic updates),
    the attached `.deb` file is for Ubuntu 26.04 LTS and later and Debian testing
    (`sudo apt install ./pigoune_*_amd64.deb`, no automatic updates), and the attached

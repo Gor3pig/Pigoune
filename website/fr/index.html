@@ -174,6 +174,8 @@
     <section class="wrap" id="installer">
       <h2>Installer</h2>
       <div class="steps">
+        <p><strong>Flatpak est la façon recommandée d’installer Pigoune.</strong> Il fonctionne sur toutes les distributions, l’application Logiciels met Pigoune à jour avec des mises à jour signées, et l’application tourne dans un bac à sable complet. Préférez-le dès que vous le pouvez.</p>
+
         <h3>1. Préparer Flatpak</h3>
         <p>Fedora, Linux Mint, Pop!_OS et beaucoup d’autres distributions intègrent déjà Flatpak. Sur Ubuntu et quelques autres, suivez d’abord le <a href="https://flathub.org/setup">guide officiel pour votre distribution</a>, puis redémarrez votre session.</p>
 
@@ -186,16 +188,19 @@
         <p>Pigoune est mis à jour comme vos autres applications : l’application Logiciels propose chaque nouvelle version, et chaque mise à jour est signée.</p>
         <p class="muted">Pigoune fonctionne sous toute distribution Linux qui accepte Flatpak (GNOME, KDE Plasma, Xfce et d’autres), sur un PC 64 bits Intel ou AMD. Il n’existe pas de version pour Windows, macOS ni pour les appareils ARM.</p>
 
-        <h3>Autre possibilité : paquet RPM</h3>
+        <h3>Autres formats</h3>
+        <p>Chaque publication contient aussi un paquet RPM, un paquet DEB et une AppImage. Ce sont des choix secondaires pour celles et ceux qui ne peuvent pas utiliser Flatpak : aucun ne se met à jour tout seul, et Flatpak reste le format recommandé et le mieux pris en charge.</p>
+
+        <h3>Paquet RPM</h3>
         <p>Chaque <a href="https://github.com/Gor3pig/Pigoune/releases">publication</a> contient aussi un paquet <code>.rpm</code> pour Fedora 44 et suivantes et pour openSUSE Tumbleweed, qui fournissent le GTK 4.22 et la libadwaita 1.9 dont Pigoune a besoin. Il ne se met pas à jour tout seul.</p>
         <pre><code>sudo dnf install ./pigoune-*.rpm</code></pre>
         <p class="muted">Sous openSUSE Tumbleweed, lancez plutôt <code>sudo zypper install ./pigoune-*.rpm</code>.</p>
 
-        <h3>Autre possibilité : paquet DEB</h3>
+        <h3>Paquet DEB</h3>
         <p>Chaque publication contient aussi un paquet <code>.deb</code> pour Ubuntu 26.04 LTS et suivantes et pour Debian testing (et la prochaine Debian stable), qui fournissent le GTK 4.22 et la libadwaita 1.9 dont Pigoune a besoin. Ubuntu 24.04 LTS et Debian 13 sont trop anciennes. Il ne se met pas à jour tout seul.</p>
         <pre><code>sudo apt install ./pigoune_*_amd64.deb</code></pre>
 
-        <h3>Autre possibilité : AppImage</h3>
+        <h3>AppImage</h3>
         <p>Chaque publication contient aussi une <code>AppImage</code> qui fonctionne sur la plupart des distributions récentes pour PC 64 bits Intel ou AMD, y compris celles trop anciennes pour les paquets ci-dessus : elle embarque son propre GTK, sa libadwaita, ses décodeurs d’images et Ghostscript. Elle a besoin de FUSE 3 (la commande <code>fusermount3</code>), ne se met pas à jour toute seule, n’apparaît ni dans le menu des applications ni dans la recherche de GNOME et, contrairement aux autres formats, décode les images sans le bac à sable supplémentaire. Préférez Flatpak quand c’est possible.</p>
         <pre><code>chmod +x Pigoune-*-x86_64.AppImage
 ./Pigoune-*-x86_64.AppImage</code></pre>
