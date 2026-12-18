@@ -109,8 +109,8 @@ is no version for Windows, macOS or ARM devices.
 ### Other formats
 
 Each release also carries an RPM package, a DEB package and an AppImage. They are secondary choices
-for people who cannot use Flatpak: none of them updates itself, and Flatpak remains the recommended
-and best supported format.
+for people who cannot use Flatpak: none of them updates itself (the AppImage can be updated
+with an AppImage manager, see below), and Flatpak remains the recommended and best supported format.
 
 #### RPM package
 
@@ -152,6 +152,12 @@ It needs FUSE 3 (the `fusermount3` command, installed on most desktops); without
 `APPIMAGE_EXTRACT_AND_RUN=1`. It does not update itself, it does not appear in the application
 menu or in the GNOME search, and, unlike the other formats, it decodes images without the extra
 sandbox. Prefer Flatpak when you can.
+
+It carries update information, and each release attaches a `.AppImage.zsync` file, so tools such as
+[AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate) or
+[AppManager](https://github.com/kem-a/AppManager) can find new versions and download only what
+changed. Pigoune itself never checks for updates, and these updates are not signed, unlike those of
+the Flatpak repository.
 
 This package does not update itself: install the next one the same way.
 

@@ -114,7 +114,10 @@ to change it.
   loader, and `AppRun` sets `PIGOUNE_APPDIR`, which `config.rs` reads to find the translations and
   the fonts inside the image and to restart through `AppRun` (`this_program`). It also points
   glycin at rewritten decoder settings and sets `GLYCIN_DISABLE_SANDBOX`, because the decoders
-  could not find their libraries inside the `bwrap` sandbox: images are decoded without it.
+  could not find their libraries inside the `bwrap` sandbox: images are decoded without it. The copy of the desktop entry at the root of the `AppDir` gets the
+  `X-AppImage-*` keys, with the version read from `meson.build`; the update information
+  (`gh-releases-zsync`, latest release of the repository) is written into the `.upd_info` section of
+  the runtime, and `zsyncmake` produces the `.AppImage.zsync` file attached to the release.
 - **What is new.** `whats_new.rs` opens a short window the first time a newer version starts:
   the last version seen is kept in the settings, and `decide` (pure, tested) tells whether to
   show it, only remember the version (first installation, preference off, a version without

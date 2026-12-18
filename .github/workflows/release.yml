@@ -166,7 +166,7 @@ jobs:
           apt-get install -y --no-install-recommends git gh curl ca-certificates gcc pkgconf meson \
             ninja-build blueprint-compiler gettext libgtk-4-dev libadwaita-1-dev libseccomp-dev \
             liblcms2-dev libfontconfig-dev libglib2.0-dev-bin desktop-file-utils appstream binutils \
-            ghostscript glycin-loaders adwaita-icon-theme shared-mime-info squashfs-tools libc-bin
+            ghostscript glycin-loaders adwaita-icon-theme shared-mime-info squashfs-tools libc-bin zsync
 
       - name: Check out the tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -186,7 +186,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           git config --system --add safe.directory "$PWD"
-          gh release upload "$TAG" Pigoune-*.AppImage --clobber --repo "$GITHUB_REPOSITORY"
+          gh release upload "$TAG" Pigoune-*.AppImage Pigoune-*.AppImage.zsync --clobber --repo "$GITHUB_REPOSITORY"
 
   complete:
     name: All four packages
@@ -204,7 +204,7 @@ jobs:
           version=${TAG#v}
           assets=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
           missing=0
-          for pattern in "pigoune-$version.flatpak" "pigoune-$version-*.rpm" "pigoune_${version}_amd64.deb" "Pigoune-$version-x86_64.AppImage"; do
+          for pattern in "pigoune-$version.flatpak" "pigoune-$version-*.rpm" "pigoune_${version}_amd64.deb" "Pigoune-$version-x86_64.AppImage" "Pigoune-$version-x86_64.AppImage.zsync"; do
             found=no
             while read -r name; do
               case $name in

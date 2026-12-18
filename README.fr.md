@@ -111,7 +111,8 @@ AMD. Il n’existe pas de version pour Windows, macOS ni pour les appareils ARM.
 
 Chaque publication contient aussi un paquet RPM, un paquet DEB et une AppImage. Ce sont des choix
 secondaires pour celles et ceux qui ne peuvent pas utiliser Flatpak : aucun ne se met à jour tout
-seul, et Flatpak reste le format recommandé et le mieux pris en charge.
+seul (l’AppImage peut l’être avec un gestionnaire d’AppImage, voir plus bas), et Flatpak reste le format
+recommandé et le mieux pris en charge.
 
 #### Paquet RPM
 
@@ -155,6 +156,12 @@ Elle a besoin de FUSE 3 (la commande `fusermount3`, présente sur la plupart des
 lancez-la avec `APPIMAGE_EXTRACT_AND_RUN=1`. Elle ne se met pas à jour toute seule, n’apparaît ni
 dans le menu des applications ni dans la recherche de GNOME et, contrairement aux autres formats,
 elle décode les images sans le bac à sable supplémentaire. Préférez Flatpak quand c’est possible.
+
+Elle embarque ses informations de mise à jour et chaque publication joint un fichier `.AppImage.zsync` :
+des outils comme [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate) ou
+[AppManager](https://github.com/kem-a/AppManager) peuvent donc repérer les nouvelles versions et ne
+télécharger que ce qui a changé. Pigoune ne cherche jamais lui-même de mise à jour, et ces mises à jour
+ne sont pas signées, contrairement à celles du dépôt Flatpak.
 
 Ce paquet ne se met pas à jour tout seul : installez le suivant de la même façon.
 
