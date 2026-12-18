@@ -1,6 +1,7 @@
 use std::ffi::OsString;
 use std::fs::OpenOptions;
 use std::io::Read;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -127,8 +128,8 @@ fn read_png(path: &Path) -> Vec<u8> {
 
 fn scratch_directory() -> Option<PathBuf> {
     [
-        std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from),
         Some(std::env::temp_dir()),
+        std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from),
     ]
     .into_iter()
     .flatten()
@@ -150,6 +151,7 @@ fn temporary_file() -> Option<PathBuf> {
         OpenOptions::new()
             .write(true)
             .create_new(true)
+            .mode(0o600)
             .open(&path)
             .is_ok()
             .then_some(path)
@@ -369,6 +371,7 @@ fn read_up_to(mut stream: impl Read, limit: u64) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::fs::PermissionsExt;
     use std::path::{Path, PathBuf};
 
     use pigoune_core::page_file;
@@ -448,6 +451,17 @@ mod tests {
         assert_eq!(path_argument(Path::new("-dNOSAFER.pdf")), "./-dNOSAFER.pdf");
         assert_eq!(path_argument(Path::new("@list")), "./@list");
         assert_eq!(path_argument(Path::new("/tmp/a.pdf")), "/tmp/a.pdf");
+    }
+
+    #[test]
+    fn a_temporary_file_is_private_to_its_owner() {
+        let path = temporary_file().expect("a file");
+        let mode = std::fs::metadata(&path)
+            .expect("metadata")
+            .permissions()
+            .mode();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(mode & 0o077, 0);
     }
 
     #[test]
