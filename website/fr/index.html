@@ -189,7 +189,7 @@
         <p class="muted">Pigoune fonctionne sous toute distribution Linux qui accepte Flatpak (GNOME, KDE Plasma, Xfce et d’autres), sur un PC 64 bits Intel ou AMD. Il n’existe pas de version pour Windows, macOS ni pour les appareils ARM.</p>
 
         <h3>Autres formats</h3>
-        <p>Chaque publication contient aussi un paquet RPM, un paquet DEB et une AppImage. Ce sont des choix secondaires pour celles et ceux qui ne peuvent pas utiliser Flatpak : aucun ne se met à jour tout seul, et Flatpak reste le format recommandé et le mieux pris en charge.</p>
+        <p>Chaque publication contient aussi un paquet RPM, un paquet DEB et une AppImage. Ce sont des choix secondaires pour celles et ceux qui ne peuvent pas utiliser Flatpak : aucun ne se met à jour tout seul (l’AppImage peut l’être avec un gestionnaire d’AppImage), et Flatpak reste le format recommandé et le mieux pris en charge.</p>
 
         <h3>Paquet RPM</h3>
         <p>Chaque <a href="https://github.com/Gor3pig/Pigoune/releases">publication</a> contient aussi un paquet <code>.rpm</code> pour Fedora 44 et suivantes et pour openSUSE Tumbleweed, qui fournissent le GTK 4.22 et la libadwaita 1.9 dont Pigoune a besoin. Il ne se met pas à jour tout seul.</p>
@@ -201,7 +201,7 @@
         <pre><code>sudo apt install ./pigoune_*_amd64.deb</code></pre>
 
         <h3>AppImage</h3>
-        <p>Chaque publication contient aussi une <code>AppImage</code> qui fonctionne sur la plupart des distributions récentes pour PC 64 bits Intel ou AMD, y compris celles trop anciennes pour les paquets ci-dessus : elle embarque son propre GTK, sa libadwaita, ses décodeurs d’images et Ghostscript. Elle a besoin de FUSE 3 (la commande <code>fusermount3</code>), ne se met pas à jour toute seule, n’apparaît ni dans le menu des applications ni dans la recherche de GNOME et, contrairement aux autres formats, décode les images sans le bac à sable supplémentaire. Préférez Flatpak quand c’est possible.</p>
+        <p>Chaque publication contient aussi une <code>AppImage</code> qui fonctionne sur la plupart des distributions récentes pour PC 64 bits Intel ou AMD, y compris celles trop anciennes pour les paquets ci-dessus : elle embarque son propre GTK, sa libadwaita, ses décodeurs d’images et Ghostscript. Elle a besoin de FUSE 3 (la commande <code>fusermount3</code>), ne se met pas à jour toute seule, n’apparaît ni dans le menu des applications ni dans la recherche de GNOME et, contrairement aux autres formats, décode les images sans le bac à sable supplémentaire. Préférez Flatpak quand c’est possible. Elle embarque ses informations de mise à jour et chaque publication joint un fichier <code>.AppImage.zsync</code> : des outils comme <a href="https://github.com/AppImageCommunity/AppImageUpdate">AppImageUpdate</a> ou <a href="https://github.com/kem-a/AppManager">AppManager</a> peuvent donc repérer les nouvelles versions et ne télécharger que ce qui a changé. Pigoune ne cherche jamais lui-même de mise à jour, et ces mises à jour ne sont pas signées, contrairement à celles du dépôt Flatpak.</p>
         <pre><code>chmod +x Pigoune-*-x86_64.AppImage
 ./Pigoune-*-x86_64.AppImage</code></pre>
       </div>

@@ -42,7 +42,8 @@ Pigoune again from the new `.flatpakref` file.
 
 Every release carries four packages, and a release is published only when all of them are
 attached to the draft: the Flatpak package `pigoune-X.Y.Z.flatpak` (the recommended format),
-`pigoune-X.Y.Z-*.rpm`, `pigoune_X.Y.Z_amd64.deb` and `Pigoune-X.Y.Z-x86_64.AppImage`. The last
+`pigoune-X.Y.Z-*.rpm`, `pigoune_X.Y.Z_amd64.deb` and `Pigoune-X.Y.Z-x86_64.AppImage`, with its
+`Pigoune-X.Y.Z-x86_64.AppImage.zsync` file that AppImage update tools read. The last
 job of the release workflow, `complete`, fails when one of them is missing, so a failed
 package job must be fixed and rebuilt (see the last section) before publishing.
 
@@ -61,7 +62,8 @@ content in both languages:
    (`sudo dnf install ./pigoune-*.rpm`, or `zypper install` on openSUSE, no automatic updates),
    the attached `.deb` file is for Ubuntu 26.04 LTS and later and Debian testing
    (`sudo apt install ./pigoune_*_amd64.deb`, no automatic updates), and the attached
-   `AppImage` runs on most recent distributions (needs FUSE 3, no automatic updates).
+   `AppImage` runs on most recent distributions (needs FUSE 3, updated only through an AppImage
+   manager such as AppImageUpdate or AppManager).
 4. **Update**: installations from the repository update themselves. Remind people who
    installed 1.5 or older from a `.flatpak` file to switch once: uninstall, then install from
    the `.flatpakref` file, keeping libraries and settings.

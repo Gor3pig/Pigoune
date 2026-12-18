@@ -10,6 +10,8 @@ runtime_url=https://github.com/AppImage/type2-runtime/releases/download/20251108
 runtime_sha256=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
 loaders=/usr/libexec/glycin-loaders
 loader_conf=/usr/share/glycin-loaders
+homepage=https://github.com/Gor3pig/Pigoune
+update_information="gh-releases-zsync|Gor3pig|Pigoune|latest|Pigoune-*-$arch.AppImage.zsync"
 excluded='^(libGL|libEGL|libGLX|libGLdispatch|libOpenGL|libgbm|libdrm|libnvidia|libcuda)'
 
 rm -rf "$work"
@@ -120,14 +122,19 @@ exec "$here/usr/bin/pigoune" "$@"
 APPRUN
 chmod +x "$app/AppRun"
 
-cp "$app/usr/share/applications/io.github.gor3pig.Pigoune.desktop" "$app/"
+sed "/^\[Desktop Entry\]/a X-AppImage-Name=Pigoune\nX-AppImage-Version=$version\nX-AppImage-Arch=$arch\nX-AppImage-Homepage=$homepage\nX-AppImage-UpdateURL=$homepage" \
+    "$app/usr/share/applications/io.github.gor3pig.Pigoune.desktop" > "$app/io.github.gor3pig.Pigoune.desktop"
 cp "$app/usr/share/icons/hicolor/256x256/apps/io.github.gor3pig.Pigoune.png" "$app/"
 ln -s io.github.gor3pig.Pigoune.png "$app/.DirIcon"
 
 curl --proto '=https' --tlsv1.2 -sSfL "$runtime_url" -o "$work/runtime"
 echo "$runtime_sha256  $work/runtime" | sha256sum --check --quiet
 chmod +x "$work/runtime"
+section=$(readelf -SW "$work/runtime" | sed -n 's/.*\.upd_info *PROGBITS *[0-9a-f]* *\([0-9a-f]*\) *\([0-9a-f]*\).*/\1 \2/p')
+read -r section_offset section_size <<< "$section"
+printf '%s' "$update_information" | dd of="$work/runtime" bs=1 seek=$((16#$section_offset)) conv=notrunc status=none
 mksquashfs "$app" "$work/pigoune.squashfs" -root-owned -noappend -comp zstd -quiet
 output=$PWD/Pigoune-$version-$arch.AppImage
 cat "$work/runtime" "$work/pigoune.squashfs" > "$output"
 chmod +x "$output"
+zsyncmake -u "$(basename "$output")" -o "$output.zsync" "$output"
