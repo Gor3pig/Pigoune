@@ -1093,13 +1093,15 @@ No. Annotations, blur and pixelation included, are kept next to the original, wh
 
 ### Does Pigoune send anything over the internet?
 
-No. Pigoune works fully offline, with no account and no telemetry. Checking for updates is done by Flatpak, which only asks the Pigoune repository whether a new version exists.
+No. Pigoune works fully offline, with no account and no telemetry. Checking for updates is never done by Pigoune itself: Flatpak, your package manager or an AppImage manager does it, and only asks the Pigoune repository or the GitHub releases whether a new version exists.
 
 ### How do I update Pigoune?
 
 The Software app takes care of it: it offers each new version, and installs it by itself when automatic updates are turned on. `flatpak update` installs it too.
 
 If Pigoune stays open, a banner at the top of the window also says so within half an hour. Click **Update**, wait for the installation, then click **Restart**.
+
+This describes the Flatpak version, the recommended one. If you installed the RPM or DEB package from the Pigoune repository, your system updates it with the rest: `sudo dnf upgrade` (or `sudo zypper update`) and `sudo apt upgrade`. If you installed one of these packages from a downloaded file, download the next one and install it the same way. The AppImage can be updated with an AppImage manager such as AppImageUpdate or AppManager. The installation commands are in the [README](https://github.com/Gor3pig/Pigoune#installation).
 
 ### Why does Pigoune say a file is unreadable?
 

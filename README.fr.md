@@ -164,7 +164,7 @@ chmod +x Pigoune-*-x86_64.AppImage
 ```
 
 Elle a besoin de FUSE 3 (la commande `fusermount3`, présente sur la plupart des bureaux) ; sans lui,
-lancez-la avec `APPIMAGE_EXTRACT_AND_RUN=1`. Elle ne se met pas à jour toute seule, n’apparaît ni
+lancez-la avec `APPIMAGE_EXTRACT_AND_RUN=1`. Elle ne se met pas à jour toute seule (voir plus bas), n’apparaît ni
 dans le menu des applications ni dans la recherche de GNOME et, contrairement aux autres formats,
 elle décode les images sans le bac à sable supplémentaire. Préférez Flatpak quand c’est possible.
 
@@ -173,8 +173,6 @@ des outils comme [AppImageUpdate](https://github.com/AppImageCommunity/AppImageU
 [AppManager](https://github.com/kem-a/AppManager) peuvent donc repérer les nouvelles versions et ne
 télécharger que ce qui a changé. Pigoune ne cherche jamais lui-même de mise à jour, et ces mises à jour
 ne sont pas signées, contrairement à celles du dépôt Flatpak.
-
-Ce paquet ne se met pas à jour tout seul : installez le suivant de la même façon.
 
 ## Guide d’utilisation
 

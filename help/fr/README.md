@@ -1093,13 +1093,15 @@ Non. Les annotations, flou et pixelisation compris, sont conservées à côté d
 
 ### Pigoune envoie-t-il quelque chose sur internet ?
 
-Non. Pigoune fonctionne entièrement hors ligne, sans compte et sans télémétrie. La recherche de mises à jour est faite par Flatpak, qui demande seulement au dépôt de Pigoune si une nouvelle version existe.
+Non. Pigoune fonctionne entièrement hors ligne, sans compte et sans télémétrie. La recherche de mises à jour n’est jamais faite par Pigoune lui-même : Flatpak, votre gestionnaire de paquets ou un gestionnaire d’AppImage s’en charge, et demande seulement au dépôt de Pigoune ou aux publications GitHub si une nouvelle version existe.
 
 ### Comment mettre Pigoune à jour ?
 
 L’application Logiciels s’en charge : il propose chaque nouvelle version, et l’installe tout seul si les mises à jour automatiques sont activées. `flatpak update` l’installe aussi.
 
 Si Pigoune reste ouvert, une bannière en haut de la fenêtre l’annonce aussi dans la demi-heure. Cliquez sur **Mettre à jour**, attendez la fin de l’installation, puis cliquez sur **Redémarrer**.
+
+Cela décrit la version Flatpak, la recommandée. Si vous avez installé le paquet RPM ou DEB depuis le dépôt de Pigoune, votre système le met à jour avec le reste : `sudo dnf upgrade` (ou `sudo zypper update`) et `sudo apt upgrade`. Si vous l’avez installé depuis un fichier téléchargé, téléchargez le suivant et installez-le de la même façon. L’AppImage peut être mise à jour avec un gestionnaire d’AppImage comme AppImageUpdate ou AppManager. Les commandes d’installation sont dans le [README](https://github.com/Gor3pig/Pigoune/blob/main/README.fr.md#installation).
 
 ### Pourquoi Pigoune dit-il qu’un fichier est illisible ?
 
