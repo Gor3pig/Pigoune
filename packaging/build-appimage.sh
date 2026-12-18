@@ -10,7 +10,7 @@ runtime_url=https://github.com/AppImage/type2-runtime/releases/download/20251108
 runtime_sha256=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
 loaders=/usr/libexec/glycin-loaders
 loader_conf=/usr/share/glycin-loaders
-excluded='^(libGL|libEGL|libGLX|libGLdispatch|libOpenGL|libgbm|libdrm|libvulkan|libnvidia|libcuda)'
+excluded='^(libGL|libEGL|libGLX|libGLdispatch|libOpenGL|libgbm|libdrm|libnvidia|libcuda)'
 
 rm -rf "$work"
 mkdir -p "$app"
