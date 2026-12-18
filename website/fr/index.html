@@ -185,6 +185,11 @@
         <h3>3. Rester à jour</h3>
         <p>Pigoune est mis à jour comme vos autres applications : l’application Logiciels propose chaque nouvelle version, et chaque mise à jour est signée.</p>
         <p class="muted">Pigoune fonctionne sous toute distribution Linux qui accepte Flatpak (GNOME, KDE Plasma, Xfce et d’autres), sur un PC 64 bits Intel ou AMD. Il n’existe pas de version pour Windows, macOS ni pour les appareils ARM.</p>
+
+        <h3>Autre possibilité : paquet RPM</h3>
+        <p>Chaque <a href="https://github.com/Gor3pig/Pigoune/releases">publication</a> contient aussi un paquet <code>.rpm</code> pour Fedora 44 et suivantes et pour openSUSE Tumbleweed, qui fournissent le GTK 4.22 et la libadwaita 1.9 dont Pigoune a besoin. Il ne se met pas à jour tout seul.</p>
+        <pre><code>sudo dnf install ./pigoune-*.rpm</code></pre>
+        <p class="muted">Sous openSUSE Tumbleweed, lancez plutôt <code>sudo zypper install ./pigoune-*.rpm</code>.</p>
       </div>
     </section>
   </main>

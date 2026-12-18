@@ -1,0 +1,70 @@
+%global debug_package %{nil}
+
+Name:           pigoune
+Version:        3.6.1
+Release:        1%{?dist}
+Summary:        Local library for icons, logos and illustrations
+License:        GPL-3.0-or-later AND OFL-1.1 AND MIT
+URL:            https://gor3pig.github.io/Pigoune/
+Source0:        pigoune-%{version}.tar.gz
+
+BuildRequires:  meson >= 1.5.0
+BuildRequires:  cargo
+BuildRequires:  rust
+BuildRequires:  gcc
+BuildRequires:  blueprint-compiler
+BuildRequires:  gettext
+BuildRequires:  desktop-file-utils
+BuildRequires:  appstream
+BuildRequires:  pkgconfig(gtk4) >= 4.22
+BuildRequires:  pkgconfig(libadwaita-1) >= 1.9
+BuildRequires:  pkgconfig(glib-2.0)
+BuildRequires:  pkgconfig(libseccomp)
+BuildRequires:  pkgconfig(lcms2)
+BuildRequires:  pkgconfig(fontconfig)
+
+Requires:       gtk4 >= 4.22
+Requires:       libadwaita >= 1.9
+Requires:       glycin-loaders
+Requires:       bubblewrap
+Requires:       adwaita-icon-theme
+Recommends:     ghostscript
+
+%description
+Pigoune is a GNOME application that keeps your icons, logos and
+illustrations in a local library: import them, find them again, tag and
+group them, convert them, annotate screenshots and reuse them anywhere.
+Everything stays on your computer.
+
+%prep
+%autosetup -n pigoune-%{version}
+
+%build
+%meson
+meson configure %{_vpath_builddir} -Dbuildtype=release
+%meson_build
+
+%install
+%meson_install
+%find_lang pigoune
+
+%check
+desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.gor3pig.Pigoune.desktop
+appstreamcli validate --no-net %{buildroot}%{_datadir}/metainfo/io.github.gor3pig.Pigoune.metainfo.xml
+
+%files -f pigoune.lang
+%license COPYING
+%{_bindir}/pigoune
+%{_datadir}/applications/io.github.gor3pig.Pigoune.desktop
+%{_datadir}/metainfo/io.github.gor3pig.Pigoune.metainfo.xml
+%{_datadir}/icons/hicolor/*/apps/io.github.gor3pig.Pigoune.png
+%{_datadir}/fonts/comic-neue/
+%{_datadir}/licenses/io.github.gor3pig.Pigoune/
+%{_datadir}/glib-2.0/schemas/io.github.gor3pig.Pigoune.gschema.xml
+%{_datadir}/gnome-shell/search-providers/io.github.gor3pig.Pigoune.search-provider.ini
+%{_datadir}/dbus-1/services/io.github.gor3pig.Pigoune.service
+%{_datadir}/dbus-1/services/io.github.gor3pig.Pigoune.SearchProvider.service
+
+%changelog
+* Fri Dec 18 2026 Pigoune maintainers - 3.6.1-1
+- Package built from the upstream release, see the release notes on GitHub
