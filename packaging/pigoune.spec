@@ -1,7 +1,7 @@
 %global debug_package %{nil}
 
 Name:           pigoune
-Version:        3.6.1
+Version:        3.6.2
 Release:        1%{?dist}
 Summary:        Local library for icons, logos and illustrations
 License:        GPL-3.0-or-later AND OFL-1.1 AND MIT
@@ -66,5 +66,8 @@ appstreamcli validate --no-net %{buildroot}%{_datadir}/metainfo/io.github.gor3pi
 %{_datadir}/dbus-1/services/io.github.gor3pig.Pigoune.SearchProvider.service
 
 %changelog
+* Fri Dec 18 2026 Pigoune maintainers - 3.6.2-1
+- Package built from the upstream release, see the release notes on GitHub
+
 * Fri Dec 18 2026 Pigoune maintainers - 3.6.1-1
 - Package built from the upstream release, see the release notes on GitHub

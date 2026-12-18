@@ -1790,7 +1790,7 @@ checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
 
 [[package]]
 name = "pigoune-app"
-version = "3.6.1"
+version = "3.6.2"
 dependencies = [
  "async-channel",
  "gettext-rs",
@@ -1804,7 +1804,7 @@ dependencies = [
 
 [[package]]
 name = "pigoune-core"
-version = "3.6.1"
+version = "3.6.2"
 dependencies = [
  "blake3",
  "imagesize",
@@ -2164,9 +2164,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.154"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "itoa",
  "memchr",
