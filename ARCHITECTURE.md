@@ -15,7 +15,7 @@ which choices shape them. It describes the current state; the code is the final 
 | Identifiers | UUID v7, ordered by creation time |
 | Application settings | GSettings (`data/io.github.gor3pig.Pigoune.gschema.xml`) |
 | Translations | gettext, with American English as the source language |
-| Build | Cargo, driven by Meson for installation, packaged with Flatpak on the GNOME 51 runtime, and as an RPM (`packaging/pigoune.spec`) and a DEB (`packaging/build-deb.sh`) for recent distributions |
+| Build | Cargo, driven by Meson for installation, packaged with Flatpak on the GNOME 51 runtime, and as an RPM (`packaging/pigoune.spec`), a DEB (`packaging/build-deb.sh`) and an AppImage (`packaging/build-appimage.sh`) |
 
 ## Two crates
 
@@ -107,6 +107,14 @@ to change it.
   installing, installed, failed) and `update_banner.rs` words it; the banner installs the
   update through the portal, then starts the new version with the portal's `Spawn`. Outside
   Flatpak, nothing is watched.
+- **AppImage.** `packaging/build-appimage.sh` installs with Meson into an `AppDir` and copies
+  into it the libraries of the build system, including the C library and its loader, the image
+  decoders of glycin, Ghostscript, the Adwaita icons, the compiled schemas and the translations
+  of GTK. Each bundled program is a small script that starts the real one through the bundled
+  loader, and `AppRun` sets `PIGOUNE_APPDIR`, which `config.rs` reads to find the translations and
+  the fonts inside the image and to restart through `AppRun` (`this_program`). It also points
+  glycin at rewritten decoder settings and sets `GLYCIN_DISABLE_SANDBOX`, because the decoders
+  could not find their libraries inside the `bwrap` sandbox: images are decoded without it.
 - **What is new.** `whats_new.rs` opens a short window the first time a newer version starts:
   the last version seen is kept in the settings, and `decide` (pure, tested) tells whether to
   show it, only remember the version (first installation, preference off, a version without

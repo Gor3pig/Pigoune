@@ -125,6 +125,22 @@ sudo apt install ./pigoune_*_amd64.deb
 
 This package does not update itself either: install the next one the same way.
 
+### Alternative: AppImage
+
+Each release also carries an `AppImage` that runs on most recent 64-bit Intel or AMD distributions,
+including the ones too old for the packages above (it carries its own GTK, libadwaita, image
+decoders and Ghostscript). Download it, make it executable and run it:
+
+```sh
+chmod +x Pigoune-*-x86_64.AppImage
+./Pigoune-*-x86_64.AppImage
+```
+
+It needs FUSE 3 (the `fusermount3` command, installed on most desktops); without it, start it with
+`APPIMAGE_EXTRACT_AND_RUN=1`. It does not update itself, it does not appear in the application
+menu or in the GNOME search, and, unlike the other formats, it decodes images without the extra
+sandbox. Prefer Flatpak when you can.
+
 This package does not update itself: install the next one the same way.
 
 ## User guide

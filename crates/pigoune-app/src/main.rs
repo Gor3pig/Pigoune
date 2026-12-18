@@ -159,7 +159,7 @@ use gettextrs::{bind_textdomain_codeset, bindtextdomain, textdomain};
 use gtk::prelude::*;
 use gtk::{gio, glib};
 
-use crate::config::{GETTEXT_PACKAGE, LOCALEDIR};
+use crate::config::{GETTEXT_PACKAGE, locale_dir};
 
 fn main() -> glib::ExitCode {
     languages::apply_chosen_language();
@@ -174,7 +174,7 @@ fn main() -> glib::ExitCode {
 }
 
 fn setup_translations() {
-    let result = bindtextdomain(GETTEXT_PACKAGE, LOCALEDIR)
+    let result = bindtextdomain(GETTEXT_PACKAGE, locale_dir())
         .and_then(|_| bind_textdomain_codeset(GETTEXT_PACKAGE, "UTF-8"))
         .and_then(|_| textdomain(GETTEXT_PACKAGE));
     if let Err(error) = result {

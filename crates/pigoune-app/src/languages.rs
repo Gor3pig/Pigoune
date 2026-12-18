@@ -7,7 +7,7 @@ use std::process::Command;
 use gtk::gio::prelude::*;
 use gtk::glib;
 
-use crate::config::{GETTEXT_PACKAGE, LOCALEDIR};
+use crate::config::{GETTEXT_PACKAGE, locale_dir};
 use crate::settings;
 
 const SOURCE_LANGUAGE: &str = "en";
@@ -77,14 +77,14 @@ pub fn apply_chosen_language() {
 }
 
 fn this_program_again() -> Command {
-    let program = env::current_exe().unwrap_or_else(|_| PathBuf::from(GETTEXT_PACKAGE));
+    let program = crate::config::this_program().unwrap_or_else(|_| PathBuf::from(GETTEXT_PACKAGE));
     let mut command = Command::new(program);
     command.args(env::args_os().skip(1));
     command
 }
 
 pub fn available() -> Vec<String> {
-    let translated = fs::read_dir(LOCALEDIR)
+    let translated = fs::read_dir(locale_dir())
         .into_iter()
         .flatten()
         .flatten()
