@@ -17,7 +17,9 @@ maintainer of the repository.
 4. The release workflow builds the Flatpak package from the tag and attaches it to a draft
    release. Its second job then builds the RPM package (`packaging/pigoune.spec`, in a Fedora
    container) and attaches it too, as does a third job for the DEB package
-   (`packaging/build-deb.sh`, in an Ubuntu 26.04 container). The `Version` of the spec must match the tag, which the first
+   (`packaging/build-deb.sh`, in an Ubuntu 26.04 container) and a fourth for the AppImage
+   (`packaging/build-appimage.sh`, in the same container; it downloads the AppImage runtime
+   at a pinned version and checks its `sha256`, to update together when the runtime changes). The `Version` of the spec must match the tag, which the first
    job checks. Write the release notes there, following the layout below, then publish it.
 5. Publishing the release starts the `Website` workflow, which puts the package in the signed
    Flatpak repository at `https://gor3pig.github.io/Pigoune/repo/`. Installed copies of
@@ -48,8 +50,9 @@ content in both languages:
    `flatpak install --user`. The attached `.flatpak` file remains an alternative, and the
    attached `.rpm` file is for Fedora 44 and later and openSUSE Tumbleweed
    (`sudo dnf install ./pigoune-*.rpm`, or `zypper install` on openSUSE, no automatic updates),
-   and the attached `.deb` file is for Ubuntu 26.04 LTS and later and Debian testing
-   (`sudo apt install ./pigoune_*_amd64.deb`, no automatic updates).
+   the attached `.deb` file is for Ubuntu 26.04 LTS and later and Debian testing
+   (`sudo apt install ./pigoune_*_amd64.deb`, no automatic updates), and the attached
+   `AppImage` runs on most recent distributions (needs FUSE 3, no automatic updates).
 4. **Update**: installations from the repository update themselves. Remind people who
    installed 1.5 or older from a `.flatpak` file to switch once: uninstall, then install from
    the `.flatpakref` file, keeping libraries and settings.
@@ -58,4 +61,4 @@ content in both languages:
 ## Rebuilding a package
 
 The release workflow can also be started by hand from the Actions tab, with an existing tag,
-to rebuild and attach the Flatpak, RPM and DEB packages of that release again.
+to rebuild and attach the Flatpak, RPM, DEB and AppImage packages of that release again.

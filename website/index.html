@@ -195,6 +195,11 @@
         <h3>Alternative: DEB package</h3>
         <p>Each release also carries a <code>.deb</code> package for Ubuntu 26.04 LTS and later and for Debian testing (and the next stable Debian), which provide the GTK 4.22 and libadwaita 1.9 that Pigoune needs. Ubuntu 24.04 LTS and Debian 13 are too old for it. It does not update itself.</p>
         <pre><code>sudo apt install ./pigoune_*_amd64.deb</code></pre>
+
+        <h3>Alternative: AppImage</h3>
+        <p>Each release also carries an <code>AppImage</code> that runs on most recent 64-bit Intel or AMD distributions, including the ones too old for the packages above: it carries its own GTK, libadwaita, image decoders and Ghostscript. It needs FUSE 3 (the <code>fusermount3</code> command), does not update itself, does not appear in the application menu or in the GNOME search, and, unlike the other formats, decodes images without the extra sandbox. Prefer Flatpak when you can.</p>
+        <pre><code>chmod +x Pigoune-*-x86_64.AppImage
+./Pigoune-*-x86_64.AppImage</code></pre>
       </div>
     </section>
   </main>

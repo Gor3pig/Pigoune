@@ -31,7 +31,7 @@ pub fn relaunch(application: &adw::Application) {
 }
 
 fn start_again() -> Result<(), String> {
-    let program = std::env::current_exe().map_err(|error| error.to_string())?;
+    let program = crate::config::this_program().map_err(|error| error.to_string())?;
     Command::new(program)
         .arg(REPLACE_OPTION)
         .spawn()

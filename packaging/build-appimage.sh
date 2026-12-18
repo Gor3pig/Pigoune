@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+version=$(sed -n "s/^  version: '\(.*\)',$/\1/p" meson.build)
+work=$PWD/_appimage
+app=$work/AppDir
+arch=x86_64
+runtime_url=https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-$arch
+runtime_sha256=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
+loaders=/usr/libexec/glycin-loaders
+loader_conf=/usr/share/glycin-loaders
+excluded='^(libGL|libEGL|libGLX|libGLdispatch|libOpenGL|libgbm|libdrm|libvulkan|libnvidia|libcuda)'
+
+rm -rf "$work"
+mkdir -p "$app"
+meson setup "$work/build" --prefix=/usr --buildtype=release
+meson compile -C "$work/build"
+DESTDIR=$app meson install -C "$work/build" --no-rebuild
+mv "$app/usr/bin/pigoune" "$app/usr/bin/pigoune.real"
+
+loader_dir=$(find "$loaders" -mindepth 1 -maxdepth 1 -type d | head -n 1)
+loader_version=$(basename "$loader_dir")
+mkdir -p "$app/usr/libexec/glycin-loaders/$loader_version" "$app/usr/share/glycin-loaders/$loader_version"
+cp "$loader_dir"/* "$app/usr/libexec/glycin-loaders/$loader_version/"
+cp -r "$loader_conf/$loader_version/conf.d" "$app/usr/share/glycin-loaders/$loader_version/"
+
+gs_path=$(command -v gs)
+cp "$gs_path" "$app/usr/bin/gs.real"
+cp -a /usr/share/ghostscript "$app/usr/share/"
+find /usr/share/ghostscript -type l | while read -r link; do
+    rm "$app$link"
+    if [ -e "$link" ]; then
+        cp -rL "$link" "$app$link"
+    fi
+done
+mkdir -p "$app/usr/share/fonts"
+cp -rL /usr/share/fonts/type1/urw-base35 "$app/usr/share/fonts/urw-base35"
+
+wrapped=("$app/usr/bin/pigoune.real" "$app/usr/bin/gs.real")
+for loader in "$app/usr/libexec/glycin-loaders/$loader_version"/*; do
+    wrapped+=("$loader")
+done
+
+mkdir -p "$app/usr/lib"
+for binary in "${wrapped[@]}"; do
+    ldd "$binary" | sed -n 's/^[^=]*=> \(\/[^ ]*\) .*/\1/p;s/^[[:space:]]*\(\/[^ ]*\) (.*/\1/p' | while read -r library; do
+        name=$(basename "$library")
+        if ! [[ $name =~ $excluded ]]; then
+            cp -L "$library" "$app/usr/lib/$name"
+        fi
+    done
+done
+cp -L /lib64/ld-linux-x86-64.so.2 "$app/usr/lib/ld-linux-x86-64.so.2"
+for module in /usr/lib/"$arch"-linux-gnu/libnss_files.so.2 /usr/lib/"$arch"-linux-gnu/libnss_dns.so.2; do
+    cp -L "$module" "$app/usr/lib/"
+done
+mkdir -p "$app/usr/lib/gconv"
+cp -r /usr/lib/"$arch"-linux-gnu/gconv/. "$app/usr/lib/gconv/"
+
+for binary in "${wrapped[@]}"; do
+    real=$(basename "$binary")
+    wrapper=${binary%.real}
+    if [ "$binary" = "$wrapper" ]; then
+        mv "$binary" "$binary.real"
+        real=$real.real
+    fi
+    extra=
+    if [ "$wrapper" = "$app/usr/bin/gs" ]; then
+        extra='gs_root=$(ls -d "$root"/usr/share/ghostscript/*/ | head -n 1)
+export GS_LIB="${gs_root}Resource/Init:${gs_root}Resource/Font:${gs_root}lib:${gs_root}iccprofiles"
+export GS_FONTPATH="$root/usr/share/fonts/urw-base35"'
+    fi
+    cat > "$wrapper" <<WRAPPER
+#!/bin/sh
+here=\$(dirname "\$(readlink -f "\$0")")
+root=\${here%/usr/*}
+$extra
+exec "\$root/usr/lib/ld-linux-x86-64.so.2" --library-path "\$root/usr/lib" "\$here/$real" "\$@"
+WRAPPER
+    chmod +x "$wrapper"
+done
+
+schemas=$app/usr/share/glib-2.0/schemas
+mkdir -p "$schemas"
+cp /usr/share/glib-2.0/schemas/org.gtk.gtk4.Settings.*.xml "$schemas/"
+glib-compile-schemas "$schemas"
+
+mkdir -p "$app/usr/share/icons" "$app/usr/share/mime"
+cp -r /usr/share/icons/Adwaita "$app/usr/share/icons/"
+cp -r /usr/share/mime/. "$app/usr/share/mime/"
+for domain in gtk40 libadwaita glib20; do
+    for catalog in /usr/share/locale/*/LC_MESSAGES/$domain.mo; do
+        [ -e "$catalog" ] || continue
+        target=$app/usr/share/locale/$(basename "$(dirname "$(dirname "$catalog")")")/LC_MESSAGES
+        mkdir -p "$target"
+        cp "$catalog" "$target/"
+    done
+done
+
+cat > "$app/AppRun" <<'APPRUN'
+#!/bin/sh
+here=$(dirname "$(readlink -f "$0")")
+export PIGOUNE_APPDIR=$here
+export PATH="$here/usr/bin:$PATH"
+export GSETTINGS_SCHEMA_DIR="$here/usr/share/glib-2.0/schemas"
+export GCONV_PATH="$here/usr/lib/gconv"
+export GLYCIN_DISABLE_SANDBOX=i-know-the-risks
+runtime=${XDG_RUNTIME_DIR:-/tmp}/pigoune-appimage-$(id -u)
+rm -rf "$runtime"
+for conf in "$here"/usr/share/glycin-loaders/*/conf.d; do
+    version=$(basename "$(dirname "$conf")")
+    mkdir -p "$runtime/share/glycin-loaders/$version/conf.d"
+    for file in "$conf"/*.conf; do
+        sed "s#/usr/libexec#$here/usr/libexec#" "$file" > "$runtime/share/glycin-loaders/$version/conf.d/$(basename "$file")"
+    done
+done
+export XDG_DATA_DIRS="$runtime/share:$here/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+exec "$here/usr/bin/pigoune" "$@"
+APPRUN
+chmod +x "$app/AppRun"
+
+cp "$app/usr/share/applications/io.github.gor3pig.Pigoune.desktop" "$app/"
+cp "$app/usr/share/icons/hicolor/256x256/apps/io.github.gor3pig.Pigoune.png" "$app/"
+ln -s io.github.gor3pig.Pigoune.png "$app/.DirIcon"
+
+curl --proto '=https' --tlsv1.2 -sSfL "$runtime_url" -o "$work/runtime"
+echo "$runtime_sha256  $work/runtime" | sha256sum --check --quiet
+chmod +x "$work/runtime"
+mksquashfs "$app" "$work/pigoune.squashfs" -root-owned -noappend -comp zstd -quiet
+output=$PWD/Pigoune-$version-$arch.AppImage
+cat "$work/runtime" "$work/pigoune.squashfs" > "$output"
+chmod +x "$output"
