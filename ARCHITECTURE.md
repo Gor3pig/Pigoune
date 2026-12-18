@@ -15,7 +15,7 @@ which choices shape them. It describes the current state; the code is the final 
 | Identifiers | UUID v7, ordered by creation time |
 | Application settings | GSettings (`data/io.github.gor3pig.Pigoune.gschema.xml`) |
 | Translations | gettext, with American English as the source language |
-| Build | Cargo, driven by Meson for installation, packaged with Flatpak on the GNOME 51 runtime, and as an RPM (`packaging/pigoune.spec`) for Fedora 44 and later |
+| Build | Cargo, driven by Meson for installation, packaged with Flatpak on the GNOME 51 runtime, and as an RPM (`packaging/pigoune.spec`) and a DEB (`packaging/build-deb.sh`) for recent distributions |
 
 ## Two crates
 
