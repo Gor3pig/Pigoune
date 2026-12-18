@@ -1,5 +1,6 @@
 /target/
 /_build/
+/_deb/
 /build/
 /build-dir/
 /repo/

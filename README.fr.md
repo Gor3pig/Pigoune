@@ -114,6 +114,19 @@ sudo dnf install ./pigoune-*.rpm
 
 Sous openSUSE Tumbleweed, utilisez plutôt `sudo zypper install ./pigoune-*.rpm`.
 
+### Autre possibilité : paquet DEB
+
+Chaque publication contient aussi un paquet `.deb` pour Ubuntu 26.04 LTS et suivantes et pour Debian
+testing (et la prochaine Debian stable), qui fournissent le GTK 4.22 et la libadwaita 1.9 dont
+Pigoune a besoin. Ubuntu 24.04 LTS et Debian 13 sont trop anciennes. Téléchargez-le et installez-le
+avec :
+
+```sh
+sudo apt install ./pigoune_*_amd64.deb
+```
+
+Ce paquet ne se met pas à jour tout seul non plus : installez le suivant de la même façon.
+
 Ce paquet ne se met pas à jour tout seul : installez le suivant de la même façon.
 
 ## Guide d’utilisation

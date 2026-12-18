@@ -106,3 +106,45 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$TAG" pigoune-*.rpm --clobber --repo "$GITHUB_REPOSITORY"
+
+  deb:
+    name: DEB package
+    runs-on: ubuntu-latest
+    needs: flatpak
+    permissions:
+      contents: write
+    container: docker.io/library/ubuntu:26.04
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Install the build tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git gh curl ca-certificates gcc pkgconf meson \
+            ninja-build blueprint-compiler gettext libgtk-4-dev libadwaita-1-dev libseccomp-dev \
+            liblcms2-dev libfontconfig-dev libglib2.0-dev-bin desktop-file-utils appstream \
+            dpkg-dev binutils
+
+      - name: Check out the tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+
+      - name: Build the package
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+            | sh -s -- -y --profile minimal --default-toolchain none
+          . "$HOME/.cargo/env"
+          packaging/build-deb.sh
+
+      - name: Check that the package installs
+        run: apt-get install -y ./pigoune_*.deb
+
+      - name: Attach the package to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config --system --add safe.directory "$PWD"
+          gh release upload "$TAG" pigoune_*.deb --clobber --repo "$GITHUB_REPOSITORY"
