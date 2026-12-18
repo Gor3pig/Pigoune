@@ -110,35 +110,46 @@ AMD. Il n’existe pas de version pour Windows, macOS ni pour les appareils ARM.
 ### Autres formats
 
 Chaque publication contient aussi un paquet RPM, un paquet DEB et une AppImage. Ce sont des choix
-secondaires pour celles et ceux qui ne peuvent pas utiliser Flatpak : aucun ne se met à jour tout
-seul (l’AppImage peut l’être avec un gestionnaire d’AppImage, voir plus bas), et Flatpak reste le format
-recommandé et le mieux pris en charge.
+secondaires pour celles et ceux qui ne peuvent pas utiliser Flatpak : seul le Flatpak se met à jour
+tout seul depuis Logiciels, mais les paquets RPM et DEB viennent avec un dépôt signé à ajouter une fois, et
+l’AppImage peut être mise à jour avec un gestionnaire d’AppImage. Flatpak reste le format recommandé
+et le mieux pris en charge.
 
 #### Paquet RPM
 
 Chaque [publication](https://github.com/Gor3pig/Pigoune/releases) contient aussi un paquet `.rpm`
 pour Fedora 44 et suivantes et pour openSUSE Tumbleweed, qui fournissent le GTK 4.22 et la
 libadwaita 1.9 dont Pigoune a besoin. Les distributions plus anciennes, comme openSUSE Leap, RHEL,
-AlmaLinux et Rocky Linux, sont trop anciennes. Téléchargez le paquet et installez-le avec :
+AlmaLinux et Rocky Linux, sont trop anciennes. Pour recevoir les mises à jour avec le reste du système, ajoutez le dépôt signé de
+Pigoune et installez depuis celui-ci :
 
 ```sh
-sudo dnf install ./pigoune-*.rpm
+sudo curl -fsSL https://gor3pig.github.io/Pigoune/rpm/pigoune.repo -o /etc/yum.repos.d/pigoune.repo
+sudo dnf install pigoune
 ```
 
-Sous openSUSE Tumbleweed, utilisez plutôt `sudo zypper install ./pigoune-*.rpm`.
+Sous openSUSE Tumbleweed, lancez plutôt `sudo zypper addrepo https://gor3pig.github.io/Pigoune/rpm/pigoune.repo` puis
+`sudo zypper install pigoune`. Vous pouvez aussi télécharger le paquet de la publication et
+l’installer avec `sudo dnf install ./pigoune-*.rpm` (`zypper install` sous openSUSE) ; il ne se met alors
+pas à jour tout seul.
 
 #### Paquet DEB
 
 Chaque publication contient aussi un paquet `.deb` pour Ubuntu 26.04 LTS et suivantes et pour Debian
 testing (et la prochaine Debian stable), qui fournissent le GTK 4.22 et la libadwaita 1.9 dont
-Pigoune a besoin. Ubuntu 24.04 LTS et Debian 13 sont trop anciennes. Téléchargez-le et installez-le
-avec :
+Pigoune a besoin. Ubuntu 24.04 LTS et Debian 13 sont trop anciennes. Pour recevoir les mises à jour
+avec `apt upgrade`, ajoutez le dépôt signé de Pigoune et installez depuis celui-ci :
 
 ```sh
-sudo apt install ./pigoune_*_amd64.deb
+sudo install -d -m 0755 /etc/apt/keyrings
+sudo curl -fsSL https://gor3pig.github.io/Pigoune/pigoune-packages.asc -o /etc/apt/keyrings/pigoune.asc
+echo "deb [signed-by=/etc/apt/keyrings/pigoune.asc] https://gor3pig.github.io/Pigoune/apt stable main" | sudo tee /etc/apt/sources.list.d/pigoune.list
+sudo apt update
+sudo apt install pigoune
 ```
 
-Ce paquet ne se met pas à jour tout seul non plus : installez le suivant de la même façon.
+Vous pouvez aussi télécharger le paquet de la publication et l’installer avec
+`sudo apt install ./pigoune_*_amd64.deb` ; il ne se met alors pas à jour tout seul.
 
 #### AppImage
 

@@ -23,10 +23,11 @@ concurrency:
 
 env:
   SIGNING_KEY_ID: D130B3228769BDEA5C85902FC4AC2F9BFCF2920E
+  PACKAGES_KEY_ID: C2B28F2040D70D38CE3C447233E57F8DA70F47A4
 
 jobs:
   publish:
-    name: Publish the website and the Flatpak repository
+    name: Publish the website and the package repositories
     if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Release version')
     runs-on: ubuntu-latest
     environment:
@@ -41,7 +42,7 @@ jobs:
       - name: Install the tools
         run: |
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends webp flatpak ostree
+          sudo apt-get install --yes --no-install-recommends webp flatpak ostree apt-utils createrepo-c rpm
 
       - name: Assemble the website
         run: website/build.sh _site
@@ -60,6 +61,24 @@ jobs:
           install -d -m 700 "$GNUPGHOME"
           printf '%s\n' "$SIGNING_KEY" | gpg --batch --import
           website/flatpak-repo.sh "$RUNNER_TEMP"/release/pigoune-*.flatpak _site/repo "$SIGNING_KEY_ID"
+
+      - name: Download the DEB and RPM packages of the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --pattern 'pigoune_*_amd64.deb' --dir "$RUNNER_TEMP/release"
+          gh release download --pattern 'pigoune-*.rpm' --dir "$RUNNER_TEMP/release"
+
+      - name: Build the signed APT and RPM repositories
+        env:
+          SIGNING_KEY: ${{ secrets.PACKAGES_REPO_SIGNING_KEY }}
+        run: |
+          export GNUPGHOME="$RUNNER_TEMP/gnupg-packages"
+          trap 'rm -rf "$GNUPGHOME"' EXIT
+          install -d -m 700 "$GNUPGHOME"
+          printf '%s\n' "$SIGNING_KEY" | gpg --batch --import
+          website/apt-repo.sh "$RUNNER_TEMP"/release/pigoune_*_amd64.deb _site/apt "$PACKAGES_KEY_ID"
+          website/rpm-repo.sh "$RUNNER_TEMP"/release/pigoune-*.rpm _site/rpm "$PACKAGES_KEY_ID"
 
       - name: Upload the website
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5

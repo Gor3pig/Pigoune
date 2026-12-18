@@ -274,7 +274,10 @@ The same workflow publishes the signed Flatpak repository under `repo/`, rebuilt
 `website/flatpak-repo.sh` from the package of the latest release, so it only holds that
 version. `pigoune.flatpakref` installs Pigoune from it and `pigoune.flatpakrepo` adds it as a
 remote. Release packages also point to this repository, so new installations update
-themselves. See [RELEASING.md](RELEASING.md). The script only adds comfort (sections
+themselves. The workflow also publishes the signed APT repository under `apt/` and the signed RPM
+repository under `rpm/` (`website/apt-repo.sh`, `website/rpm-repo.sh`, key in
+`website/pigoune-packages.asc`), so the DEB and RPM packages can be updated like the rest of the system.
+See [RELEASING.md](RELEASING.md). The script only adds comfort (sections
 fading in, enlarged screenshots, the latest version on the download button): every page works
 without it, and animations are turned off for visitors who ask for reduced motion.
 
