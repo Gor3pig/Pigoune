@@ -187,3 +187,33 @@ jobs:
         run: |
           git config --system --add safe.directory "$PWD"
           gh release upload "$TAG" Pigoune-*.AppImage --clobber --repo "$GITHUB_REPOSITORY"
+
+  complete:
+    name: All four packages
+    runs-on: ubuntu-latest
+    needs: [flatpak, rpm, deb, appimage]
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - name: Check that the release carries the four packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${TAG#v}
+          assets=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          missing=0
+          for pattern in "pigoune-$version.flatpak" "pigoune-$version-*.rpm" "pigoune_${version}_amd64.deb" "Pigoune-$version-x86_64.AppImage"; do
+            found=no
+            while read -r name; do
+              case $name in
+                $pattern) found=yes ;;
+              esac
+            done <<< "$assets"
+            if [ "$found" = no ]; then
+              echo "The release has no file named $pattern"
+              missing=1
+            fi
+          done
+          exit $missing
