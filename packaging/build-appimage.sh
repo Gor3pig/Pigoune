@@ -108,6 +108,7 @@ export PATH="$here/usr/bin:$PATH"
 export GSETTINGS_SCHEMA_DIR="$here/usr/share/glib-2.0/schemas"
 export GCONV_PATH="$here/usr/lib/gconv"
 export GLYCIN_DISABLE_SANDBOX=i-know-the-risks
+export GSK_RENDERER=${GSK_RENDERER:-ngl}
 runtime=${XDG_RUNTIME_DIR:-/tmp}/pigoune-appimage-$(id -u)
 rm -rf "$runtime"
 for conf in "$here"/usr/share/glycin-loaders/*/conf.d; do
