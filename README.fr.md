@@ -101,6 +101,21 @@ vous-même en suivant [CONTRIBUTING.md](CONTRIBUTING.md).
 Pigoune fonctionne sous toute distribution Linux qui accepte Flatpak, sur un PC 64 bits Intel ou
 AMD. Il n’existe pas de version pour Windows, macOS ni pour les appareils ARM.
 
+### Autre possibilité : paquet RPM
+
+Chaque [publication](https://github.com/Gor3pig/Pigoune/releases) contient aussi un paquet `.rpm`
+pour Fedora 44 et suivantes et pour openSUSE Tumbleweed, qui fournissent le GTK 4.22 et la
+libadwaita 1.9 dont Pigoune a besoin. Les distributions plus anciennes, comme openSUSE Leap, RHEL,
+AlmaLinux et Rocky Linux, sont trop anciennes. Téléchargez le paquet et installez-le avec :
+
+```sh
+sudo dnf install ./pigoune-*.rpm
+```
+
+Sous openSUSE Tumbleweed, utilisez plutôt `sudo zypper install ./pigoune-*.rpm`.
+
+Ce paquet ne se met pas à jour tout seul : installez le suivant de la même façon.
+
 ## Guide d’utilisation
 
 Le [guide d’utilisation](help/fr/README.md) présente pas à pas tout ce que Pigoune sait faire.

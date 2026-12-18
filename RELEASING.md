@@ -15,7 +15,9 @@ maintainer of the repository.
 3. Commit with the title `Release version X.Y.Z`, tag the commit with `vX.Y.Z` and push the
    tag.
 4. The release workflow builds the Flatpak package from the tag and attaches it to a draft
-   release. Write the release notes there, following the layout below, then publish it.
+   release. Its second job then builds the RPM package (`packaging/pigoune.spec`, in a Fedora
+   container) and attaches it too. The `Version` of the spec must match the tag, which the first
+   job checks. Write the release notes there, following the layout below, then publish it.
 5. Publishing the release starts the `Website` workflow, which puts the package in the signed
    Flatpak repository at `https://gor3pig.github.io/Pigoune/repo/`. Installed copies of
    Pigoune then offer the update. This run starts from the release tag, which is why the
@@ -42,7 +44,9 @@ content in both languages:
 2. The changes, grouped under headings such as *New*, *Improved* and *Fixed*.
 3. **Install**: how to set up Flatpak if needed, then install Pigoune from
    `https://gor3pig.github.io/Pigoune/pigoune.flatpakref` with Software or with
-   `flatpak install --user`. The attached `.flatpak` file remains an alternative.
+   `flatpak install --user`. The attached `.flatpak` file remains an alternative, and the
+   attached `.rpm` file is for Fedora 44 and later and openSUSE Tumbleweed
+   (`sudo dnf install ./pigoune-*.rpm`, or `zypper install` on openSUSE, no automatic updates).
 4. **Update**: installations from the repository update themselves. Remind people who
    installed 1.5 or older from a `.flatpak` file to switch once: uninstall, then install from
    the `.flatpakref` file, keeping libraries and settings.
@@ -51,4 +55,4 @@ content in both languages:
 ## Rebuilding a package
 
 The release workflow can also be started by hand from the Actions tab, with an existing tag,
-to rebuild and attach the Flatpak package of that release again.
+to rebuild and attach the Flatpak and RPM packages of that release again.
