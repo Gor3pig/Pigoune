@@ -110,6 +110,10 @@ const CLOSE_LIBRARY_ACTION: &str = "win.close-library";
 const IMPORT_FILES_ACTION: &str = "win.import-files";
 const IMPORT_FOLDER_ACTION: &str = "win.import-folder";
 const ENLARGE_THUMBNAILS_ACTION: &str = "win.enlarge-thumbnails";
+const VIEW_MODE_ACTION: &str = "view-mode";
+const SHOW_GRID_ACTION: &str = "win.show-grid";
+const SHOW_LIST_ACTION: &str = "win.show-list";
+const VIEW_ACTIONS: [&str; 2] = [SHOW_GRID_ACTION, SHOW_LIST_ACTION];
 const SHRINK_THUMBNAILS_ACTION: &str = "win.shrink-thumbnails";
 const NEW_COLLECTION_ACTION: &str = "win.new-collection";
 const NEW_SUBCOLLECTION_ACTION: &str = "win.new-subcollection";
@@ -278,10 +282,10 @@ mod imp {
         PASTE_ACTION, PASTE_AND_ANNOTATE_ACTION, PREFERENCES_ACTION, REDO_ACTION,
         REMOVE_FROM_ALL_COLLECTIONS_ACTION, REMOVE_FROM_COLLECTION_ACTION, RENAME_ASSET_ACTION,
         RENAME_COLLECTION_ACTION, RENAME_TAG_ACTION, RESTORE_SELECTED_ACTION, SEARCH_ACTION,
-        SELECT_ALL_ACTION, SET_WALLPAPER_ACTION, SHOW_IN_FILES_ACTION, SHOW_ORIGINAL_ACTION,
-        SHRINK_THUMBNAILS_ACTION, TOGGLE_DUPLICATE_SKIPPING_ACTION, TOGGLE_FAVORITE_ACTION,
-        TRASH_SELECTED_ACTION, ToastOffer, UNDO_ACTION, collection_parameter,
-        smart_collection_parameter, tag_parameter,
+        SELECT_ALL_ACTION, SET_WALLPAPER_ACTION, SHOW_GRID_ACTION, SHOW_IN_FILES_ACTION,
+        SHOW_LIST_ACTION, SHOW_ORIGINAL_ACTION, SHRINK_THUMBNAILS_ACTION,
+        TOGGLE_DUPLICATE_SKIPPING_ACTION, TOGGLE_FAVORITE_ACTION, TRASH_SELECTED_ACTION,
+        ToastOffer, UNDO_ACTION, collection_parameter, smart_collection_parameter, tag_parameter,
     };
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
@@ -377,6 +381,15 @@ mod imp {
         pub filters: RefCell<AssetFilter>,
         pub hovered_drop: Cell<Option<(AssetView, bool)>>,
         pub undo_toast: RefCell<Option<(adw::Toast, ToastOffer)>>,
+    }
+
+    fn install_view_actions(class: &mut <PigouneWindow as ObjectSubclass>::Class) {
+        class.install_action(SHOW_GRID_ACTION, None, |window, _, _| {
+            window.choose_view_mode("grid");
+        });
+        class.install_action(SHOW_LIST_ACTION, None, |window, _, _| {
+            window.choose_view_mode("list");
+        });
     }
 
     fn install_collection_actions(class: &mut <PigouneWindow as ObjectSubclass>::Class) {
@@ -665,6 +678,7 @@ mod imp {
             );
             install_asset_actions(class);
             install_collection_actions(class);
+            install_view_actions(class);
         }
 
         fn instance_init(object: &glib::subclass::InitializingObject<Self>) {
@@ -777,6 +791,7 @@ impl PigouneWindow {
         for (key, property) in [
             (settings::SORT_CRITERION, "sort-criterion"),
             (settings::SORT_REVERSED, "sort-reversed"),
+            (settings::VIEW_MODE, "view-mode"),
         ] {
             settings
                 .bind(key, &*window.imp().asset_grid, property)
@@ -7407,6 +7422,14 @@ impl PigouneWindow {
         alert.present(Some(self));
     }
 
+    fn choose_view_mode(&self, mode: &str) {
+        gio::prelude::ActionGroupExt::activate_action(
+            self,
+            VIEW_MODE_ACTION,
+            Some(&mode.to_variant()),
+        );
+    }
+
     fn set_library_actions_enabled(&self, enabled: bool) {
         let enabled = enabled && !self.imp().importing.get();
         for action in OPEN_LIBRARY_ACTIONS {
@@ -7428,6 +7451,11 @@ impl PigouneWindow {
         let available = imp.library_actions_enabled.get() && self.import_is_possible_here();
         for action in IMPORT_ACTIONS {
             self.action_set_enabled(action, available);
+        }
+        let views_available =
+            imp.library_actions_enabled.get() && !self.is_previewing() && !self.is_editing();
+        for action in VIEW_ACTIONS {
+            self.action_set_enabled(action, views_available);
         }
         imp.import_button.set_sensitive(available);
         imp.import_button

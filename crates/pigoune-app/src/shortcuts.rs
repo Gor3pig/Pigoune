@@ -14,7 +14,7 @@ pub struct Customizable {
     pub locked: bool,
 }
 
-pub const CUSTOMIZABLE: [Customizable; 32] = [
+pub const CUSTOMIZABLE: [Customizable; 34] = [
     Customizable {
         action: "win.create-library",
         defaults: &["<Control>n"],
@@ -106,6 +106,16 @@ pub const CUSTOMIZABLE: [Customizable; 32] = [
         locked: false,
     },
     Customizable {
+        action: "win.show-grid",
+        defaults: &["<Control>1"],
+        locked: false,
+    },
+    Customizable {
+        action: "win.show-list",
+        defaults: &["<Control>2"],
+        locked: false,
+    },
+    Customizable {
         action: "win.preferences",
         defaults: &["<Control>comma"],
         locked: false,
@@ -179,7 +189,7 @@ pub const CUSTOMIZABLE: [Customizable; 32] = [
 
 const CLOSE_WINDOW_ACTION: &str = "win.close-window";
 const CLOSE_WINDOW_ACCELERATOR: &str = "<Control>w";
-const RESERVED: [&str; 24] = [
+const RESERVED: [&str; 23] = [
     "F2",
     "F10",
     "F11",
@@ -203,7 +213,6 @@ const RESERVED: [&str; 24] = [
     "<Control><Shift>Tab",
     "<Control><Shift>ISO_Left_Tab",
     "<Control>0",
-    "<Control>1",
 ];
 const FUNCTION_KEYS: std::ops::RangeInclusive<u8> = 1..=12;
 
@@ -300,6 +309,8 @@ pub fn label(action: &str) -> String {
         "win.redo" => gettext("Redo"),
         "win.enlarge-thumbnails" => gettext("Enlarge Thumbnails"),
         "win.shrink-thumbnails" => gettext("Shrink Thumbnails"),
+        "win.show-grid" => gettext("Show the Grid View"),
+        "win.show-list" => gettext("Show the List View"),
         "win.preferences" => gettext("Preferences"),
         "app.help" => gettext("Help"),
         "app.quit" => gettext("Quit"),
@@ -565,7 +576,6 @@ mod tests {
             "<Control>Page_Down",
             "<Control><Shift>ISO_Left_Tab",
             "<Control>0",
-            "<Control>1",
         ] {
             assert_eq!(
                 validate("win.search", reserved, &none()),
@@ -580,6 +590,18 @@ mod tests {
         assert_eq!(
             validate("win.search", "<Control>k", &none()),
             Err(Refusal::Taken("win.add-to-collection"))
+        );
+    }
+
+    #[test]
+    fn the_view_shortcuts_are_taken_by_the_two_view_actions() {
+        assert_eq!(
+            validate("win.search", "<Control>1", &none()),
+            Err(Refusal::Taken("win.show-grid"))
+        );
+        assert_eq!(
+            validate("win.search", "<Control>2", &none()),
+            Err(Refusal::Taken("win.show-list"))
         );
     }
 

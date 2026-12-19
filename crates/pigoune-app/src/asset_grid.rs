@@ -18,6 +18,11 @@ use crate::grid_columns;
 use crate::list_diff;
 use crate::thumbnails::ThumbnailCache;
 
+mod view_mode;
+
+#[cfg(test)]
+pub mod view_tests;
+
 pub const MENU_KEYS: &str = "<Shift>F10|Menu";
 
 mod imp {
@@ -42,6 +47,8 @@ mod imp {
         #[template_child]
         pub grid_view: TemplateChild<gtk::GridView>,
         #[template_child]
+        pub view_stack: TemplateChild<gtk::Stack>,
+        #[template_child]
         pub grid_box: TemplateChild<gtk::Box>,
         #[template_child]
         pub content_stack: TemplateChild<gtk::Stack>,
@@ -61,6 +68,9 @@ mod imp {
         pub show_formats: Cell<bool>,
         #[property(get, set = Self::set_tile_background)]
         pub tile_background: RefCell<String>,
+        #[property(get, set = Self::set_view_mode)]
+        pub view_mode: RefCell<String>,
+        pub list: std::cell::OnceCell<crate::asset_list::AssetList>,
         #[property(get, set = Self::set_sort_criterion)]
         pub sort_criterion: RefCell<String>,
         #[property(get, set = Self::set_sort_reversed)]
@@ -81,6 +91,7 @@ mod imp {
             Self {
                 scrolled_window: TemplateChild::default(),
                 grid_view: TemplateChild::default(),
+                view_stack: TemplateChild::default(),
                 grid_box: TemplateChild::default(),
                 content_stack: TemplateChild::default(),
                 nothing_page: TemplateChild::default(),
@@ -91,6 +102,8 @@ mod imp {
                 animate_on_hover: Cell::new(true),
                 show_formats: Cell::default(),
                 tile_background: RefCell::default(),
+                view_mode: RefCell::default(),
+                list: std::cell::OnceCell::new(),
                 sort_criterion: RefCell::default(),
                 sort_reversed: Cell::default(),
                 sort_order: Rc::default(),
@@ -107,6 +120,11 @@ mod imp {
     }
 
     impl PigouneAssetGrid {
+        fn set_view_mode(&self, mode: String) {
+            self.obj().show_view(&mode);
+            self.view_mode.replace(mode);
+        }
+
         fn set_sort_criterion(&self, criterion: String) {
             let order = SortOrder {
                 criterion: SortCriterion::from_setting(&criterion),
@@ -389,9 +407,7 @@ impl PigouneAssetGrid {
                 .is_some_and(|asset| asset.id() == id)
         });
         if let Some(position) = position {
-            self.imp()
-                .grid_view
-                .scroll_to(position, gtk::ListScrollFlags::FOCUS, None);
+            self.scroll_to_row(position, gtk::ListScrollFlags::FOCUS);
         }
     }
 
@@ -409,9 +425,7 @@ impl PigouneAssetGrid {
         else {
             return;
         };
-        self.imp()
-            .grid_view
-            .scroll_to(first, gtk::ListScrollFlags::FOCUS, None);
+        self.scroll_to_row(first, gtk::ListScrollFlags::FOCUS);
         let grid = self.downgrade();
         found_flash::flash_after_previous(move || {
             grid.upgrade()
@@ -445,7 +459,6 @@ impl PigouneAssetGrid {
     }
 
     fn follow_selection(&self) {
-        let grid_view = &self.imp().grid_view;
         let Some(selection) = self.selection() else {
             return;
         };
@@ -454,9 +467,9 @@ impl PigouneAssetGrid {
         }
         let chosen = selection.selection();
         if chosen.is_empty() {
-            grid_view.scroll_to(0, gtk::ListScrollFlags::NONE, None);
+            self.scroll_to_row(0, gtk::ListScrollFlags::NONE);
         } else {
-            grid_view.scroll_to(chosen.minimum(), gtk::ListScrollFlags::FOCUS, None);
+            self.scroll_to_row(chosen.minimum(), gtk::ListScrollFlags::FOCUS);
         }
     }
 
@@ -578,7 +591,7 @@ impl PigouneAssetGrid {
             #[weak(rename_to = grid)]
             self,
             move || {
-                grid.imp().grid_view.grab_focus();
+                grid.focus_active_view();
                 grid.follow_selection();
             }
         ));

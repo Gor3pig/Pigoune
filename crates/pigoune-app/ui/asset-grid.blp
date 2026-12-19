@@ -11,26 +11,32 @@ template $PigouneAssetGrid: Adw.Bin {
       StackPage {
         name: "assets";
 
-        child: ScrolledWindow scrolled_window {
-          hscrollbar-policy: never;
+        child: Stack view_stack {
+          StackPage {
+            name: "grid";
 
-          styles [
-            "view",
-          ]
+            child: ScrolledWindow scrolled_window {
+              hscrollbar-policy: never;
 
-          child: GridView grid_view {
-            min-columns: 1;
-            tab-behavior: item;
-            max-columns: 1;
+              styles [
+                "view",
+              ]
 
-            styles [
-              "asset-grid",
-            ]
+              child: GridView grid_view {
+                min-columns: 1;
+                tab-behavior: item;
+                max-columns: 1;
 
-            accessibility {
-              label: _("Assets");
-            }
-          };
+                styles [
+                  "asset-grid",
+                ]
+
+                accessibility {
+                  label: _("Assets");
+                }
+              };
+            };
+          }
         };
       }
 

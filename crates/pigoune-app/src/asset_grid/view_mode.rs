@@ -1,0 +1,104 @@
+use adw::subclass::prelude::*;
+use gtk::glib;
+use gtk::prelude::*;
+
+use super::PigouneAssetGrid;
+use crate::asset_list::AssetList;
+
+const GRID_VIEW_PAGE: &str = "grid";
+const LIST_VIEW_PAGE: &str = "list";
+pub const LIST_MODE: &str = "list";
+
+impl PigouneAssetGrid {
+    pub fn is_listing(&self) -> bool {
+        self.imp().view_stack.visible_child_name().as_deref() == Some(LIST_VIEW_PAGE)
+    }
+
+    pub(super) fn show_view(&self, mode: &str) {
+        let listing = mode == LIST_MODE;
+        if listing == self.is_listing() {
+            return;
+        }
+        let imp = self.imp();
+        let fraction = self.scrolled_fraction();
+        let had_focus = self.holds_focus();
+        if listing {
+            let list = self.list();
+            list.show_model(self.selection().as_ref());
+            imp.view_stack.set_visible_child_name(LIST_VIEW_PAGE);
+        } else {
+            imp.view_stack.set_visible_child_name(GRID_VIEW_PAGE);
+            if let Some(list) = imp.list.get() {
+                list.show_model(None);
+            }
+        }
+        self.scroll_to_fraction_later(fraction, had_focus);
+    }
+
+    fn list(&self) -> &AssetList {
+        let imp = self.imp();
+        imp.list.get_or_init(|| {
+            let list = AssetList::new(&imp.thumbnails);
+            imp.view_stack
+                .add_named(list.widget(), Some(LIST_VIEW_PAGE));
+            list
+        })
+    }
+
+    fn active_scrolled_window(&self) -> gtk::ScrolledWindow {
+        let imp = self.imp();
+        match imp.list.get().filter(|_| self.is_listing()) {
+            Some(list) => list.widget().clone(),
+            None => imp.scrolled_window.get(),
+        }
+    }
+
+    fn scrolled_fraction(&self) -> f64 {
+        let adjustment = self.active_scrolled_window().vadjustment();
+        let scrollable = adjustment.upper() - adjustment.page_size();
+        if scrollable <= 0.0 {
+            return 0.0;
+        }
+        (adjustment.value() / scrollable).clamp(0.0, 1.0)
+    }
+
+    fn scroll_to_fraction_later(&self, fraction: f64, had_focus: bool) {
+        glib::idle_add_local_once(glib::clone!(
+            #[weak(rename_to = grid)]
+            self,
+            move || {
+                let adjustment = grid.active_scrolled_window().vadjustment();
+                let scrollable = adjustment.upper() - adjustment.page_size();
+                adjustment.set_value(fraction * scrollable.max(0.0));
+                if had_focus {
+                    grid.focus_active_view();
+                }
+            }
+        ));
+    }
+
+    fn holds_focus(&self) -> bool {
+        self.root()
+            .and_then(|root| root.focus())
+            .is_some_and(|focus| focus.is_ancestor(&*self.imp().view_stack))
+    }
+
+    pub(super) fn focus_active_view(&self) {
+        let imp = self.imp();
+        match imp.list.get().filter(|_| self.is_listing()) {
+            Some(list) => list.column_view().grab_focus(),
+            None => imp.grid_view.grab_focus(),
+        };
+    }
+
+    pub(super) fn scroll_to_row(&self, row: u32, flags: gtk::ListScrollFlags) {
+        let imp = self.imp();
+        match imp.list.get().filter(|_| self.is_listing()) {
+            Some(list) => {
+                list.column_view()
+                    .scroll_to(row, None::<&gtk::ColumnViewColumn>, flags, None);
+            }
+            None => imp.grid_view.scroll_to(row, flags, None),
+        }
+    }
+}

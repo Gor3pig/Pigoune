@@ -51,6 +51,15 @@
       <summary>Reverse sort order</summary>
       <description>Whether the natural direction of the sort criterion is reversed.</description>
     </key>
+    <key name="view-mode" type="s">
+      <choices>
+        <choice value="grid"/>
+        <choice value="list"/>
+      </choices>
+      <default>"grid"</default>
+      <summary>View mode</summary>
+      <description>Whether the assets are shown as a grid of thumbnails or as a list with columns.</description>
+    </key>
     <key name="shortcuts" type="a{ss}">
       <default>{}</default>
       <summary>Customized keyboard shortcuts</summary>

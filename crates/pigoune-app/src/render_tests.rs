@@ -1262,6 +1262,8 @@ fn rendering_suite() {
     crate::editor::panel_tests::hiding_an_effect_shows_nothing_and_leaves_the_canvas_alone();
     crate::editor::panel_tests::the_sidebar_button_stays_where_it_is();
     crate::editor::panel_tests::the_tools_the_options_and_the_layers_are_all_in_view_in_a_wide_window();
+    crate::asset_grid::view_tests::the_list_is_built_only_when_asked_for_and_shares_the_grid_model(
+    );
     crate::zoom_comparison_tests::the_original_fades_in_inside_the_frame_of_the_annotated_image(
         &rig.renderer,
     );

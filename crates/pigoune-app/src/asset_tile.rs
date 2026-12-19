@@ -25,7 +25,7 @@ fn is_whole_image(thumbnail_width: i32, thumbnail_height: i32) -> bool {
     thumbnail_width.max(thumbnail_height) < reduced_side
 }
 
-fn content_fit_for(thumbnail: &gdk::Texture) -> gtk::ContentFit {
+pub fn content_fit_for(thumbnail: &gdk::Texture) -> gtk::ContentFit {
     if is_whole_image(thumbnail.width(), thumbnail.height()) {
         gtk::ContentFit::ScaleDown
     } else {

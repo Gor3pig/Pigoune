@@ -141,6 +141,35 @@ template $PigouneGridHeader: Adw.Bin {
     }
 
     [end]
+    Box {
+      styles [
+        "linked",
+      ]
+
+      ToggleButton {
+        icon-name: "view-grid-symbolic";
+        tooltip-text: _("Grid View");
+        action-name: "win.view-mode";
+        action-target: "'grid'";
+
+        accessibility {
+          label: _("Grid View");
+        }
+      }
+
+      ToggleButton {
+        icon-name: "view-list-symbolic";
+        tooltip-text: _("List View");
+        action-name: "win.view-mode";
+        action-target: "'list'";
+
+        accessibility {
+          label: _("List View");
+        }
+      }
+    }
+
+    [end]
     MenuButton sort_button {
       icon-name: "view-sort-descending-symbolic";
       menu-model: sort_menu;
