@@ -71,6 +71,7 @@ mod imp {
         #[property(get, set = Self::set_view_mode)]
         pub view_mode: RefCell<String>,
         pub list: std::cell::OnceCell<crate::asset_list::AssetList>,
+        pub favorite_toggled: RefCell<Option<crate::list_columns::FavoriteToggled>>,
         #[property(get, set = Self::set_sort_criterion)]
         pub sort_criterion: RefCell<String>,
         #[property(get, set = Self::set_sort_reversed)]
@@ -104,6 +105,7 @@ mod imp {
                 tile_background: RefCell::default(),
                 view_mode: RefCell::default(),
                 list: std::cell::OnceCell::new(),
+                favorite_toggled: RefCell::default(),
                 sort_criterion: RefCell::default(),
                 sort_reversed: Cell::default(),
                 sort_order: Rc::default(),

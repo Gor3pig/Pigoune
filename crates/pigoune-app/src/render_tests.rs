@@ -1264,6 +1264,8 @@ fn rendering_suite() {
     crate::editor::panel_tests::the_tools_the_options_and_the_layers_are_all_in_view_in_a_wide_window();
     crate::asset_grid::view_tests::the_list_is_built_only_when_asked_for_and_shares_the_grid_model(
     );
+    crate::asset_grid::view_tests::the_headers_and_the_sort_settings_follow_each_other();
+    crate::asset_grid::view_tests::a_click_on_a_star_reports_the_row_and_changes_nothing_else();
     crate::zoom_comparison_tests::the_original_fades_in_inside_the_frame_of_the_annotated_image(
         &rig.renderer,
     );

@@ -24,6 +24,30 @@ impl SortCriterion {
     }
 }
 
+impl SortCriterion {
+    pub fn setting_value(self) -> &'static str {
+        match self {
+            Self::Added => "added",
+            Self::Name => "name",
+            Self::Type => "type",
+            Self::Dimensions => "dimensions",
+            Self::Size => "size",
+        }
+    }
+
+    fn natural_direction_is_descending(self) -> bool {
+        matches!(self, Self::Added | Self::Dimensions | Self::Size)
+    }
+
+    pub fn is_shown_descending(self, reversed: bool) -> bool {
+        self.natural_direction_is_descending() != reversed
+    }
+
+    pub fn is_reversed_when_shown(self, descending: bool) -> bool {
+        self.natural_direction_is_descending() != descending
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct SortOrder {
     pub criterion: SortCriterion,
@@ -122,6 +146,50 @@ mod tests {
             .iter()
             .map(|entry| entry.asset.display_name.clone())
             .collect()
+    }
+
+    #[test]
+    fn the_arrow_of_a_header_tells_the_real_direction_and_comes_back() {
+        for criterion in [
+            SortCriterion::Added,
+            SortCriterion::Name,
+            SortCriterion::Type,
+            SortCriterion::Dimensions,
+            SortCriterion::Size,
+        ] {
+            for reversed in [false, true] {
+                let descending = criterion.is_shown_descending(reversed);
+                assert_eq!(criterion.is_reversed_when_shown(descending), reversed);
+            }
+            assert_eq!(
+                SortCriterion::from_setting(criterion.setting_value()),
+                criterion
+            );
+        }
+        assert!(SortCriterion::Added.is_shown_descending(false));
+        assert!(!SortCriterion::Name.is_shown_descending(false));
+        assert!(SortCriterion::Size.is_shown_descending(false));
+        assert!(!SortCriterion::Size.is_shown_descending(true));
+    }
+
+    #[test]
+    fn the_shown_direction_matches_the_order_of_the_rows() {
+        let assets = samples();
+        let keys = ["b", "a", "c"];
+        for (criterion, descending, expected) in [
+            (SortCriterion::Name, false, ["a", "b", "c"]),
+            (SortCriterion::Name, true, ["c", "b", "a"]),
+            (SortCriterion::Size, true, ["b", "c", "a"]),
+            (SortCriterion::Size, false, ["a", "c", "b"]),
+            (SortCriterion::Dimensions, true, ["c", "b", "a"]),
+        ] {
+            let reversed = criterion.is_reversed_when_shown(descending);
+            assert_eq!(
+                sorted_names(&assets, &keys, order(criterion, reversed)),
+                expected,
+                "{criterion:?} descending={descending}"
+            );
+        }
     }
 
     fn samples() -> Vec<Asset> {

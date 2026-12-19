@@ -58,6 +58,18 @@ pub fn dimensions_text(dimensions: Option<Dimensions>) -> String {
     )
 }
 
+pub fn list_dimensions_text(dimensions: Option<Dimensions>) -> String {
+    dimensions.map_or_else(String::new, |dimensions| {
+        format!("{} × {}", dimensions.width(), dimensions.height())
+    })
+}
+
+pub fn list_date_text(added_at_unix_ms: i64) -> String {
+    glib::DateTime::from_unix_local(added_at_unix_ms / MILLISECONDS_PER_SECOND)
+        .and_then(|moment| moment.format("%x"))
+        .map_or_else(|_| gettext("Unknown date"), |text| text.to_string())
+}
+
 pub fn embedded_sizes_text(sizes: &[Dimensions]) -> String {
     sizes
         .iter()

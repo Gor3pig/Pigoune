@@ -84,7 +84,7 @@ pub fn the_list_is_built_only_when_asked_for_and_shares_the_grid_model() {
     settle(300);
     let list = grid.imp().list.get().expect("the list was built");
     assert!(grid.is_listing());
-    assert_eq!(list.column_view().columns().n_items(), 2);
+    assert_eq!(list.column_view().columns().n_items(), 7);
     assert_eq!(
         list.column_view().model().expect("list model"),
         grid.selection()
@@ -117,5 +117,168 @@ pub fn the_list_is_built_only_when_asked_for_and_shares_the_grid_model() {
 
     grid.set_view_mode("something else");
     assert!(!grid.is_listing(), "an unknown mode shows the grid");
+    window.close();
+}
+
+fn descendants(widget: &gtk::Widget, found: &mut Vec<gtk::Widget>) {
+    let mut child = widget.first_child();
+    while let Some(current) = child {
+        found.push(current.clone());
+        descendants(&current, found);
+        child = current.next_sibling();
+    }
+}
+
+fn sorted_column(grid: &PigouneAssetGrid) -> Option<(String, gtk::SortType, u32)> {
+    let sorter = grid
+        .imp()
+        .list
+        .get()?
+        .column_view()
+        .sorter()
+        .and_downcast::<gtk::ColumnViewSorter>()?;
+    let column = sorter.primary_sort_column()?;
+    Some((
+        column.id()?.to_string(),
+        sorter.primary_sort_order(),
+        sorter.n_sort_columns(),
+    ))
+}
+
+fn column_with_id(grid: &PigouneAssetGrid, id: &str) -> gtk::ColumnViewColumn {
+    grid.imp()
+        .list
+        .get()
+        .expect("the list")
+        .column_view()
+        .columns()
+        .iter::<gtk::ColumnViewColumn>()
+        .flatten()
+        .find(|column| column.id().as_deref() == Some(id))
+        .expect("the column")
+}
+
+pub fn the_headers_and_the_sort_settings_follow_each_other() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let window = gtk::Window::new();
+    window.set_default_size(900, 600);
+    let grid = PigouneAssetGrid::default();
+    window.set_child(Some(&grid));
+    let assets: Vec<PigouneAssetObject> = (1..=ASSETS).map(object).collect();
+    grid.show_assets(&assets);
+    window.present();
+    grid.set_view_mode("list");
+    settle(300);
+
+    assert_eq!(
+        sorted_column(&grid),
+        Some(("added".to_owned(), gtk::SortType::Descending, 1)),
+        "the list starts on the sort of the grid"
+    );
+
+    grid.set_sort_criterion("size".to_owned());
+    assert_eq!(
+        sorted_column(&grid),
+        Some(("size".to_owned(), gtk::SortType::Descending, 1))
+    );
+    grid.set_sort_reversed(true);
+    assert_eq!(
+        sorted_column(&grid),
+        Some(("size".to_owned(), gtk::SortType::Ascending, 1))
+    );
+
+    let column_view = grid
+        .imp()
+        .list
+        .get()
+        .expect("the list")
+        .column_view()
+        .clone();
+    column_view.sort_by_column(
+        Some(&column_with_id(&grid, "name")),
+        gtk::SortType::Descending,
+    );
+    assert_eq!(grid.sort_criterion(), "name");
+    assert!(grid.sort_reversed(), "name shown descending is reversed");
+    column_view.sort_by_column(
+        Some(&column_with_id(&grid, "dimensions")),
+        gtk::SortType::Descending,
+    );
+    assert_eq!(grid.sort_criterion(), "dimensions");
+    assert!(
+        !grid.sort_reversed(),
+        "dimensions shown largest first is the natural order"
+    );
+    assert_eq!(
+        sorted_column(&grid),
+        Some(("dimensions".to_owned(), gtk::SortType::Descending, 1))
+    );
+
+    let first_row_name = |grid: &PigouneAssetGrid| {
+        grid.selection()
+            .expect("selection")
+            .item(0)
+            .and_downcast::<PigouneAssetObject>()
+            .expect("first asset")
+            .asset()
+            .display_name
+            .clone()
+    };
+    column_view.sort_by_column(
+        Some(&column_with_id(&grid, "name")),
+        gtk::SortType::Ascending,
+    );
+    assert_eq!(first_row_name(&grid), "asset-001");
+    column_view.sort_by_column(
+        Some(&column_with_id(&grid, "name")),
+        gtk::SortType::Descending,
+    );
+    assert_eq!(first_row_name(&grid), "asset-060");
+    window.close();
+}
+
+pub fn a_click_on_a_star_reports_the_row_and_changes_nothing_else() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let window = gtk::Window::new();
+    window.set_default_size(900, 600);
+    let grid = PigouneAssetGrid::default();
+    window.set_child(Some(&grid));
+    let assets: Vec<PigouneAssetObject> = (1..=ASSETS).map(object).collect();
+    grid.show_assets(&assets);
+    grid.select_assets(&[id(5)]);
+    let toggled = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    grid.connect_favorite_toggled({
+        let toggled = toggled.clone();
+        move |asset| toggled.borrow_mut().push(asset.id())
+    });
+    window.present();
+    grid.set_view_mode("list");
+    settle(500);
+
+    let mut found = Vec::new();
+    descendants(grid.upcast_ref(), &mut found);
+    let stars: Vec<gtk::Button> = found
+        .iter()
+        .filter_map(|widget| widget.downcast_ref::<gtk::Button>().cloned())
+        .filter(|button| button.icon_name().as_deref() == Some("non-starred-symbolic"))
+        .collect();
+    assert!(stars.len() > 3, "the visible rows have a star each");
+    stars[0].emit_clicked();
+    assert_eq!(toggled.borrow().as_slice(), &[id(ASSETS)]);
+    assert_eq!(selected_ids(&grid), vec![id(5)]);
+
+    assets[ASSETS as usize - 1].set_favorite(true);
+    settle(100);
+    let mut found = Vec::new();
+    descendants(grid.upcast_ref(), &mut found);
+    assert!(
+        found
+            .iter()
+            .filter_map(|widget| widget.downcast_ref::<gtk::Button>())
+            .any(|button| button.icon_name().as_deref() == Some("starred-symbolic")),
+        "a favorite shows a filled star"
+    );
     window.close();
 }

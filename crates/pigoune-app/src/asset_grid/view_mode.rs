@@ -1,9 +1,14 @@
+use std::rc::Rc;
+
 use adw::subclass::prelude::*;
 use gtk::glib;
 use gtk::prelude::*;
 
 use super::PigouneAssetGrid;
 use crate::asset_list::AssetList;
+use crate::asset_object::PigouneAssetObject;
+use crate::asset_sort::SortCriterion;
+use crate::list_columns::FavoriteToggled;
 
 const GRID_VIEW_PAGE: &str = "grid";
 const LIST_VIEW_PAGE: &str = "list";
@@ -35,14 +40,58 @@ impl PigouneAssetGrid {
         self.scroll_to_fraction_later(fraction, had_focus);
     }
 
+    pub fn connect_favorite_toggled(&self, callback: impl Fn(&PigouneAssetObject) + 'static) {
+        self.imp().favorite_toggled.replace(Some(Rc::new(callback)));
+    }
+
     fn list(&self) -> &AssetList {
         let imp = self.imp();
         imp.list.get_or_init(|| {
-            let list = AssetList::new(&imp.thumbnails);
+            let favorite_toggled: FavoriteToggled = Rc::new(glib::clone!(
+                #[weak(rename_to = grid)]
+                self,
+                move |asset| {
+                    let callback = grid.imp().favorite_toggled.borrow().clone();
+                    if let Some(callback) = callback {
+                        callback(asset);
+                    }
+                }
+            ));
+            let list = AssetList::new(&imp.thumbnails, &favorite_toggled);
             imp.view_stack
                 .add_named(list.widget(), Some(LIST_VIEW_PAGE));
+            self.link_sort_with(&list);
             list
         })
+    }
+
+    fn link_sort_with(&self, list: &AssetList) {
+        list.show_sort(
+            SortCriterion::from_setting(&self.sort_criterion()),
+            self.sort_reversed(),
+        );
+        list.connect_sort_requested(glib::clone!(
+            #[weak(rename_to = grid)]
+            self,
+            move |criterion, reversed| {
+                let _settled_together = grid.freeze_notify();
+                grid.set_sort_reversed(reversed);
+                grid.set_sort_criterion(criterion.setting_value().to_owned());
+            }
+        ));
+        for property in ["sort-criterion", "sort-reversed"] {
+            self.connect_notify_local(
+                Some(property),
+                glib::clone!(
+                    #[strong]
+                    list,
+                    move |grid, _| list.show_sort(
+                        SortCriterion::from_setting(&grid.sort_criterion()),
+                        grid.sort_reversed()
+                    )
+                ),
+            );
+        }
     }
 
     fn active_scrolled_window(&self) -> gtk::ScrolledWindow {

@@ -2903,6 +2903,11 @@ impl PigouneWindow {
             || gio::Menu::new().upcast(),
             move || window.asset_menu()
         ));
+        imp.asset_grid.connect_favorite_toggled(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |asset| window.toggle_favorite_of(std::slice::from_ref(asset))
+        ));
         imp.asset_grid.connect_trash_requested(glib::clone!(
             #[weak(rename_to = window)]
             self,
@@ -7258,8 +7263,11 @@ impl PigouneWindow {
     }
 
     fn toggle_favorite(&self) {
+        self.toggle_favorite_of(&self.targeted_assets());
+    }
+
+    fn toggle_favorite_of(&self, selected: &[PigouneAssetObject]) {
         let imp = self.imp();
-        let selected = self.targeted_assets();
         if selected.is_empty() {
             return;
         }
@@ -7283,7 +7291,7 @@ impl PigouneWindow {
         });
         match applied {
             Some(Ok(_)) => {
-                for asset in &selected {
+                for asset in selected {
                     asset.set_favorite(favorite);
                 }
                 self.schedule_counts_refresh();
@@ -7298,7 +7306,7 @@ impl PigouneWindow {
                     }
                 } else if selected.len() > 1 {
                     imp.asset_details
-                        .show_group(&selected, &imp.asset_grid.thumbnails());
+                        .show_group(selected, &imp.asset_grid.thumbnails());
                 }
                 if !changed.is_empty() {
                     self.show_favorite_toast(favorite, &changed);

@@ -4,7 +4,7 @@ data/io.github.gor3pig.Pigoune.gschema.xml
 crates/pigoune-app/ui/window.blp
 crates/pigoune-app/ui/new-library-dialog.blp
 crates/pigoune-app/src/application.rs
-crates/pigoune-app/src/asset_list.rs
+crates/pigoune-app/src/list_columns.rs
 crates/pigoune-app/src/editor.rs
 crates/pigoune-app/src/editor_options.rs
 crates/pigoune-app/src/editor_palette.rs
