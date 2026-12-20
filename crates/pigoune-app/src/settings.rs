@@ -14,6 +14,7 @@ pub const SHOW_DETAILS: &str = "show-details";
 pub const SORT_CRITERION: &str = "sort-criterion";
 pub const SORT_REVERSED: &str = "sort-reversed";
 pub const VIEW_MODE: &str = "view-mode";
+pub const LIST_THUMBNAIL_SIZE: &str = "list-thumbnail-size";
 pub const COLOR_SCHEME: &str = "color-scheme";
 pub const LANGUAGE: &str = "language";
 pub const SHORTCUTS: &str = "shortcuts";

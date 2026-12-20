@@ -1270,6 +1270,11 @@ fn rendering_suite() {
     crate::asset_grid::list_tests::every_cell_of_a_row_knows_its_asset_and_the_row_can_be_found();
     crate::asset_grid::list_tests::dragging_any_cell_of_a_row_carries_that_row_or_the_whole_selection();
     crate::asset_grid::list_tests::a_long_name_gets_a_tooltip_and_a_short_one_does_not();
+    crate::asset_grid::list_tests::the_list_thumbnail_size_changes_the_pictures_the_column_and_the_rows();
+    crate::asset_grid::list_tests::the_enlarge_and_shrink_actions_step_the_list_size_and_leave_the_grid_alone();
+    crate::asset_grid::list_tests::a_list_built_after_the_size_was_chosen_starts_with_it();
+    crate::asset_grid::list_tests::every_visible_row_watches_the_pointer_once();
+    crate::asset_grid::list_tests::the_header_swaps_the_zoom_controls_for_the_size_menu_in_list_mode();
     crate::zoom_comparison_tests::the_original_fades_in_inside_the_frame_of_the_annotated_image(
         &rig.renderer,
     );

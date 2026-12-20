@@ -21,6 +21,8 @@ use crate::thumbnails::ThumbnailCache;
 mod list_behaviour;
 mod view_mode;
 
+pub use view_mode::LIST_MODE;
+
 #[cfg(test)]
 pub mod view_tests;
 
@@ -66,8 +68,11 @@ mod imp {
         pub show_names: Cell<bool>,
         #[property(get, set, default = true)]
         pub names_clickable: Cell<bool>,
-        #[property(get, set, default = true)]
+        #[property(get, set = Self::set_animate_on_hover, default = true)]
         pub animate_on_hover: Cell<bool>,
+        #[property(get, set = Self::set_list_thumbnail_size)]
+        pub list_thumbnail_size: RefCell<String>,
+        pub list_look: Rc<crate::list_look::ListLook>,
         #[property(get, set)]
         pub show_formats: Cell<bool>,
         #[property(get, set = Self::set_tile_background)]
@@ -109,6 +114,8 @@ mod imp {
                 show_names: Cell::new(true),
                 names_clickable: Cell::new(true),
                 animate_on_hover: Cell::new(true),
+                list_thumbnail_size: RefCell::default(),
+                list_look: Rc::default(),
                 show_formats: Cell::default(),
                 tile_background: RefCell::default(),
                 view_mode: RefCell::default(),
@@ -134,6 +141,20 @@ mod imp {
     }
 
     impl PigouneAssetGrid {
+        fn set_animate_on_hover(&self, animates: bool) {
+            self.animate_on_hover.set(animates);
+            self.list_look.animates_on_hover.set(animates);
+        }
+
+        fn set_list_thumbnail_size(&self, choice: String) {
+            let pixels = crate::list_look::thumbnail_side(&choice);
+            self.list_thumbnail_size.replace(choice);
+            self.list_look.thumbnail_side.set(pixels);
+            if let Some(list) = self.list.get() {
+                list.show_thumbnail_side(pixels);
+            }
+        }
+
         fn set_view_mode(&self, mode: String) {
             self.obj().show_view(&mode);
             self.view_mode.replace(mode);
@@ -249,11 +270,24 @@ impl PigouneAssetGrid {
     }
 
     pub fn enlarge_tiles(&self) {
-        self.resize_tiles(next_larger_step(self.tile_size()));
+        if self.is_listing() {
+            self.step_list_thumbnails(1);
+        } else {
+            self.resize_tiles(next_larger_step(self.tile_size()));
+        }
     }
 
     pub fn shrink_tiles(&self) {
-        self.resize_tiles(next_smaller_step(self.tile_size()));
+        if self.is_listing() {
+            self.step_list_thumbnails(-1);
+        } else {
+            self.resize_tiles(next_smaller_step(self.tile_size()));
+        }
+    }
+
+    fn step_list_thumbnails(&self, step: i32) {
+        let size = crate::list_look::next_size(&self.list_thumbnail_size(), step);
+        self.set_list_thumbnail_size(size.to_owned());
     }
 
     fn resize_tiles(&self, size: i32) {

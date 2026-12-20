@@ -5,7 +5,10 @@ use gtk::glib;
 use gtk::prelude::*;
 
 use crate::asset_sort::SortCriterion;
+use crate::list_cell::cells_in;
 use crate::list_columns::{self, RowBehaviour};
+use crate::list_look::thumbnail_column_width;
+use crate::list_thumbnail::PigouneListThumbnail;
 use crate::thumbnails::ThumbnailCache;
 
 #[derive(Clone)]
@@ -43,6 +46,26 @@ impl AssetList {
 
     pub fn column_view(&self) -> &gtk::ColumnView {
         &self.column_view
+    }
+
+    pub fn show_thumbnail_side(&self, side: i32) {
+        let thumbnail_column = self
+            .column_view
+            .columns()
+            .iter::<gtk::ColumnViewColumn>()
+            .flatten()
+            .find(|column| column.id().as_deref() == Some("thumbnail"));
+        if let Some(column) = thumbnail_column {
+            column.set_fixed_width(thumbnail_column_width(side));
+        }
+        let mut cells = Vec::new();
+        cells_in(self.column_view.upcast_ref(), &mut cells);
+        for thumbnail in cells
+            .iter()
+            .filter_map(|cell| cell.downcast_ref::<PigouneListThumbnail>())
+        {
+            thumbnail.set_side(side);
+        }
     }
 
     pub fn show_model(&self, model: Option<&gtk::MultiSelection>) {

@@ -8,6 +8,7 @@ use super::PigouneAssetGrid;
 use super::view_tests::{asset_with_name, id, settle};
 use crate::asset_object::PigouneAssetObject;
 use crate::list_cell::{asset_behind, cells_in};
+use crate::list_thumbnail::PigouneListThumbnail;
 
 const ASSETS: u128 = 60;
 
@@ -191,5 +192,174 @@ pub fn a_long_name_gets_a_tooltip_and_a_short_one_does_not() {
     };
     assert!(tooltip_for(&long), "a truncated name shows its full text");
     assert!(!tooltip_for("short"), "a name that fits has no tooltip");
+    window.close();
+}
+
+fn thumbnails_of(grid: &PigouneAssetGrid) -> Vec<PigouneListThumbnail> {
+    cells(grid)
+        .iter()
+        .filter_map(|cell| cell.downcast_ref::<PigouneListThumbnail>().cloned())
+        .collect()
+}
+
+fn thumbnail_column_width(grid: &PigouneAssetGrid) -> i32 {
+    grid.list_view()
+        .expect("the list")
+        .columns()
+        .item(0)
+        .and_downcast::<gtk::ColumnViewColumn>()
+        .expect("the thumbnail column")
+        .fixed_width()
+}
+
+pub fn the_list_thumbnail_size_changes_the_pictures_the_column_and_the_rows() {
+    let (window, grid, _assets) = grid_in_a_window(900);
+    grid.set_view_mode("list");
+    settle(400);
+    let sides = |grid: &PigouneAssetGrid| -> Vec<i32> {
+        let mut found: Vec<i32> = thumbnails_of(grid)
+            .iter()
+            .map(|thumbnail| thumbnail.picture().size_request().0)
+            .collect();
+        found.dedup();
+        found
+    };
+    let row_height = |grid: &PigouneAssetGrid| -> i32 {
+        let mut found = Vec::new();
+        cells_in(grid.list_view().expect("the list").upcast_ref(), &mut found);
+        crate::list_cell::row_of(&found[0])
+            .expect("a row")
+            .measure(gtk::Orientation::Vertical, -1)
+            .0
+    };
+    assert_eq!(sides(&grid), vec![48], "medium is the default");
+    let medium_row = row_height(&grid);
+    let medium_column = thumbnail_column_width(&grid);
+
+    grid.set_list_thumbnail_size("large".to_owned());
+    settle(400);
+    assert_eq!(sides(&grid), vec![64]);
+    assert!(thumbnail_column_width(&grid) > medium_column);
+    assert!(
+        row_height(&grid) > medium_row,
+        "taller rows for larger pictures: {} against {}",
+        row_height(&grid),
+        medium_row
+    );
+
+    grid.set_list_thumbnail_size("small".to_owned());
+    settle(400);
+    assert_eq!(sides(&grid), vec![32]);
+    assert!(thumbnail_column_width(&grid) < medium_column);
+    assert!(row_height(&grid) < medium_row);
+    window.close();
+}
+
+pub fn the_enlarge_and_shrink_actions_step_the_list_size_and_leave_the_grid_alone() {
+    let (window, grid, _assets) = grid_in_a_window(900);
+    let tile_size = grid.tile_size();
+    grid.set_list_thumbnail_size("medium".to_owned());
+    grid.set_view_mode("list");
+    settle(300);
+    grid.enlarge_tiles();
+    assert_eq!(grid.list_thumbnail_size(), "large");
+    grid.enlarge_tiles();
+    assert_eq!(grid.list_thumbnail_size(), "large", "no larger than large");
+    grid.shrink_tiles();
+    grid.shrink_tiles();
+    grid.shrink_tiles();
+    assert_eq!(grid.list_thumbnail_size(), "small", "no smaller than small");
+    assert_eq!(grid.tile_size(), tile_size, "the grid zoom is untouched");
+    grid.set_view_mode("grid");
+    grid.enlarge_tiles();
+    assert_ne!(
+        grid.tile_size(),
+        tile_size,
+        "in the grid the zoom still works"
+    );
+    assert_eq!(grid.list_thumbnail_size(), "small");
+    window.close();
+}
+
+pub fn a_list_built_after_the_size_was_chosen_starts_with_it() {
+    let (window, grid, _assets) = grid_in_a_window(900);
+    grid.set_list_thumbnail_size("large".to_owned());
+    grid.set_view_mode("list");
+    settle(400);
+    assert_eq!(thumbnails_of(&grid)[0].picture().size_request().0, 64);
+    assert_eq!(thumbnail_column_width(&grid), 88);
+    window.close();
+}
+
+pub fn every_visible_row_watches_the_pointer_once() {
+    let (window, grid, _assets) = grid_in_a_window(900);
+    grid.set_view_mode("list");
+    settle(600);
+    let visible_rows = |grid: &PigouneAssetGrid| -> Vec<gtk::Widget> {
+        let mut rows: Vec<gtk::Widget> = Vec::new();
+        for cell in cells(grid) {
+            if let Some(row) = crate::list_cell::row_of(&cell)
+                && !rows.contains(&row)
+            {
+                rows.push(row);
+            }
+        }
+        rows
+    };
+    let motion_controllers = |row: &gtk::Widget| -> usize {
+        row.observe_controllers()
+            .iter::<glib::Object>()
+            .flatten()
+            .filter(ObjectExt::is::<gtk::EventControllerMotion>)
+            .count()
+    };
+    let rows = visible_rows(&grid);
+    assert!(rows.len() >= 8);
+    let before: Vec<usize> = rows.iter().map(motion_controllers).collect();
+    for row in &rows {
+        assert!(row.has_css_class("hover-watched"));
+    }
+    assert!(before.windows(2).all(|pair| pair[0] == pair[1]));
+
+    let look = std::rc::Rc::new(crate::list_look::ListLook::default());
+    for thumbnail in thumbnails_of(&grid) {
+        crate::list_columns::animate_row_on_hover(thumbnail.upcast_ref(), &look);
+        crate::list_columns::animate_row_on_hover(thumbnail.upcast_ref(), &look);
+    }
+    let after: Vec<usize> = rows.iter().map(motion_controllers).collect();
+    assert_eq!(
+        before, after,
+        "watching a row again does not stack controllers"
+    );
+    window.close();
+}
+
+pub fn the_header_swaps_the_zoom_controls_for_the_size_menu_in_list_mode() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let window = gtk::Window::new();
+    let header = glib::Object::new::<crate::grid_header::PigouneGridHeader>();
+    window.set_child(Some(&header));
+    window.present();
+    settle(200);
+    assert!(header.shows_zoom_buttons() && header.shows_zoom_scale());
+    assert!(!header.list_size_button().is_visible());
+
+    header.set_listing(true);
+    settle(100);
+    assert!(!header.shows_zoom_buttons() && !header.shows_zoom_scale());
+    assert!(header.list_size_button().is_visible());
+
+    header.set_narrow(true);
+    header.set_listing(false);
+    settle(100);
+    assert!(
+        !header.shows_zoom_buttons(),
+        "narrow still hides the buttons"
+    );
+    assert!(header.shows_zoom_scale());
+    header.set_compact(true);
+    assert!(!header.shows_zoom_scale(), "compact still hides the scale");
+    assert!(!header.list_size_button().is_visible());
     window.close();
 }

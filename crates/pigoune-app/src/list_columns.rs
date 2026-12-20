@@ -6,11 +6,11 @@ use gtk::prelude::*;
 
 use crate::asset_facts;
 use crate::asset_object::PigouneAssetObject;
-use crate::list_cell::PigouneListCell;
+use crate::list_cell::{PigouneListCell, cells_in, row_of};
+use crate::list_look::{ListLook, thumbnail_column_width};
 use crate::list_thumbnail::PigouneListThumbnail;
 use crate::thumbnails::ThumbnailCache;
 
-const THUMBNAIL_COLUMN_WIDTH: i32 = 72;
 const NAME_COLUMN_WIDTH: i32 = 220;
 const TYPE_COLUMN_WIDTH: i32 = 80;
 const DIMENSIONS_COLUMN_WIDTH: i32 = 110;
@@ -27,6 +27,7 @@ pub type MakeDraggable = Rc<dyn Fn(&gtk::Widget)>;
 pub struct RowBehaviour {
     pub favorite_toggled: FavoriteToggled,
     pub make_draggable: MakeDraggable,
+    pub look: Rc<ListLook>,
 }
 
 pub fn all(
@@ -101,9 +102,11 @@ fn thumbnail_column(
     factory.connect_setup(glib::clone!(
         #[strong(rename_to = make_draggable)]
         behaviour.make_draggable,
+        #[strong(rename_to = look)]
+        behaviour.look,
         move |_, item| {
             if let Some(cell) = item.downcast_ref::<gtk::ColumnViewCell>() {
-                let thumbnail = PigouneListThumbnail::new();
+                let thumbnail = PigouneListThumbnail::with_side(look.thumbnail_side.get());
                 make_draggable(thumbnail.upcast_ref());
                 cell.set_child(Some(&thumbnail));
             }
@@ -112,9 +115,18 @@ fn thumbnail_column(
     factory.connect_bind(glib::clone!(
         #[strong]
         thumbnails,
+        #[strong(rename_to = look)]
+        behaviour.look,
         move |_, item| {
             if let Some((thumbnail, asset)) = thumbnail_and_asset(item) {
                 thumbnail.show_asset(&asset, &thumbnails);
+                glib::idle_add_local_once(glib::clone!(
+                    #[weak]
+                    thumbnail,
+                    #[strong]
+                    look,
+                    move || animate_row_on_hover(thumbnail.upcast_ref(), &look)
+                ));
             }
         }
     ));
@@ -125,9 +137,52 @@ fn thumbnail_column(
     });
     let column = gtk::ColumnViewColumn::new(None, Some(factory));
     column.set_id(Some("thumbnail"));
-    column.set_fixed_width(THUMBNAIL_COLUMN_WIDTH);
+    column.set_fixed_width(thumbnail_column_width(behaviour.look.thumbnail_side.get()));
     column.set_resizable(false);
     column
+}
+
+const ROW_HOVER_MARK: &str = "hover-watched";
+
+pub fn animate_row_on_hover(inside_row: &gtk::Widget, look: &Rc<ListLook>) {
+    let Some(row) = row_of(inside_row) else {
+        return;
+    };
+    if row.has_css_class(ROW_HOVER_MARK) {
+        return;
+    }
+    row.add_css_class(ROW_HOVER_MARK);
+    let hover = gtk::EventControllerMotion::new();
+    hover.connect_enter(glib::clone!(
+        #[strong]
+        look,
+        move |controller, _, _| {
+            if look.animates_on_hover.get() {
+                for_each_thumbnail_of(controller, PigouneListThumbnail::start_animation);
+            }
+        }
+    ));
+    hover.connect_leave(|controller| {
+        for_each_thumbnail_of(controller, PigouneListThumbnail::stop_animation);
+    });
+    row.add_controller(hover);
+}
+
+fn for_each_thumbnail_of(
+    controller: &gtk::EventControllerMotion,
+    action: impl Fn(&PigouneListThumbnail),
+) {
+    let Some(row) = controller.widget() else {
+        return;
+    };
+    let mut cells = Vec::new();
+    cells_in(&row, &mut cells);
+    for thumbnail in cells
+        .iter()
+        .filter_map(|cell| cell.downcast_ref::<PigouneListThumbnail>())
+    {
+        action(thumbnail);
+    }
 }
 
 fn thumbnail_and_asset(item: &glib::Object) -> Option<(PigouneListThumbnail, PigouneAssetObject)> {

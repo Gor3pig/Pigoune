@@ -88,6 +88,7 @@ mod library_info_dialog;
 mod list_cell;
 mod list_columns;
 mod list_diff;
+mod list_look;
 mod list_thumbnail;
 mod load_slots;
 mod mask_alert;

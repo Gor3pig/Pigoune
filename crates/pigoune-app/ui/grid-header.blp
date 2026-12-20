@@ -96,8 +96,24 @@ template $PigouneGridHeader: Adw.Bin {
     }
 
     [end]
+    MenuButton list_size_button {
+      visible: bind template.listing;
+      icon-name: "image-x-generic-symbolic";
+      tooltip-text: _("Thumbnail Size");
+      menu-model: list_size_menu;
+
+      accessibility {
+        label: _("Thumbnail Size");
+      }
+
+      styles [
+        "flat",
+      ]
+    }
+
+    [end]
     Button {
-      visible: bind template.narrow inverted;
+      visible: bind template.shows-zoom-buttons;
       icon-name: "zoom-in-symbolic";
       tooltip-text: _("Larger Thumbnails");
       action-name: "win.enlarge-thumbnails";
@@ -110,7 +126,7 @@ template $PigouneGridHeader: Adw.Bin {
 
     [end]
     Scale {
-      visible: bind template.compact inverted;
+      visible: bind template.shows-zoom-scale;
       width-request: 120;
       draw-value: false;
       tooltip-text: _("Thumbnail Size");
@@ -129,7 +145,7 @@ template $PigouneGridHeader: Adw.Bin {
 
     [end]
     Button {
-      visible: bind template.narrow inverted;
+      visible: bind template.shows-zoom-buttons;
       icon-name: "zoom-out-symbolic";
       tooltip-text: _("Smaller Thumbnails");
       action-name: "win.shrink-thumbnails";
@@ -191,6 +207,30 @@ template $PigouneGridHeader: Adw.Bin {
       child: Box search_bar_slot {};
     }
   };
+}
+
+menu list_size_menu {
+  section {
+    label: _("Thumbnail Size");
+
+    item {
+      label: _("Small");
+      action: "win.list-thumbnail-size";
+      target: "small";
+    }
+
+    item {
+      label: _("Medium");
+      action: "win.list-thumbnail-size";
+      target: "medium";
+    }
+
+    item {
+      label: _("Large");
+      action: "win.list-thumbnail-size";
+      target: "large";
+    }
+  }
 }
 
 menu sort_menu {

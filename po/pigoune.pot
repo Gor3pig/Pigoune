@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 23:41+0100\n"
+"POT-Creation-Date: 2026-12-20 08:03+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1316,391 +1316,399 @@ msgid ""
 "columns."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:65
+#: data/io.github.gor3pig.Pigoune.gschema.xml:70
+msgid "List thumbnail size"
+msgstr ""
+
+#: data/io.github.gor3pig.Pigoune.gschema.xml:71
+msgid "Size of the thumbnails when the assets are shown as a list."
+msgstr ""
+
+#: data/io.github.gor3pig.Pigoune.gschema.xml:75
 msgid "Customized keyboard shortcuts"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:66
+#: data/io.github.gor3pig.Pigoune.gschema.xml:76
 msgid ""
 "The shortcuts the user changed, as pairs of an action name and an "
 "accelerator. Actions that are not listed keep their default shortcuts."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:75
+#: data/io.github.gor3pig.Pigoune.gschema.xml:85
 msgid "Color scheme"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:76
+#: data/io.github.gor3pig.Pigoune.gschema.xml:86
 msgid ""
 "Whether Pigoune follows the light or dark style of the system, or always "
 "uses the light or the dark style."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:80
+#: data/io.github.gor3pig.Pigoune.gschema.xml:90
 msgid "Interface language"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:81
+#: data/io.github.gor3pig.Pigoune.gschema.xml:91
 msgid ""
 "Code of the language Pigoune is shown in, or an empty text to follow the "
 "language of the system."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:85
+#: data/io.github.gor3pig.Pigoune.gschema.xml:95
 msgid "Last version whose news were handled"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:86
+#: data/io.github.gor3pig.Pigoune.gschema.xml:96
 msgid ""
 "The version of Pigoune that last started, used to show what is new once "
 "after an update."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:90
+#: data/io.github.gor3pig.Pigoune.gschema.xml:100
 msgid "Show what is new after an update"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:91
+#: data/io.github.gor3pig.Pigoune.gschema.xml:101
 msgid ""
 "Whether a window with the main news opens the first time a new version "
 "starts."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:102
+#: data/io.github.gor3pig.Pigoune.gschema.xml:112
 msgid "Preview background"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:103
+#: data/io.github.gor3pig.Pigoune.gschema.xml:113
 msgid "Background shown behind the asset in the detailed preview."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:107
+#: data/io.github.gor3pig.Pigoune.gschema.xml:117
 msgid "Show image bounds"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:108
+#: data/io.github.gor3pig.Pigoune.gschema.xml:118
 msgid ""
 "Whether a dashed outline marks the edges of the asset in the detailed "
 "preview."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:112
+#: data/io.github.gor3pig.Pigoune.gschema.xml:122
 msgid "Show the thumbnail strip"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:113
+#: data/io.github.gor3pig.Pigoune.gschema.xml:123
 msgid ""
 "Whether a strip of neighboring thumbnails is shown below the asset in the "
 "detailed preview."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:117
+#: data/io.github.gor3pig.Pigoune.gschema.xml:127
 msgid "Show details in the preview"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:118
+#: data/io.github.gor3pig.Pigoune.gschema.xml:128
 msgid ""
 "Whether the details panel is shown next to the asset in the detailed preview."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:122
+#: data/io.github.gor3pig.Pigoune.gschema.xml:132
 msgid "Show pixel grid"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:123
+#: data/io.github.gor3pig.Pigoune.gschema.xml:133
 msgid ""
 "Whether thin lines separate the pixels of a picture zoomed to 800% or more "
 "in the detailed preview."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:127
+#: data/io.github.gor3pig.Pigoune.gschema.xml:137
 msgid "Annotation sidebar hidden"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:128
+#: data/io.github.gor3pig.Pigoune.gschema.xml:138
 msgid ""
 "Whether the sidebar of the annotation editor is hidden to leave more room to "
 "the image."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:132
+#: data/io.github.gor3pig.Pigoune.gschema.xml:142
 msgid "Annotation tools expanded"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:133
+#: data/io.github.gor3pig.Pigoune.gschema.xml:143
 msgid "Whether the tools of the annotation editor are shown."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:137
+#: data/io.github.gor3pig.Pigoune.gschema.xml:147
 msgid "Collections section expanded"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:138
+#: data/io.github.gor3pig.Pigoune.gschema.xml:148
 msgid "Whether the Collections section of the sidebar is expanded."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:142
+#: data/io.github.gor3pig.Pigoune.gschema.xml:152
 msgid "Smart collections section expanded"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:143
+#: data/io.github.gor3pig.Pigoune.gschema.xml:153
 msgid "Whether the Smart Collections section of the sidebar is expanded."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:147
+#: data/io.github.gor3pig.Pigoune.gschema.xml:157
 msgid "Tags section expanded"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:148
+#: data/io.github.gor3pig.Pigoune.gschema.xml:158
 msgid "Whether the Tags section of the sidebar is expanded."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:152
+#: data/io.github.gor3pig.Pigoune.gschema.xml:162
 msgid "Organization section expanded"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:153
+#: data/io.github.gor3pig.Pigoune.gschema.xml:163
 msgid "Whether the Organization section of the details panel is expanded."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:157
+#: data/io.github.gor3pig.Pigoune.gschema.xml:167
 msgid "Note and credits section expanded"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:158
+#: data/io.github.gor3pig.Pigoune.gschema.xml:168
 msgid "Whether the Note and Credits section of the details panel is expanded."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:162
+#: data/io.github.gor3pig.Pigoune.gschema.xml:172
 msgid "File section expanded"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:163
+#: data/io.github.gor3pig.Pigoune.gschema.xml:173
 msgid "Whether the File section of the details panel is expanded."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:172
+#: data/io.github.gor3pig.Pigoune.gschema.xml:182
 msgid "Collection sort criterion"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:173
+#: data/io.github.gor3pig.Pigoune.gschema.xml:183
 msgid "How collections are ordered in the sidebar."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:177
+#: data/io.github.gor3pig.Pigoune.gschema.xml:187
 msgid "Reverse collection order"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:178
+#: data/io.github.gor3pig.Pigoune.gschema.xml:188
 msgid ""
 "Whether the natural direction of the collection sort criterion is reversed."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:187
+#: data/io.github.gor3pig.Pigoune.gschema.xml:197
 msgid "Smart collection sort criterion"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:188
+#: data/io.github.gor3pig.Pigoune.gschema.xml:198
 msgid "How smart collections are ordered in the sidebar."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:192
+#: data/io.github.gor3pig.Pigoune.gschema.xml:202
 msgid "Reverse smart collection order"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:193
+#: data/io.github.gor3pig.Pigoune.gschema.xml:203
 msgid ""
 "Whether the natural direction of the smart collection sort criterion is "
 "reversed."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:197
+#: data/io.github.gor3pig.Pigoune.gschema.xml:207
 msgid "Show smart collections"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:198
+#: data/io.github.gor3pig.Pigoune.gschema.xml:208
 msgid "Whether the sidebar shows the smart collections section."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:209
+#: data/io.github.gor3pig.Pigoune.gschema.xml:219
 msgid "Thumbnail background"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:210
+#: data/io.github.gor3pig.Pigoune.gschema.xml:220
 msgid "Background shown behind the thumbnails of the grid."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:214
+#: data/io.github.gor3pig.Pigoune.gschema.xml:224
 msgid "Show formats"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:215
+#: data/io.github.gor3pig.Pigoune.gschema.xml:225
 msgid "Whether each thumbnail of the grid shows the format of its asset."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:219
+#: data/io.github.gor3pig.Pigoune.gschema.xml:229
 msgid "Open assets on double-click"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:220
+#: data/io.github.gor3pig.Pigoune.gschema.xml:230
 msgid ""
 "Whether a double-click opens an asset in its default application instead of "
 "the preview."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:224
+#: data/io.github.gor3pig.Pigoune.gschema.xml:234
 msgid "Search the whole library"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:225
+#: data/io.github.gor3pig.Pigoune.gschema.xml:235
 msgid ""
 "Whether searches and filters look in the whole library, except in the trash "
 "and smart collections."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:229
+#: data/io.github.gor3pig.Pigoune.gschema.xml:239
 msgid "Show tags"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:230
+#: data/io.github.gor3pig.Pigoune.gschema.xml:240
 msgid "Whether the sidebar shows the tags section."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:234
+#: data/io.github.gor3pig.Pigoune.gschema.xml:244
 msgid "Show asset counts"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:235
+#: data/io.github.gor3pig.Pigoune.gschema.xml:245
 msgid "Whether the sidebar shows how many assets each entry contains."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:239
+#: data/io.github.gor3pig.Pigoune.gschema.xml:249
 msgid "Show asset names"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:240
+#: data/io.github.gor3pig.Pigoune.gschema.xml:250
 msgid "Whether the grid shows the name of each asset under its thumbnail."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:244
+#: data/io.github.gor3pig.Pigoune.gschema.xml:254
 msgid "Clickable asset names"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:245
+#: data/io.github.gor3pig.Pigoune.gschema.xml:255
 msgid ""
 "Whether clicking, double-clicking or dragging from the name under a "
 "thumbnail acts on the asset like the thumbnail does."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:249
+#: data/io.github.gor3pig.Pigoune.gschema.xml:259
 msgid "Reopen the last library at startup"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:250
+#: data/io.github.gor3pig.Pigoune.gschema.xml:260
 msgid ""
 "Whether Pigoune opens the library left open last time instead of its welcome "
 "page."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:254
+#: data/io.github.gor3pig.Pigoune.gschema.xml:264
 msgid "Play animations on hover"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:255
+#: data/io.github.gor3pig.Pigoune.gschema.xml:265
 msgid ""
 "Whether animated thumbnails play when the pointer is over them in the grid."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:259
+#: data/io.github.gor3pig.Pigoune.gschema.xml:269
 msgid "Reopen the last sidebar entry"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:260
+#: data/io.github.gor3pig.Pigoune.gschema.xml:270
 msgid ""
 "Whether the library opens on the last selected sidebar entry instead of All."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:264
+#: data/io.github.gor3pig.Pigoune.gschema.xml:274
 msgid "Confirm before emptying the trash"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:265
+#: data/io.github.gor3pig.Pigoune.gschema.xml:275
 msgid "Whether Pigoune asks before deleting the assets in the trash for good."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:269
+#: data/io.github.gor3pig.Pigoune.gschema.xml:279
 msgid "Empty the trash automatically"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:270
+#: data/io.github.gor3pig.Pigoune.gschema.xml:280
 msgid ""
 "Whether assets that have been in the trash for more than 30 days are deleted "
 "for good."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:274
+#: data/io.github.gor3pig.Pigoune.gschema.xml:284
 msgid "Last sidebar entry"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:275
+#: data/io.github.gor3pig.Pigoune.gschema.xml:285
 msgid "The sidebar entry selected when the library was last shown."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:280
+#: data/io.github.gor3pig.Pigoune.gschema.xml:290
 msgid "Thumbnail size"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:281
+#: data/io.github.gor3pig.Pigoune.gschema.xml:291
 msgid "Side of the thumbnails in the library grid, in pixels."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:292
+#: data/io.github.gor3pig.Pigoune.gschema.xml:302
 msgid "Export format"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:293
+#: data/io.github.gor3pig.Pigoune.gschema.xml:303
 msgid "Format last chosen to export assets converted."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:298
+#: data/io.github.gor3pig.Pigoune.gschema.xml:308
 msgid "Export quality"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:299
+#: data/io.github.gor3pig.Pigoune.gschema.xml:309
 msgid "Quality of JPEG and AVIF exports."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:303
+#: data/io.github.gor3pig.Pigoune.gschema.xml:313
 msgid "Export background color"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:304
+#: data/io.github.gor3pig.Pigoune.gschema.xml:314
 msgid "Color that fills transparent areas when an export has no transparency."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:308
+#: data/io.github.gor3pig.Pigoune.gschema.xml:318
 msgid "Keep transparency in exports"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:309
+#: data/io.github.gor3pig.Pigoune.gschema.xml:319
 msgid "Whether PNG, WebP, AVIF and ICO exports keep transparent areas."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:317
+#: data/io.github.gor3pig.Pigoune.gschema.xml:327
 msgid "Export size unit"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:318
+#: data/io.github.gor3pig.Pigoune.gschema.xml:328
 msgid ""
 "Whether the export width and height are in pixels or a percentage of the "
 "original."
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:322
+#: data/io.github.gor3pig.Pigoune.gschema.xml:332
 msgid "Icon export sizes"
 msgstr ""
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:323
+#: data/io.github.gor3pig.Pigoune.gschema.xml:333
 msgid "Sizes, in pixels, gathered in an exported ICO file."
 msgstr ""
 
@@ -1731,21 +1739,21 @@ msgstr ""
 msgid "Recent Libraries"
 msgstr ""
 
-#: crates/pigoune-app/ui/window.blp:145 crates/pigoune-app/src/window.rs:2693
+#: crates/pigoune-app/ui/window.blp:145 crates/pigoune-app/src/window.rs:2701
 msgid "Clear the List"
 msgstr ""
 
-#: crates/pigoune-app/ui/window.blp:191 crates/pigoune-app/src/window.rs:7471
+#: crates/pigoune-app/ui/window.blp:191 crates/pigoune-app/src/window.rs:7479
 msgid "Import"
 msgstr ""
 
-#: crates/pigoune-app/ui/window.blp:204 crates/pigoune-app/src/window.rs:3627
+#: crates/pigoune-app/ui/window.blp:204 crates/pigoune-app/src/window.rs:3635
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:108
 #: crates/pigoune-app/ui/editor.blp:43 crates/pigoune-app/src/shortcuts.rs:308
 msgid "Undo"
 msgstr ""
 
-#: crates/pigoune-app/ui/window.blp:213 crates/pigoune-app/src/window.rs:3629
+#: crates/pigoune-app/ui/window.blp:213 crates/pigoune-app/src/window.rs:3637
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:113
 #: crates/pigoune-app/ui/editor.blp:51 crates/pigoune-app/src/shortcuts.rs:309
 msgid "Redo"
@@ -1771,11 +1779,11 @@ msgstr ""
 msgid "Import F_older…"
 msgstr ""
 
-#: crates/pigoune-app/ui/window.blp:307 crates/pigoune-app/src/window.rs:1254
+#: crates/pigoune-app/ui/window.blp:307 crates/pigoune-app/src/window.rs:1262
 msgid "Assets in the trash are deleted for good only when it is emptied."
 msgstr ""
 
-#: crates/pigoune-app/ui/window.blp:308 crates/pigoune-app/src/window.rs:1267
+#: crates/pigoune-app/ui/window.blp:308 crates/pigoune-app/src/window.rs:1275
 #: crates/pigoune-app/src/sidebar_row.rs:772
 msgid "_Empty Trash…"
 msgstr ""
@@ -1824,11 +1832,11 @@ msgstr ""
 
 #: crates/pigoune-app/ui/new-library-dialog.blp:17
 #: crates/pigoune-app/src/editor.rs:419 crates/pigoune-app/src/mask_alert.rs:97
-#: crates/pigoune-app/src/window.rs:3461 crates/pigoune-app/src/window.rs:3904
-#: crates/pigoune-app/src/window.rs:4193 crates/pigoune-app/src/window.rs:5713
-#: crates/pigoune-app/src/window.rs:5891 crates/pigoune-app/src/window.rs:5964
-#: crates/pigoune-app/src/window.rs:6508 crates/pigoune-app/src/window.rs:6827
-#: crates/pigoune-app/src/window.rs:7045
+#: crates/pigoune-app/src/window.rs:3469 crates/pigoune-app/src/window.rs:3912
+#: crates/pigoune-app/src/window.rs:4201 crates/pigoune-app/src/window.rs:5721
+#: crates/pigoune-app/src/window.rs:5899 crates/pigoune-app/src/window.rs:5972
+#: crates/pigoune-app/src/window.rs:6516 crates/pigoune-app/src/window.rs:6835
+#: crates/pigoune-app/src/window.rs:7053
 #: crates/pigoune-app/ui/import-progress-dialog.blp:41
 #: crates/pigoune-app/ui/collection-name-dialog.blp:17
 #: crates/pigoune-app/ui/collection-look-dialog.blp:16
@@ -1846,14 +1854,14 @@ msgid "_Cancel"
 msgstr ""
 
 #: crates/pigoune-app/ui/new-library-dialog.blp:24
-#: crates/pigoune-app/src/window.rs:6774
+#: crates/pigoune-app/src/window.rs:6782
 msgid "C_reate"
 msgstr ""
 
 #: crates/pigoune-app/ui/new-library-dialog.blp:51
-#: crates/pigoune-app/src/list_columns.rs:109
-#: crates/pigoune-app/src/window.rs:856
-#: crates/pigoune-app/ui/grid-header.blp:207
+#: crates/pigoune-app/src/list_columns.rs:224
+#: crates/pigoune-app/src/window.rs:864
+#: crates/pigoune-app/ui/grid-header.blp:247
 #: crates/pigoune-app/ui/collection-name-dialog.blp:49
 #: crates/pigoune-app/src/sidebar_row.rs:843
 #: crates/pigoune-app/src/sidebar_row.rs:866
@@ -1882,33 +1890,33 @@ msgstr ""
 msgid "translator-credits"
 msgstr ""
 
-#: crates/pigoune-app/src/list_columns.rs:31
-#: crates/pigoune-app/src/window.rs:857
-#: crates/pigoune-app/ui/grid-header.blp:213
+#: crates/pigoune-app/src/list_columns.rs:41
+#: crates/pigoune-app/src/window.rs:865
+#: crates/pigoune-app/ui/grid-header.blp:253
 #: crates/pigoune-app/src/filter_choices.rs:137
 msgid "Type"
 msgstr ""
 
-#: crates/pigoune-app/src/list_columns.rs:35
-#: crates/pigoune-app/src/window.rs:858
-#: crates/pigoune-app/ui/grid-header.blp:219
+#: crates/pigoune-app/src/list_columns.rs:49
+#: crates/pigoune-app/src/window.rs:866
+#: crates/pigoune-app/ui/grid-header.blp:259
 msgid "Dimensions"
 msgstr ""
 
-#: crates/pigoune-app/src/list_columns.rs:41
-#: crates/pigoune-app/src/window.rs:859
-#: crates/pigoune-app/ui/grid-header.blp:225
+#: crates/pigoune-app/src/list_columns.rs:57
+#: crates/pigoune-app/src/window.rs:867
+#: crates/pigoune-app/ui/grid-header.blp:265
 #: crates/pigoune-app/ui/library-info-dialog.blp:220
 msgid "Size"
 msgstr ""
 
-#: crates/pigoune-app/src/list_columns.rs:45
-#: crates/pigoune-app/src/window.rs:860
-#: crates/pigoune-app/ui/grid-header.blp:201
+#: crates/pigoune-app/src/list_columns.rs:65
+#: crates/pigoune-app/src/window.rs:868
+#: crates/pigoune-app/ui/grid-header.blp:241
 msgid "Date Added"
 msgstr ""
 
-#: crates/pigoune-app/src/list_columns.rs:193
+#: crates/pigoune-app/src/list_columns.rs:318
 #: crates/pigoune-app/src/duplicates_page.rs:1222
 #: crates/pigoune-app/src/library_info_dialog.rs:528
 msgid "Favorite"
@@ -1924,8 +1932,8 @@ msgstr ""
 msgid "The annotations and changes made to this capture will be lost."
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:420 crates/pigoune-app/src/window.rs:6402
-#: crates/pigoune-app/src/window.rs:6509
+#: crates/pigoune-app/src/editor.rs:420 crates/pigoune-app/src/window.rs:6410
+#: crates/pigoune-app/src/window.rs:6517
 msgid "_Discard"
 msgstr ""
 
@@ -2021,19 +2029,19 @@ msgstr ""
 msgid "The image could not be created or saved."
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:1912 crates/pigoune-app/src/window.rs:2232
-#: crates/pigoune-app/src/window.rs:3358 crates/pigoune-app/src/window.rs:3739
-#: crates/pigoune-app/src/window.rs:3786 crates/pigoune-app/src/window.rs:3883
-#: crates/pigoune-app/src/window.rs:3940 crates/pigoune-app/src/window.rs:3967
-#: crates/pigoune-app/src/window.rs:4107 crates/pigoune-app/src/window.rs:4116
-#: crates/pigoune-app/src/window.rs:4218 crates/pigoune-app/src/window.rs:4580
-#: crates/pigoune-app/src/window.rs:4708 crates/pigoune-app/src/window.rs:5168
-#: crates/pigoune-app/src/window.rs:5465 crates/pigoune-app/src/window.rs:5533
-#: crates/pigoune-app/src/window.rs:5609 crates/pigoune-app/src/window.rs:5924
-#: crates/pigoune-app/src/window.rs:6302 crates/pigoune-app/src/window.rs:6372
-#: crates/pigoune-app/src/window.rs:6880 crates/pigoune-app/src/window.rs:6931
-#: crates/pigoune-app/src/window.rs:7413 crates/pigoune-app/src/window.rs:7429
-#: crates/pigoune-app/src/window.rs:7932
+#: crates/pigoune-app/src/editor.rs:1912 crates/pigoune-app/src/window.rs:2240
+#: crates/pigoune-app/src/window.rs:3366 crates/pigoune-app/src/window.rs:3747
+#: crates/pigoune-app/src/window.rs:3794 crates/pigoune-app/src/window.rs:3891
+#: crates/pigoune-app/src/window.rs:3948 crates/pigoune-app/src/window.rs:3975
+#: crates/pigoune-app/src/window.rs:4115 crates/pigoune-app/src/window.rs:4124
+#: crates/pigoune-app/src/window.rs:4226 crates/pigoune-app/src/window.rs:4588
+#: crates/pigoune-app/src/window.rs:4716 crates/pigoune-app/src/window.rs:5176
+#: crates/pigoune-app/src/window.rs:5473 crates/pigoune-app/src/window.rs:5541
+#: crates/pigoune-app/src/window.rs:5617 crates/pigoune-app/src/window.rs:5932
+#: crates/pigoune-app/src/window.rs:6310 crates/pigoune-app/src/window.rs:6380
+#: crates/pigoune-app/src/window.rs:6888 crates/pigoune-app/src/window.rs:6939
+#: crates/pigoune-app/src/window.rs:7421 crates/pigoune-app/src/window.rs:7437
+#: crates/pigoune-app/src/window.rs:7940
 #: crates/pigoune-app/src/import_report.rs:50
 #: crates/pigoune-app/src/import_report.rs:62
 #: crates/pigoune-app/src/import_report.rs:73
@@ -2051,7 +2059,7 @@ msgstr ""
 msgid "Image copied to the clipboard"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:1993 crates/pigoune-app/src/window.rs:6299
+#: crates/pigoune-app/src/editor.rs:1993 crates/pigoune-app/src/window.rs:6307
 msgid "Could Not Save the Capture"
 msgstr ""
 
@@ -2059,9 +2067,9 @@ msgstr ""
 msgid "Export Image As"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:2020 crates/pigoune-app/src/window.rs:4061
-#: crates/pigoune-app/src/window.rs:4142 crates/pigoune-app/src/window.rs:4194
-#: crates/pigoune-app/src/window.rs:4273
+#: crates/pigoune-app/src/editor.rs:2020 crates/pigoune-app/src/window.rs:4069
+#: crates/pigoune-app/src/window.rs:4150 crates/pigoune-app/src/window.rs:4202
+#: crates/pigoune-app/src/window.rs:4281
 msgid "_Export"
 msgstr ""
 
@@ -2895,7 +2903,7 @@ msgid "A tag cannot be moved into itself or one of its sub-tags."
 msgstr ""
 
 #: crates/pigoune-app/src/error_messages.rs:229
-#: crates/pigoune-app/src/window.rs:6102
+#: crates/pigoune-app/src/window.rs:6110
 msgid "A tag name cannot contain a slash."
 msgstr ""
 
@@ -2903,109 +2911,109 @@ msgstr ""
 msgid "Choose a Location"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:1071
+#: crates/pigoune-app/src/window.rs:1079
 #: crates/pigoune-app/src/asset_preview.rs:1443
 msgid "The original image is not available"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:1079 crates/pigoune-app/src/window.rs:4426
+#: crates/pigoune-app/src/window.rs:1087 crates/pigoune-app/src/window.rs:4434
 msgid "The annotated image could not be created"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:1252
+#: crates/pigoune-app/src/window.rs:1260
 msgid "Assets in the trash are deleted for good after 30 days."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:1261
+#: crates/pigoune-app/src/window.rs:1269
 msgid "Delete every asset in the trash for good"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:1269 crates/pigoune-app/src/window.rs:3462
+#: crates/pigoune-app/src/window.rs:1277 crates/pigoune-app/src/window.rs:3470
 #: crates/pigoune-app/src/sidebar_row.rs:774
 msgid "_Empty Trash"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:1419
+#: crates/pigoune-app/src/window.rs:1427
 #, rust-format
 msgid "{count} selected asset is not in this view."
 msgid_plural "{count} selected assets are not in this view."
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/window.rs:1489
+#: crates/pigoune-app/src/window.rs:1497
 msgid "The order of the smart collections was changed."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:1631
+#: crates/pigoune-app/src/window.rs:1639
 msgid "_Open Another Library…"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:1632
+#: crates/pigoune-app/src/window.rs:1640
 msgid "_Try Again"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:1981 crates/pigoune-app/src/window.rs:1986
-#: crates/pigoune-app/src/window.rs:2074 crates/pigoune-app/src/window.rs:4705
+#: crates/pigoune-app/src/window.rs:1989 crates/pigoune-app/src/window.rs:1994
+#: crates/pigoune-app/src/window.rs:2082 crates/pigoune-app/src/window.rs:4713
 msgid "Unable to Change the Asset"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:2085 crates/pigoune-app/src/window.rs:2091
-#: crates/pigoune-app/src/window.rs:3776
+#: crates/pigoune-app/src/window.rs:2093 crates/pigoune-app/src/window.rs:2099
+#: crates/pigoune-app/src/window.rs:3784
 msgid "Unable to Undo"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:2093
+#: crates/pigoune-app/src/window.rs:2101
 msgid ""
 "Something else was changed since, so this change can no longer be undone "
 "here."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:2185 crates/pigoune-app/src/window.rs:4124
-#: crates/pigoune-app/src/window.rs:5785 crates/pigoune-app/src/window.rs:7324
+#: crates/pigoune-app/src/window.rs:2193 crates/pigoune-app/src/window.rs:4132
+#: crates/pigoune-app/src/window.rs:5793 crates/pigoune-app/src/window.rs:7332
 #: crates/pigoune-app/src/sidebar.rs:1012
 msgid "Unclassified"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:2229
+#: crates/pigoune-app/src/window.rs:2237
 msgid "Unable to Read the Library"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:2266
+#: crates/pigoune-app/src/window.rs:2274
 msgid "Open a Pigoune Library"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:2706
+#: crates/pigoune-app/src/window.rs:2714
 msgid "_Recent Libraries"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:2756
+#: crates/pigoune-app/src/window.rs:2764
 #, rust-format
 msgid "“{name}” removed from the recent libraries"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:2763 crates/pigoune-app/src/window.rs:3542
+#: crates/pigoune-app/src/window.rs:2771 crates/pigoune-app/src/window.rs:3550
 #: crates/pigoune-app/src/duplicates_page.rs:1129
 #: crates/pigoune-app/src/health_page.rs:657
 msgid "_Undo"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:2814
+#: crates/pigoune-app/src/window.rs:2822
 msgid "Remove From the List, the Library Is Kept"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3067
+#: crates/pigoune-app/src/window.rs:3075
 msgid "Restore this asset to rename it."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3070
+#: crates/pigoune-app/src/window.rs:3078
 msgid "Select a single asset to rename it."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3090
+#: crates/pigoune-app/src/window.rs:3098
 msgid "Open Preview"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3097
+#: crates/pigoune-app/src/window.rs:3105
 #: crates/pigoune-app/ui/asset-details.blp:212
 #: crates/pigoune-app/ui/asset-details.blp:223
 #: crates/pigoune-app/ui/asset-preview.blp:269
@@ -3013,17 +3021,17 @@ msgstr ""
 msgid "Open With…"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3101
+#: crates/pigoune-app/src/window.rs:3109
 #: crates/pigoune-app/src/asset_preview.rs:1604
 #: crates/pigoune-app/src/shortcuts.rs:321
 msgid "Show in Files"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3107
+#: crates/pigoune-app/src/window.rs:3115
 msgid "Find Similar…"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3115
+#: crates/pigoune-app/src/window.rs:3123
 #: crates/pigoune-app/ui/asset-details.blp:235
 #: crates/pigoune-app/ui/asset-details.blp:246
 #: crates/pigoune-app/ui/asset-preview.blp:276
@@ -3031,35 +3039,35 @@ msgstr ""
 msgid "Copy"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3120
+#: crates/pigoune-app/src/window.rs:3128
 #: crates/pigoune-app/ui/asset-details.blp:258
 #: crates/pigoune-app/ui/asset-preview.blp:283
 #: crates/pigoune-app/src/asset_preview.rs:1610
 msgid "Export To…"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3124
+#: crates/pigoune-app/src/window.rs:3132
 #: crates/pigoune-app/src/asset_preview.rs:1614
 msgid "Convert and Export…"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3129
+#: crates/pigoune-app/src/window.rs:3137
 #: crates/pigoune-app/src/asset_preview.rs:1619
 msgid "Frame and Set as Wallpaper…"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3136
+#: crates/pigoune-app/src/window.rs:3144
 #: crates/pigoune-app/ui/asset-details.blp:129
 msgid "_Restore"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3148
+#: crates/pigoune-app/src/window.rs:3156
 #: crates/pigoune-app/src/sidebar_row.rs:746
 #: crates/pigoune-app/src/sidebar_row.rs:807
 msgid "Rename…"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3154
+#: crates/pigoune-app/src/window.rs:3162
 #: crates/pigoune-app/src/asset_preview.rs:632
 #: crates/pigoune-app/src/asset_preview.rs:1629
 #: crates/pigoune-app/src/asset_details.rs:517
@@ -3067,7 +3075,7 @@ msgstr ""
 msgid "Remove from Favorites"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3156
+#: crates/pigoune-app/src/window.rs:3164
 #: crates/pigoune-app/src/asset_preview.rs:636
 #: crates/pigoune-app/src/asset_preview.rs:1631
 #: crates/pigoune-app/src/asset_details.rs:519
@@ -3075,16 +3083,16 @@ msgstr ""
 msgid "Add to Favorites"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3164
+#: crates/pigoune-app/src/window.rs:3172
 #: crates/pigoune-app/src/tag_editor.rs:231
 msgid "Add a Tag…"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3169
+#: crates/pigoune-app/src/window.rs:3177
 msgid "Add to a Collection…"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3176
+#: crates/pigoune-app/src/window.rs:3184
 #: crates/pigoune-app/ui/asset-details.blp:105
 #: crates/pigoune-app/src/asset_preview.rs:1635
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:98
@@ -3094,22 +3102,22 @@ msgstr ""
 msgid "Move to Trash"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3191
+#: crates/pigoune-app/src/window.rs:3199
 msgid "Move to a Collection…"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3201
+#: crates/pigoune-app/src/window.rs:3209
 #: crates/pigoune-app/src/collection_places.rs:123
 #, rust-format
 msgid "Remove from the Collection “{name}”"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3212
+#: crates/pigoune-app/src/window.rs:3220
 #: crates/pigoune-app/src/shortcuts.rs:324
 msgid "Remove from All Collections"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3266
+#: crates/pigoune-app/src/window.rs:3274
 #: crates/pigoune-app/ui/asset-details.blp:287
 #: crates/pigoune-app/ui/asset-details.blp:298
 #: crates/pigoune-app/ui/asset-preview.blp:109
@@ -3118,36 +3126,36 @@ msgstr ""
 msgid "Annotate…"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3271
+#: crates/pigoune-app/src/window.rs:3279
 #: crates/pigoune-app/ui/asset-details.blp:310
 #: crates/pigoune-app/ui/asset-details.blp:321
 msgid "Show Original"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3299
+#: crates/pigoune-app/src/window.rs:3307
 #: crates/pigoune-app/src/asset_preview.rs:1076
 msgid "Animated images cannot be annotated yet"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3353
+#: crates/pigoune-app/src/window.rs:3361
 msgid "Could Not Open the Annotations"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3355
+#: crates/pigoune-app/src/window.rs:3363
 msgid ""
 "The image or its annotations could not be read. They may come from a newer "
 "version of Pigoune."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3366
+#: crates/pigoune-app/src/window.rs:3374
 msgid "The original could not be shown in Files."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3381
+#: crates/pigoune-app/src/window.rs:3389
 msgid "These assets are already in the trash. Restore them or empty the trash."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3418
+#: crates/pigoune-app/src/window.rs:3426
 #: crates/pigoune-app/src/duplicates_page.rs:1115
 #, rust-format
 msgid "{count} asset moved to the trash"
@@ -3155,29 +3163,29 @@ msgid_plural "{count} assets moved to the trash"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/window.rs:3424
+#: crates/pigoune-app/src/window.rs:3432
 #, rust-format
 msgid "{count} asset restored"
 msgid_plural "{count} assets restored"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/window.rs:3442
+#: crates/pigoune-app/src/window.rs:3450
 msgid "The trash is already empty."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3450
+#: crates/pigoune-app/src/window.rs:3458
 msgid "Empty the Trash?"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3453
+#: crates/pigoune-app/src/window.rs:3461
 #, rust-format
 msgid "{count} asset will be deleted for good. This cannot be undone."
 msgid_plural "{count} assets will be deleted for good. This cannot be undone."
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/window.rs:3493
+#: crates/pigoune-app/src/window.rs:3501
 #, rust-format
 msgid ""
 "{count} file could not be deleted and was left in the library folder. Check "
@@ -3190,11 +3198,11 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/window.rs:3563
+#: crates/pigoune-app/src/window.rs:3571
 msgid "_Redo"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3647
+#: crates/pigoune-app/src/window.rs:3655
 #, rust-format
 msgid "{count} asset older than {days} days deleted from the trash for good"
 msgid_plural ""
@@ -3202,225 +3210,225 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/window.rs:3730
+#: crates/pigoune-app/src/window.rs:3738
 msgid "Nothing to redo"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3736
+#: crates/pigoune-app/src/window.rs:3744
 msgid "Unable to Redo"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3770
+#: crates/pigoune-app/src/window.rs:3778
 msgid "Nothing to undo"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3781
+#: crates/pigoune-app/src/window.rs:3789
 #, rust-format
 msgid ""
 "This change was left as it is. {shortcut} now undoes the change before it."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3821
+#: crates/pigoune-app/src/window.rs:3829
 #, rust-format
 msgid "“{name}” copied"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3823
+#: crates/pigoune-app/src/window.rs:3831
 #, rust-format
 msgid "{count} asset copied"
 msgid_plural "{count} assets copied"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/window.rs:3849
+#: crates/pigoune-app/src/window.rs:3857
 msgid "Nothing to paste"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3878
+#: crates/pigoune-app/src/window.rs:3886
 msgid "Open a Library First"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3880
+#: crates/pigoune-app/src/window.rs:3888
 msgid ""
 "A screenshot to annotate needs a library to be kept in. Open or create a "
 "library, then try again."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3899
+#: crates/pigoune-app/src/window.rs:3907
 msgid "Take a Screenshot?"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3901
+#: crates/pigoune-app/src/window.rs:3909
 msgid ""
 "The image being annotated is not saved. Save it first, or let the screenshot "
 "replace it."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3905
+#: crates/pigoune-app/src/window.rs:3913
 msgid "_Discard and Capture"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3906
+#: crates/pigoune-app/src/window.rs:3914
 msgid "_Save and Capture"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3935
+#: crates/pigoune-app/src/window.rs:3943
 msgid "Could Not Take the Screenshot"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3937
+#: crates/pigoune-app/src/window.rs:3945
 msgid ""
 "The screenshot service did not give an image. Check that your desktop can "
 "take screenshots, then try again."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3958
+#: crates/pigoune-app/src/window.rs:3966
 msgid "No image to annotate in the clipboard"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3963
+#: crates/pigoune-app/src/window.rs:3971
 #, rust-format
 msgid "Images can be annotated up to {side} pixels on a side."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:3966
+#: crates/pigoune-app/src/window.rs:3974
 msgid "Image Too Large to Annotate"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:4005 crates/pigoune-app/src/window.rs:4021
-#: crates/pigoune-app/src/window.rs:7569 crates/pigoune-app/src/window.rs:7576
-#: crates/pigoune-app/src/window.rs:7761
+#: crates/pigoune-app/src/window.rs:4013 crates/pigoune-app/src/window.rs:4029
+#: crates/pigoune-app/src/window.rs:7577 crates/pigoune-app/src/window.rs:7584
+#: crates/pigoune-app/src/window.rs:7769
 msgid "The library was changed, so the image was not imported."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:4060 crates/pigoune-app/src/window.rs:4141
+#: crates/pigoune-app/src/window.rs:4068 crates/pigoune-app/src/window.rs:4149
 msgid "Export To"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:4104
+#: crates/pigoune-app/src/window.rs:4112
 msgid "Unable to Export"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:4124
+#: crates/pigoune-app/src/window.rs:4132
 msgid "(annotated)"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:4136
+#: crates/pigoune-app/src/window.rs:4144
 #, rust-format
 msgid "“{name}” has no assets to export"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:4154
+#: crates/pigoune-app/src/window.rs:4162
 #, rust-format
 msgid "Exporting “{name}”…"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:4188
+#: crates/pigoune-app/src/window.rs:4196
 msgid "Export the Original Images Too?"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:4190
+#: crates/pigoune-app/src/window.rs:4198
 msgid ""
 "The export contains every original image, which may still show what the "
 "annotations hide, and a copy of each annotated image with its annotations "
 "included."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:4272
+#: crates/pigoune-app/src/window.rs:4280
 #: crates/pigoune-app/ui/export-as-dialog.blp:5
 msgid "Convert and Export"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:4358 crates/pigoune-app/src/window.rs:4379
+#: crates/pigoune-app/src/window.rs:4366 crates/pigoune-app/src/window.rs:4387
 msgid "The file could not be shown in Files."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:4539
+#: crates/pigoune-app/src/window.rs:4547
 #, rust-format
 msgid "Unable to set “{name}” as wallpaper"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:4579
+#: crates/pigoune-app/src/window.rs:4587
 msgid "Unable to Open the Asset"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:4586
+#: crates/pigoune-app/src/window.rs:4594
 #, rust-format
 msgid "{count} asset exported to “{name}”"
 msgid_plural "{count} assets exported to “{name}”"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/window.rs:4597
+#: crates/pigoune-app/src/window.rs:4605
 msgid "_Open Folder"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:4810
+#: crates/pigoune-app/src/window.rs:4818
 #, rust-format
 msgid "Tag “{name}” removed from {count} asset"
 msgid_plural "Tag “{name}” removed from {count} assets"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/window.rs:4844
+#: crates/pigoune-app/src/window.rs:4852
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:88
 #: crates/pigoune-app/src/shortcuts.rs:306
 msgid "Add to a Collection"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:4873
+#: crates/pigoune-app/src/window.rs:4881
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:93
 #: crates/pigoune-app/src/shortcuts.rs:307
 msgid "Move to a Collection"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:4949 crates/pigoune-app/src/window.rs:7479
-#: crates/pigoune-app/src/window.rs:7562
+#: crates/pigoune-app/src/window.rs:4957 crates/pigoune-app/src/window.rs:7487
+#: crates/pigoune-app/src/window.rs:7570
 msgid ""
 "An import is already in progress. Wait for it to finish, then try again."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:4957
+#: crates/pigoune-app/src/window.rs:4965
 msgid "Open or create a library, and the images will be imported."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:4963 crates/pigoune-app/src/window.rs:7483
+#: crates/pigoune-app/src/window.rs:4971 crates/pigoune-app/src/window.rs:7491
 msgid "Close the editor to import"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5130
+#: crates/pigoune-app/src/window.rs:5138
 #, rust-format
 msgid "{count} asset removed from “{name}”"
 msgid_plural "{count} assets removed from “{name}”"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/window.rs:5165 crates/pigoune-app/src/window.rs:6877
+#: crates/pigoune-app/src/window.rs:5173 crates/pigoune-app/src/window.rs:6885
 msgid "Unable to Change the Collections"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5222
+#: crates/pigoune-app/src/window.rs:5230
 #, rust-format
 msgid "{count} asset is already unclassified"
 msgid_plural "{count} assets are already unclassified"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/window.rs:5234
+#: crates/pigoune-app/src/window.rs:5242
 #, rust-format
 msgid "{count} asset removed from all its collections"
 msgid_plural "{count} assets removed from all their collections"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/window.rs:5254 crates/pigoune-app/src/window.rs:5275
+#: crates/pigoune-app/src/window.rs:5262 crates/pigoune-app/src/window.rs:5283
 #, rust-format
 msgid "{count} asset moved to “{name}”"
 msgid_plural "{count} assets moved to “{name}”"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/window.rs:5269
+#: crates/pigoune-app/src/window.rs:5277
 #, rust-format
 msgid "{count} asset moved to “{name}” and removed from its other collections"
 msgid_plural ""
@@ -3428,167 +3436,167 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/window.rs:5295
+#: crates/pigoune-app/src/window.rs:5303
 #, rust-format
 msgid "{count} asset added to “{name}”"
 msgid_plural "{count} assets added to “{name}”"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/window.rs:5328
+#: crates/pigoune-app/src/window.rs:5336
 #, rust-format
 msgid "{count} asset is already in “{name}”"
 msgid_plural "{count} assets are already in “{name}”"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/window.rs:5394
+#: crates/pigoune-app/src/window.rs:5402
 #, rust-format
 msgid "“{name}” is already in the favorites"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5397
+#: crates/pigoune-app/src/window.rs:5405
 #, rust-format
 msgid "{count} asset is already in the favorites"
 msgid_plural "{count} assets are already in the favorites"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/window.rs:5440
+#: crates/pigoune-app/src/window.rs:5448
 #, rust-format
 msgid "“{name}” added to the favorites"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5441
+#: crates/pigoune-app/src/window.rs:5449
 #, rust-format
 msgid "“{name}” removed from the favorites"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5443
+#: crates/pigoune-app/src/window.rs:5451
 #, rust-format
 msgid "{count} asset added to the favorites"
 msgid_plural "{count} assets added to the favorites"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/window.rs:5448
+#: crates/pigoune-app/src/window.rs:5456
 #, rust-format
 msgid "{count} asset removed from the favorites"
 msgid_plural "{count} assets removed from the favorites"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/window.rs:5462
+#: crates/pigoune-app/src/window.rs:5470
 msgid "Unable to Change the Favorites"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5475
+#: crates/pigoune-app/src/window.rs:5483
 #, rust-format
 msgid "{count} asset already has the tag “{name}”"
 msgid_plural "{count} assets already have the tag “{name}”"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/window.rs:5530 crates/pigoune-app/src/window.rs:6928
+#: crates/pigoune-app/src/window.rs:5538 crates/pigoune-app/src/window.rs:6936
 msgid "Unable to Move the Collection"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5550
+#: crates/pigoune-app/src/window.rs:5558
 msgid "The order of the collections was changed."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5606
+#: crates/pigoune-app/src/window.rs:5614
 msgid "Unable to Change the Tags"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5632
+#: crates/pigoune-app/src/window.rs:5640
 #, rust-format
 msgid "A tag named “{name}” already exists in “{parent}”."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5635
+#: crates/pigoune-app/src/window.rs:5643
 #, rust-format
 msgid "A tag named “{name}” already exists at the top level."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5664
+#: crates/pigoune-app/src/window.rs:5672
 msgid "Rename Tag"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5665 crates/pigoune-app/src/window.rs:6962
+#: crates/pigoune-app/src/window.rs:5673 crates/pigoune-app/src/window.rs:6970
 msgid "_Rename"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5705
+#: crates/pigoune-app/src/window.rs:5713
 msgid "Merge the Tags?"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5707
+#: crates/pigoune-app/src/window.rs:5715
 #, rust-format
 msgid "The tag “{into}” already exists. Merge “{from}” into “{into}”?"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5714
+#: crates/pigoune-app/src/window.rs:5722
 msgid "_Merge"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5751
+#: crates/pigoune-app/src/window.rs:5759
 msgid "Smart Collection"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5765
+#: crates/pigoune-app/src/window.rs:5773
 #: crates/pigoune-app/src/sidebar_row.rs:209
 #: crates/pigoune-app/src/shortcuts.rs:327
 msgid "New Smart Collection"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5766 crates/pigoune-app/src/window.rs:6073
+#: crates/pigoune-app/src/window.rs:5774 crates/pigoune-app/src/window.rs:6081
 msgid "_Create"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5783 crates/pigoune-app/src/sidebar.rs:1008
+#: crates/pigoune-app/src/window.rs:5791 crates/pigoune-app/src/sidebar.rs:1008
 msgid "All"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5784 crates/pigoune-app/src/window.rs:7323
+#: crates/pigoune-app/src/window.rs:5792 crates/pigoune-app/src/window.rs:7331
 #: crates/pigoune-app/src/sidebar.rs:1009
 msgid "Favorites"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5829
+#: crates/pigoune-app/src/window.rs:5837
 msgid "Edit Smart Collection"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5830 crates/pigoune-app/src/window.rs:6510
+#: crates/pigoune-app/src/window.rs:5838 crates/pigoune-app/src/window.rs:6518
 #: crates/pigoune-app/ui/collection-look-dialog.blp:23
 msgid "_Save"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5885
+#: crates/pigoune-app/src/window.rs:5893
 #, rust-format
 msgid "Delete the Smart Collection “{name}”?"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5887
+#: crates/pigoune-app/src/window.rs:5895
 msgid ""
 "Only the saved search is deleted. The assets it shows stay in the library."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5892 crates/pigoune-app/src/window.rs:5976
-#: crates/pigoune-app/src/window.rs:6828
+#: crates/pigoune-app/src/window.rs:5900 crates/pigoune-app/src/window.rs:5984
+#: crates/pigoune-app/src/window.rs:6836
 msgid "_Delete"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5913
+#: crates/pigoune-app/src/window.rs:5921
 #, rust-format
 msgid "The smart collection “{name}” was deleted."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5921
+#: crates/pigoune-app/src/window.rs:5929
 msgid "Unable to Change the Smart Collection"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5947
+#: crates/pigoune-app/src/window.rs:5955
 #, rust-format
 msgid "It will be removed from {count} asset. The assets stay in the library."
 msgid_plural ""
@@ -3596,441 +3604,441 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/window.rs:5954
+#: crates/pigoune-app/src/window.rs:5962
 #, rust-format
 msgid "It contains {count} sub-tag. The assets stay in the library."
 msgid_plural "It contains {count} sub-tags. The assets stay in the library."
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/window.rs:5961
+#: crates/pigoune-app/src/window.rs:5969
 #, rust-format
 msgid "Delete the Tag “{name}”?"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5968
+#: crates/pigoune-app/src/window.rs:5976
 msgid "Delete and _Move Sub-tags Up"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:5974
+#: crates/pigoune-app/src/window.rs:5982
 msgid "_Delete with Sub-tags"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6034
+#: crates/pigoune-app/src/window.rs:6042
 #, rust-format
 msgid "The tag “{name}” was deleted and its sub-tags moved up."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6035
+#: crates/pigoune-app/src/window.rs:6043
 #, rust-format
 msgid "The tag “{name}” and its sub-tags were deleted."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6036
+#: crates/pigoune-app/src/window.rs:6044
 #, rust-format
 msgid "The tag “{name}” was deleted."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6043
+#: crates/pigoune-app/src/window.rs:6051
 #, rust-format
 msgid "Showing “{name}”."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6046
+#: crates/pigoune-app/src/window.rs:6054
 msgid "Showing the whole library."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6072
+#: crates/pigoune-app/src/window.rs:6080
 msgid "New Sub-tag"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6132
+#: crates/pigoune-app/src/window.rs:6140
 #, rust-format
 msgid "Move the Tag “{name}”"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6133 crates/pigoune-app/src/window.rs:6898
+#: crates/pigoune-app/src/window.rs:6141 crates/pigoune-app/src/window.rs:6906
 msgid "Top Level"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6142
+#: crates/pigoune-app/src/window.rs:6150
 #, rust-format
 msgid "Merge the Tag “{name}” Into"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6196
+#: crates/pigoune-app/src/window.rs:6204
 #, rust-format
 msgid "The tag “{name}” was moved into “{parent}”."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6200
+#: crates/pigoune-app/src/window.rs:6208
 #, rust-format
 msgid "The tag “{name}” was moved to the top level."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6225
+#: crates/pigoune-app/src/window.rs:6233
 #, rust-format
 msgid "The tag “{from}” was merged into “{into}”."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6286
+#: crates/pigoune-app/src/window.rs:6294
 msgid "Annotations saved"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6300
+#: crates/pigoune-app/src/window.rs:6308
 msgid "The capture could not be saved to the library."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6357
+#: crates/pigoune-app/src/window.rs:6365
 msgid "Capture saved to the library"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6369
+#: crates/pigoune-app/src/window.rs:6377
 msgid "Image Already in the Library"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6370
+#: crates/pigoune-app/src/window.rs:6378
 #, rust-format
 msgid "This image is already stored as “{name}”."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6391
+#: crates/pigoune-app/src/window.rs:6399
 msgid "An unsaved capture could not be recovered"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6397
+#: crates/pigoune-app/src/window.rs:6405
 msgid "Resume the Unsaved Capture?"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6399
+#: crates/pigoune-app/src/window.rs:6407
 msgid ""
 "A capture was being edited when Pigoune was closed. You can resume where you "
 "left off."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6403
+#: crates/pigoune-app/src/window.rs:6411
 msgid "_Resume"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6481
+#: crates/pigoune-app/src/window.rs:6489
 msgid "Stop the Import and Quit?"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6483
+#: crates/pigoune-app/src/window.rs:6491
 msgid ""
 "An import is still running. The files not yet imported will not be added to "
 "the library."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6486
+#: crates/pigoune-app/src/window.rs:6494
 msgid "_Keep Importing"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6487
+#: crates/pigoune-app/src/window.rs:6495
 msgid "_Stop Import and Quit"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6503
+#: crates/pigoune-app/src/window.rs:6511
 msgid "Save the Annotations?"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6505
+#: crates/pigoune-app/src/window.rs:6513
 msgid "The annotations changed on this image have not been saved."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6768
+#: crates/pigoune-app/src/window.rs:6776
 msgid "New Sub-collection"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6770 crates/pigoune-app/src/window.rs:6775
+#: crates/pigoune-app/src/window.rs:6778 crates/pigoune-app/src/window.rs:6783
 #: crates/pigoune-app/src/sidebar_row.rs:192
 #: crates/pigoune-app/src/shortcuts.rs:326
 msgid "New Collection"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6823
+#: crates/pigoune-app/src/window.rs:6831
 #, rust-format
 msgid "Delete the Collection “{name}”?"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6859
+#: crates/pigoune-app/src/window.rs:6867
 #, rust-format
 msgid "Collection “{name}” deleted"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6862
+#: crates/pigoune-app/src/window.rs:6870
 #, rust-format
 msgid "Collection “{name}” deleted, {count} asset moved to the trash"
 msgid_plural "Collection “{name}” deleted, {count} assets moved to the trash"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/window.rs:6901
+#: crates/pigoune-app/src/window.rs:6909
 #, rust-format
 msgid "Move the Collection “{name}”"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6940
+#: crates/pigoune-app/src/window.rs:6948
 #, rust-format
 msgid "The collection “{name}” was moved into “{parent}”."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6943
+#: crates/pigoune-app/src/window.rs:6951
 #, rust-format
 msgid "The collection “{name}” was moved to the top level."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:6961
+#: crates/pigoune-app/src/window.rs:6969
 msgid "Rename Collection"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7020
+#: crates/pigoune-app/src/window.rs:7028
 msgid "Unable to Include the Collection"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7120
+#: crates/pigoune-app/src/window.rs:7128
 msgid "the whole library"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7121
+#: crates/pigoune-app/src/window.rs:7129
 msgid "the trash"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7126
+#: crates/pigoune-app/src/window.rs:7134
 #, rust-format
 msgid "“{name}”"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7154
+#: crates/pigoune-app/src/window.rs:7162
 #, rust-format
 msgid "“{name}”, with its sub-tags"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7157 crates/pigoune-app/src/window.rs:7167
+#: crates/pigoune-app/src/window.rs:7165 crates/pigoune-app/src/window.rs:7175
 msgid "Everywhere"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7175 crates/pigoune-app/src/window.rs:7325
+#: crates/pigoune-app/src/window.rs:7183 crates/pigoune-app/src/window.rs:7333
 #: crates/pigoune-app/src/sidebar.rs:335
 #: crates/pigoune-app/ui/preferences-dialog.blp:52
 msgid "Trash"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7187
+#: crates/pigoune-app/src/window.rs:7195
 #: crates/pigoune-app/ui/grid-header.blp:24
 msgid "Search…"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7276
+#: crates/pigoune-app/src/window.rs:7284
 msgid "Restore these assets to add them to the favorites."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7332
+#: crates/pigoune-app/src/window.rs:7340
 msgid "No asset matches the chosen filters. Clear them to see more assets."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7335
+#: crates/pigoune-app/src/window.rs:7343
 #, rust-format
 msgid ""
 "No asset in “{name}” matches this search. Select “All” to search everywhere."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7338
+#: crates/pigoune-app/src/window.rs:7346
 msgid "No asset in the library matches this search."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7344
+#: crates/pigoune-app/src/window.rs:7352
 msgid "No Results"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7346
+#: crates/pigoune-app/src/window.rs:7354
 #, rust-format
 msgid "No Results for “{query}”"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7359
+#: crates/pigoune-app/src/window.rs:7367
 msgid "The Trash Is Empty"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7361
+#: crates/pigoune-app/src/window.rs:7369
 msgid "Assets moved to the trash can be restored from here."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7366
+#: crates/pigoune-app/src/window.rs:7374
 #, rust-format
 msgid "Nothing Tagged “{name}” or Its Sub-tags"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7370
+#: crates/pigoune-app/src/window.rs:7378
 msgid ""
 "Add this tag or one of its sub-tags to assets from the details panel, or "
 "drag assets onto it."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7373
+#: crates/pigoune-app/src/window.rs:7381
 #, rust-format
 msgid "No Asset Tagged “{name}”"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7375
+#: crates/pigoune-app/src/window.rs:7383
 msgid "Add this tag to assets from the details panel, or drag assets onto it."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7380
+#: crates/pigoune-app/src/window.rs:7388
 #, rust-format
 msgid "No Asset in “{name}”"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7382
+#: crates/pigoune-app/src/window.rs:7390
 msgid ""
 "No asset matches this smart collection yet. Matching assets appear here by "
 "themselves."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7385
+#: crates/pigoune-app/src/window.rs:7393
 msgid "No Favorites"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7388
+#: crates/pigoune-app/src/window.rs:7396
 #, rust-format
 msgid ""
 "Add an asset to Favorites with the star in the details panel or with "
 "{shortcut}."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7393
+#: crates/pigoune-app/src/window.rs:7401
 msgid "No Unclassified Assets"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7394
+#: crates/pigoune-app/src/window.rs:7402
 msgid "Every asset is in at least one collection."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7396
+#: crates/pigoune-app/src/window.rs:7404
 #, rust-format
 msgid "“{name}” Is Empty"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7398
+#: crates/pigoune-app/src/window.rs:7406
 msgid "Assets imported while this collection is selected are placed in it."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7406
+#: crates/pigoune-app/src/window.rs:7414
 msgid "Unable to Paste the Image"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7407
+#: crates/pigoune-app/src/window.rs:7415
 msgid "Unable to Import the Dropped Image"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7421 crates/pigoune-app/src/window.rs:7426
+#: crates/pigoune-app/src/window.rs:7429 crates/pigoune-app/src/window.rs:7434
 msgid "Unable to Show the Library"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7481
+#: crates/pigoune-app/src/window.rs:7489
 msgid "Close the preview to import"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7485
+#: crates/pigoune-app/src/window.rs:7493
 msgid "Open All, Unclassified or a collection to import"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7606
+#: crates/pigoune-app/src/window.rs:7614
 msgid "Wait for the import to finish before changing the library."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7706
+#: crates/pigoune-app/src/window.rs:7714
 #, rust-format
 msgid "Drop to Import Into “{name}”"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7712
+#: crates/pigoune-app/src/window.rs:7720
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:19
 #: crates/pigoune-app/src/shortcuts.rs:296
 msgid "Import Files"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7713 crates/pigoune-app/src/window.rs:7727
+#: crates/pigoune-app/src/window.rs:7721 crates/pigoune-app/src/window.rs:7735
 msgid "_Import"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7726
+#: crates/pigoune-app/src/window.rs:7734
 msgid "Import Folders"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7852
+#: crates/pigoune-app/src/window.rs:7860
 #, rust-format
 msgid "Tag “{name}” added to {count} asset"
 msgid_plural "Tag “{name}” added to {count} assets"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/window.rs:7859
+#: crates/pigoune-app/src/window.rs:7867
 #, rust-format
 msgid "Tags added to {count} asset"
 msgid_plural "Tags added to {count} assets"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/window.rs:7869
+#: crates/pigoune-app/src/window.rs:7877
 #, rust-format
 msgid "{count} library removed from the recent libraries"
 msgid_plural "{count} libraries removed from the recent libraries"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/window.rs:7894
+#: crates/pigoune-app/src/window.rs:7902
 #, rust-format
 msgid "Not found in {folder}"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7930
+#: crates/pigoune-app/src/window.rs:7938
 #, rust-format
 msgid "Unable to Open “{name}”"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7938
+#: crates/pigoune-app/src/window.rs:7946
 msgid "Images"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7943
+#: crates/pigoune-app/src/window.rs:7951
 msgid "All Files"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7977
+#: crates/pigoune-app/src/window.rs:7985
 #, rust-format
 msgid "Its {count} sub-collection will be deleted too."
 msgid_plural "Its {count} sub-collections will be deleted too."
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/window.rs:7987
+#: crates/pigoune-app/src/window.rs:7995
 #, rust-format
 msgid "{count} asset found only here will go to the trash."
 msgid_plural "{count} assets found only here will go to the trash."
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/window.rs:7995
+#: crates/pigoune-app/src/window.rs:8003
 msgid "Assets also kept in other collections stay there."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:7998
+#: crates/pigoune-app/src/window.rs:8006
 msgid "This collection is empty."
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:8079
+#: crates/pigoune-app/src/window.rs:8087
 #, rust-format
 msgid ""
 "This drop holds no image. In the browser, use “Copy Image”, then press "
 "{shortcut}"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:8102
+#: crates/pigoune-app/src/window.rs:8110
 msgid "Unable to Ignore"
 msgstr ""
 
-#: crates/pigoune-app/src/window.rs:8106
+#: crates/pigoune-app/src/window.rs:8114
 msgid "Unable to Show Again"
 msgstr ""
 
@@ -4187,7 +4195,7 @@ msgid "Search Scope"
 msgstr ""
 
 #: crates/pigoune-app/ui/grid-header.blp:68
-#: crates/pigoune-app/src/grid_header.rs:145
+#: crates/pigoune-app/src/grid_header.rs:165
 #: crates/pigoune-app/ui/smart-collection-dialog.blp:90
 msgid "Filters"
 msgstr ""
@@ -4209,39 +4217,54 @@ msgid "Take a Screenshot to Annotate"
 msgstr ""
 
 #: crates/pigoune-app/ui/grid-header.blp:102
-msgid "Larger Thumbnails"
-msgstr ""
-
-#: crates/pigoune-app/ui/grid-header.blp:116
-#: crates/pigoune-app/ui/grid-header.blp:126
+#: crates/pigoune-app/ui/grid-header.blp:106
+#: crates/pigoune-app/ui/grid-header.blp:132
+#: crates/pigoune-app/ui/grid-header.blp:142
+#: crates/pigoune-app/ui/grid-header.blp:214
 msgid "Thumbnail Size"
 msgstr ""
 
-#: crates/pigoune-app/ui/grid-header.blp:134
+#: crates/pigoune-app/ui/grid-header.blp:118
+msgid "Larger Thumbnails"
+msgstr ""
+
+#: crates/pigoune-app/ui/grid-header.blp:150
 msgid "Smaller Thumbnails"
 msgstr ""
 
-#: crates/pigoune-app/ui/grid-header.blp:151
-#: crates/pigoune-app/ui/grid-header.blp:156
+#: crates/pigoune-app/ui/grid-header.blp:167
+#: crates/pigoune-app/ui/grid-header.blp:172
 msgid "Grid View"
 msgstr ""
 
-#: crates/pigoune-app/ui/grid-header.blp:162
-#: crates/pigoune-app/ui/grid-header.blp:167
+#: crates/pigoune-app/ui/grid-header.blp:178
+#: crates/pigoune-app/ui/grid-header.blp:183
 msgid "List View"
 msgstr ""
 
-#: crates/pigoune-app/ui/grid-header.blp:186
+#: crates/pigoune-app/ui/grid-header.blp:202
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:24
 #: crates/pigoune-app/src/shortcuts.rs:297
 msgid "Search"
 msgstr ""
 
-#: crates/pigoune-app/ui/grid-header.blp:198
+#: crates/pigoune-app/ui/grid-header.blp:217
+msgid "Small"
+msgstr ""
+
+#: crates/pigoune-app/ui/grid-header.blp:223
+msgid "Medium"
+msgstr ""
+
+#: crates/pigoune-app/ui/grid-header.blp:229
+msgid "Large"
+msgstr ""
+
+#: crates/pigoune-app/ui/grid-header.blp:238
 msgid "Sort By"
 msgstr ""
 
-#: crates/pigoune-app/ui/grid-header.blp:233
+#: crates/pigoune-app/ui/grid-header.blp:273
 #: crates/pigoune-app/src/sidebar_row.rs:854
 #: crates/pigoune-app/src/sidebar_row.rs:877
 msgid "Reverse Order"
@@ -4659,7 +4682,7 @@ msgstr ""
 msgid "Assets"
 msgstr ""
 
-#: crates/pigoune-app/src/asset_tile.rs:302
+#: crates/pigoune-app/src/asset_tile.rs:308
 msgid "favorite"
 msgstr ""
 
@@ -7307,23 +7330,23 @@ msgid_plural "Adding {count} tags redone"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/grid_header.rs:148
+#: crates/pigoune-app/src/grid_header.rs:168
 #, rust-format
 msgid "Filters ({count})"
 msgstr ""
 
-#: crates/pigoune-app/src/grid_header.rs:163
+#: crates/pigoune-app/src/grid_header.rs:183
 #, rust-format
 msgid "Sort: {criterion}"
 msgstr ""
 
-#: crates/pigoune-app/src/grid_header.rs:260
+#: crates/pigoune-app/src/grid_header.rs:280
 #: crates/pigoune-app/src/collection_skipping.rs:98
 #, rust-format
 msgid "In “{name}”"
 msgstr ""
 
-#: crates/pigoune-app/src/grid_header.rs:264
+#: crates/pigoune-app/src/grid_header.rs:284
 msgid "In the Whole Library"
 msgstr ""
 

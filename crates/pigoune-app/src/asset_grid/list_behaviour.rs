@@ -33,6 +33,7 @@ impl PigouneAssetGrid {
         RowBehaviour {
             favorite_toggled,
             make_draggable,
+            look: Rc::clone(&self.imp().list_look),
         }
     }
 

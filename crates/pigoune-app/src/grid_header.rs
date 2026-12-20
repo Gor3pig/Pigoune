@@ -41,6 +41,8 @@ mod imp {
         #[template_child]
         pub sort_button: TemplateChild<gtk::MenuButton>,
         #[template_child]
+        pub list_size_button: TemplateChild<gtk::MenuButton>,
+        #[template_child]
         pub details_button: TemplateChild<gtk::ToggleButton>,
         #[template_child]
         pub filter_button: TemplateChild<gtk::MenuButton>,
@@ -73,6 +75,12 @@ mod imp {
         pub narrow: Cell<bool>,
         #[property(get, set)]
         pub tight: Cell<bool>,
+        #[property(get, set)]
+        pub listing: Cell<bool>,
+        #[property(get)]
+        pub shows_zoom_buttons: Cell<bool>,
+        #[property(get)]
+        pub shows_zoom_scale: Cell<bool>,
     }
 
     #[glib::object_subclass]
@@ -118,6 +126,11 @@ mod imp {
                 ));
             self.obj()
                 .connect_tight_notify(super::PigouneGridHeader::place_search);
+            let header = self.obj();
+            header.connect_narrow_notify(super::PigouneGridHeader::refresh_zoom_controls);
+            header.connect_compact_notify(super::PigouneGridHeader::refresh_zoom_controls);
+            header.connect_listing_notify(super::PigouneGridHeader::refresh_zoom_controls);
+            header.refresh_zoom_controls();
         }
     }
     impl WidgetImpl for PigouneGridHeader {}
@@ -131,6 +144,20 @@ glib::wrapper! {
 }
 
 impl PigouneGridHeader {
+    #[cfg(test)]
+    pub fn list_size_button(&self) -> gtk::MenuButton {
+        self.imp().list_size_button.get()
+    }
+
+    fn refresh_zoom_controls(&self) {
+        let imp = self.imp();
+        imp.shows_zoom_buttons
+            .set(!self.narrow() && !self.listing());
+        imp.shows_zoom_scale.set(!self.compact() && !self.listing());
+        self.notify_shows_zoom_buttons();
+        self.notify_shows_zoom_scale();
+    }
+
     pub fn search_entry(&self) -> gtk::SearchEntry {
         self.imp().search_entry.get()
     }

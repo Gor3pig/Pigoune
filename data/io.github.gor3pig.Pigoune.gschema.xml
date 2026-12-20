@@ -60,6 +60,16 @@
       <summary>View mode</summary>
       <description>Whether the assets are shown as a grid of thumbnails or as a list with columns.</description>
     </key>
+    <key name="list-thumbnail-size" type="s">
+      <choices>
+        <choice value="small"/>
+        <choice value="medium"/>
+        <choice value="large"/>
+      </choices>
+      <default>"medium"</default>
+      <summary>List thumbnail size</summary>
+      <description>Size of the thumbnails when the assets are shown as a list.</description>
+    </key>
     <key name="shortcuts" type="a{ss}">
       <default>{}</default>
       <summary>Customized keyboard shortcuts</summary>

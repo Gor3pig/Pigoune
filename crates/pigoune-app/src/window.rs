@@ -779,6 +779,13 @@ impl PigouneWindow {
             .imp()
             .asset_grid
             .link_size_adjustment(&window.imp().grid_header.size_adjustment());
+        window
+            .imp()
+            .asset_grid
+            .bind_property("view-mode", &*window.imp().grid_header, "listing")
+            .transform_to(|_, mode: String| Some(mode == crate::asset_grid::LIST_MODE))
+            .sync_create()
+            .build();
         window.follow_sort_label(&settings);
         settings
             .bind(
@@ -792,6 +799,7 @@ impl PigouneWindow {
             (settings::SORT_CRITERION, "sort-criterion"),
             (settings::SORT_REVERSED, "sort-reversed"),
             (settings::VIEW_MODE, "view-mode"),
+            (settings::LIST_THUMBNAIL_SIZE, "list-thumbnail-size"),
         ] {
             settings
                 .bind(key, &*window.imp().asset_grid, property)

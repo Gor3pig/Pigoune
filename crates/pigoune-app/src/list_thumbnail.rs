@@ -2,16 +2,15 @@ use std::rc::Rc;
 
 use adw::subclass::prelude::*;
 use gtk::glib;
-use gtk::prelude::IsA;
+use gtk::prelude::{IsA, WidgetExt};
 
+use crate::animation;
 use crate::asset_object::PigouneAssetObject;
 use crate::asset_tile::{content_fit_for, drawn_picture_bounds};
 use crate::thumbnails::ThumbnailCache;
 
-const LIST_THUMBNAIL_SIDE: i32 = 48;
-
 mod imp {
-    use std::cell::RefCell;
+    use std::cell::{Cell, RefCell};
 
     use adw::prelude::*;
     use adw::subclass::prelude::*;
@@ -24,6 +23,9 @@ mod imp {
         pub picture: gtk::Picture,
         pub asset: RefCell<Option<PigouneAssetObject>>,
         pub loading: RefCell<Option<glib::JoinHandle<()>>>,
+        pub animation: RefCell<Option<glib::JoinHandle<()>>>,
+        pub still: RefCell<Option<gtk::gdk::Texture>>,
+        pub side: Cell<i32>,
     }
 
     #[glib::object_subclass]
@@ -38,8 +40,6 @@ mod imp {
             self.parent_constructed();
             self.picture.set_can_shrink(true);
             self.picture.set_content_fit(gtk::ContentFit::Contain);
-            self.picture
-                .set_size_request(super::LIST_THUMBNAIL_SIDE, super::LIST_THUMBNAIL_SIDE);
             self.obj().set_child(Some(&self.picture));
         }
     }
@@ -59,11 +59,53 @@ impl PigouneListThumbnail {
         glib::Object::new()
     }
 
+    pub fn with_side(side: i32) -> Self {
+        let thumbnail = Self::new();
+        thumbnail.set_side(side);
+        thumbnail
+    }
+
+    pub fn set_side(&self, side: i32) {
+        let imp = self.imp();
+        imp.side.set(side);
+        imp.picture.set_size_request(side, side);
+    }
+
+    pub fn start_animation(&self) {
+        let imp = self.imp();
+        let Some(asset) = imp.asset.borrow().clone() else {
+            return;
+        };
+        let system_allows =
+            gtk::Settings::default().is_none_or(|settings| settings.is_gtk_enable_animations());
+        if !system_allows || !asset.asset().is_animated || imp.animation.borrow().is_some() {
+            return;
+        }
+        let Some(source) = asset.readable_source() else {
+            return;
+        };
+        let picture = imp.picture.clone();
+        let playing = animation::play(source, move |frame| {
+            picture.set_paintable(Some(frame));
+        });
+        imp.animation.replace(Some(playing));
+    }
+
+    pub fn stop_animation(&self) {
+        let imp = self.imp();
+        let Some(playing) = imp.animation.take() else {
+            return;
+        };
+        playing.abort();
+        imp.picture.set_paintable(imp.still.borrow().as_ref());
+    }
+
     pub fn show_asset(&self, asset: &PigouneAssetObject, cache: &Rc<ThumbnailCache>) {
         let imp = self.imp();
         self.forget_asset();
         imp.asset.replace(Some(asset.clone()));
         if let Some(texture) = cache.remembered(asset.id()) {
+            imp.still.replace(Some(texture.clone()));
             imp.picture.set_content_fit(content_fit_for(&texture));
             imp.picture.set_paintable(Some(&texture));
             return;
@@ -99,6 +141,10 @@ impl PigouneListThumbnail {
 
     pub fn forget_asset(&self) {
         let imp = self.imp();
+        if let Some(playing) = imp.animation.take() {
+            playing.abort();
+        }
+        imp.still.replace(None);
         if let Some(loading) = imp.loading.take() {
             loading.abort();
         }
@@ -114,6 +160,10 @@ impl PigouneListThumbnail {
             .as_ref()
             .is_some_and(|asset| asset.id() == id);
         if shown {
+            imp.still.replace(Some(texture.clone()));
+            if imp.animation.borrow().is_some() {
+                return;
+            }
             imp.picture.set_content_fit(content_fit_for(texture));
             imp.picture.set_paintable(Some(texture));
         }
