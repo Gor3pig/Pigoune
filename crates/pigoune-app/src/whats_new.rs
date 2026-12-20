@@ -167,6 +167,46 @@ fn points_of_version_3_2() -> Vec<Point> {
     ]
 }
 
+fn points_of_version_4() -> Vec<Point> {
+    vec![
+        Point {
+            icon: "view-grid-symbolic",
+            title: gettext("A Mosaic View"),
+            text: gettext(
+                "See every image with its real proportions, packed in rows that fill the window. Switch between grid, mosaic and list with Ctrl+1, 2 and 3.",
+            ),
+        },
+        Point {
+            icon: "document-edit-symbolic",
+            title: gettext("Rename Many Assets at Once"),
+            text: gettext(
+                "Select several assets and press F2 to replace, add or number names, with a preview. One undo brings every name back.",
+            ),
+        },
+        Point {
+            icon: "document-save-symbolic",
+            title: gettext("Back Up and Restore"),
+            text: gettext(
+                "Save a whole library in one ZIP file from the main menu, and restore it later as a new library.",
+            ),
+        },
+        Point {
+            icon: "view-list-symbolic",
+            title: gettext("A Richer List"),
+            text: gettext(
+                "Sort by any column, see tags as small pills, show when each file was created and modified, and choose the size and spacing of the views in Preferences.",
+            ),
+        },
+        Point {
+            icon: "dialog-information-symbolic",
+            title: gettext("Before You Go Back to Pigoune 3"),
+            text: gettext(
+                "Pigoune 4 upgrades your libraries when it opens them, and Pigoune 3 cannot open them afterwards. Back up first if you may go back.",
+            ),
+        },
+    ]
+}
+
 fn points_of_version_3_6() -> Vec<Point> {
     vec![
         Point {
@@ -285,6 +325,7 @@ fn points_of_version_2_12() -> Vec<Point> {
 
 fn points_of(version: &str) -> Vec<Point> {
     match version {
+        "4.0.0" => points_of_version_4(),
         "3.6.0" => points_of_version_3_6(),
         "3.5.0" => points_of_version_3_5(),
         "3.4.0" => points_of_version_3_4(),
@@ -453,6 +494,15 @@ mod tests {
     #[test]
     fn the_news_of_the_current_major_version_are_between_three_and_five_complete_points() {
         let points = points_of("3.2.0");
+        assert!((3..=5).contains(&points.len()), "{} points", points.len());
+        for point in &points {
+            assert!(!point.icon.is_empty() && !point.title.is_empty() && !point.text.is_empty());
+        }
+    }
+
+    #[test]
+    fn the_news_of_version_four_are_between_three_and_five_complete_points() {
+        let points = points_of("4.0.0");
         assert!((3..=5).contains(&points.len()), "{} points", points.len());
         for point in &points {
             assert!(!point.icon.is_empty() && !point.title.is_empty() && !point.text.is_empty());

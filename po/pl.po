@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 22:52+0100\n"
+"POT-Creation-Date: 2026-12-20 23:28+0100\n"
 "PO-Revision-Date: 2026-10-06 10:06+0200\n"
 "Last-Translator: Gor3pig\n"
 "Language-Team: Polish\n"
@@ -8951,7 +8951,7 @@ msgstr "Stan"
 
 #
 #: crates/pigoune-app/ui/library-info-dialog.blp:411
-#: crates/pigoune-app/src/whats_new.rs:322
+#: crates/pigoune-app/src/whats_new.rs:363
 msgid "Duplicates"
 msgstr "Duplikaty"
 
@@ -9860,10 +9860,60 @@ msgstr ""
 "gdy z niego nie korzystasz."
 
 #: crates/pigoune-app/src/whats_new.rs:174
+msgid "A Mosaic View"
+msgstr "Widok mozaiki"
+
+#: crates/pigoune-app/src/whats_new.rs:176
+msgid ""
+"See every image with its real proportions, packed in rows that fill the "
+"window. Switch between grid, mosaic and list with Ctrl+1, 2 and 3."
+msgstr "Zobacz każdy obraz w prawdziwych proporcjach, w rzędach wypełniających okno. Przełączaj siatkę, mozaikę i listę skrótami Ctrl+1, 2 i 3."
+
+#: crates/pigoune-app/src/whats_new.rs:181
+msgid "Rename Many Assets at Once"
+msgstr "Zmiana nazw wielu elementów naraz"
+
+#: crates/pigoune-app/src/whats_new.rs:183
+msgid ""
+"Select several assets and press F2 to replace, add or number names, with a "
+"preview. One undo brings every name back."
+msgstr "Zaznacz kilka elementów i naciśnij F2, aby zamienić, dodać lub ponumerować nazwy, z podglądem. Jedno cofnięcie przywraca wszystkie nazwy."
+
+#: crates/pigoune-app/src/whats_new.rs:188
+msgid "Back Up and Restore"
+msgstr "Kopia zapasowa i przywracanie"
+
+#: crates/pigoune-app/src/whats_new.rs:190
+msgid ""
+"Save a whole library in one ZIP file from the main menu, and restore it "
+"later as a new library."
+msgstr "Zapisz całą bibliotekę w jednym pliku ZIP z menu głównego i przywróć ją później jako nową bibliotekę."
+
+#: crates/pigoune-app/src/whats_new.rs:195
+msgid "A Richer List"
+msgstr "Bogatsza lista"
+
+#: crates/pigoune-app/src/whats_new.rs:197
+msgid ""
+"Sort by any column, see tags as small pills, show when each file was created "
+"and modified, and choose the size and spacing of the views in Preferences."
+msgstr "Sortuj według dowolnej kolumny, zobacz tagi jako małe plakietki, pokaż, kiedy każdy plik został utworzony i zmodyfikowany, i wybierz rozmiar oraz odstępy widoków w Preferencjach."
+
+#: crates/pigoune-app/src/whats_new.rs:202
+msgid "Before You Go Back to Pigoune 3"
+msgstr "Zanim wrócisz do Pigoune 3"
+
+#: crates/pigoune-app/src/whats_new.rs:204
+msgid ""
+"Pigoune 4 upgrades your libraries when it opens them, and Pigoune 3 cannot "
+"open them afterwards. Back up first if you may go back."
+msgstr "Pigoune 4 uaktualnia biblioteki przy ich otwarciu, a Pigoune 3 nie będzie już mógł ich otworzyć. Jeśli możesz wrócić, najpierw zrób kopię zapasową."
+
+#: crates/pigoune-app/src/whats_new.rs:214
 msgid "GIMP Files"
 msgstr "Pliki GIMP"
 
-#: crates/pigoune-app/src/whats_new.rs:176
+#: crates/pigoune-app/src/whats_new.rs:216
 msgid ""
 "GIMP files now join your library: Pigoune draws them from their layers, the "
 "way GIMP does."
@@ -9871,11 +9921,11 @@ msgstr ""
 "Pliki GIMP dołączają do Twojej biblioteki: Pigoune rysuje je z ich warstw, "
 "tak jak robi to GIMP."
 
-#: crates/pigoune-app/src/whats_new.rs:181
+#: crates/pigoune-app/src/whats_new.rs:221
 msgid "PDF, EPS and Illustrator"
 msgstr "PDF, EPS i Illustrator"
 
-#: crates/pigoune-app/src/whats_new.rs:183
+#: crates/pigoune-app/src/whats_new.rs:223
 msgid ""
 "PDF, EPS and Adobe Illustrator files now join your library, with their first "
 "page drawn sharp at every zoom."
@@ -9883,11 +9933,11 @@ msgstr ""
 "Pliki PDF, EPS i Adobe Illustrator dołączają do Twojej biblioteki, a ich "
 "pierwsza strona jest rysowana ostro przy każdym powiększeniu."
 
-#: crates/pigoune-app/src/whats_new.rs:193
+#: crates/pigoune-app/src/whats_new.rs:233
 msgid "More File Formats"
 msgstr "Więcej formatów plików"
 
-#: crates/pigoune-app/src/whats_new.rs:195
+#: crates/pigoune-app/src/whats_new.rs:235
 msgid ""
 "Krita, OpenRaster, macOS icons, compressed SVG and texture files such as "
 "TGA, DDS, QOI, EXR and HDR now join your library."
@@ -9895,11 +9945,11 @@ msgstr ""
 "Krita, OpenRaster, ikony macOS, skompresowany SVG i pliki tekstur, takie jak "
 "TGA, DDS, QOI, EXR i HDR, mogą teraz trafić do biblioteki."
 
-#: crates/pigoune-app/src/whats_new.rs:200
+#: crates/pigoune-app/src/whats_new.rs:240
 msgid "A Better Photoshop Preview"
 msgstr "Lepszy podgląd Photoshopa"
 
-#: crates/pigoune-app/src/whats_new.rs:202
+#: crates/pigoune-app/src/whats_new.rs:242
 msgid ""
 "Photoshop files load faster, keep their transparency, and the preview tells "
 "you why when one cannot be shown."
@@ -9907,11 +9957,11 @@ msgstr ""
 "Pliki Photoshopa ładują się szybciej, zachowują przezroczystość, a podgląd "
 "mówi, dlaczego nie można któregoś wyświetlić."
 
-#: crates/pigoune-app/src/whats_new.rs:212
+#: crates/pigoune-app/src/whats_new.rs:252
 msgid "Search from GNOME"
 msgstr "Wyszukiwanie z poziomu GNOME"
 
-#: crates/pigoune-app/src/whats_new.rs:214
+#: crates/pigoune-app/src/whats_new.rs:254
 msgid ""
 "Type in the GNOME search to find your assets, with a preview of each. Turn "
 "Pigoune on in the Search settings."
@@ -9919,11 +9969,11 @@ msgstr ""
 "Wpisz tekst w wyszukiwarce GNOME, aby znaleźć swoje elementy z podglądem "
 "każdego z nich. Włącz Pigoune w ustawieniach wyszukiwania."
 
-#: crates/pigoune-app/src/whats_new.rs:219
+#: crates/pigoune-app/src/whats_new.rs:259
 msgid "Photoshop Files"
 msgstr "Pliki Photoshopa"
 
-#: crates/pigoune-app/src/whats_new.rs:221
+#: crates/pigoune-app/src/whats_new.rs:261
 msgid ""
 "PSD files can now join your library, with previews, and be copied, exported "
 "or used as a wallpaper."
@@ -9931,11 +9981,11 @@ msgstr ""
 "Pliki PSD mogą teraz trafić do twojej biblioteki, z podglądami, i można je "
 "kopiować, eksportować lub ustawiać jako tapetę."
 
-#: crates/pigoune-app/src/whats_new.rs:226
+#: crates/pigoune-app/src/whats_new.rs:266
 msgid "Open With Pigoune"
 msgstr "Otwórz za pomocą Pigoune"
 
-#: crates/pigoune-app/src/whats_new.rs:228
+#: crates/pigoune-app/src/whats_new.rs:268
 msgid ""
 "In Files, right-click images and choose Open With Pigoune to add them to "
 "your library."
@@ -9943,11 +9993,11 @@ msgstr ""
 "W aplikacji Pliki kliknij obrazy prawym przyciskiem myszy i wybierz Otwórz "
 "za pomocą Pigoune, aby dodać je do biblioteki."
 
-#: crates/pigoune-app/src/whats_new.rs:238
+#: crates/pigoune-app/src/whats_new.rs:278
 msgid "Comic Speech Bubbles"
 msgstr "Dymki komiksowe"
 
-#: crates/pigoune-app/src/whats_new.rs:240
+#: crates/pigoune-app/src/whats_new.rs:280
 msgid ""
 "Add an oval, rounded or cloud bubble to an image, aim its tail anywhere and "
 "type centered text."
@@ -9955,11 +10005,11 @@ msgstr ""
 "Dodaj do obrazu dymek owalny, zaokrąglony lub w kształcie chmury, skieruj "
 "jego ogonek gdzie chcesz i wpisz wyśrodkowany tekst."
 
-#: crates/pigoune-app/src/whats_new.rs:245
+#: crates/pigoune-app/src/whats_new.rs:285
 msgid "Comic Lettering"
 msgstr "Czcionka komiksowa"
 
-#: crates/pigoune-app/src/whats_new.rs:247
+#: crates/pigoune-app/src/whats_new.rs:287
 msgid ""
 "Choose a comic font or the normal font for a bubble, with a soft or a hard "
 "shadow, a hand-drawn look or a dashed outline."
@@ -9967,11 +10017,11 @@ msgstr ""
 "Wybierz dla dymka czcionkę komiksową lub zwykłą, z miękkim lub twardym "
 "cieniem, odręcznym wyglądem lub przerywaną linią."
 
-#: crates/pigoune-app/src/whats_new.rs:252
+#: crates/pigoune-app/src/whats_new.rs:292
 msgid "A Steadier Turn"
 msgstr "Stabilniejszy obrót"
 
-#: crates/pigoune-app/src/whats_new.rs:254
+#: crates/pigoune-app/src/whats_new.rs:294
 msgid ""
 "When you turn an arrow, a line or a pen stroke, its frame no longer changes "
 "shape, and the angle shows next to the handle."
@@ -9979,11 +10029,11 @@ msgstr ""
 "Gdy obracasz strzałkę, linię lub pociągnięcie ołówka, jej ramka nie zmienia "
 "już kształtu, a kąt widać obok uchwytu."
 
-#: crates/pigoune-app/src/whats_new.rs:259
+#: crates/pigoune-app/src/whats_new.rs:299
 msgid "Everything in View"
 msgstr "Wszystko na widoku"
 
-#: crates/pigoune-app/src/whats_new.rs:261
+#: crates/pigoune-app/src/whats_new.rs:301
 msgid ""
 "Tools, Properties and Layers are always shown in the panel, with no folding. "
 "Hover a tool to see its name and shortcut."
@@ -9992,11 +10042,11 @@ msgstr ""
 "Najedź na narzędzie, aby zobaczyć jego nazwę i skrót."
 
 #
-#: crates/pigoune-app/src/whats_new.rs:271
+#: crates/pigoune-app/src/whats_new.rs:311
 msgid "Ignore What Is Not a Duplicate"
 msgstr "Ignorowanie tego, co nie jest duplikatem"
 
-#: crates/pigoune-app/src/whats_new.rs:273
+#: crates/pigoune-app/src/whats_new.rs:313
 msgid ""
 "Ignore a whole group, or a single asset, when look-alikes are not "
 "duplicates. The Ignored button lists them and brings them back, and Undo "
@@ -10007,11 +10057,11 @@ msgstr ""
 "działa."
 
 #
-#: crates/pigoune-app/src/whats_new.rs:278
+#: crates/pigoune-app/src/whats_new.rs:318
 msgid "A Lighter Duplicates Tab"
 msgstr "Lżejsza karta Duplikaty"
 
-#: crates/pigoune-app/src/whats_new.rs:280
+#: crates/pigoune-app/src/whats_new.rs:320
 msgid ""
 "The trash button only appears once you tick something, and the detailed "
 "analysis is kept in its own file so the library stays small."
@@ -10020,11 +10070,11 @@ msgstr ""
 "analiza jest przechowywana w osobnym pliku, aby biblioteka pozostała mała."
 
 #
-#: crates/pigoune-app/src/whats_new.rs:299
+#: crates/pigoune-app/src/whats_new.rs:340
 msgid "Safer Duplicates"
 msgstr "Bezpieczniejsze duplikaty"
 
-#: crates/pigoune-app/src/whats_new.rs:301
+#: crates/pigoune-app/src/whats_new.rs:342
 msgid ""
 "Nothing goes to the trash unless you tick it yourself, and Pigoune checks "
 "every asset again just before moving it."
@@ -10032,11 +10082,11 @@ msgstr ""
 "Nic nie trafia do kosza, jeśli sam tego nie zaznaczysz, a Pigoune sprawdza "
 "każdy element jeszcze raz tuż przed przeniesieniem."
 
-#: crates/pigoune-app/src/whats_new.rs:306
+#: crates/pigoune-app/src/whats_new.rs:347
 msgid "Finer Comparison"
 msgstr "Dokładniejsze porównanie"
 
-#: crates/pigoune-app/src/whats_new.rs:308
+#: crates/pigoune-app/src/whats_new.rs:349
 msgid ""
 "Pigoune now compares colors and details, so assets that only share an "
 "outline are no longer grouped. It analyzes your library again in the "
@@ -10047,11 +10097,11 @@ msgstr ""
 "analizowana w tle."
 
 #
-#: crates/pigoune-app/src/whats_new.rs:315
+#: crates/pigoune-app/src/whats_new.rs:356
 msgid "Find Look-Alikes"
 msgstr "Znajdź podobne"
 
-#: crates/pigoune-app/src/whats_new.rs:317
+#: crates/pigoune-app/src/whats_new.rs:358
 msgid ""
 "Right-click an asset and choose Find Similar to see the assets that look "
 "like it, closest first."
@@ -10060,7 +10110,7 @@ msgstr ""
 "elementy do niego podobne, od najbliższych."
 
 #
-#: crates/pigoune-app/src/whats_new.rs:324
+#: crates/pigoune-app/src/whats_new.rs:365
 msgid ""
 "The new Duplicates tab of Manage Library groups assets that look alike, such "
 "as the same logo in two formats. Keep one, and the others go to the trash."
@@ -10069,11 +10119,11 @@ msgstr ""
 "przykład to samo logo w dwóch formatach. Zachowaj jeden, a pozostałe trafią "
 "do kosza."
 
-#: crates/pigoune-app/src/whats_new.rs:331
+#: crates/pigoune-app/src/whats_new.rs:372
 msgid "Precise Clicks"
 msgstr "Precyzyjne kliknięcia"
 
-#: crates/pigoune-app/src/whats_new.rs:333
+#: crates/pigoune-app/src/whats_new.rs:374
 msgid ""
 "Clicking next to a thumbnail no longer selects it: the clickable area is "
 "exactly the thumbnail and its name."
@@ -10081,11 +10131,11 @@ msgstr ""
 "Kliknięcie obok miniatury już jej nie zaznacza: obszar klikalny to dokładnie "
 "miniatura i jej nazwa."
 
-#: crates/pigoune-app/src/whats_new.rs:338
+#: crates/pigoune-app/src/whats_new.rs:379
 msgid "Names as Plain Text"
 msgstr "Nazwy jako zwykły tekst"
 
-#: crates/pigoune-app/src/whats_new.rs:340
+#: crates/pigoune-app/src/whats_new.rs:381
 msgid ""
 "A new option in Preferences, under Display, makes asset names plain text, so "
 "a selection rectangle can start from them."
@@ -10093,11 +10143,11 @@ msgstr ""
 "Nowa opcja w Preferencjach, w sekcji Wyświetlanie, zamienia nazwy elementów "
 "w zwykły tekst, dzięki czemu prostokąt zaznaczenia może zaczynać się od nich."
 
-#: crates/pigoune-app/src/whats_new.rs:347
+#: crates/pigoune-app/src/whats_new.rs:388
 msgid "Undo and Redo"
 msgstr "Cofnij i Ponów"
 
-#: crates/pigoune-app/src/whats_new.rs:349
+#: crates/pigoune-app/src/whats_new.rs:390
 msgid ""
 "Two buttons at the top of the sidebar undo and redo your changes, and the "
 "message after an undo offers to redo it."
@@ -10105,11 +10155,11 @@ msgstr ""
 "Dwa przyciski u góry paska bocznego cofają i ponawiają zmiany, a komunikat "
 "po cofnięciu proponuje ponowienie."
 
-#: crates/pigoune-app/src/whats_new.rs:354
+#: crates/pigoune-app/src/whats_new.rs:395
 msgid "Your Own Shortcuts"
 msgstr "Własne skróty"
 
-#: crates/pigoune-app/src/whats_new.rs:356
+#: crates/pigoune-app/src/whats_new.rs:397
 msgid ""
 "Change the keyboard shortcuts in Preferences, on the new Shortcuts page, and "
 "give a key to actions that had none."
@@ -10117,11 +10167,11 @@ msgstr ""
 "Zmieniaj skróty klawiszowe w Preferencjach, na nowej stronie Skróty, i "
 "przypisz klawisz akcjom, które go nie miały."
 
-#: crates/pigoune-app/src/whats_new.rs:361
+#: crates/pigoune-app/src/whats_new.rs:402
 msgid "Clearer Moves"
 msgstr "Jaśniejsze przenoszenie"
 
-#: crates/pigoune-app/src/whats_new.rs:363
+#: crates/pigoune-app/src/whats_new.rs:404
 msgid ""
 "Dragging assets from All into a collection now moves them and Ctrl adds "
 "them, and every action tells you what changed with an Undo button."
@@ -10129,23 +10179,23 @@ msgstr ""
 "Przeciągnięcie elementów z Wszystko do kolekcji teraz je przenosi, a Ctrl je "
 "dodaje, i każda akcja mówi, co się zmieniło, z przyciskiem Cofnij."
 
-#: crates/pigoune-app/src/whats_new.rs:368
+#: crates/pigoune-app/src/whats_new.rs:409
 msgid "Manage Library, Instantly"
 msgstr "Zarządzaj biblioteką, od razu"
 
-#: crates/pigoune-app/src/whats_new.rs:370
+#: crates/pigoune-app/src/whats_new.rs:411
 msgid ""
 "The Manage Library window opens at once, even for a library on a slow disk."
 msgstr ""
 "Okno Zarządzaj biblioteką otwiera się od razu, nawet dla biblioteki na "
 "wolnym dysku."
 
-#: crates/pigoune-app/src/whats_new.rs:380
+#: crates/pigoune-app/src/whats_new.rs:421
 #, rust-format
 msgid "What’s New in Pigoune {version}"
 msgstr "Nowości w Pigoune {version}"
 
-#: crates/pigoune-app/src/whats_new.rs:409
+#: crates/pigoune-app/src/whats_new.rs:450
 msgid "_Continue"
 msgstr "_Kontynuuj"
 
