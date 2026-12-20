@@ -62,7 +62,7 @@ rangée et agréable à parcourir. Vos fichiers d’origine ne sont jamais touch
 </td>
 <td width="33%" valign="top">
 
-**Admirer**<br>Aperçu avec zoom, animations au survol, corbeille et annulation.
+**Admirer**<br>Grille ou liste, aperçu avec zoom, animations au survol, corbeille et annulation.
 
 </td>
 </tr>

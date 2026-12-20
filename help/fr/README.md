@@ -13,7 +13,7 @@ Pigoune range tous vos éléments graphiques (icônes, logos, illustrations) dan
 - [Premiers pas](#premiers-pas) : créer une bibliothèque et y faire entrer des éléments
 - [Organiser](#organiser) : collections, tags et favoris
 - [Retrouver un élément](#retrouver-un-élément) : recherche, filtres et collections dynamiques
-- [Regarder vos éléments](#regarder-vos-éléments) : la grille et l’aperçu détaillé
+- [Regarder vos éléments](#regarder-vos-éléments) : la grille, la liste et l’aperçu détaillé
 
 **Utiliser**
 
@@ -385,6 +385,17 @@ Parcourez la grille, puis ouvrez l’aperçu détaillé pour examiner un éléme
 - **Taille** : changez la taille des vignettes avec le curseur au-dessus de la grille, ou avec <kbd>Ctrl</kbd>+<kbd>+</kbd> et <kbd>Ctrl</kbd>+<kbd>-</kbd>. Le curseur fixe la taille minimale : les vignettes grandissent légèrement pour que chaque rangée occupe toute la largeur de la fenêtre.
 - **Tri** : le bouton de tri ordonne la grille par date d’ajout, nom, type, dimensions ou poids.
 - **Animations** : les GIF, PNG et WebP animés s’animent au survol, sauf si votre système est réglé pour réduire les animations.
+
+### La liste
+
+Les deux boutons à côté du bouton de tri, ou <kbd>Ctrl</kbd>+<kbd>1</kbd> et <kbd>Ctrl</kbd>+<kbd>2</kbd>, font passer de la grille à la liste. La liste montre un élément par ligne, avec sa vignette et ses détails en colonnes. Pigoune se souvient de votre choix.
+
+- **Colonnes** : Vignette, Nom, Type, Dimensions, Poids, Date d’ajout et Favori sont affichées au départ. Un clic droit sur un titre de colonne permet d’afficher ou de masquer des colonnes, dont **Tags** et **Collections**, ou de les réinitialiser. Faites glisser le bord d’un titre pour redimensionner une colonne. Le choix des colonnes et leur largeur sont mémorisés.
+- **Tri** : cliquez sur le titre d’une colonne pour trier par elle, et cliquez de nouveau pour inverser l’ordre. Le bouton de tri fait la même chose.
+- **Taille des vignettes** : le bouton de taille de la barre du haut propose des vignettes Petites, Moyennes et Grandes, et <kbd>Ctrl</kbd>+<kbd>+</kbd> et <kbd>Ctrl</kbd>+<kbd>-</kbd> passent de l’une à l’autre.
+- **Les lignes se comportent comme les vignettes** : sélectionnez avec <kbd>Ctrl</kbd>+clic, <kbd>Maj</kbd>+clic ou <kbd>Ctrl</kbd>+<kbd>A</kbd>, ouvrez l’aperçu avec <kbd>Espace</kbd> ou un double-clic, renommez avec <kbd>F2</kbd>, utilisez le même menu du clic droit, et faites glisser des lignes hors de Pigoune ou sur une collection de la barre latérale. Les images animées s’animent au survol d’une ligne.
+- **Pied de page** : une ligne sous la liste donne le nombre et le poids total des éléments affichés, et de ceux qui sont sélectionnés.
+- **Clavier** : <kbd>Maj</kbd>+<kbd>Tab</kbd> passe des lignes aux titres de colonnes. Les flèches se déplacent entre les titres, <kbd>Entrée</kbd> trie, <kbd>Menu</kbd> ou <kbd>Maj</kbd>+<kbd>F10</kbd> ouvre le menu des colonnes et <kbd>Tab</kbd> revient aux lignes.
 
 ### L’aperçu détaillé
 
@@ -1035,6 +1046,7 @@ Appuyez sur <kbd>Ctrl</kbd>+<kbd>?</kbd> pour voir tous les raccourcis de Pigoun
 | Tout sélectionner / tout désélectionner | <kbd>Ctrl</kbd>+<kbd>A</kbd> / <kbd>Échap</kbd> |
 | Copier | <kbd>Ctrl</kbd>+<kbd>C</kbd> |
 | Vignettes plus grandes / plus petites | <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> |
+| Grille / liste | <kbd>Ctrl</kbd>+<kbd>1</kbd> / <kbd>Ctrl</kbd>+<kbd>2</kbd> |
 | Menu contextuel | <kbd>Menu</kbd> ou <kbd>Maj</kbd>+<kbd>F10</kbd> |
 
 ### Ranger vos éléments

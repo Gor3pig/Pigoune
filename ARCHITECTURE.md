@@ -247,6 +247,15 @@ Importing a folder recreates its tree as nested collections.
   in a square space whose height follows the width it is given (`square_space.rs`), so frames
   stay square and evenly spaced. Sizing happens during layout, never one frame late, which keeps
   resizing free of flicker.
+- **List view.** `PigouneAssetGrid` stays the single facade: the grid and the list (`asset_list.rs`,
+  a `GtkColumnView` built the first time it is shown) share one sorted, selectable model and one
+  thumbnail cache, and a `view-mode` setting picks the page of an inner stack. Rows reuse the
+  behaviours of the tiles (`asset_grid/list_behaviour.rs`, `list_cell.rs`). The columns are
+  described by data (`list_layout.rs`: identifier, visibility, width; `list_columns.rs`: the cells)
+  and hidden columns create no cells, so they cost nothing. Tags and Collections are not part of
+  the asset record: `Library::relations_of` answers for a batch of assets in a few queries, and
+  `list_relations.rs` asks for the rows on screen when the interface is idle and forgets rows that
+  scrolled away. The footer (`list_footer.rs`) counts what is shown and selected.
 - **Grid performance.** The grid adapts its maximum number of columns to its visible width.
   GTK keeps widgets for a number of rows times the maximum column count, and accessibility
   updates scale badly with many widgets, so a fixed high maximum makes large libraries slow.

@@ -62,7 +62,7 @@ Your original files are never touched.
 </td>
 <td width="33%" valign="top">
 
-**Enjoy**<br>Zoomable preview, animations on hover, trash and undo.
+**Enjoy**<br>Grid or list, zoomable preview, animations on hover, trash and undo.
 
 </td>
 </tr>

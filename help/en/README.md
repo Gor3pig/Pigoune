@@ -13,7 +13,7 @@ Pigoune keeps all your graphic assets (icons, logos, illustrations) in one tidy 
 - [Getting started](#getting-started): create a library and bring assets in
 - [Organizing](#organizing): collections, tags and favorites
 - [Finding assets](#finding-assets): search, filters and smart collections
-- [Looking at assets](#looking-at-assets): the grid and the detailed preview
+- [Looking at assets](#looking-at-assets): the grid, the list and the detailed preview
 
 **Use**
 
@@ -385,6 +385,17 @@ Browse the grid, then open the detailed preview to examine an asset closely.
 - **Size**: change the thumbnail size with the slider above the grid, or with <kbd>Ctrl</kbd>+<kbd>+</kbd> and <kbd>Ctrl</kbd>+<kbd>-</kbd>. The slider sets the smallest size: thumbnails grow slightly so that each row fills the whole width of the window.
 - **Sort**: use the sort button to order the grid by date added, name, type, dimensions or size.
 - **Animations**: animated GIF, PNG and WebP images play when you hover over them, unless your system is set to reduce animations.
+
+### The list
+
+The two buttons next to the sort button, or <kbd>Ctrl</kbd>+<kbd>1</kbd> and <kbd>Ctrl</kbd>+<kbd>2</kbd>, switch between the grid and the list. The list shows one asset per row, with its thumbnail and its details in columns. Pigoune remembers your choice.
+
+- **Columns**: Thumbnail, Name, Type, Dimensions, Size, Date Added and Favorite are shown at first. Right-click a column title to show or hide columns, including **Tags** and **Collections**, or to reset them. Drag the edge of a title to resize a column. The width and the choice of columns are remembered.
+- **Sort**: click a column title to sort by it, and click again to reverse the order. The sort button does the same.
+- **Thumbnail size**: the size button of the top bar offers Small, Medium and Large thumbnails, and <kbd>Ctrl</kbd>+<kbd>+</kbd> and <kbd>Ctrl</kbd>+<kbd>-</kbd> step through them.
+- **Rows behave like thumbnails**: select with <kbd>Ctrl</kbd>+click, <kbd>Shift</kbd>+click or <kbd>Ctrl</kbd>+<kbd>A</kbd>, open the preview with <kbd>Space</kbd> or a double-click, rename with <kbd>F2</kbd>, use the same right-click menu, and drag rows out of Pigoune or onto a collection of the sidebar. Animated images play when you hover over a row.
+- **Footer**: a line under the list gives the number and the total size of the assets shown, and of those selected.
+- **Keyboard**: <kbd>Shift</kbd>+<kbd>Tab</kbd> goes from the rows to the column titles. The arrow keys move between titles, <kbd>Enter</kbd> sorts, <kbd>Menu</kbd> or <kbd>Shift</kbd>+<kbd>F10</kbd> opens the columns menu and <kbd>Tab</kbd> goes back to the rows.
 
 ### The detailed preview
 
@@ -1035,6 +1046,7 @@ Press <kbd>Ctrl</kbd>+<kbd>?</kbd> to see every shortcut in Pigoune. Most of the
 | Select all / deselect all | <kbd>Ctrl</kbd>+<kbd>A</kbd> / <kbd>Esc</kbd> |
 | Copy | <kbd>Ctrl</kbd>+<kbd>C</kbd> |
 | Larger / smaller thumbnails | <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> |
+| Grid / list | <kbd>Ctrl</kbd>+<kbd>1</kbd> / <kbd>Ctrl</kbd>+<kbd>2</kbd> |
 | Context menu | <kbd>Menu</kbd> or <kbd>Shift</kbd>+<kbd>F10</kbd> |
 
 ### Organizing assets
