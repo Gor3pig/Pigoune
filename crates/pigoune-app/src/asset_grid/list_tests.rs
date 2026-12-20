@@ -917,3 +917,19 @@ pub fn tags_are_pills_that_fit_the_column_and_end_with_a_count_when_they_do_not(
     assert_eq!(first.tooltip_text().as_deref(), Some("aa, bb, cc"));
     window.close();
 }
+
+pub fn the_row_density_marks_the_list_and_a_list_built_later_starts_with_it() {
+    let (window, grid, _assets) = grid_in_a_window(900);
+    grid.set_list_density("comfortable".to_owned());
+    grid.set_view_mode("list");
+    settle(400);
+    let list = grid.list_view().expect("the list");
+    assert!(list.has_css_class("density-comfortable"));
+    assert!(!list.has_css_class("density-compact"));
+    grid.set_list_density("compact".to_owned());
+    assert!(list.has_css_class("density-compact"));
+    assert!(!list.has_css_class("density-comfortable"));
+    grid.set_list_density("standard".to_owned());
+    assert!(!list.has_css_class("density-compact") && !list.has_css_class("density-comfortable"));
+    window.close();
+}

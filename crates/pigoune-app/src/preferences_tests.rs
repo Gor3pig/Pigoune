@@ -41,6 +41,10 @@ pub fn the_thumbnail_size_rows_show_and_change_the_stored_sizes() {
     assert_eq!(spacing.selected(), 1, "normal is the default spacing");
     spacing.set_selected(2);
     assert_eq!(settings.string(settings::MOSAIC_SPACING), "spacious");
+    let density = combo_titled(root, "Row Density").expect("the density row");
+    assert_eq!(density.selected(), 1, "standard is the default density");
+    density.set_selected(0);
+    assert_eq!(settings.string(settings::LIST_DENSITY), "compact");
     list.set_selected(0);
     mosaic.set_selected(1);
     assert_eq!(settings.string(settings::LIST_THUMBNAIL_SIZE), "small");

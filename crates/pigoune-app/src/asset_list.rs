@@ -105,6 +105,15 @@ impl AssetList {
         &self.column_view
     }
 
+    pub fn show_density(&self, density: &str) {
+        for class in crate::list_look::DENSITY_CLASSES {
+            self.column_view.remove_css_class(class);
+        }
+        if let Some(class) = crate::list_look::density_class(density) {
+            self.column_view.add_css_class(class);
+        }
+    }
+
     pub fn show_thumbnail_side(&self, side: i32) {
         let thumbnail_column = self
             .column_view

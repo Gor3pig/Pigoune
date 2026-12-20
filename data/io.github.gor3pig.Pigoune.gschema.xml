@@ -86,6 +86,16 @@
       <summary>Mosaic row height</summary>
       <description>Height of the rows of thumbnails when the assets are shown as a mosaic.</description>
     </key>
+    <key name="list-density" type="s">
+      <choices>
+        <choice value="compact"/>
+        <choice value="standard"/>
+        <choice value="comfortable"/>
+      </choices>
+      <default>"standard"</default>
+      <summary>List row density</summary>
+      <description>Height of the rows when the assets are shown as a list.</description>
+    </key>
     <key name="mosaic-spacing" type="s">
       <choices>
         <choice value="tight"/>

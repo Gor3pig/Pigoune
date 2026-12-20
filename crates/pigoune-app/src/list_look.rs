@@ -34,6 +34,20 @@ pub fn mosaic_gap(spacing: &str) -> i32 {
     }
 }
 
+pub const COMPACT: &str = "compact";
+pub const STANDARD: &str = "standard";
+pub const COMFORTABLE: &str = "comfortable";
+pub const DENSITIES: [&str; 3] = [COMPACT, STANDARD, COMFORTABLE];
+pub const DENSITY_CLASSES: [&str; 2] = ["density-compact", "density-comfortable"];
+
+pub fn density_class(density: &str) -> Option<&'static str> {
+    match density {
+        COMPACT => Some(DENSITY_CLASSES[0]),
+        COMFORTABLE => Some(DENSITY_CLASSES[1]),
+        _ => None,
+    }
+}
+
 pub fn thumbnail_side(size: &str) -> i32 {
     match size {
         SMALL => SMALL_SIDE,

@@ -83,6 +83,8 @@ mod imp {
         pub list_thumbnail_size: RefCell<String>,
         #[property(get, set = Self::set_mosaic_size)]
         pub mosaic_size: RefCell<String>,
+        #[property(get, set = Self::set_list_density)]
+        pub list_density: RefCell<String>,
         #[property(get, set = Self::set_mosaic_spacing)]
         pub mosaic_spacing: RefCell<String>,
         pub list_look: Rc<crate::list_look::ListLook>,
@@ -138,6 +140,7 @@ mod imp {
                 list_thumbnail_size: RefCell::default(),
                 mosaic_size: RefCell::default(),
                 mosaic_spacing: RefCell::default(),
+                list_density: RefCell::default(),
                 list_look: Rc::default(),
                 relations: Rc::default(),
                 list_layout: RefCell::new(crate::list_layout::defaults()),
@@ -196,6 +199,13 @@ mod imp {
             if let Some(panel) = self.mosaic.get() {
                 panel.view.set_row_height(height);
             }
+        }
+
+        fn set_list_density(&self, choice: String) {
+            if let Some(list) = self.list.get() {
+                list.show_density(&choice);
+            }
+            self.list_density.replace(choice);
         }
 
         fn set_mosaic_spacing(&self, choice: String) {

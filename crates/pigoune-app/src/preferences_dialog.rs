@@ -54,6 +54,11 @@ pub fn present(parent: &impl IsA<gtk::Widget>, settings: &gio::Settings) {
         ),
         ("mosaic_size_row", settings::MOSAIC_SIZE, &list_look::SIZES),
         (
+            "list_density_row",
+            settings::LIST_DENSITY,
+            &list_look::DENSITIES,
+        ),
+        (
             "mosaic_spacing_row",
             settings::MOSAIC_SPACING,
             &list_look::SPACINGS,

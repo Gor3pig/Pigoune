@@ -831,6 +831,7 @@ impl PigouneWindow {
             (settings::LIST_THUMBNAIL_SIZE, "list-thumbnail-size"),
             (settings::MOSAIC_SIZE, "mosaic-size"),
             (settings::MOSAIC_SPACING, "mosaic-spacing"),
+            (settings::LIST_DENSITY, "list-density"),
         ] {
             settings
                 .bind(key, &*window.imp().asset_grid, property)

@@ -971,3 +971,13 @@ textview.annotation-editor {
   background-color: alpha(@accent_bg_color, 0.25);
   border-radius: 2px;
 }
+
+columnview.asset-list.density-compact > listview > row > cell {
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+columnview.asset-list.density-comfortable > listview > row > cell {
+  padding-top: 14px;
+  padding-bottom: 14px;
+}

@@ -106,6 +106,24 @@ Adw.PreferencesDialog dialog {
         subtitle: _("Animated images move when the pointer is over them");
       }
 
+    }
+
+    Adw.PreferencesGroup {
+      title: _("List View");
+
+      Adw.ComboRow list_density_row {
+        title: _("Row Density");
+        subtitle: _("Height of each row of the list");
+
+        model: StringList {
+          strings [
+            _("Compact"),
+            _("Standard"),
+            _("Comfortable"),
+          ]
+        };
+      }
+
       Adw.SwitchRow show_list_footer_row {
         title: _("Show the List Footer");
         subtitle: _("The number and size of the assets shown and selected, under the list");

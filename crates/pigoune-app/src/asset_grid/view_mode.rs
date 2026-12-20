@@ -94,6 +94,7 @@ impl PigouneAssetGrid {
             let list = AssetList::new(&imp.thumbnails, &self.row_behaviour());
             imp.view_stack
                 .add_named(list.widget(), Some(LIST_VIEW_PAGE));
+            list.show_density(&self.list_density());
             self.link_layout_with(&list);
             self.link_sort_with(&list);
             self.attach_list_behaviour(&list);
