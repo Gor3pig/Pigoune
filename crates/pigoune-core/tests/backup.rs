@@ -1,0 +1,419 @@
+use std::fs::{self, File};
+use std::io::{Read, Write};
+use std::ops::ControlFlow;
+use std::path::{Path, PathBuf};
+
+use pigoune_core::{
+    AssetCommand, AssetId, AssetView, BackupError, BackupPhase, BackupProgress, ImportOutcome,
+    Library, restore_backup,
+};
+use rusqlite::Connection;
+use zip::write::SimpleFileOptions;
+use zip::{CompressionMethod, ZipArchive, ZipWriter};
+
+fn sample(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(name)
+}
+
+fn import(library: &mut Library, name: &str) -> AssetId {
+    match library
+        .import_file(&sample(name), None)
+        .expect("import succeeds")
+    {
+        ImportOutcome::Imported(id) => id,
+        other => panic!("the resource is new, got {other:?}"),
+    }
+}
+
+fn keep_going(_: BackupProgress) -> ControlFlow<()> {
+    ControlFlow::Continue(())
+}
+
+struct Setup {
+    workspace: tempfile::TempDir,
+    library: Library,
+}
+
+impl Setup {
+    fn new() -> Self {
+        let workspace = tempfile::tempdir().expect("temporary directory");
+        let library = Library::create(workspace.path(), "Essai").expect("library");
+        Self { workspace, library }
+    }
+
+    fn archive_path(&self) -> PathBuf {
+        self.workspace.path().join("Essai.zip")
+    }
+
+    fn back_up(&self, include_trash: bool, verify: bool) -> PathBuf {
+        let archive = self.archive_path();
+        self.library
+            .backup_plan(include_trash)
+            .expect("plan")
+            .run(&archive, verify, keep_going)
+            .expect("backup succeeds")
+            .expect("not cancelled");
+        archive
+    }
+
+    fn restore_folder(&self) -> PathBuf {
+        let folder = self.workspace.path().join("restored");
+        fs::create_dir_all(&folder).expect("restore folder");
+        folder
+    }
+
+    fn trash(&mut self, id: AssetId) {
+        self.library
+            .apply_asset_command(&AssetCommand::SetTrashed {
+                assets: vec![id],
+                trashed: true,
+            })
+            .expect("trashed");
+    }
+}
+
+fn restore(archive: &Path, folder: &Path) -> Library {
+    let restored = restore_backup(archive, folder, keep_going)
+        .expect("restore succeeds")
+        .expect("not cancelled");
+    Library::open(&restored).expect("the restored library opens")
+}
+
+fn names_of(library: &Library, view: AssetView) -> Vec<String> {
+    let mut names: Vec<String> = library
+        .visible_assets_in(view)
+        .expect("assets")
+        .into_iter()
+        .map(|asset| asset.display_name)
+        .collect();
+    names.sort();
+    names
+}
+
+fn entries_of(archive: &Path) -> Vec<String> {
+    let mut reader = ZipArchive::new(File::open(archive).expect("archive")).expect("zip");
+    (0..reader.len())
+        .map(|index| {
+            reader
+                .by_index(index)
+                .expect("entry")
+                .name()
+                .unwrap_or_default()
+                .into_owned()
+        })
+        .collect()
+}
+
+fn leftovers(folder: &Path) -> Vec<String> {
+    fs::read_dir(folder)
+        .expect("folder")
+        .map(|entry| {
+            entry
+                .expect("entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect()
+}
+
+#[test]
+fn a_restored_backup_holds_the_same_assets_with_identical_files() {
+    let mut setup = Setup::new();
+    let green = import(&mut setup.library, "green-square.webp");
+    import(&mut setup.library, "navy-tile.bmp");
+    setup
+        .library
+        .apply_asset_command(&AssetCommand::SetFavorite {
+            assets: vec![green],
+            favorite: true,
+        })
+        .expect("favorite");
+    let archive = setup.back_up(true, true);
+    let restored = restore(&archive, &setup.restore_folder());
+    assert_eq!(
+        names_of(&restored, AssetView::All),
+        names_of(&setup.library, AssetView::All)
+    );
+    assert_eq!(names_of(&restored, AssetView::Favorites).len(), 1);
+    for asset in setup
+        .library
+        .visible_assets_in(AssetView::All)
+        .expect("all")
+    {
+        let original = fs::read(setup.library.original_of(&asset).expect("file").path())
+            .expect("original bytes");
+        let copy_asset = restored.asset(asset.id).expect("asset").expect("present");
+        let copy = fs::read(restored.original_of(&copy_asset).expect("file").path())
+            .expect("restored bytes");
+        assert_eq!(
+            original, copy,
+            "{} is byte for byte the same",
+            asset.display_name
+        );
+    }
+}
+
+#[test]
+fn the_archive_is_the_library_folder_in_a_plain_zip_without_the_cache() {
+    let mut setup = Setup::new();
+    let id = import(&mut setup.library, "green-square.webp");
+    let archive = setup.back_up(true, false);
+    let entries = entries_of(&archive);
+    assert_eq!(entries[0], "Essai.pigoune/library.db");
+    assert_eq!(entries.len(), 2);
+    assert!(entries[1].starts_with("Essai.pigoune/files/"));
+    assert!(entries[1].contains(&id.to_string()));
+    assert!(entries.iter().all(|entry| !entry.contains("/cache/")));
+}
+
+#[test]
+fn the_trash_goes_into_the_archive_only_when_asked() {
+    let mut setup = Setup::new();
+    import(&mut setup.library, "green-square.webp");
+    let kept_out = import(&mut setup.library, "navy-tile.bmp");
+    setup.trash(kept_out);
+    let with = setup.back_up(true, true);
+    let restored_with = restore(&with, &setup.restore_folder());
+    assert_eq!(names_of(&restored_with, AssetView::Trash).len(), 1);
+    assert_eq!(names_of(&restored_with, AssetView::All).len(), 1);
+    let without = setup.back_up(false, true);
+    assert!(
+        entries_of(&without)
+            .iter()
+            .all(|entry| !entry.contains(&kept_out.to_string()))
+    );
+    let restored_without = restore(&without, &setup.restore_folder());
+    assert!(names_of(&restored_without, AssetView::Trash).is_empty());
+    assert_eq!(names_of(&restored_without, AssetView::All).len(), 1);
+    assert!(restored_without.asset(kept_out).expect("lookup").is_none());
+}
+
+#[test]
+fn a_backup_leaves_the_library_usable_and_its_folder_clean() {
+    let mut setup = Setup::new();
+    import(&mut setup.library, "green-square.webp");
+    setup.back_up(false, true);
+    let cache = setup.library.root().join("cache");
+    assert!(
+        leftovers(&cache)
+            .iter()
+            .all(|name| !name.starts_with("backup-")),
+        "the temporary snapshot is removed"
+    );
+    import(&mut setup.library, "navy-tile.bmp");
+    assert_eq!(names_of(&setup.library, AssetView::All).len(), 2);
+}
+
+#[test]
+fn restoring_twice_never_overwrites_an_existing_library() {
+    let mut setup = Setup::new();
+    import(&mut setup.library, "green-square.webp");
+    let archive = setup.back_up(true, false);
+    let folder = setup.restore_folder();
+    let first = restore_backup(&archive, &folder, keep_going)
+        .expect("first")
+        .expect("done");
+    let second = restore_backup(&archive, &folder, keep_going)
+        .expect("second")
+        .expect("done");
+    assert_eq!(first.file_name().expect("name"), "Essai.pigoune");
+    assert_eq!(second.file_name().expect("name"), "Essai (2).pigoune");
+    assert!(Library::open(&first).is_ok());
+    assert!(Library::open(&second).is_ok());
+}
+
+#[test]
+fn an_empty_library_can_be_saved_and_restored() {
+    let setup = Setup::new();
+    let archive = setup.back_up(true, true);
+    let restored = restore(&archive, &setup.restore_folder());
+    assert!(names_of(&restored, AssetView::All).is_empty());
+}
+
+#[test]
+fn a_missing_file_is_counted_and_does_not_stop_the_backup() {
+    let mut setup = Setup::new();
+    let lost = import(&mut setup.library, "green-square.webp");
+    import(&mut setup.library, "navy-tile.bmp");
+    let asset = setup.library.asset(lost).expect("lookup").expect("asset");
+    fs::remove_file(setup.library.original_of(&asset).expect("file").path()).expect("removed");
+    let report = setup
+        .library
+        .backup_plan(true)
+        .expect("plan")
+        .run(&setup.archive_path(), true, keep_going)
+        .expect("backup")
+        .expect("not cancelled");
+    assert_eq!(report.unavailable, 1);
+    assert_eq!(report.files, 2);
+    assert!(report.verified);
+}
+
+#[test]
+fn progress_grows_to_the_total_and_goes_through_writing_then_verifying() {
+    let mut setup = Setup::new();
+    import(&mut setup.library, "green-square.webp");
+    import(&mut setup.library, "navy-tile.bmp");
+    let mut seen: Vec<BackupProgress> = Vec::new();
+    setup
+        .library
+        .backup_plan(true)
+        .expect("plan")
+        .run(&setup.archive_path(), true, |progress| {
+            seen.push(progress);
+            ControlFlow::Continue(())
+        })
+        .expect("backup")
+        .expect("not cancelled");
+    let phases: Vec<BackupPhase> = seen.iter().map(|progress| progress.phase).collect();
+    let first_verifying = phases
+        .iter()
+        .position(|phase| *phase == BackupPhase::Verifying)
+        .expect("verification reported");
+    assert!(
+        phases[..first_verifying]
+            .iter()
+            .all(|phase| *phase == BackupPhase::Writing)
+    );
+    for phase in [BackupPhase::Writing, BackupPhase::Verifying] {
+        let steps: Vec<&BackupProgress> = seen
+            .iter()
+            .filter(|progress| progress.phase == phase)
+            .collect();
+        assert!(steps.windows(2).all(|pair| pair[0].done <= pair[1].done));
+        let last = steps.last().expect("reported");
+        assert_eq!(last.done, last.total);
+        assert!(last.total > 0);
+    }
+}
+
+#[test]
+fn cancelling_a_backup_leaves_nothing_behind() {
+    let mut setup = Setup::new();
+    import(&mut setup.library, "green-square.webp");
+    let outcome = setup
+        .library
+        .backup_plan(true)
+        .expect("plan")
+        .run(&setup.archive_path(), true, |_| ControlFlow::Break(()))
+        .expect("no error");
+    assert!(outcome.is_none());
+    assert!(!setup.archive_path().exists());
+    assert!(
+        leftovers(setup.workspace.path())
+            .iter()
+            .all(|name| !name.ends_with(".partial"))
+    );
+}
+
+#[test]
+fn cancelling_a_restore_leaves_nothing_behind() {
+    let mut setup = Setup::new();
+    import(&mut setup.library, "green-square.webp");
+    let archive = setup.back_up(true, false);
+    let folder = setup.restore_folder();
+    let outcome = restore_backup(&archive, &folder, |_| ControlFlow::Break(())).expect("no error");
+    assert!(outcome.is_none());
+    assert!(leftovers(&folder).is_empty());
+}
+
+#[test]
+fn a_flipped_byte_in_a_stored_file_is_reported_and_no_library_is_left() {
+    let mut setup = Setup::new();
+    import(&mut setup.library, "green-square.webp");
+    let archive = setup.back_up(true, false);
+    let mut bytes = fs::read(&archive).expect("archive bytes");
+    let middle = bytes.len() / 2;
+    bytes[middle] ^= 0xFF;
+    fs::write(&archive, bytes).expect("corrupted");
+    let folder = setup.restore_folder();
+    let error = restore_backup(&archive, &folder, keep_going).expect_err("damage is found");
+    assert!(
+        matches!(error, BackupError::Damaged(_) | BackupError::Library(_)),
+        "got {error:?}"
+    );
+    assert!(leftovers(&folder).is_empty());
+}
+
+#[test]
+fn files_that_are_not_pigoune_backups_are_refused() {
+    let setup = Setup::new();
+    let folder = setup.restore_folder();
+    let text = setup.workspace.path().join("notes.zip");
+    fs::write(&text, "not an archive at all").expect("text file");
+    for candidate in [text, sample("info-zip-archive.zip")] {
+        let error = restore_backup(&candidate, &folder, keep_going).expect_err("refused");
+        assert!(matches!(error, BackupError::NotABackup), "got {error:?}");
+    }
+    assert!(leftovers(&folder).is_empty());
+}
+
+fn forged_archive(path: &Path, entries: &[(&str, &[u8])]) {
+    let mut writer = ZipWriter::new(File::create(path).expect("archive"));
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+    for (name, content) in entries {
+        writer.start_file(*name, options).expect("entry");
+        writer.write_all(content).expect("content");
+    }
+    writer.finish().expect("finished");
+}
+
+#[test]
+fn an_entry_that_climbs_out_of_the_library_folder_is_refused() {
+    let setup = Setup::new();
+    let archive = setup.workspace.path().join("evil.zip");
+    forged_archive(
+        &archive,
+        &[
+            ("Essai.pigoune/library.db", b"x"),
+            ("Essai.pigoune/../../evil", b"x"),
+        ],
+    );
+    let folder = setup.restore_folder();
+    let error = restore_backup(&archive, &folder, keep_going).expect_err("refused");
+    assert!(matches!(error, BackupError::NotABackup), "got {error:?}");
+    assert!(!setup.workspace.path().join("evil").exists());
+    assert!(leftovers(&folder).is_empty());
+}
+
+#[test]
+fn a_backup_from_a_newer_format_is_refused_with_both_versions() {
+    let setup = Setup::new();
+    let database = setup.workspace.path().join("future.db");
+    {
+        let connection = Connection::open(&database).expect("database");
+        connection
+            .pragma_update(None, "application_id", 0x5049_4755_i32)
+            .expect("application id");
+        connection
+            .pragma_update(
+                None,
+                "user_version",
+                pigoune_core::CURRENT_FORMAT_VERSION + 1,
+            )
+            .expect("version");
+        connection
+            .execute_batch("CREATE TABLE t (a)")
+            .expect("table");
+    }
+    let mut content = Vec::new();
+    File::open(&database)
+        .expect("database")
+        .read_to_end(&mut content)
+        .expect("bytes");
+    let archive = setup.workspace.path().join("future.zip");
+    forged_archive(&archive, &[("Essai.pigoune/library.db", &content)]);
+    let folder = setup.restore_folder();
+    let error = restore_backup(&archive, &folder, keep_going).expect_err("refused");
+    match error {
+        BackupError::NewerFormat { found, supported } => {
+            assert_eq!(found, pigoune_core::CURRENT_FORMAT_VERSION + 1);
+            assert_eq!(supported, pigoune_core::CURRENT_FORMAT_VERSION);
+        }
+        other => panic!("expected a newer format, got {other:?}"),
+    }
+    assert!(leftovers(&folder).is_empty());
+}

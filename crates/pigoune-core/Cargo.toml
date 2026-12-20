@@ -20,6 +20,7 @@ serde_json = "1.0"
 thiserror = "2.0.21"
 unicode-normalization = "0.1.25"
 uuid = { version = "1.26.1", features = ["v7"] }
+zip = { version = "9.10", default-features = false }
 
 [features]
 migration-stops = []

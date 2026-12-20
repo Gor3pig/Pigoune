@@ -3,6 +3,9 @@ mod animation_recheck;
 mod annotated;
 mod asset;
 mod asset_command;
+mod backup;
+mod backup_io;
+mod backup_restore;
 mod batch_import;
 mod buckets;
 mod cache_guard;
@@ -61,6 +64,9 @@ use staging::StagingDir;
 pub use annotated::{AnnotationRender, Annotations, RENDER_VERSION};
 pub use asset::Asset;
 pub use asset_command::{AssetCommand, AssetError, TextField};
+pub use backup::{BackupError, BackupPlan, BackupReport};
+pub use backup_io::{BackupPhase, BackupProgress};
+pub use backup_restore::restore_backup;
 pub use batch_import::{
     ImportControl, ImportEnding, ImportProgress, ImportSummary, LARGE_FILE_BYTES,
 };
