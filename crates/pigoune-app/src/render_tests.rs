@@ -1270,9 +1270,10 @@ fn rendering_suite() {
     crate::asset_grid::mosaic_tests::the_three_sizes_set_the_row_height_and_the_zoom_actions_step_them();
     crate::asset_grid::mosaic_tests::a_mosaic_built_after_the_size_was_chosen_starts_with_it();
     crate::asset_grid::mosaic_tests::the_lasso_selects_the_tiles_it_touches_and_ctrl_keeps_the_others();
-    crate::asset_grid::mosaic_tests::the_header_shows_the_mosaic_size_menu_only_in_mosaic_mode();
+    crate::asset_grid::mosaic_tests::the_header_hides_the_zoom_controls_in_mosaic_mode();
     crate::backup_tests::the_button_waits_for_a_folder_and_the_trash_switch_follows_the_trash();
     crate::backup_tests::the_window_stays_narrow_whatever_the_length_of_the_folder_path();
+    crate::preferences_tests::the_thumbnail_size_rows_show_and_change_the_stored_sizes();
     crate::backup_tests::a_backup_writes_a_verified_archive_and_says_so();
     crate::backup_tests::the_trash_is_saved_only_when_the_switch_is_on();
     crate::backup_tests::a_failing_plan_shows_the_reason_and_leaves_nothing_behind();
@@ -1317,7 +1318,7 @@ fn rendering_suite() {
     crate::asset_grid::list_tests::sorting_by_favorite_puts_the_favorites_first_and_follows_a_new_favorite();
     crate::asset_details::date_tests::the_file_section_shows_the_dates_that_are_known_and_hides_the_others();
     crate::asset_grid::list_tests::the_file_date_columns_start_hidden_show_days_and_leave_unknown_dates_empty();
-    crate::asset_grid::list_tests::the_header_swaps_the_zoom_controls_for_the_size_menu_in_list_mode();
+    crate::asset_grid::list_tests::the_header_hides_the_zoom_controls_in_list_mode();
     crate::zoom_comparison_tests::the_original_fades_in_inside_the_frame_of_the_annotated_image(
         &rig.renderer,
     );

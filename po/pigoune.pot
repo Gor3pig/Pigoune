@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 21:24+0100\n"
+"POT-Creation-Date: 2026-12-20 22:11+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1899,9 +1899,9 @@ msgid "C_reate"
 msgstr ""
 
 #: crates/pigoune-app/ui/new-library-dialog.blp:51
-#: crates/pigoune-app/src/list_columns.rs:252
+#: crates/pigoune-app/src/list_columns.rs:260
 #: crates/pigoune-app/src/window.rs:924
-#: crates/pigoune-app/ui/grid-header.blp:298
+#: crates/pigoune-app/ui/grid-header.blp:218
 #: crates/pigoune-app/ui/collection-name-dialog.blp:49
 #: crates/pigoune-app/src/sidebar_row.rs:843
 #: crates/pigoune-app/src/sidebar_row.rs:866
@@ -1919,13 +1919,13 @@ msgid "Location"
 msgstr ""
 
 #: crates/pigoune-app/ui/new-library-dialog.blp:59
-#: crates/pigoune-app/ui/backup-dialog.blp:72
-#: crates/pigoune-app/ui/restore-dialog.blp:86
+#: crates/pigoune-app/ui/backup-dialog.blp:76
+#: crates/pigoune-app/ui/restore-dialog.blp:90
 msgid "No folder chosen"
 msgstr ""
 
 #: crates/pigoune-app/ui/new-library-dialog.blp:64
-#: crates/pigoune-app/ui/backup-dialog.blp:77
+#: crates/pigoune-app/ui/backup-dialog.blp:81
 msgid "_Choose…"
 msgstr ""
 
@@ -1933,68 +1933,68 @@ msgstr ""
 msgid "translator-credits"
 msgstr ""
 
-#: crates/pigoune-app/src/list_columns.rs:38
+#: crates/pigoune-app/src/list_columns.rs:39
 #: crates/pigoune-app/src/window.rs:925
-#: crates/pigoune-app/ui/grid-header.blp:304
+#: crates/pigoune-app/ui/grid-header.blp:224
 #: crates/pigoune-app/src/filter_choices.rs:137
 msgid "Type"
 msgstr ""
 
-#: crates/pigoune-app/src/list_columns.rs:46
+#: crates/pigoune-app/src/list_columns.rs:47
 #: crates/pigoune-app/src/window.rs:926
-#: crates/pigoune-app/ui/grid-header.blp:310
+#: crates/pigoune-app/ui/grid-header.blp:230
 msgid "Dimensions"
 msgstr ""
 
-#: crates/pigoune-app/src/list_columns.rs:54
+#: crates/pigoune-app/src/list_columns.rs:55
 #: crates/pigoune-app/src/window.rs:927
-#: crates/pigoune-app/ui/grid-header.blp:316
+#: crates/pigoune-app/ui/grid-header.blp:236
 #: crates/pigoune-app/ui/library-info-dialog.blp:220
 msgid "Size"
 msgstr ""
 
-#: crates/pigoune-app/src/list_columns.rs:62
+#: crates/pigoune-app/src/list_columns.rs:63
 #: crates/pigoune-app/src/window.rs:933
-#: crates/pigoune-app/ui/grid-header.blp:292
+#: crates/pigoune-app/ui/grid-header.blp:212
 msgid "Date Added"
 msgstr ""
 
-#: crates/pigoune-app/src/list_columns.rs:70
+#: crates/pigoune-app/src/list_columns.rs:71
 #: crates/pigoune-app/src/window.rs:928
-#: crates/pigoune-app/ui/grid-header.blp:322
+#: crates/pigoune-app/ui/grid-header.blp:242
 #: crates/pigoune-app/ui/asset-details.blp:557
 msgctxt "file date"
 msgid "Created"
 msgstr ""
 
-#: crates/pigoune-app/src/list_columns.rs:76
+#: crates/pigoune-app/src/list_columns.rs:77
 #: crates/pigoune-app/src/window.rs:929
-#: crates/pigoune-app/ui/grid-header.blp:328
+#: crates/pigoune-app/ui/grid-header.blp:248
 #: crates/pigoune-app/ui/asset-details.blp:587
 msgctxt "file date"
 msgid "Modified"
 msgstr ""
 
-#: crates/pigoune-app/src/list_columns.rs:81
+#: crates/pigoune-app/src/list_columns.rs:83
 #: crates/pigoune-app/src/window.rs:930
-#: crates/pigoune-app/ui/grid-header.blp:334
+#: crates/pigoune-app/ui/grid-header.blp:254
 #: crates/pigoune-app/src/sidebar.rs:323 crates/pigoune-app/src/sidebar.rs:1060
 #: crates/pigoune-app/src/sidebar_tag_cloud.rs:383
 #: crates/pigoune-app/src/tag_summary.rs:166
 msgid "Tags"
 msgstr ""
 
-#: crates/pigoune-app/src/list_columns.rs:83
+#: crates/pigoune-app/src/list_columns.rs:90
 #: crates/pigoune-app/src/window.rs:931
-#: crates/pigoune-app/ui/grid-header.blp:340
+#: crates/pigoune-app/ui/grid-header.blp:260
 #: crates/pigoune-app/src/sidebar.rs:296
 #: crates/pigoune-app/src/collection_places.rs:142
 msgid "Collections"
 msgstr ""
 
-#: crates/pigoune-app/src/list_columns.rs:416
+#: crates/pigoune-app/src/list_columns.rs:435
 #: crates/pigoune-app/src/window.rs:932
-#: crates/pigoune-app/ui/grid-header.blp:346
+#: crates/pigoune-app/ui/grid-header.blp:266
 #: crates/pigoune-app/src/duplicates_page.rs:1222
 #: crates/pigoune-app/src/library_info_dialog.rs:528
 msgid "Favorite"
@@ -4188,8 +4188,8 @@ msgstr ""
 #: crates/pigoune-app/ui/import-progress-dialog.blp:31
 #: crates/pigoune-app/src/backup_dialog.rs:279
 #: crates/pigoune-app/src/restore_dialog.rs:263
-#: crates/pigoune-app/ui/backup-dialog.blp:124
-#: crates/pigoune-app/ui/restore-dialog.blp:113
+#: crates/pigoune-app/ui/backup-dialog.blp:128
+#: crates/pigoune-app/ui/restore-dialog.blp:117
 msgid "Preparing…"
 msgstr ""
 
@@ -4340,7 +4340,7 @@ msgid "Search Scope"
 msgstr ""
 
 #: crates/pigoune-app/ui/grid-header.blp:68
-#: crates/pigoune-app/src/grid_header.rs:184
+#: crates/pigoune-app/src/grid_header.rs:170
 #: crates/pigoune-app/ui/smart-collection-dialog.blp:90
 msgid "Filters"
 msgstr ""
@@ -4362,65 +4362,45 @@ msgid "Take a Screenshot to Annotate"
 msgstr ""
 
 #: crates/pigoune-app/ui/grid-header.blp:102
-#: crates/pigoune-app/ui/grid-header.blp:106
-#: crates/pigoune-app/ui/grid-header.blp:118
-#: crates/pigoune-app/ui/grid-header.blp:122
-#: crates/pigoune-app/ui/grid-header.blp:148
-#: crates/pigoune-app/ui/grid-header.blp:158
-#: crates/pigoune-app/ui/grid-header.blp:241
-#: crates/pigoune-app/ui/grid-header.blp:265
+msgid "Larger Thumbnails"
+msgstr ""
+
+#: crates/pigoune-app/ui/grid-header.blp:116
+#: crates/pigoune-app/ui/grid-header.blp:126
+#: crates/pigoune-app/ui/preferences-dialog.blp:116
 msgid "Thumbnail Size"
 msgstr ""
 
 #: crates/pigoune-app/ui/grid-header.blp:134
-msgid "Larger Thumbnails"
-msgstr ""
-
-#: crates/pigoune-app/ui/grid-header.blp:166
 msgid "Smaller Thumbnails"
 msgstr ""
 
-#: crates/pigoune-app/ui/grid-header.blp:183
-#: crates/pigoune-app/ui/grid-header.blp:188
+#: crates/pigoune-app/ui/grid-header.blp:151
+#: crates/pigoune-app/ui/grid-header.blp:156
 msgid "Grid View"
 msgstr ""
 
-#: crates/pigoune-app/ui/grid-header.blp:194
-#: crates/pigoune-app/ui/grid-header.blp:199
+#: crates/pigoune-app/ui/grid-header.blp:162
+#: crates/pigoune-app/ui/grid-header.blp:167
 msgid "Mosaic View"
 msgstr ""
 
-#: crates/pigoune-app/ui/grid-header.blp:205
-#: crates/pigoune-app/ui/grid-header.blp:210
+#: crates/pigoune-app/ui/grid-header.blp:173
+#: crates/pigoune-app/ui/grid-header.blp:178
 msgid "List View"
 msgstr ""
 
-#: crates/pigoune-app/ui/grid-header.blp:229
+#: crates/pigoune-app/ui/grid-header.blp:197
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:24
 #: crates/pigoune-app/src/shortcuts.rs:302
 msgid "Search"
 msgstr ""
 
-#: crates/pigoune-app/ui/grid-header.blp:244
-#: crates/pigoune-app/ui/grid-header.blp:268
-msgid "Small"
-msgstr ""
-
-#: crates/pigoune-app/ui/grid-header.blp:250
-#: crates/pigoune-app/ui/grid-header.blp:274
-msgid "Medium"
-msgstr ""
-
-#: crates/pigoune-app/ui/grid-header.blp:256
-#: crates/pigoune-app/ui/grid-header.blp:280
-msgid "Large"
-msgstr ""
-
-#: crates/pigoune-app/ui/grid-header.blp:289
+#: crates/pigoune-app/ui/grid-header.blp:209
 msgid "Sort By"
 msgstr ""
 
-#: crates/pigoune-app/ui/grid-header.blp:354
+#: crates/pigoune-app/ui/grid-header.blp:274
 #: crates/pigoune-app/src/sidebar_row.rs:854
 #: crates/pigoune-app/src/sidebar_row.rs:877
 msgid "Reverse Order"
@@ -4695,7 +4675,7 @@ msgstr ""
 
 #: crates/pigoune-app/ui/asset-preview.blp:157
 #: crates/pigoune-app/ui/asset-preview.blp:160
-#: crates/pigoune-app/ui/export-as-dialog.blp:276
+#: crates/pigoune-app/ui/export-as-dialog.blp:280
 msgid "Background"
 msgstr ""
 
@@ -4823,7 +4803,7 @@ msgstr ""
 
 #: crates/pigoune-app/ui/asset-grid.blp:35
 #: crates/pigoune-app/src/mosaic_view.rs:138
-#: crates/pigoune-app/ui/preferences-dialog.blp:140
+#: crates/pigoune-app/ui/preferences-dialog.blp:170
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:30
 msgid "Assets"
 msgstr ""
@@ -4834,7 +4814,7 @@ msgid "favorite"
 msgstr ""
 
 #: crates/pigoune-app/src/backup_dialog.rs:121
-#: crates/pigoune-app/ui/backup-dialog.blp:100
+#: crates/pigoune-app/ui/backup-dialog.blp:104
 msgid "The Trash is empty"
 msgstr ""
 
@@ -4969,48 +4949,48 @@ msgstr ""
 msgid "_Back Up"
 msgstr ""
 
-#: crates/pigoune-app/ui/backup-dialog.blp:52
+#: crates/pigoune-app/ui/backup-dialog.blp:56
 msgid ""
 "The backup is a single ZIP archive holding the library’s assets, collections "
 "and tags. Pigoune can restore it into a new library, and any file manager "
 "can open it."
 msgstr ""
 
-#: crates/pigoune-app/ui/backup-dialog.blp:71
+#: crates/pigoune-app/ui/backup-dialog.blp:75
 msgid "Save In"
 msgstr ""
 
-#: crates/pigoune-app/ui/backup-dialog.blp:85
+#: crates/pigoune-app/ui/backup-dialog.blp:89
 msgid "Archive Name"
 msgstr ""
 
-#: crates/pigoune-app/ui/backup-dialog.blp:86
+#: crates/pigoune-app/ui/backup-dialog.blp:90
 msgid "Chosen with the folder"
 msgstr ""
 
-#: crates/pigoune-app/ui/backup-dialog.blp:99
+#: crates/pigoune-app/ui/backup-dialog.blp:103
 msgid "Include the Trash"
 msgstr ""
 
-#: crates/pigoune-app/ui/backup-dialog.blp:104
+#: crates/pigoune-app/ui/backup-dialog.blp:108
 msgid "Verify the Archive After It Is Created"
 msgstr ""
 
-#: crates/pigoune-app/ui/backup-dialog.blp:105
+#: crates/pigoune-app/ui/backup-dialog.blp:109
 msgid ""
 "Reads the archive again to make sure it is intact. This takes a little "
 "longer."
 msgstr ""
 
-#: crates/pigoune-app/ui/backup-dialog.blp:150
+#: crates/pigoune-app/ui/backup-dialog.blp:154
 msgid "Backup Complete"
 msgstr ""
 
-#: crates/pigoune-app/ui/backup-dialog.blp:157
+#: crates/pigoune-app/ui/backup-dialog.blp:161
 msgid "_Show in Files"
 msgstr ""
 
-#: crates/pigoune-app/ui/backup-dialog.blp:174
+#: crates/pigoune-app/ui/backup-dialog.blp:178
 msgid "The Backup Failed"
 msgstr ""
 
@@ -5018,41 +4998,41 @@ msgstr ""
 msgid "Restore a Backup"
 msgstr ""
 
-#: crates/pigoune-app/ui/restore-dialog.blp:52
+#: crates/pigoune-app/ui/restore-dialog.blp:56
 msgid ""
 "Restoring creates a new library from the backup, next to your other "
 "libraries. No existing library is ever replaced."
 msgstr ""
 
-#: crates/pigoune-app/ui/restore-dialog.blp:71
+#: crates/pigoune-app/ui/restore-dialog.blp:75
 msgid "Backup"
 msgstr ""
 
-#: crates/pigoune-app/ui/restore-dialog.blp:72
+#: crates/pigoune-app/ui/restore-dialog.blp:76
 msgid "No file chosen"
 msgstr ""
 
-#: crates/pigoune-app/ui/restore-dialog.blp:77
+#: crates/pigoune-app/ui/restore-dialog.blp:81
 msgid "Choose _File…"
 msgstr ""
 
-#: crates/pigoune-app/ui/restore-dialog.blp:85
+#: crates/pigoune-app/ui/restore-dialog.blp:89
 msgid "Restore In"
 msgstr ""
 
-#: crates/pigoune-app/ui/restore-dialog.blp:91
+#: crates/pigoune-app/ui/restore-dialog.blp:95
 msgid "Choose F_older…"
 msgstr ""
 
-#: crates/pigoune-app/ui/restore-dialog.blp:139
+#: crates/pigoune-app/ui/restore-dialog.blp:143
 msgid "Backup Restored"
 msgstr ""
 
-#: crates/pigoune-app/ui/restore-dialog.blp:146
+#: crates/pigoune-app/ui/restore-dialog.blp:150
 msgid "_Open the Library"
 msgstr ""
 
-#: crates/pigoune-app/ui/restore-dialog.blp:164
+#: crates/pigoune-app/ui/restore-dialog.blp:168
 msgid "The Restoration Failed"
 msgstr ""
 
@@ -6870,74 +6850,105 @@ msgstr ""
 msgid "The number and size of the assets shown and selected, under the list"
 msgstr ""
 
-#: crates/pigoune-app/ui/preferences-dialog.blp:116
+#: crates/pigoune-app/ui/preferences-dialog.blp:119
+msgid "In the List"
+msgstr ""
+
+#: crates/pigoune-app/ui/preferences-dialog.blp:120
+msgid "Side of the thumbnail of each row"
+msgstr ""
+
+#: crates/pigoune-app/ui/preferences-dialog.blp:124
+#: crates/pigoune-app/ui/preferences-dialog.blp:137
+msgid "Small"
+msgstr ""
+
+#: crates/pigoune-app/ui/preferences-dialog.blp:125
+#: crates/pigoune-app/ui/preferences-dialog.blp:138
+msgid "Medium"
+msgstr ""
+
+#: crates/pigoune-app/ui/preferences-dialog.blp:126
+#: crates/pigoune-app/ui/preferences-dialog.blp:139
+msgid "Large"
+msgstr ""
+
+#: crates/pigoune-app/ui/preferences-dialog.blp:132
+msgid "In the Mosaic"
+msgstr ""
+
+#: crates/pigoune-app/ui/preferences-dialog.blp:133
+msgid "Height of the rows of thumbnails"
+msgstr ""
+
+#: crates/pigoune-app/ui/preferences-dialog.blp:146
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:119
 #: crates/pigoune-app/ui/editor.blp:64
 msgid "Sidebar"
 msgstr ""
 
-#: crates/pigoune-app/ui/preferences-dialog.blp:119
+#: crates/pigoune-app/ui/preferences-dialog.blp:149
 msgid "Show Asset Counts"
 msgstr ""
 
-#: crates/pigoune-app/ui/preferences-dialog.blp:120
+#: crates/pigoune-app/ui/preferences-dialog.blp:150
 msgid "Next to each entry of the sidebar"
 msgstr ""
 
-#: crates/pigoune-app/ui/preferences-dialog.blp:124
+#: crates/pigoune-app/ui/preferences-dialog.blp:154
 msgid "Show Tags"
 msgstr ""
 
-#: crates/pigoune-app/ui/preferences-dialog.blp:125
+#: crates/pigoune-app/ui/preferences-dialog.blp:155
 msgid "A section to open each tag in one click"
 msgstr ""
 
-#: crates/pigoune-app/ui/preferences-dialog.blp:129
+#: crates/pigoune-app/ui/preferences-dialog.blp:159
 msgid "Show Smart Collections"
 msgstr ""
 
-#: crates/pigoune-app/ui/preferences-dialog.blp:130
+#: crates/pigoune-app/ui/preferences-dialog.blp:160
 msgid "A section for the collections that fill themselves"
 msgstr ""
 
-#: crates/pigoune-app/ui/preferences-dialog.blp:136
+#: crates/pigoune-app/ui/preferences-dialog.blp:166
 msgid "Behavior"
 msgstr ""
 
-#: crates/pigoune-app/ui/preferences-dialog.blp:143
+#: crates/pigoune-app/ui/preferences-dialog.blp:173
 msgid "Open Assets on Double-Click"
 msgstr ""
 
-#: crates/pigoune-app/ui/preferences-dialog.blp:144
+#: crates/pigoune-app/ui/preferences-dialog.blp:174
 msgid "In the default application instead of the preview"
 msgstr ""
 
-#: crates/pigoune-app/ui/preferences-dialog.blp:149
+#: crates/pigoune-app/ui/preferences-dialog.blp:179
 msgctxt "preferences group"
 msgid "Search"
 msgstr ""
 
-#: crates/pigoune-app/ui/preferences-dialog.blp:152
+#: crates/pigoune-app/ui/preferences-dialog.blp:182
 msgid "Search the Whole Library"
 msgstr ""
 
-#: crates/pigoune-app/ui/preferences-dialog.blp:153
+#: crates/pigoune-app/ui/preferences-dialog.blp:183
 msgid "Except in the trash and smart collections"
 msgstr ""
 
-#: crates/pigoune-app/ui/preferences-dialog.blp:159
+#: crates/pigoune-app/ui/preferences-dialog.blp:189
 msgid "Shortcuts"
 msgstr ""
 
-#: crates/pigoune-app/ui/preferences-dialog.blp:163
+#: crates/pigoune-app/ui/preferences-dialog.blp:193
 msgid "Keyboard Shortcuts"
 msgstr ""
 
-#: crates/pigoune-app/ui/preferences-dialog.blp:164
+#: crates/pigoune-app/ui/preferences-dialog.blp:194
 msgid "Select a shortcut to change it"
 msgstr ""
 
-#: crates/pigoune-app/ui/preferences-dialog.blp:169
+#: crates/pigoune-app/ui/preferences-dialog.blp:199
 msgid "Restore All Shortcuts"
 msgstr ""
 
@@ -7756,23 +7767,23 @@ msgid_plural "Adding {count} tags redone"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/grid_header.rs:187
+#: crates/pigoune-app/src/grid_header.rs:173
 #, rust-format
 msgid "Filters ({count})"
 msgstr ""
 
-#: crates/pigoune-app/src/grid_header.rs:202
+#: crates/pigoune-app/src/grid_header.rs:188
 #, rust-format
 msgid "Sort: {criterion}"
 msgstr ""
 
-#: crates/pigoune-app/src/grid_header.rs:299
+#: crates/pigoune-app/src/grid_header.rs:285
 #: crates/pigoune-app/src/collection_skipping.rs:98
 #, rust-format
 msgid "In “{name}”"
 msgstr ""
 
-#: crates/pigoune-app/src/grid_header.rs:303
+#: crates/pigoune-app/src/grid_header.rs:289
 msgid "In the Whole Library"
 msgstr ""
 
@@ -7918,71 +7929,71 @@ msgstr ""
 msgid "_Export…"
 msgstr ""
 
-#: crates/pigoune-app/ui/export-as-dialog.blp:51
+#: crates/pigoune-app/ui/export-as-dialog.blp:55
 msgid "Format"
 msgstr ""
 
-#: crates/pigoune-app/ui/export-as-dialog.blp:56
+#: crates/pigoune-app/ui/export-as-dialog.blp:60
 msgid "Size of My Screen"
 msgstr ""
 
-#: crates/pigoune-app/ui/export-as-dialog.blp:61
+#: crates/pigoune-app/ui/export-as-dialog.blp:65
 msgid "Framing"
 msgstr ""
 
-#: crates/pigoune-app/ui/export-as-dialog.blp:71
+#: crates/pigoune-app/ui/export-as-dialog.blp:75
 msgid "Fill the Screen"
 msgstr ""
 
-#: crates/pigoune-app/ui/export-as-dialog.blp:76
+#: crates/pigoune-app/ui/export-as-dialog.blp:80
 msgid "Whole Image"
 msgstr ""
 
-#: crates/pigoune-app/ui/export-as-dialog.blp:97
+#: crates/pigoune-app/ui/export-as-dialog.blp:101
 msgid "Width"
 msgstr ""
 
-#: crates/pigoune-app/ui/export-as-dialog.blp:126
+#: crates/pigoune-app/ui/export-as-dialog.blp:130
 msgid "Height"
 msgstr ""
 
-#: crates/pigoune-app/ui/export-as-dialog.blp:155
+#: crates/pigoune-app/ui/export-as-dialog.blp:159
 msgid "Keep Proportions"
 msgstr ""
 
-#: crates/pigoune-app/ui/export-as-dialog.blp:172
+#: crates/pigoune-app/ui/export-as-dialog.blp:176
 msgid "pixels"
 msgstr ""
 
-#: crates/pigoune-app/ui/export-as-dialog.blp:186
+#: crates/pigoune-app/ui/export-as-dialog.blp:190
 msgid "Too large: 268 million pixels at most (for example 16384 × 16384)"
 msgstr ""
 
-#: crates/pigoune-app/ui/export-as-dialog.blp:208
+#: crates/pigoune-app/ui/export-as-dialog.blp:212
 msgid "A pixel image that is enlarged becomes blurry; SVG images stay sharp"
 msgstr ""
 
-#: crates/pigoune-app/ui/export-as-dialog.blp:232
+#: crates/pigoune-app/ui/export-as-dialog.blp:236
 msgid "Icon Sizes"
 msgstr ""
 
-#: crates/pigoune-app/ui/export-as-dialog.blp:237
+#: crates/pigoune-app/ui/export-as-dialog.blp:241
 msgid "Sizes larger than a pixel image are skipped"
 msgstr ""
 
-#: crates/pigoune-app/ui/export-as-dialog.blp:257
+#: crates/pigoune-app/ui/export-as-dialog.blp:261
 msgid "Quality"
 msgstr ""
 
-#: crates/pigoune-app/ui/export-as-dialog.blp:258
+#: crates/pigoune-app/ui/export-as-dialog.blp:262
 msgid "A higher quality makes larger files"
 msgstr ""
 
-#: crates/pigoune-app/ui/export-as-dialog.blp:270
+#: crates/pigoune-app/ui/export-as-dialog.blp:274
 msgid "Keep Transparency"
 msgstr ""
 
-#: crates/pigoune-app/ui/export-as-dialog.blp:277
+#: crates/pigoune-app/ui/export-as-dialog.blp:281
 msgid "Fills the transparent areas"
 msgstr ""
 
@@ -8102,15 +8113,15 @@ msgstr ""
 msgid "Pasted image"
 msgstr ""
 
-#: crates/pigoune-app/src/preferences_dialog.rs:90
+#: crates/pigoune-app/src/preferences_dialog.rs:99
 msgid "System Language"
 msgstr ""
 
-#: crates/pigoune-app/src/preferences_dialog.rs:105
+#: crates/pigoune-app/src/preferences_dialog.rs:114
 msgid "Restart Pigoune to use the new language"
 msgstr ""
 
-#: crates/pigoune-app/src/preferences_dialog.rs:106
+#: crates/pigoune-app/src/preferences_dialog.rs:115
 #: crates/pigoune-app/src/update_banner.rs:24
 msgid "_Restart"
 msgstr ""

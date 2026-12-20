@@ -334,7 +334,7 @@ pub fn every_visible_row_watches_the_pointer_once() {
     window.close();
 }
 
-pub fn the_header_swaps_the_zoom_controls_for_the_size_menu_in_list_mode() {
+pub fn the_header_hides_the_zoom_controls_in_list_mode() {
     let _ = adw::init();
     let _ = gtk::gio::resources_register_include!("pigoune.gresource");
     let window = gtk::Window::new();
@@ -343,12 +343,10 @@ pub fn the_header_swaps_the_zoom_controls_for_the_size_menu_in_list_mode() {
     window.present();
     settle(200);
     assert!(header.shows_zoom_buttons() && header.shows_zoom_scale());
-    assert!(!header.list_size_button().is_visible());
 
     header.set_listing(true);
     settle(100);
     assert!(!header.shows_zoom_buttons() && !header.shows_zoom_scale());
-    assert!(header.list_size_button().is_visible());
 
     header.set_narrow(true);
     header.set_listing(false);
@@ -360,7 +358,6 @@ pub fn the_header_swaps_the_zoom_controls_for_the_size_menu_in_list_mode() {
     assert!(header.shows_zoom_scale());
     header.set_compact(true);
     assert!(!header.shows_zoom_scale(), "compact still hides the scale");
-    assert!(!header.list_size_button().is_visible());
     window.close();
 }
 

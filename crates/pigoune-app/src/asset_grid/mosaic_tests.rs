@@ -209,7 +209,7 @@ pub fn the_lasso_selects_the_tiles_it_touches_and_ctrl_keeps_the_others() {
     window.close();
 }
 
-pub fn the_header_shows_the_mosaic_size_menu_only_in_mosaic_mode() {
+pub fn the_header_hides_the_zoom_controls_in_mosaic_mode() {
     let _ = adw::init();
     let _ = gtk::gio::resources_register_include!("pigoune.gresource");
     let window = gtk::Window::new();
@@ -218,15 +218,11 @@ pub fn the_header_shows_the_mosaic_size_menu_only_in_mosaic_mode() {
     window.present();
     settle(200);
     assert!(header.shows_zoom_buttons() && header.shows_zoom_scale());
-    assert!(!header.mosaic_size_button().is_visible());
     header.set_mosaic(true);
     settle(100);
     assert!(!header.shows_zoom_buttons() && !header.shows_zoom_scale());
-    assert!(header.mosaic_size_button().is_visible());
-    assert!(!header.list_size_button().is_visible());
     header.set_mosaic(false);
     settle(100);
     assert!(header.shows_zoom_buttons() && header.shows_zoom_scale());
-    assert!(!header.mosaic_size_button().is_visible());
     window.close();
 }

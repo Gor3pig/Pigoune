@@ -96,38 +96,6 @@ template $PigouneGridHeader: Adw.Bin {
     }
 
     [end]
-    MenuButton list_size_button {
-      visible: bind template.listing;
-      icon-name: "images-square-symbolic";
-      tooltip-text: _("Thumbnail Size");
-      menu-model: list_size_menu;
-
-      accessibility {
-        label: _("Thumbnail Size");
-      }
-
-      styles [
-        "flat",
-      ]
-    }
-
-    [end]
-    MenuButton mosaic_size_button {
-      visible: bind template.mosaic;
-      icon-name: "images-square-symbolic";
-      tooltip-text: _("Thumbnail Size");
-      menu-model: mosaic_size_menu;
-
-      accessibility {
-        label: _("Thumbnail Size");
-      }
-
-      styles [
-        "flat",
-      ]
-    }
-
-    [end]
     Button {
       visible: bind template.shows-zoom-buttons;
       icon-name: "zoom-in-symbolic";
@@ -234,54 +202,6 @@ template $PigouneGridHeader: Adw.Bin {
       child: Box search_bar_slot {};
     }
   };
-}
-
-menu list_size_menu {
-  section {
-    label: _("Thumbnail Size");
-
-    item {
-      label: _("Small");
-      action: "win.list-thumbnail-size";
-      target: "small";
-    }
-
-    item {
-      label: _("Medium");
-      action: "win.list-thumbnail-size";
-      target: "medium";
-    }
-
-    item {
-      label: _("Large");
-      action: "win.list-thumbnail-size";
-      target: "large";
-    }
-  }
-}
-
-menu mosaic_size_menu {
-  section {
-    label: _("Thumbnail Size");
-
-    item {
-      label: _("Small");
-      action: "win.mosaic-size";
-      target: "small";
-    }
-
-    item {
-      label: _("Medium");
-      action: "win.mosaic-size";
-      target: "medium";
-    }
-
-    item {
-      label: _("Large");
-      action: "win.mosaic-size";
-      target: "large";
-    }
-  }
 }
 
 menu sort_menu {

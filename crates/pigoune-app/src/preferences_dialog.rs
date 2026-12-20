@@ -3,6 +3,7 @@ use gettextrs::gettext;
 use gtk::{gio, glib};
 
 use crate::languages;
+use crate::list_look;
 use crate::relaunch;
 use crate::settings;
 use crate::shortcuts_page;
@@ -44,6 +45,14 @@ pub fn present(parent: &impl IsA<gtk::Widget>, settings: &gio::Settings) {
     }
     if let Some(row) = builder.object::<adw::ComboRow>("tile_background_row") {
         follow_tile_background(&row, settings);
+    }
+    for (row, key) in [
+        ("list_thumbnail_size_row", settings::LIST_THUMBNAIL_SIZE),
+        ("mosaic_size_row", settings::MOSAIC_SIZE),
+    ] {
+        if let Some(row) = builder.object::<adw::ComboRow>(row) {
+            follow_size(&row, settings, key);
+        }
     }
     let Some(dialog) = builder.object::<adw::PreferencesDialog>("dialog") else {
         return;
@@ -162,6 +171,29 @@ fn follow_tile_background(row: &adw::ComboRow, settings: &gio::Settings) {
                 .copied()
                 .unwrap_or(TILE_BACKGROUNDS[0]);
             settings::store_string(&settings, settings::TILE_BACKGROUND, chosen);
+        }
+    ));
+}
+
+fn follow_size(row: &adw::ComboRow, settings: &gio::Settings, key: &'static str) {
+    let position = |value: &str| {
+        list_look::SIZES
+            .iter()
+            .position(|size| *size == value)
+            .and_then(|index| u32::try_from(index).ok())
+            .unwrap_or(1)
+    };
+    row.set_selected(position(settings.string(key).as_str()));
+    row.connect_selected_notify(glib::clone!(
+        #[strong]
+        settings,
+        move |row| {
+            let chosen = usize::try_from(row.selected())
+                .ok()
+                .and_then(|index| list_look::SIZES.get(index))
+                .copied()
+                .unwrap_or(list_look::MEDIUM);
+            settings::store_string(&settings, key, chosen);
         }
     ));
 }

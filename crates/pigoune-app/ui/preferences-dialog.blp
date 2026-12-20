@@ -113,6 +113,36 @@ Adw.PreferencesDialog dialog {
     }
 
     Adw.PreferencesGroup {
+      title: _("Thumbnail Size");
+
+      Adw.ComboRow list_thumbnail_size_row {
+        title: _("In the List");
+        subtitle: _("Side of the thumbnail of each row");
+
+        model: StringList {
+          strings [
+            _("Small"),
+            _("Medium"),
+            _("Large"),
+          ]
+        };
+      }
+
+      Adw.ComboRow mosaic_size_row {
+        title: _("In the Mosaic");
+        subtitle: _("Height of the rows of thumbnails");
+
+        model: StringList {
+          strings [
+            _("Small"),
+            _("Medium"),
+            _("Large"),
+          ]
+        };
+      }
+    }
+
+    Adw.PreferencesGroup {
       title: _("Sidebar");
 
       Adw.SwitchRow show_counts_row {

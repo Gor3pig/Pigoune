@@ -41,10 +41,6 @@ mod imp {
         #[template_child]
         pub sort_button: TemplateChild<gtk::MenuButton>,
         #[template_child]
-        pub list_size_button: TemplateChild<gtk::MenuButton>,
-        #[template_child]
-        pub mosaic_size_button: TemplateChild<gtk::MenuButton>,
-        #[template_child]
         pub details_button: TemplateChild<gtk::ToggleButton>,
         #[template_child]
         pub filter_button: TemplateChild<gtk::MenuButton>,
@@ -149,16 +145,6 @@ glib::wrapper! {
 }
 
 impl PigouneGridHeader {
-    #[cfg(test)]
-    pub fn list_size_button(&self) -> gtk::MenuButton {
-        self.imp().list_size_button.get()
-    }
-
-    #[cfg(test)]
-    pub fn mosaic_size_button(&self) -> gtk::MenuButton {
-        self.imp().mosaic_size_button.get()
-    }
-
     fn refresh_zoom_controls(&self) {
         let imp = self.imp();
         let sized_elsewhere = self.listing() || self.mosaic();
