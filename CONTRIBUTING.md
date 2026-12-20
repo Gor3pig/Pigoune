@@ -147,10 +147,10 @@ Keep each commit focused on one change, and make sure the project builds and pas
 
 ## Submitting a pull request
 
-1. Fork the repository and create a branch from `main`.
+1. Fork the repository and create a branch from `dev`, the branch where development happens.
 2. Make your change, with tests when it touches `pigoune-core`.
 3. Run `./check.sh`.
-4. Open a pull request and fill in the template. Screenshots are very helpful for visual
+4. Open a pull request against `dev` and fill in the template. Screenshots are very helpful for visual
    changes.
 
 The automatic check runs on every pull request. Reviews may ask for changes: this is a normal
@@ -171,7 +171,7 @@ python3 -m http.server --directory /tmp/pigoune-website
 ```
 
 Then open <http://localhost:8000/>. The `Website` workflow publishes it on GitHub Pages
-whenever `website/`, the icons or the screenshots change on `main`, and when a release is
+whenever `website/`, the icons or the screenshots change on `main`, which only happens when a release is made, and when a release is
 published, together with the signed Flatpak, APT and RPM repositories described in
 [RELEASING.md](RELEASING.md).
 

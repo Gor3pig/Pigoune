@@ -3,6 +3,12 @@
 This page is for maintainers. Contributors do not need it: releases are made by the
 maintainer of the repository.
 
+## Branches
+
+Development happens on `dev`: every commit and every push goes there, and the automatic
+check runs on it. `main` only changes when a release is made, and always by a fast-forward to
+the tip of `dev`, so the two branches hold exactly the same commits and never drift apart.
+
 ## Making a release
 
 1. Update the version in `meson.build` and `Cargo.toml`, run `cargo update -w`, and add the
@@ -12,8 +18,10 @@ maintainer of the repository.
    points (a simple fix) opens no window.
 2. Point the screenshot URLs in the metainfo at the new tag, and run `cargo audit` to check
    the dependencies for known vulnerabilities.
-3. Commit with the title `Release version X.Y.Z`, tag the commit with `vX.Y.Z` and push the
-   tag.
+3. Commit on `dev` with the title `Release version X.Y.Z`, as the last commit, and push `dev`.
+   Wait for the `Check` run of that commit to pass, then fast-forward `main` with
+   `git push origin dev:main` (`main` requires the check to have passed on the commit, which
+   is why it must run on `dev` first). Tag the commit with `vX.Y.Z` and push the tag.
 4. The release workflow builds the Flatpak package from the tag and attaches it to a draft
    release. Its second job then builds the RPM package (`packaging/pigoune.spec`, in a Fedora
    container) and attaches it too, as does a third job for the DEB package
