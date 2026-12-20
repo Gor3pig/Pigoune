@@ -621,3 +621,52 @@ pub fn a_refresh_forgets_the_relations_and_asks_again_for_the_rows_on_screen() {
     assert!(!after.borrow().is_empty());
     window.close();
 }
+
+pub fn the_footer_exists_only_in_the_list_and_counts_the_shown_and_selected_assets() {
+    let (window, grid, _assets) = grid_in_a_window(900);
+    settle(300);
+    assert_eq!(grid.footer_text(), None);
+    grid.set_view_mode("list");
+    settle(300);
+    let text = grid.footer_text().expect("a footer in list mode");
+    assert!(text.starts_with("60 assets ("), "{text}");
+    assert!(!text.contains("selected"), "{text}");
+    grid.selection()
+        .expect("selection")
+        .select_range(0, 3, true);
+    settle(300);
+    let text = grid.footer_text().expect("a footer");
+    assert!(text.contains(" · 3 selected ("), "{text}");
+    grid.set_view_mode("grid");
+    settle(200);
+    assert_eq!(grid.footer_text(), None);
+    window.close();
+}
+
+pub fn the_footer_follows_the_assets_that_come_and_go() {
+    let (window, grid, _assets) = grid_in_a_window(900);
+    grid.set_view_mode("list");
+    settle(300);
+    grid.show_assets(&[]);
+    settle(300);
+    assert_eq!(grid.footer_text().as_deref(), Some("No assets"));
+    window.close();
+}
+
+pub fn every_column_title_can_take_the_keyboard_focus() {
+    let (window, grid, _assets) = grid_in_a_window(900);
+    grid.set_view_mode("list");
+    settle(300);
+    let view = grid.list_view().expect("the list");
+    let header = find_widget(view.upcast_ref(), &|widget| widget.css_name() == "header")
+        .expect("the header of the list");
+    let mut titles = 0;
+    let mut child = header.first_child();
+    while let Some(title) = child {
+        assert!(title.is_focusable(), "{}", title.type_().name());
+        titles += 1;
+        child = title.next_sibling();
+    }
+    assert_eq!(titles, 9);
+    window.close();
+}

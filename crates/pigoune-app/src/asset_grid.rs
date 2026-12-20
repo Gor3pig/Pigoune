@@ -19,6 +19,7 @@ use crate::list_diff;
 use crate::thumbnails::ThumbnailCache;
 
 mod list_behaviour;
+mod list_footer_view;
 mod view_mode;
 
 pub use view_mode::LIST_MODE;
@@ -55,6 +56,8 @@ mod imp {
         #[template_child]
         pub view_stack: TemplateChild<gtk::Stack>,
         #[template_child]
+        pub list_footer: TemplateChild<gtk::Label>,
+        #[template_child]
         pub grid_box: TemplateChild<gtk::Box>,
         #[template_child]
         pub content_stack: TemplateChild<gtk::Stack>,
@@ -74,6 +77,7 @@ mod imp {
         pub list_thumbnail_size: RefCell<String>,
         pub list_look: Rc<crate::list_look::ListLook>,
         pub relations: Rc<crate::list_relations::RelationsLoader>,
+        pub footer_pending: std::cell::Cell<bool>,
         pub list_layout: RefCell<Vec<crate::list_layout::ColumnLayout>>,
         pub list_layout_changed: RefCell<Option<crate::asset_list::LayoutCallback>>,
         #[property(get, set)]
@@ -109,6 +113,8 @@ mod imp {
                 scrolled_window: TemplateChild::default(),
                 grid_view: TemplateChild::default(),
                 view_stack: TemplateChild::default(),
+                list_footer: TemplateChild::default(),
+                footer_pending: std::cell::Cell::new(false),
                 grid_box: TemplateChild::default(),
                 content_stack: TemplateChild::default(),
                 nothing_page: TemplateChild::default(),

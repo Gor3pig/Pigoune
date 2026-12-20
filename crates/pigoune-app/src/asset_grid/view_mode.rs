@@ -36,6 +36,7 @@ impl PigouneAssetGrid {
                 list.show_model(None);
             }
         }
+        self.show_footer(listing);
         self.scroll_to_fraction_later(fraction, had_focus);
     }
 
@@ -52,6 +53,7 @@ impl PigouneAssetGrid {
             self.link_layout_with(&list);
             self.link_sort_with(&list);
             self.attach_list_behaviour(&list);
+            self.link_footer();
             list
         })
     }

@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 08:57+0100\n"
+"POT-Creation-Date: 2026-12-20 09:22+0100\n"
 "PO-Revision-Date: 2026-10-06 10:06+0200\n"
 "Last-Translator: Gor3pig\n"
 "Language-Team: Dutch\n"
@@ -1938,7 +1938,7 @@ msgstr "Labels"
 msgid "Collections"
 msgstr "Verzamelingen"
 
-#: crates/pigoune-app/src/list_columns.rs:380
+#: crates/pigoune-app/src/list_columns.rs:392
 #: crates/pigoune-app/src/duplicates_page.rs:1222
 #: crates/pigoune-app/src/library_info_dialog.rs:528
 msgid "Favorite"
@@ -1946,13 +1946,31 @@ msgid_plural "Favorites"
 msgstr[0] "Favoriet"
 msgstr[1] "Favorieten"
 
-#: crates/pigoune-app/src/list_columns_menu.rs:125
+#: crates/pigoune-app/src/list_columns_menu.rs:323
 msgid "Reset Columns"
 msgstr "Kolommen herstellen"
 
-#: crates/pigoune-app/src/list_columns_menu.rs:134
+#: crates/pigoune-app/src/list_columns_menu.rs:332
 msgid "Thumbnail"
 msgstr "Miniatuur"
+
+#: crates/pigoune-app/src/list_footer.rs:16
+#, rust-format
+msgid "{count} asset"
+msgid_plural "{count} assets"
+msgstr[0] "{count} item"
+msgstr[1] "{count} items"
+
+#: crates/pigoune-app/src/list_footer.rs:25
+#, rust-format
+msgid "{count} selected"
+msgid_plural "{count} selected"
+msgstr[0] "{count} geselecteerd"
+msgstr[1] "{count} geselecteerd"
+
+#: crates/pigoune-app/src/list_footer.rs:33
+msgid "No assets"
+msgstr "Geen items"
 
 #: crates/pigoune-app/src/editor.rs:414
 msgid "Discard the Changes?"

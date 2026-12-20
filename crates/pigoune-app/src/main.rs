@@ -89,6 +89,7 @@ mod list_cell;
 mod list_columns;
 mod list_columns_menu;
 mod list_diff;
+mod list_footer;
 mod list_layout;
 mod list_look;
 mod list_relations;

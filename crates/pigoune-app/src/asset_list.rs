@@ -50,6 +50,7 @@ impl AssetList {
             .child(&column_view)
             .build();
         scrolled_window.add_css_class("view");
+        make_titles_focusable(&column_view);
         Self {
             scrolled_window,
             column_view,
@@ -274,4 +275,18 @@ fn schedule_layout_report(
         }
     });
     reporter.timer.replace(Some(timer));
+}
+
+fn make_titles_focusable(column_view: &gtk::ColumnView) {
+    let mut child = column_view.first_child();
+    while let Some(header) = child {
+        if header.css_name() == "header" {
+            let mut title = header.first_child();
+            while let Some(current) = title {
+                current.set_focusable(true);
+                title = current.next_sibling();
+            }
+        }
+        child = header.next_sibling();
+    }
 }

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 08:57+0100\n"
+"POT-Creation-Date: 2026-12-20 09:22+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1940,7 +1940,7 @@ msgstr ""
 msgid "Collections"
 msgstr ""
 
-#: crates/pigoune-app/src/list_columns.rs:380
+#: crates/pigoune-app/src/list_columns.rs:392
 #: crates/pigoune-app/src/duplicates_page.rs:1222
 #: crates/pigoune-app/src/library_info_dialog.rs:528
 msgid "Favorite"
@@ -1948,12 +1948,30 @@ msgid_plural "Favorites"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/list_columns_menu.rs:125
+#: crates/pigoune-app/src/list_columns_menu.rs:323
 msgid "Reset Columns"
 msgstr ""
 
-#: crates/pigoune-app/src/list_columns_menu.rs:134
+#: crates/pigoune-app/src/list_columns_menu.rs:332
 msgid "Thumbnail"
+msgstr ""
+
+#: crates/pigoune-app/src/list_footer.rs:16
+#, rust-format
+msgid "{count} asset"
+msgid_plural "{count} assets"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/pigoune-app/src/list_footer.rs:25
+#, rust-format
+msgid "{count} selected"
+msgid_plural "{count} selected"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/pigoune-app/src/list_footer.rs:33
+msgid "No assets"
 msgstr ""
 
 #: crates/pigoune-app/src/editor.rs:414

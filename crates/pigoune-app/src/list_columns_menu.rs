@@ -1,3 +1,6 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use gettextrs::gettext;
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
@@ -55,6 +58,201 @@ pub fn attach(list: &AssetList) {
         }
     ));
     view.add_controller(click);
+
+    let opened_from: Rc<RefCell<Option<glib::WeakRef<gtk::Widget>>>> = Rc::default();
+    popover.connect_closed(glib::clone!(
+        #[strong]
+        opened_from,
+        move |popover| {
+            let title = opened_from.take().and_then(|title| title.upgrade());
+            if let (Some(title), Some(root)) = (title, popover.root()) {
+                glib::idle_add_local_once(move || root.set_focus(Some(&title)));
+            }
+        }
+    ));
+    let keys = gtk::EventControllerKey::new();
+    keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+    keys.connect_key_pressed(glib::clone!(
+        #[strong]
+        list,
+        #[weak]
+        popover,
+        #[weak]
+        actions,
+        #[strong]
+        opened_from,
+        #[upgrade_or]
+        glib::Propagation::Proceed,
+        move |_, key, _, modifiers| {
+            let headers = HeaderKeys {
+                list: &list,
+                popover: &popover,
+                actions: &actions,
+                opened_from: &opened_from,
+            };
+            if headers.handle(key, modifiers) {
+                glib::Propagation::Stop
+            } else {
+                glib::Propagation::Proceed
+            }
+        }
+    ));
+    view.add_controller(keys);
+}
+
+struct HeaderKeys<'a> {
+    list: &'a AssetList,
+    popover: &'a gtk::PopoverMenu,
+    actions: &'a gio::SimpleActionGroup,
+    opened_from: &'a Rc<RefCell<Option<glib::WeakRef<gtk::Widget>>>>,
+}
+
+impl HeaderKeys<'_> {
+    fn handle(&self, key: gdk::Key, modifiers: gdk::ModifierType) -> bool {
+        let view = self.list.column_view();
+        let Some(focus) = view.root().and_then(|root| root.focus()) else {
+            return false;
+        };
+        if !focus.is_ancestor(view) {
+            return false;
+        }
+        let titles = titles_of(view);
+        let on_title = titles.iter().position(|title| *title == focus);
+        let plain = modifiers.is_empty();
+        match on_title {
+            None => {
+                let leaving_backwards = matches!(key, gdk::Key::ISO_Left_Tab | gdk::Key::Tab)
+                    && modifiers == gdk::ModifierType::SHIFT_MASK;
+                leaving_backwards && self.focus_title(&titles, self.sorted_title(&titles))
+            }
+            Some(position) => match key {
+                gdk::Key::Left if plain => self.focus_title(&titles, self.neighbour(position, -1)),
+                gdk::Key::Right if plain => self.focus_title(&titles, self.neighbour(position, 1)),
+                gdk::Key::Tab if plain => view.grab_focus(),
+                gdk::Key::Return | gdk::Key::KP_Enter | gdk::Key::space if plain => {
+                    self.sort_by_title(position)
+                }
+                gdk::Key::Menu => self.open_menu_at(&focus),
+                gdk::Key::F10 if modifiers == gdk::ModifierType::SHIFT_MASK => {
+                    self.open_menu_at(&focus)
+                }
+                _ => false,
+            },
+        }
+    }
+
+    fn visible_positions(&self) -> Vec<usize> {
+        self.list
+            .column_view()
+            .columns()
+            .iter::<gtk::ColumnViewColumn>()
+            .flatten()
+            .enumerate()
+            .filter(|(_, column)| column.is_visible())
+            .map(|(position, _)| position)
+            .collect()
+    }
+
+    fn neighbour(&self, from: usize, step: isize) -> Option<usize> {
+        let visible = self.visible_positions();
+        let index = visible.iter().position(|position| *position == from)?;
+        visible.get(index.checked_add_signed(step)?).copied()
+    }
+
+    fn sorted_title(&self, titles: &[gtk::Widget]) -> Option<usize> {
+        let sorter = self
+            .list
+            .column_view()
+            .sorter()
+            .and_downcast::<gtk::ColumnViewSorter>()?;
+        let primary = sorter.primary_sort_column()?;
+        let position = self
+            .list
+            .column_view()
+            .columns()
+            .iter::<gtk::ColumnViewColumn>()
+            .flatten()
+            .position(|column| column == primary)?;
+        (position < titles.len()).then_some(position)
+    }
+
+    fn focus_title(&self, titles: &[gtk::Widget], position: Option<usize>) -> bool {
+        let wanted = position.or_else(|| self.visible_positions().first().copied());
+        let Some(title) = wanted.and_then(|position| titles.get(position)) else {
+            return false;
+        };
+        let Some(root) = title.root() else {
+            return false;
+        };
+        root.set_focus(Some(title));
+        true
+    }
+
+    fn sort_by_title(&self, position: usize) -> bool {
+        let view = self.list.column_view();
+        let Some(column) = view
+            .columns()
+            .item(u32::try_from(position).unwrap_or(u32::MAX))
+            .and_downcast::<gtk::ColumnViewColumn>()
+            .filter(|column| column.sorter().is_some())
+        else {
+            return false;
+        };
+        let sorter = view.sorter().and_downcast::<gtk::ColumnViewSorter>();
+        let ascending_now = sorter.is_some_and(|sorter| {
+            sorter.primary_sort_column().as_ref() == Some(&column)
+                && sorter.primary_sort_order() == gtk::SortType::Ascending
+        });
+        let order = if ascending_now {
+            gtk::SortType::Descending
+        } else {
+            gtk::SortType::Ascending
+        };
+        view.sort_by_column(Some(&column), order);
+        true
+    }
+
+    fn open_menu_at(&self, title: &gtk::Widget) -> bool {
+        let view = self.list.column_view();
+        let Some(bounds) = title.compute_bounds(view) else {
+            return false;
+        };
+        show_current_state(self.list, self.actions);
+        self.opened_from.replace(Some(title.downgrade()));
+        self.popover
+            .set_pointing_to(Some(&bounds_as_rectangle(&bounds)));
+        self.popover.popup();
+        true
+    }
+}
+
+fn titles_of(view: &gtk::ColumnView) -> Vec<gtk::Widget> {
+    let mut titles = Vec::new();
+    let mut child = view.first_child();
+    while let Some(header) = child {
+        if header.css_name() == "header" {
+            let mut title = header.first_child();
+            while let Some(current) = title {
+                titles.push(current.clone());
+                title = current.next_sibling();
+            }
+        }
+        child = header.next_sibling();
+    }
+    titles
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "bounds inside the list fit in an i32"
+)]
+fn bounds_as_rectangle(bounds: &gtk::graphene::Rect) -> gdk::Rectangle {
+    gdk::Rectangle::new(
+        bounds.x() as i32,
+        bounds.y() as i32,
+        bounds.width() as i32,
+        bounds.height() as i32,
+    )
 }
 
 #[expect(

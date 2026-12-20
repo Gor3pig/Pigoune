@@ -49,6 +49,21 @@ template $PigouneAssetGrid: Adw.Bin {
       }
     }
 
+    Label list_footer {
+      visible: false;
+      xalign: 0;
+      ellipsize: end;
+      margin-start: 12;
+      margin-end: 12;
+      margin-top: 4;
+      margin-bottom: 4;
+
+      styles [
+        "caption",
+        "dim-label",
+      ]
+    }
+
     PopoverMenu context_menu {
       has-arrow: false;
       halign: start;
