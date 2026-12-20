@@ -64,7 +64,7 @@ use staging::StagingDir;
 pub use annotated::{AnnotationRender, Annotations, RENDER_VERSION};
 pub use asset::Asset;
 pub use asset_command::{AssetCommand, AssetError, TextField};
-pub use backup::{BackupError, BackupPlan, BackupReport};
+pub use backup::{BACKUP_EXTENSION, BackupError, BackupPlan, BackupReport, free_backup_path};
 pub use backup_io::{BackupPhase, BackupProgress};
 pub use backup_restore::restore_backup;
 pub use batch_import::{

@@ -417,3 +417,19 @@ fn a_backup_from_a_newer_format_is_refused_with_both_versions() {
     }
     assert!(leftovers(&folder).is_empty());
 }
+
+#[test]
+fn a_backup_name_is_never_taken_twice() {
+    let folder = tempfile::tempdir().expect("folder");
+    let first = pigoune_core::free_backup_path(folder.path(), "Essai 2026-12-20");
+    assert_eq!(first.file_name().expect("name"), "Essai 2026-12-20.zip");
+    fs::write(&first, "x").expect("taken");
+    let second = pigoune_core::free_backup_path(folder.path(), "Essai 2026-12-20");
+    assert_eq!(
+        second.file_name().expect("name"),
+        "Essai 2026-12-20 (2).zip"
+    );
+    fs::write(&second, "x").expect("taken");
+    let third = pigoune_core::free_backup_path(folder.path(), "Essai 2026-12-20");
+    assert_eq!(third.file_name().expect("name"), "Essai 2026-12-20 (3).zip");
+}

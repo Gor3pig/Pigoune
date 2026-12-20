@@ -28,6 +28,7 @@ use crate::asset_details::AnnotationAccess;
 use crate::asset_facts;
 use crate::asset_object::{AssetEntry, PigouneAssetObject};
 use crate::background_import::{self, FinishedImport};
+use crate::backup_dialog::PigouneBackupDialog;
 use crate::batch_rename_dialog::PigouneBatchRenameDialog;
 use crate::capture_draft;
 use crate::clipboard_install;
@@ -155,6 +156,7 @@ const REDO_ACTION: &str = "win.redo";
 const CLOSE_WINDOW_ACTION: &str = "win.close-window";
 const PREFERENCES_ACTION: &str = "win.preferences";
 const LIBRARY_INFO_ACTION: &str = "win.library-info";
+const BACK_UP_LIBRARY_ACTION: &str = "win.back-up-library";
 const OPEN_RECENT_LIBRARY_ACTION: &str = "win.open-recent-library";
 const CLEAR_RECENT_LIBRARIES_ACTION: &str = "win.clear-recent-libraries";
 const LIBRARY_ENTRIES: i32 = 3;
@@ -178,7 +180,8 @@ const IMPORT_ACTIONS: [&str; 3] = [IMPORT_FILES_ACTION, IMPORT_FOLDER_ACTION, PA
 const SECONDS_PER_DAY: u64 = 24 * 60 * 60;
 const COLOR_BATCH: usize = 50;
 const MOST_SIMILAR_SHOWN: usize = 50;
-const OPEN_LIBRARY_ACTIONS: [&str; 31] = [
+const OPEN_LIBRARY_ACTIONS: [&str; 32] = [
+    BACK_UP_LIBRARY_ACTION,
     PASTE_AND_ANNOTATE_ACTION,
     ANNOTATE_ACTION,
     SHOW_ORIGINAL_ACTION,
@@ -271,8 +274,8 @@ mod imp {
     use crate::update_news::UpdateNews;
 
     use super::{
-        ADD_TAG_ACTION, ADD_TO_COLLECTION_ACTION, ANNOTATE_ACTION, CAPTURE_ACTION,
-        CLEAR_RECENT_LIBRARIES_ACTION, CLOSE_LIBRARY_ACTION, CLOSE_WINDOW_ACTION,
+        ADD_TAG_ACTION, ADD_TO_COLLECTION_ACTION, ANNOTATE_ACTION, BACK_UP_LIBRARY_ACTION,
+        CAPTURE_ACTION, CLEAR_RECENT_LIBRARIES_ACTION, CLOSE_LIBRARY_ACTION, CLOSE_WINDOW_ACTION,
         COPY_SELECTED_ACTION, CREATE_LIBRARY_ACTION, CUSTOMIZE_COLLECTION_ACTION,
         DELETE_COLLECTION_ACTION, DELETE_SMART_COLLECTION_ACTION, DELETE_TAG_ACTION,
         EDIT_SMART_COLLECTION_ACTION, EMPTY_TRASH_ACTION, ENLARGE_THUMBNAILS_ACTION,
@@ -394,6 +397,15 @@ mod imp {
         });
         class.install_action(SHOW_LIST_ACTION, None, |window, _, _| {
             window.choose_view_mode("list");
+        });
+    }
+
+    fn install_library_actions(class: &mut <PigouneWindow as ObjectSubclass>::Class) {
+        class.install_action(LIBRARY_INFO_ACTION, None, |window, _, _| {
+            window.show_library_info();
+        });
+        class.install_action(BACK_UP_LIBRARY_ACTION, None, |window, _, _| {
+            window.show_backup_dialog();
         });
     }
 
@@ -605,9 +617,6 @@ mod imp {
             class.install_action(PREFERENCES_ACTION, None, |window, _, _| {
                 window.show_preferences();
             });
-            class.install_action(LIBRARY_INFO_ACTION, None, |window, _, _| {
-                window.show_library_info();
-            });
             class.install_action(CLEAR_RECENT_LIBRARIES_ACTION, None, |window, _, _| {
                 window.forget_recent_libraries(&[]);
             });
@@ -684,6 +693,7 @@ mod imp {
             install_asset_actions(class);
             install_collection_actions(class);
             install_view_actions(class);
+            install_library_actions(class);
         }
 
         fn instance_init(object: &glib::subclass::InitializingObject<Self>) {
@@ -2217,6 +2227,29 @@ impl PigouneWindow {
                     .map_err(|error| error_messages::describe(&error))
             },
         )
+    }
+
+    fn show_backup_dialog(&self) {
+        let Some((name, trashed)) = self.imp().library.borrow().as_ref().map(|library| {
+            (
+                library.name(),
+                library.view_count(AssetView::Trash).unwrap_or(0),
+            )
+        }) else {
+            return;
+        };
+        let window = self.downgrade();
+        let dialog = PigouneBackupDialog::new(&name, trashed, move |include_trash| {
+            let window = window
+                .upgrade()
+                .ok_or_else(|| LibraryError::NotFound(PathBuf::new()))?;
+            let library = window.imp().library.borrow();
+            let library = library
+                .as_ref()
+                .ok_or_else(|| LibraryError::NotFound(PathBuf::new()))?;
+            library.backup_plan(include_trash)
+        });
+        dialog.present(Some(self));
     }
 
     fn show_library_info(&self) {

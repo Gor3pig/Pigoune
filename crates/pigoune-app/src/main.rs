@@ -15,6 +15,9 @@ mod asset_preview;
 mod asset_sort;
 mod asset_tile;
 mod background_import;
+mod backup_dialog;
+#[cfg(test)]
+mod backup_tests;
 mod batch_rename_dialog;
 #[cfg(test)]
 mod batch_rename_tests;

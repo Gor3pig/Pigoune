@@ -2,8 +2,8 @@ use gettextrs::gettext;
 
 use crate::health_page::Refusal;
 use pigoune_core::{
-    AdoptError, AssetError, CollectionError, DuplicateError, LONGEST_TAG_NAME, LibraryError,
-    RemoveRecordError, ReplaceError, SmartCollectionError, TagError, UndoError,
+    AdoptError, AssetError, BackupError, CollectionError, DuplicateError, LONGEST_TAG_NAME,
+    LibraryError, RemoveRecordError, ReplaceError, SmartCollectionError, TagError, UndoError,
 };
 
 pub fn describe_adoption(error: &AdoptError, name: &str, known_name: Option<&str>) -> Refusal {
@@ -228,6 +228,33 @@ pub fn describe_tag(error: &TagError) -> String {
         TagError::Cycle => gettext("A tag cannot be moved into itself or one of its sub-tags."),
         TagError::ContainsSlash => gettext("A tag name cannot contain a slash."),
         TagError::Library(error) => describe(error),
+    }
+}
+
+pub fn describe_backup(error: &BackupError) -> String {
+    match error {
+        BackupError::Damaged(_) => gettext(
+            "The archive that was written does not match the library, so it was deleted. Try again, preferably on another disk.",
+        ),
+        BackupError::NotABackup | BackupError::NewerFormat { .. } => describe_restore(error),
+        BackupError::Library(error) => describe(error),
+    }
+}
+
+pub fn describe_restore(error: &BackupError) -> String {
+    match error {
+        BackupError::NotABackup => gettext(
+            "This file is not a Pigoune backup. Nothing was created.",
+        ),
+        BackupError::Damaged(_) => gettext(
+            "The backup is damaged, so no library was created. Your current libraries were not touched.",
+        ),
+        BackupError::NewerFormat { found, supported } => gettext(
+            "This backup holds a library created by a newer version of Pigoune (format {found}, while this version supports up to {supported}). Update Pigoune to restore it.",
+        )
+        .replace("{found}", &found.to_string())
+        .replace("{supported}", &supported.to_string()),
+        BackupError::Library(error) => describe(error),
     }
 }
 

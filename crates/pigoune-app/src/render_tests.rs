@@ -1271,6 +1271,12 @@ fn rendering_suite() {
     crate::asset_grid::mosaic_tests::a_mosaic_built_after_the_size_was_chosen_starts_with_it();
     crate::asset_grid::mosaic_tests::the_lasso_selects_the_tiles_it_touches_and_ctrl_keeps_the_others();
     crate::asset_grid::mosaic_tests::the_header_shows_the_mosaic_size_menu_only_in_mosaic_mode();
+    crate::backup_tests::the_button_waits_for_a_folder_and_the_trash_switch_follows_the_trash();
+    crate::backup_tests::a_backup_writes_a_verified_archive_and_says_so();
+    crate::backup_tests::the_trash_is_saved_only_when_the_switch_is_on();
+    crate::backup_tests::a_failing_plan_shows_the_reason_and_leaves_nothing_behind();
+    crate::backup_tests::cancelling_before_the_start_closes_the_window_without_writing();
+    crate::backup_tests::a_backup_cancelled_while_running_closes_the_window_and_leaves_nothing();
     crate::batch_rename_tests::the_dialog_opens_on_replace_with_nothing_to_apply();
     crate::batch_rename_tests::typing_in_the_replace_fields_shows_the_new_names_and_enables_the_button();
     crate::batch_rename_tests::the_add_and_number_modes_build_their_rules();

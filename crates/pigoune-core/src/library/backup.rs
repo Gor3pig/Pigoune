@@ -11,6 +11,7 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter};
 use super::backup_io::{BackupPhase, BackupProgress, Meter};
 use super::{AssetId, Library, LibraryError, cache_guard, ignored_duplicates, layout, schema};
 
+pub const BACKUP_EXTENSION: &str = "zip";
 const ZIP_LIMIT: u64 = 0xFFFF_FFFF;
 const FILE_MODE: u32 = 0o644;
 
@@ -322,4 +323,16 @@ fn partial_path(archive: &Path) -> Result<PathBuf, BackupError> {
         name.to_string_lossy(),
         Uuid::now_v7()
     )))
+}
+
+#[must_use]
+pub fn free_backup_path(folder: &Path, stem: &str) -> PathBuf {
+    let first = folder.join(format!("{stem}.{BACKUP_EXTENSION}"));
+    if first.symlink_metadata().is_err() {
+        return first;
+    }
+    (2..=u32::MAX)
+        .map(|number| folder.join(format!("{stem} ({number}).{BACKUP_EXTENSION}")))
+        .find(|candidate| candidate.symlink_metadata().is_err())
+        .unwrap_or(first)
 }
