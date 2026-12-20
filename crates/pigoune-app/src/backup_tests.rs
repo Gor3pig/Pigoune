@@ -274,3 +274,147 @@ pub fn a_backup_cancelled_while_running_closes_the_window_and_leaves_nothing() {
     );
     window.close();
 }
+
+fn archive_of(library: &Rc<RefCell<Library>>, folder: &Folder) -> PathBuf {
+    let archive = folder.0.join("saved.zip");
+    library
+        .borrow()
+        .backup_plan(true)
+        .expect("plan")
+        .run(&archive, true, |_| std::ops::ControlFlow::Continue(()))
+        .expect("backup succeeds")
+        .expect("not cancelled");
+    archive
+}
+
+fn open_restore(
+    opened: &Rc<RefCell<Vec<PathBuf>>>,
+) -> (gtk::Window, crate::restore_dialog::PigouneRestoreDialog) {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let window = gtk::Window::new();
+    window.set_default_size(800, 700);
+    window.present();
+    let sink = Rc::clone(opened);
+    let dialog = crate::restore_dialog::PigouneRestoreDialog::new(move |path| {
+        sink.borrow_mut().push(path.to_path_buf());
+    });
+    dialog.present(Some(&window));
+    settle(300);
+    (window, dialog)
+}
+
+fn restore_page(dialog: &crate::restore_dialog::PigouneRestoreDialog) -> String {
+    dialog
+        .imp()
+        .pages
+        .visible_child_name()
+        .map(|name| name.to_string())
+        .unwrap_or_default()
+}
+
+pub fn the_restore_button_needs_both_a_backup_and_a_folder() {
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let (window, dialog) = open_restore(&opened);
+    let imp = dialog.imp();
+    assert!(!imp.start_button.is_sensitive());
+    dialog.choose_archive_file(PathBuf::from("/tmp/anything.zip"));
+    assert!(!imp.start_button.is_sensitive());
+    assert_eq!(
+        text(imp.archive_row.subtitle()),
+        "anything.zip",
+        "only the file name is shown"
+    );
+    let target = Folder::new("restore-needs");
+    dialog.choose_folder(target.0.clone());
+    assert!(imp.start_button.is_sensitive());
+    dialog.close();
+    window.close();
+}
+
+pub fn a_restored_backup_becomes_a_new_library_that_the_button_opens() {
+    let folder = Folder::new("restore-run");
+    let library = library_in(&folder, &["red-dot.png", "navy-tile.bmp"]);
+    let archive = archive_of(&library, &folder);
+    let target = Folder::new("restore-run-target");
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let (window, dialog) = open_restore(&opened);
+    dialog.choose_archive_file(archive);
+    dialog.choose_folder(target.0.clone());
+    dialog.imp().start_button.emit_clicked();
+    wait_until(|| restore_page(&dialog) == "done");
+    assert_eq!(restore_page(&dialog), "done");
+    let restored = target.0.join("Essai.pigoune");
+    assert!(restored.is_dir());
+    let description = text(dialog.imp().done_page.description());
+    assert!(description.contains("“Essai”"), "{description}");
+    assert!(!description.contains(&target.0.to_string_lossy().into_owned()));
+    assert!(opened.borrow().is_empty(), "nothing opens by itself");
+    drop(library);
+    dialog.imp().open_button.emit_clicked();
+    settle(300);
+    assert_eq!(*opened.borrow(), vec![restored.clone()]);
+    assert!(dialog.parent().is_none(), "the window closes");
+    let reopened = Library::open(&restored).expect("the restored library opens");
+    assert_eq!(
+        reopened
+            .visible_assets_in(pigoune_core::AssetView::All)
+            .expect("assets")
+            .len(),
+        2
+    );
+    window.close();
+}
+
+pub fn a_file_that_is_not_a_backup_is_refused_and_creates_nothing() {
+    let folder = Folder::new("restore-bad");
+    let bad = folder.0.join("notes.zip");
+    std::fs::write(&bad, "not an archive").expect("file");
+    let target = Folder::new("restore-bad-target");
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let (window, dialog) = open_restore(&opened);
+    dialog.choose_archive_file(bad);
+    dialog.choose_folder(target.0.clone());
+    dialog.imp().start_button.emit_clicked();
+    wait_until(|| restore_page(&dialog) == "failed");
+    assert_eq!(restore_page(&dialog), "failed");
+    assert!(
+        text(dialog.imp().failed_page.description()).contains("not a Pigoune backup"),
+        "{}",
+        text(dialog.imp().failed_page.description())
+    );
+    assert!(
+        std::fs::read_dir(&target.0)
+            .expect("folder")
+            .find_map(Result::ok)
+            .is_none()
+    );
+    assert!(opened.borrow().is_empty());
+    dialog.close();
+    window.close();
+}
+
+pub fn a_restoration_cancelled_while_running_closes_the_window_and_leaves_nothing() {
+    let folder = Folder::new("restore-stop");
+    let library = library_in(&folder, &["red-dot.png"]);
+    let archive = archive_of(&library, &folder);
+    let target = Folder::new("restore-stop-target");
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let (window, dialog) = open_restore(&opened);
+    dialog.choose_archive_file(archive);
+    dialog.choose_folder(target.0.clone());
+    dialog
+        .imp()
+        .cancel_requested
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    dialog.imp().start_button.emit_clicked();
+    wait_until(|| dialog.parent().is_none());
+    assert!(dialog.parent().is_none());
+    assert!(
+        std::fs::read_dir(&target.0)
+            .expect("folder")
+            .find_map(Result::ok)
+            .is_none()
+    );
+    window.close();
+}

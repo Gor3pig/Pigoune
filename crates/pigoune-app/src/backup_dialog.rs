@@ -7,10 +7,10 @@ use adw::subclass::prelude::*;
 use gettextrs::{gettext, ngettext};
 use gtk::{gio, glib};
 use pigoune_core::{
-    BackupError, BackupPhase, BackupPlan, BackupProgress, BackupReport, LibraryError,
-    free_backup_path,
+    BackupError, BackupPlan, BackupProgress, BackupReport, LibraryError, free_backup_path,
 };
 
+use crate::backup_progress;
 use crate::error_messages;
 use crate::host_path;
 
@@ -279,20 +279,12 @@ impl PigouneBackupDialog {
 
     pub fn show_progress(&self, progress: BackupProgress) {
         let imp = self.imp();
-        imp.phase_label.set_label(&match progress.phase {
-            BackupPhase::Writing => gettext("Writing the archive…"),
-            BackupPhase::Verifying => gettext("Verifying the archive…"),
-            BackupPhase::Restoring => gettext("Restoring…"),
-        });
-        if progress.total > 0 {
-            imp.progress_bar
-                .set_fraction(fraction(progress.done, progress.total));
-        }
-        imp.status_label.set_label(
-            &gettext("{done} of {total}")
-                .replace("{done}", &size_text(progress.done))
-                .replace("{total}", &size_text(progress.total)),
-        );
+        imp.phase_label
+            .set_label(&backup_progress::phase_text(progress.phase));
+        imp.progress_bar
+            .set_fraction(backup_progress::fraction(&progress));
+        imp.status_label
+            .set_label(&backup_progress::status_text(&progress));
     }
 
     fn show_done(&self, report: &BackupReport) {
@@ -305,7 +297,7 @@ impl PigouneBackupDialog {
                 u32::try_from(report.files).unwrap_or(u32::MAX),
             )
             .replace("{count}", &report.files.to_string())
-            .replace("{size}", &size_text(report.bytes)),
+            .replace("{size}", &backup_progress::size_text(report.bytes)),
         ];
         if report.verified {
             lines.push(gettext("The archive was verified."));
@@ -347,16 +339,4 @@ fn file_name_of(path: &Path) -> String {
     path.file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default()
-}
-
-fn size_text(bytes: u64) -> String {
-    glib::format_size(bytes).to_string()
-}
-
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "a progress bar does not need exact byte counts beyond 2^52"
-)]
-fn fraction(done: u64, total: u64) -> f64 {
-    (done as f64 / total as f64).min(1.0)
 }

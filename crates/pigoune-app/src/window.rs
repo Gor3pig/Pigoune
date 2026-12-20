@@ -69,6 +69,7 @@ use crate::pasted_content::{self, Pasted};
 use crate::preferences_dialog;
 use crate::preview_flight::Flight;
 use crate::recent_libraries;
+use crate::restore_dialog::PigouneRestoreDialog;
 use crate::screen_size::{self, ScreenChoice};
 use crate::screenshot::{self, ScreenshotOutcome};
 use crate::search_provider::Reveal;
@@ -157,6 +158,7 @@ const CLOSE_WINDOW_ACTION: &str = "win.close-window";
 const PREFERENCES_ACTION: &str = "win.preferences";
 const LIBRARY_INFO_ACTION: &str = "win.library-info";
 const BACK_UP_LIBRARY_ACTION: &str = "win.back-up-library";
+const RESTORE_BACKUP_ACTION: &str = "win.restore-backup";
 const OPEN_RECENT_LIBRARY_ACTION: &str = "win.open-recent-library";
 const CLEAR_RECENT_LIBRARIES_ACTION: &str = "win.clear-recent-libraries";
 const LIBRARY_ENTRIES: i32 = 3;
@@ -286,11 +288,12 @@ mod imp {
         OPEN_LIBRARY_ACTION, OPEN_PREVIEW_ACTION, OPEN_RECENT_LIBRARY_ACTION, OPEN_WITH_ACTION,
         PASTE_ACTION, PASTE_AND_ANNOTATE_ACTION, PREFERENCES_ACTION, REDO_ACTION,
         REMOVE_FROM_ALL_COLLECTIONS_ACTION, REMOVE_FROM_COLLECTION_ACTION, RENAME_ASSET_ACTION,
-        RENAME_COLLECTION_ACTION, RENAME_TAG_ACTION, RESTORE_SELECTED_ACTION, SEARCH_ACTION,
-        SELECT_ALL_ACTION, SET_WALLPAPER_ACTION, SHOW_GRID_ACTION, SHOW_IN_FILES_ACTION,
-        SHOW_LIST_ACTION, SHOW_MOSAIC_ACTION, SHOW_ORIGINAL_ACTION, SHRINK_THUMBNAILS_ACTION,
-        TOGGLE_DUPLICATE_SKIPPING_ACTION, TOGGLE_FAVORITE_ACTION, TRASH_SELECTED_ACTION,
-        ToastOffer, UNDO_ACTION, collection_parameter, smart_collection_parameter, tag_parameter,
+        RENAME_COLLECTION_ACTION, RENAME_TAG_ACTION, RESTORE_BACKUP_ACTION,
+        RESTORE_SELECTED_ACTION, SEARCH_ACTION, SELECT_ALL_ACTION, SET_WALLPAPER_ACTION,
+        SHOW_GRID_ACTION, SHOW_IN_FILES_ACTION, SHOW_LIST_ACTION, SHOW_MOSAIC_ACTION,
+        SHOW_ORIGINAL_ACTION, SHRINK_THUMBNAILS_ACTION, TOGGLE_DUPLICATE_SKIPPING_ACTION,
+        TOGGLE_FAVORITE_ACTION, TRASH_SELECTED_ACTION, ToastOffer, UNDO_ACTION,
+        collection_parameter, smart_collection_parameter, tag_parameter,
     };
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
@@ -406,6 +409,9 @@ mod imp {
         });
         class.install_action(BACK_UP_LIBRARY_ACTION, None, |window, _, _| {
             window.show_backup_dialog();
+        });
+        class.install_action(RESTORE_BACKUP_ACTION, None, |window, _, _| {
+            window.show_restore_dialog();
         });
     }
 
@@ -2227,6 +2233,16 @@ impl PigouneWindow {
                     .map_err(|error| error_messages::describe(&error))
             },
         )
+    }
+
+    fn show_restore_dialog(&self) {
+        let window = self.downgrade();
+        let dialog = PigouneRestoreDialog::new(move |restored| {
+            if let Some(window) = window.upgrade() {
+                window.open_library_at(restored);
+            }
+        });
+        dialog.present(Some(self));
     }
 
     fn show_backup_dialog(&self) {

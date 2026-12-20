@@ -16,6 +16,7 @@ mod asset_sort;
 mod asset_tile;
 mod background_import;
 mod backup_dialog;
+mod backup_progress;
 #[cfg(test)]
 mod backup_tests;
 mod batch_rename_dialog;
@@ -119,6 +120,7 @@ mod removable_pill;
 mod rename_click;
 #[cfg(test)]
 mod render_tests;
+mod restore_dialog;
 mod ring_chart;
 mod row_thumbnail;
 mod screen_size;

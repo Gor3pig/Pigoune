@@ -1277,6 +1277,11 @@ fn rendering_suite() {
     crate::backup_tests::a_failing_plan_shows_the_reason_and_leaves_nothing_behind();
     crate::backup_tests::cancelling_before_the_start_closes_the_window_without_writing();
     crate::backup_tests::a_backup_cancelled_while_running_closes_the_window_and_leaves_nothing();
+    crate::backup_tests::the_restore_button_needs_both_a_backup_and_a_folder();
+    crate::backup_tests::a_restored_backup_becomes_a_new_library_that_the_button_opens();
+    crate::backup_tests::a_file_that_is_not_a_backup_is_refused_and_creates_nothing();
+    crate::backup_tests::a_restoration_cancelled_while_running_closes_the_window_and_leaves_nothing(
+    );
     crate::batch_rename_tests::the_dialog_opens_on_replace_with_nothing_to_apply();
     crate::batch_rename_tests::typing_in_the_replace_fields_shows_the_new_names_and_enables_the_button();
     crate::batch_rename_tests::the_add_and_number_modes_build_their_rules();

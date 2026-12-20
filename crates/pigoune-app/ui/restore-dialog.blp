@@ -1,0 +1,173 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $PigouneRestoreDialog: Adw.Dialog {
+  title: _("Restore a Backup");
+  content-width: 480;
+  follows-content-size: true;
+  default-widget: start_button;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {
+      show-start-title-buttons: false;
+      show-end-title-buttons: false;
+
+      [start]
+      Button cancel_button {
+        label: _("_Cancel");
+        use-underline: true;
+        clicked => $on_cancel_clicked() swapped;
+      }
+
+      [end]
+      Button start_button {
+        label: _("_Restore");
+        use-underline: true;
+        sensitive: false;
+        clicked => $on_start_clicked() swapped;
+
+        styles [
+          "suggested-action",
+        ]
+      }
+    }
+
+    content: Stack pages {
+      transition-type: crossfade;
+      vhomogeneous: true;
+
+      StackPage {
+        name: "setup";
+
+        child: Box {
+          orientation: vertical;
+          spacing: 18;
+          margin-top: 12;
+          margin-bottom: 24;
+          margin-start: 12;
+          margin-end: 12;
+
+          Label {
+            label: _("Restoring creates a new library from the backup, next to your other libraries. No existing library is ever replaced.");
+            wrap: true;
+            xalign: 0;
+            margin-start: 6;
+            margin-end: 6;
+
+            styles [
+              "dim-label",
+            ]
+          }
+
+          ListBox {
+            selection-mode: none;
+
+            styles [
+              "boxed-list",
+            ]
+
+            Adw.ActionRow archive_row {
+              title: _("Backup");
+              subtitle: _("No file chosen");
+              activatable-widget: choose_archive_button;
+
+              [suffix]
+              Button choose_archive_button {
+                label: _("Choose _File…");
+                use-underline: true;
+                valign: center;
+                clicked => $on_choose_archive_clicked() swapped;
+              }
+            }
+
+            Adw.ActionRow folder_row {
+              title: _("Restore In");
+              subtitle: _("No folder chosen");
+              activatable-widget: choose_folder_button;
+
+              [suffix]
+              Button choose_folder_button {
+                label: _("Choose F_older…");
+                use-underline: true;
+                valign: center;
+                clicked => $on_choose_folder_clicked() swapped;
+              }
+            }
+          }
+        };
+      }
+
+      StackPage {
+        name: "progress";
+
+        child: Box {
+          orientation: vertical;
+          spacing: 6;
+          margin-top: 24;
+          margin-bottom: 36;
+          margin-start: 24;
+          margin-end: 24;
+
+          Label phase_label {
+            label: _("Preparing…");
+            xalign: 0;
+
+            styles [
+              "heading",
+            ]
+          }
+
+          ProgressBar progress_bar {}
+
+          Label status_label {
+            xalign: 0;
+
+            styles [
+              "dim-label",
+              "numeric",
+            ]
+          }
+        };
+      }
+
+      StackPage {
+        name: "done";
+
+        child: Adw.StatusPage done_page {
+          icon-name: "object-select-symbolic";
+          title: _("Backup Restored");
+
+          styles [
+            "compact",
+          ]
+
+          child: Button open_button {
+            label: _("_Open the Library");
+            use-underline: true;
+            halign: center;
+            clicked => $on_open_clicked() swapped;
+
+            styles [
+              "pill",
+              "suggested-action",
+            ]
+          };
+        };
+      }
+
+      StackPage {
+        name: "failed";
+
+        child: Adw.StatusPage failed_page {
+          icon-name: "dialog-error-symbolic";
+          title: _("The Restoration Failed");
+
+          styles [
+            "compact",
+          ]
+        };
+      }
+    };
+  };
+}
