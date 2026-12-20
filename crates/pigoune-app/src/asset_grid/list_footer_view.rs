@@ -4,7 +4,7 @@ use gtk::prelude::*;
 
 use super::PigouneAssetGrid;
 use crate::asset_object::PigouneAssetObject;
-use crate::list_footer::{FooterFigures, empty_text, footer_text};
+use crate::list_footer::{FooterFigures, footer_text};
 
 impl PigouneAssetGrid {
     pub(super) fn link_footer(&self) {
@@ -23,10 +23,11 @@ impl PigouneAssetGrid {
         ));
     }
 
-    pub(super) fn show_footer(&self, shown: bool) {
-        self.imp().list_footer.set_visible(shown);
-        if shown {
+    pub(super) fn show_footer(&self, listing: bool) {
+        if listing {
             self.refresh_footer();
+        } else {
+            self.imp().list_footer.set_visible(false);
         }
     }
 
@@ -65,12 +66,9 @@ impl PigouneAssetGrid {
                 figures.selected_bytes += bytes;
             }
         }
-        let text = if figures.shown == 0 {
-            empty_text()
-        } else {
-            footer_text(figures)
-        };
-        self.imp().list_footer.set_label(&text);
+        let footer = &self.imp().list_footer;
+        footer.set_visible(figures.shown > 0 && self.is_listing());
+        footer.set_label(&footer_text(figures));
     }
 
     pub fn footer_text(&self) -> Option<String> {

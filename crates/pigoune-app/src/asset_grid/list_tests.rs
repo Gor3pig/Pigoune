@@ -644,12 +644,15 @@ pub fn the_footer_exists_only_in_the_list_and_counts_the_shown_and_selected_asse
 }
 
 pub fn the_footer_follows_the_assets_that_come_and_go() {
-    let (window, grid, _assets) = grid_in_a_window(900);
+    let (window, grid, assets) = grid_in_a_window(900);
     grid.set_view_mode("list");
     settle(300);
     grid.show_assets(&[]);
     settle(300);
-    assert_eq!(grid.footer_text().as_deref(), Some("No assets"));
+    assert_eq!(grid.footer_text(), None);
+    grid.show_assets(&assets);
+    settle(300);
+    assert!(grid.footer_text().expect("back").starts_with("60 assets ("));
     window.close();
 }
 

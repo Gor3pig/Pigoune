@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 09:22+0100\n"
+"POT-Creation-Date: 2026-12-20 10:08+0100\n"
 "PO-Revision-Date: 2026-10-06 10:06+0200\n"
 "Last-Translator: Gor3pig\n"
 "Language-Team: Portuguese (Brazil)\n"
@@ -1964,10 +1964,6 @@ msgid "{count} selected"
 msgid_plural "{count} selected"
 msgstr[0] "{count} selecionado"
 msgstr[1] "{count} selecionados"
-
-#: crates/pigoune-app/src/list_footer.rs:33
-msgid "No assets"
-msgstr "Nenhum item"
 
 #: crates/pigoune-app/src/editor.rs:414
 msgid "Discard the Changes?"
@@ -9635,6 +9631,9 @@ msgstr "_Excluir"
 #: crates/pigoune-app/src/collection_skipping.rs:141
 msgid "_Include"
 msgstr "_Incluir"
+
+#~ msgid "No assets"
+#~ msgstr "Nenhum item"
 
 #~ msgid "Nothing to show yet"
 #~ msgstr "Nada para mostrar ainda"

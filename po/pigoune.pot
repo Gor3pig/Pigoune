@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 09:22+0100\n"
+"POT-Creation-Date: 2026-12-20 10:08+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1969,10 +1969,6 @@ msgid "{count} selected"
 msgid_plural "{count} selected"
 msgstr[0] ""
 msgstr[1] ""
-
-#: crates/pigoune-app/src/list_footer.rs:33
-msgid "No assets"
-msgstr ""
 
 #: crates/pigoune-app/src/editor.rs:414
 msgid "Discard the Changes?"

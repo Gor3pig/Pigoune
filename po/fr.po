@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 09:22+0100\n"
+"POT-Creation-Date: 2026-12-20 10:08+0100\n"
 "PO-Revision-Date: 2026-10-01 00:00+0200\n"
 "Last-Translator: Gor3pig\n"
 "Language-Team: French\n"
@@ -2490,10 +2490,6 @@ msgid "{count} selected"
 msgid_plural "{count} selected"
 msgstr[0] "{count} sélectionné"
 msgstr[1] "{count} sélectionnés"
-
-#: crates/pigoune-app/src/list_footer.rs:33
-msgid "No assets"
-msgstr "Aucun élément"
 
 #: crates/pigoune-app/src/editor.rs:414
 msgid "Discard the Changes?"
@@ -10218,6 +10214,9 @@ msgstr "_Exclure"
 #: crates/pigoune-app/src/collection_skipping.rs:141
 msgid "_Include"
 msgstr "_Inclure"
+
+#~ msgid "No assets"
+#~ msgstr "Aucun élément"
 
 #~ msgid ""
 #~ "Import SVG, PNG, JPEG, WebP, AVIF, HEIC, JPEG XL, GIF, TIFF, BMP, ICO and "

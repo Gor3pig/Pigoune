@@ -1,4 +1,4 @@
-use gettextrs::{gettext, ngettext};
+use gettextrs::ngettext;
 
 use crate::asset_facts::byte_size_text;
 
@@ -27,10 +27,6 @@ pub fn footer_text(figures: FooterFigures) -> String {
         byte_size_text(figures.selected_bytes)
     );
     format!("{shown} · {selected}")
-}
-
-pub fn empty_text() -> String {
-    gettext("No assets")
 }
 
 #[cfg(test)]
