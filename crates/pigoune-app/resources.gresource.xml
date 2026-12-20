@@ -9,6 +9,7 @@
     <file compressed="true" preprocess="xml-stripblanks">ui/asset-details.ui</file>
     <file compressed="true" preprocess="xml-stripblanks">ui/asset-preview.ui</file>
     <file compressed="true" preprocess="xml-stripblanks">ui/sidebar.ui</file>
+    <file compressed="true" preprocess="xml-stripblanks">ui/batch-rename-dialog.ui</file>
     <file compressed="true" preprocess="xml-stripblanks">ui/collection-name-dialog.ui</file>
     <file compressed="true" preprocess="xml-stripblanks">ui/collection-look-dialog.ui</file>
     <file compressed="true" preprocess="xml-stripblanks">ui/export-as-dialog.ui</file>

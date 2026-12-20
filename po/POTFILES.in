@@ -34,8 +34,10 @@ crates/pigoune-app/src/asset_preview.rs
 crates/pigoune-app/src/sidebar.rs
 crates/pigoune-app/ui/asset-grid.blp
 crates/pigoune-app/src/asset_tile.rs
+crates/pigoune-app/src/batch_rename_dialog.rs
 crates/pigoune-app/src/mosaic_view.rs
 crates/pigoune-app/src/sidebar_item.rs
+crates/pigoune-app/ui/batch-rename-dialog.blp
 crates/pigoune-app/ui/collection-name-dialog.blp
 crates/pigoune-app/ui/collection-look-dialog.blp
 crates/pigoune-app/src/collection_look_dialog.rs

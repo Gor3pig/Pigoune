@@ -1,0 +1,232 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $PigouneBatchRenameDialog: Adw.Dialog {
+  content-width: 520;
+  default-widget: confirm_button;
+  focus-widget: find_row;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {
+      show-start-title-buttons: false;
+      show-end-title-buttons: false;
+
+      [start]
+      Button {
+        label: _("_Cancel");
+        use-underline: true;
+        clicked => $on_cancel_clicked() swapped;
+      }
+
+      [end]
+      Button confirm_button {
+        label: _("_Rename");
+        use-underline: true;
+        clicked => $on_confirm_clicked() swapped;
+
+        styles [
+          "suggested-action",
+        ]
+      }
+    }
+
+    content: ScrolledWindow {
+      hscrollbar-policy: never;
+      propagate-natural-height: true;
+      max-content-height: 640;
+
+      child: Box {
+        orientation: vertical;
+        spacing: 18;
+        margin-top: 6;
+        margin-bottom: 24;
+        margin-start: 12;
+        margin-end: 12;
+
+        Adw.ToggleGroup mode_toggles {
+          halign: center;
+          active-name: "replace";
+          notify::active-name => $on_rule_changed() swapped;
+
+          Adw.Toggle {
+            name: "replace";
+            label: _("Replace");
+          }
+
+          Adw.Toggle {
+            name: "add";
+            label: _("Add");
+          }
+
+          Adw.Toggle {
+            name: "number";
+            label: _("Number");
+          }
+        }
+
+        Stack rule_pages {
+          visible-child-name: bind mode_toggles.active-name;
+          vhomogeneous: false;
+
+          StackPage {
+            name: "replace";
+
+            child: ListBox {
+              selection-mode: none;
+
+              styles [
+                "boxed-list",
+              ]
+
+              Adw.EntryRow find_row {
+                title: _("Text to Find");
+                activates-default: true;
+                changed => $on_rule_changed() swapped;
+              }
+
+              Adw.EntryRow replacement_row {
+                title: _("Replace With");
+                activates-default: true;
+                changed => $on_rule_changed() swapped;
+              }
+
+              Adw.SwitchRow match_case_row {
+                title: _("Match Case");
+                notify::active => $on_rule_changed() swapped;
+              }
+            };
+          }
+
+          StackPage {
+            name: "add";
+
+            child: ListBox {
+              selection-mode: none;
+
+              styles [
+                "boxed-list",
+              ]
+
+              Adw.EntryRow added_text_row {
+                title: _("Text to Add");
+                activates-default: true;
+                changed => $on_rule_changed() swapped;
+              }
+
+              Adw.ActionRow {
+                title: _("Position");
+
+                [suffix]
+                Adw.ToggleGroup side_toggles {
+                  valign: center;
+                  active-name: "after";
+                  notify::active-name => $on_rule_changed() swapped;
+
+                  Adw.Toggle {
+                    name: "before";
+                    label: _("Before the Name");
+                  }
+
+                  Adw.Toggle {
+                    name: "after";
+                    label: _("After the Name");
+                  }
+                }
+              }
+            };
+          }
+
+          StackPage {
+            name: "number";
+
+            child: ListBox {
+              selection-mode: none;
+
+              styles [
+                "boxed-list",
+              ]
+
+              Adw.EntryRow base_row {
+                title: _("Base Name");
+                activates-default: true;
+                changed => $on_rule_changed() swapped;
+              }
+
+              Adw.EntryRow separator_row {
+                title: _("Separator");
+                activates-default: true;
+                text: " ";
+                changed => $on_rule_changed() swapped;
+              }
+
+              Adw.SpinRow start_row {
+                title: _("Start At");
+                notify::value => $on_rule_changed() swapped;
+
+                adjustment: Adjustment {
+                  lower: 0;
+                  upper: 999999;
+                  value: 1;
+                  step-increment: 1;
+                  page-increment: 10;
+                };
+              }
+
+              Adw.SpinRow digits_row {
+                title: _("Digits");
+                subtitle: _("Numbers are filled with zeros up to this length.");
+                notify::value => $on_rule_changed() swapped;
+
+                adjustment: Adjustment {
+                  lower: 1;
+                  upper: 9;
+                  value: 1;
+                  step-increment: 1;
+                  page-increment: 1;
+                };
+              }
+            };
+          }
+        }
+
+        Box {
+          orientation: vertical;
+          spacing: 6;
+
+          Label {
+            label: _("Preview");
+            xalign: 0;
+            margin-start: 6;
+
+            styles [
+              "heading",
+            ]
+          }
+
+          Label status_label {
+            xalign: 0;
+            wrap: true;
+            margin-start: 6;
+            margin-end: 6;
+          }
+
+          ScrolledWindow {
+            hscrollbar-policy: never;
+            min-content-height: 120;
+            max-content-height: 260;
+            propagate-natural-height: true;
+
+            child: ListBox preview_list {
+              selection-mode: none;
+
+              styles [
+                "boxed-list",
+              ]
+            };
+          }
+        }
+      };
+    };
+  };
+}

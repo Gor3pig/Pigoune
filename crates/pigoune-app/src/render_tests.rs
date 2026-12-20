@@ -1271,6 +1271,14 @@ fn rendering_suite() {
     crate::asset_grid::mosaic_tests::a_mosaic_built_after_the_size_was_chosen_starts_with_it();
     crate::asset_grid::mosaic_tests::the_lasso_selects_the_tiles_it_touches_and_ctrl_keeps_the_others();
     crate::asset_grid::mosaic_tests::the_header_shows_the_mosaic_size_menu_only_in_mosaic_mode();
+    crate::batch_rename_tests::the_dialog_opens_on_replace_with_nothing_to_apply();
+    crate::batch_rename_tests::typing_in_the_replace_fields_shows_the_new_names_and_enables_the_button();
+    crate::batch_rename_tests::the_add_and_number_modes_build_their_rules();
+    crate::batch_rename_tests::a_name_that_would_be_empty_blocks_the_button_and_says_so();
+    crate::batch_rename_tests::one_empty_name_blocks_the_button_even_when_other_names_would_change(
+    );
+    crate::batch_rename_tests::the_button_hands_the_rule_over_once_and_closes_the_dialog();
+    crate::batch_rename_tests::a_long_selection_previews_only_the_first_rows_and_says_how_many_are_left();
     crate::asset_grid::view_tests::the_headers_and_the_sort_settings_follow_each_other();
     crate::asset_grid::view_tests::a_click_on_a_star_reports_the_row_and_changes_nothing_else();
     crate::asset_grid::list_tests::the_rows_follow_the_callbacks_whether_they_come_before_or_after_the_list();

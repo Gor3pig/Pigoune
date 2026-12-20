@@ -15,10 +15,10 @@ use pigoune_core::{
     AssetView, ChangeStamp, CollectionCommand, CollectionId, CollectionLook, CollectionPath,
     CollectionRemoval, ConfirmedRemoval, Dimensions, DuplicateError, DuplicateKind, FlatFiles,
     HealthPlan, IgnoreId, IgnoredEntry, ImportError, ImportSummary, Library, LibraryError,
-    LibraryExportReport, RemovalError, RgbaImage, SIMILAR_DISTANCE, SimilarSearch, SmartCollection,
-    SmartCollectionCommand, SmartCollectionId, TRASH_RETENTION, Tag, TagCommand, TagError, TagId,
-    TextField, TrashEmptied, UndoError, VisualAnalysis, VisualDetail, dominant_colors,
-    library_display_name, visual_analysis,
+    LibraryExportReport, RemovalError, RenameRule, RgbaImage, SIMILAR_DISTANCE, SimilarSearch,
+    SmartCollection, SmartCollectionCommand, SmartCollectionId, TRASH_RETENTION, Tag, TagCommand,
+    TagError, TagId, TextField, TrashEmptied, UndoError, VisualAnalysis, VisualDetail,
+    batch_command, dominant_colors, library_display_name, visual_analysis,
 };
 
 use crate::analysis_pace;
@@ -28,6 +28,7 @@ use crate::asset_details::AnnotationAccess;
 use crate::asset_facts;
 use crate::asset_object::{AssetEntry, PigouneAssetObject};
 use crate::background_import::{self, FinishedImport};
+use crate::batch_rename_dialog::PigouneBatchRenameDialog;
 use crate::capture_draft;
 use crate::clipboard_install;
 use crate::collection_choice;
@@ -3125,11 +3126,53 @@ impl PigouneWindow {
                 self.show_toast(&gettext("Restore this asset to rename it."));
             }
         } else if selected > 1 {
-            self.show_toast(&gettext("Select a single asset to rename it."));
+            self.open_batch_rename();
         } else if imp.asset_grid.selected_asset().is_some() {
             imp.grid_header.details_button().set_active(true);
             imp.asset_details.start_renaming();
         }
+    }
+
+    fn open_batch_rename(&self) {
+        let assets = self.imp().asset_grid.selected_assets();
+        let names: Vec<String> = assets
+            .iter()
+            .map(PigouneAssetObject::display_name)
+            .collect();
+        let dialog = PigouneBatchRenameDialog::new(
+            names,
+            glib::clone!(
+                #[weak(rename_to = window)]
+                self,
+                move |rule| window.rename_in_batch(&assets, &rule)
+            ),
+        );
+        dialog.present(Some(self));
+    }
+
+    fn rename_in_batch(&self, assets: &[PigouneAssetObject], rule: &RenameRule) {
+        let pairs: Vec<(AssetId, String)> = assets
+            .iter()
+            .map(|asset| (asset.id(), asset.display_name()))
+            .collect();
+        let Ok(Some(command)) = batch_command(rule, &pairs) else {
+            return;
+        };
+        if !self.apply_asset_command(&command) {
+            return;
+        }
+        let AssetCommand::Batch(renames) = &command else {
+            return;
+        };
+        for rename in renames {
+            if let AssetCommand::Rename { asset, name } = rename
+                && let Some(object) = assets.iter().find(|object| object.id() == *asset)
+            {
+                object.set_display_name(name.as_str());
+            }
+        }
+        self.imp().asset_grid.resort();
+        self.refresh_smart_collection_counts();
     }
 
     fn after_menu_closes(&self, action: impl FnOnce(&Self) + 'static) {
@@ -3201,12 +3244,8 @@ impl PigouneWindow {
             return menu.upcast();
         }
         let organizing = gio::Menu::new();
-        if selected.len() == 1 {
-            organizing.append_item(&menu_item(
-                &gettext("Rename…"),
-                RENAME_ASSET_ACTION,
-                Some("F2"),
-            ));
+        if let Some(item) = rename_menu_item(selected.len()) {
+            organizing.append_item(&item);
         }
         let favorite_label = if selected.iter().all(PigouneAssetObject::favorite) {
             gettext("Remove from Favorites")
@@ -8022,6 +8061,20 @@ fn tag_parameter(parameter: Option<&glib::Variant>) -> Option<TagId> {
 
 fn smart_collection_parameter(parameter: Option<&glib::Variant>) -> Option<SmartCollectionId> {
     SmartCollectionId::parse(&parameter?.get::<String>()?)
+}
+
+fn rename_menu_item(selected: usize) -> Option<gio::MenuItem> {
+    let label = match selected {
+        0 => return None,
+        1 => gettext("Rename…"),
+        several => ngettext(
+            "Rename {} Asset…",
+            "Rename {} Assets…",
+            u32::try_from(several).unwrap_or(u32::MAX),
+        )
+        .replace("{}", &several.to_string()),
+    };
+    Some(menu_item(&label, RENAME_ASSET_ACTION, Some("F2")))
 }
 
 fn collection_parameter(parameter: Option<&glib::Variant>) -> Option<CollectionId> {

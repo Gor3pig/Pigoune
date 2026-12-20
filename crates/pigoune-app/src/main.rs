@@ -15,6 +15,9 @@ mod asset_preview;
 mod asset_sort;
 mod asset_tile;
 mod background_import;
+mod batch_rename_dialog;
+#[cfg(test)]
+mod batch_rename_tests;
 mod capture_draft;
 mod chart_slices;
 mod clipboard_content;
