@@ -830,6 +830,7 @@ impl PigouneWindow {
             (settings::VIEW_MODE, "view-mode"),
             (settings::LIST_THUMBNAIL_SIZE, "list-thumbnail-size"),
             (settings::MOSAIC_SIZE, "mosaic-size"),
+            (settings::MOSAIC_SPACING, "mosaic-spacing"),
         ] {
             settings
                 .bind(key, &*window.imp().asset_grid, property)

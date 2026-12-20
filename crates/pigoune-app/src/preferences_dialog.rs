@@ -46,12 +46,21 @@ pub fn present(parent: &impl IsA<gtk::Widget>, settings: &gio::Settings) {
     if let Some(row) = builder.object::<adw::ComboRow>("tile_background_row") {
         follow_tile_background(&row, settings);
     }
-    for (row, key) in [
-        ("list_thumbnail_size_row", settings::LIST_THUMBNAIL_SIZE),
-        ("mosaic_size_row", settings::MOSAIC_SIZE),
+    for (row, key, choices) in [
+        (
+            "list_thumbnail_size_row",
+            settings::LIST_THUMBNAIL_SIZE,
+            &list_look::SIZES,
+        ),
+        ("mosaic_size_row", settings::MOSAIC_SIZE, &list_look::SIZES),
+        (
+            "mosaic_spacing_row",
+            settings::MOSAIC_SPACING,
+            &list_look::SPACINGS,
+        ),
     ] {
         if let Some(row) = builder.object::<adw::ComboRow>(row) {
-            follow_size(&row, settings, key);
+            follow_choice(&row, settings, key, choices);
         }
     }
     let Some(dialog) = builder.object::<adw::PreferencesDialog>("dialog") else {
@@ -175,9 +184,14 @@ fn follow_tile_background(row: &adw::ComboRow, settings: &gio::Settings) {
     ));
 }
 
-fn follow_size(row: &adw::ComboRow, settings: &gio::Settings, key: &'static str) {
+fn follow_choice(
+    row: &adw::ComboRow,
+    settings: &gio::Settings,
+    key: &'static str,
+    choices: &'static [&'static str; 3],
+) {
     let position = |value: &str| {
-        list_look::SIZES
+        choices
             .iter()
             .position(|size| *size == value)
             .and_then(|index| u32::try_from(index).ok())
@@ -190,9 +204,9 @@ fn follow_size(row: &adw::ComboRow, settings: &gio::Settings, key: &'static str)
         move |row| {
             let chosen = usize::try_from(row.selected())
                 .ok()
-                .and_then(|index| list_look::SIZES.get(index))
+                .and_then(|index| choices.get(index))
                 .copied()
-                .unwrap_or(list_look::MEDIUM);
+                .unwrap_or(choices[1]);
             settings::store_string(&settings, key, chosen);
         }
     ));

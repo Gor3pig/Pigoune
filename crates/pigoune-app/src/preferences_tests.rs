@@ -37,6 +37,10 @@ pub fn the_thumbnail_size_rows_show_and_change_the_stored_sizes() {
     let mosaic = combo_titled(root, "In the Mosaic").expect("the mosaic row");
     assert_eq!(list.selected(), 2, "the stored list size is shown");
     assert_eq!(mosaic.selected(), 0, "the stored mosaic size is shown");
+    let spacing = combo_titled(root, "Spacing").expect("the spacing row");
+    assert_eq!(spacing.selected(), 1, "normal is the default spacing");
+    spacing.set_selected(2);
+    assert_eq!(settings.string(settings::MOSAIC_SPACING), "spacious");
     list.set_selected(0);
     mosaic.set_selected(1);
     assert_eq!(settings.string(settings::LIST_THUMBNAIL_SIZE), "small");

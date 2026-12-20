@@ -143,6 +143,23 @@ Adw.PreferencesDialog dialog {
     }
 
     Adw.PreferencesGroup {
+      title: _("Mosaic View");
+
+      Adw.ComboRow mosaic_spacing_row {
+        title: _("Spacing");
+        subtitle: _("Space between the thumbnails");
+
+        model: StringList {
+          strings [
+            _("Tight"),
+            _("Normal"),
+            _("Spacious"),
+          ]
+        };
+      }
+    }
+
+    Adw.PreferencesGroup {
       title: _("Sidebar");
 
       Adw.SwitchRow show_counts_row {

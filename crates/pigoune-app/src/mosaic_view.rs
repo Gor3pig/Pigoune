@@ -56,6 +56,7 @@ mod imp {
         pub thumbnails: RefCell<Option<Rc<ThumbnailCache>>>,
         pub look: RefCell<Rc<ListLook>>,
         pub row_height: Cell<i32>,
+        pub gap: Cell<i32>,
         pub cursor: Cell<Option<u32>>,
         pub anchor: Cell<Option<u32>>,
         pub deferred_collapse: Cell<Option<u32>>,
@@ -84,6 +85,7 @@ mod imp {
                 thumbnails: RefCell::default(),
                 look: RefCell::default(),
                 row_height: Cell::new(DEFAULT_ROW_HEIGHT),
+                gap: Cell::new(super::GAP),
                 cursor: Cell::new(None),
                 anchor: Cell::new(None),
                 deferred_collapse: Cell::new(None),
@@ -296,6 +298,13 @@ impl PigouneMosaicView {
         }
     }
 
+    pub fn set_gap(&self, gap: i32) {
+        let imp = self.imp();
+        if imp.gap.replace(gap) != gap {
+            self.relayout();
+        }
+    }
+
     pub fn row_height(&self) -> i32 {
         self.imp().row_height.get()
     }
@@ -501,7 +510,7 @@ impl PigouneMosaicView {
                 imp.ratios.borrow().iter().copied(),
                 width,
                 imp.row_height.get(),
-                GAP,
+                imp.gap.get(),
             );
             imp.layout.replace(layout);
         }
@@ -527,7 +536,7 @@ impl PigouneMosaicView {
                 imp.ratios.borrow().iter().copied(),
                 width,
                 imp.row_height.get(),
-                GAP,
+                imp.gap.get(),
             );
             imp.layout.replace(layout);
             self.release_tiles();
@@ -540,7 +549,7 @@ impl PigouneMosaicView {
             adjustment.configure(value, 0.0, upper, page * 0.1, page * 0.9, page);
         }
         let offset = self.scroll_offset();
-        let margin = (imp.row_height.get() + GAP) * ROWS_KEPT_OFF_SCREEN;
+        let margin = (imp.row_height.get() + imp.gap.get()) * ROWS_KEPT_OFF_SCREEN;
         let wanted: Vec<(u32, Frame)> = {
             let layout = imp.layout.borrow();
             layout

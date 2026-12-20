@@ -16,6 +16,7 @@ pub const SORT_REVERSED: &str = "sort-reversed";
 pub const VIEW_MODE: &str = "view-mode";
 pub const LIST_THUMBNAIL_SIZE: &str = "list-thumbnail-size";
 pub const MOSAIC_SIZE: &str = "mosaic-size";
+pub const MOSAIC_SPACING: &str = "mosaic-spacing";
 pub const SHOW_LIST_FOOTER: &str = "show-list-footer";
 pub const LIST_COLUMNS: &str = "list-columns";
 pub const COLOR_SCHEME: &str = "color-scheme";

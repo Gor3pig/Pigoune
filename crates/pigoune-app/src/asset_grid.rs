@@ -83,6 +83,8 @@ mod imp {
         pub list_thumbnail_size: RefCell<String>,
         #[property(get, set = Self::set_mosaic_size)]
         pub mosaic_size: RefCell<String>,
+        #[property(get, set = Self::set_mosaic_spacing)]
+        pub mosaic_spacing: RefCell<String>,
         pub list_look: Rc<crate::list_look::ListLook>,
         pub relations: Rc<crate::list_relations::RelationsLoader>,
         pub footer_pending: std::cell::Cell<bool>,
@@ -135,6 +137,7 @@ mod imp {
                 show_list_footer: Cell::new(true),
                 list_thumbnail_size: RefCell::default(),
                 mosaic_size: RefCell::default(),
+                mosaic_spacing: RefCell::default(),
                 list_look: Rc::default(),
                 relations: Rc::default(),
                 list_layout: RefCell::new(crate::list_layout::defaults()),
@@ -192,6 +195,14 @@ mod imp {
             self.mosaic_size.replace(choice);
             if let Some(panel) = self.mosaic.get() {
                 panel.view.set_row_height(height);
+            }
+        }
+
+        fn set_mosaic_spacing(&self, choice: String) {
+            let gap = crate::list_look::mosaic_gap(&choice);
+            self.mosaic_spacing.replace(choice);
+            if let Some(panel) = self.mosaic.get() {
+                panel.view.set_gap(gap);
             }
         }
 

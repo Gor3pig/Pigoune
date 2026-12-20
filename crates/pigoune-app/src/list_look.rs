@@ -21,6 +21,19 @@ pub fn mosaic_row_height(size: &str) -> i32 {
     }
 }
 
+pub const TIGHT: &str = "tight";
+pub const NORMAL: &str = "normal";
+pub const SPACIOUS: &str = "spacious";
+pub const SPACINGS: [&str; 3] = [TIGHT, NORMAL, SPACIOUS];
+
+pub fn mosaic_gap(spacing: &str) -> i32 {
+    match spacing {
+        TIGHT => 2,
+        SPACIOUS => 10,
+        _ => 4,
+    }
+}
+
 pub fn thumbnail_side(size: &str) -> i32 {
     match size {
         SMALL => SMALL_SIDE,

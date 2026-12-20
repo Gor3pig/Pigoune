@@ -226,3 +226,20 @@ pub fn the_header_hides_the_zoom_controls_in_mosaic_mode() {
     assert!(header.shows_zoom_buttons() && header.shows_zoom_scale());
     window.close();
 }
+
+pub fn the_spacing_setting_changes_the_gap_between_the_thumbnails_at_once() {
+    let (window, grid) = shown_grid();
+    show_mosaic(&grid);
+    let panel = grid.imp().mosaic.get().expect("the mosaic was built");
+    for (choice, gap) in [("tight", 2), ("spacious", 10), ("normal", 4)] {
+        grid.set_mosaic_spacing(choice.to_owned());
+        settle(200);
+        let layout = panel.view.layout();
+        assert_eq!(layout.gap, gap, "{choice}");
+        let first = &layout.rows[0];
+        let gaps = gap * (i32::try_from(first.widths.len()).expect("small") - 1);
+        assert_eq!(first.widths.iter().sum::<i32>() + gaps, layout.width);
+        wait_until(|| !panel.view.tiles().is_empty());
+    }
+    window.close();
+}
