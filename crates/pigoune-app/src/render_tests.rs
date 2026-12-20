@@ -1264,6 +1264,9 @@ fn rendering_suite() {
     crate::editor::panel_tests::the_tools_the_options_and_the_layers_are_all_in_view_in_a_wide_window();
     crate::asset_grid::view_tests::the_list_is_built_only_when_asked_for_and_shares_the_grid_model(
     );
+    crate::asset_grid::mosaic_tests::the_mosaic_is_built_only_when_asked_for_and_shares_the_grid_model();
+    crate::asset_grid::mosaic_tests::the_mosaic_rows_fill_the_width_and_scrolling_brings_other_tiles();
+    crate::asset_grid::mosaic_tests::a_click_selects_and_the_keys_move_the_cursor();
     crate::asset_grid::view_tests::the_headers_and_the_sort_settings_follow_each_other();
     crate::asset_grid::view_tests::a_click_on_a_star_reports_the_row_and_changes_nothing_else();
     crate::asset_grid::list_tests::the_rows_follow_the_callbacks_whether_they_come_before_or_after_the_list();

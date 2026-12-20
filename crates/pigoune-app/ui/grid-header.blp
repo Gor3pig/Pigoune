@@ -174,6 +174,17 @@ template $PigouneGridHeader: Adw.Bin {
       }
 
       ToggleButton {
+        icon-name: "wall-symbolic";
+        tooltip-text: _("Mosaic View");
+        action-name: "win.view-mode";
+        action-target: "'mosaic'";
+
+        accessibility {
+          label: _("Mosaic View");
+        }
+      }
+
+      ToggleButton {
         icon-name: "view-list-symbolic";
         tooltip-text: _("List View");
         action-name: "win.view-mode";

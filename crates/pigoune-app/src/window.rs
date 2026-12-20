@@ -113,7 +113,8 @@ const ENLARGE_THUMBNAILS_ACTION: &str = "win.enlarge-thumbnails";
 const VIEW_MODE_ACTION: &str = "view-mode";
 const SHOW_GRID_ACTION: &str = "win.show-grid";
 const SHOW_LIST_ACTION: &str = "win.show-list";
-const VIEW_ACTIONS: [&str; 2] = [SHOW_GRID_ACTION, SHOW_LIST_ACTION];
+const SHOW_MOSAIC_ACTION: &str = "win.show-mosaic";
+const VIEW_ACTIONS: [&str; 3] = [SHOW_GRID_ACTION, SHOW_MOSAIC_ACTION, SHOW_LIST_ACTION];
 const SHRINK_THUMBNAILS_ACTION: &str = "win.shrink-thumbnails";
 const NEW_COLLECTION_ACTION: &str = "win.new-collection";
 const NEW_SUBCOLLECTION_ACTION: &str = "win.new-subcollection";
@@ -283,7 +284,7 @@ mod imp {
         REMOVE_FROM_ALL_COLLECTIONS_ACTION, REMOVE_FROM_COLLECTION_ACTION, RENAME_ASSET_ACTION,
         RENAME_COLLECTION_ACTION, RENAME_TAG_ACTION, RESTORE_SELECTED_ACTION, SEARCH_ACTION,
         SELECT_ALL_ACTION, SET_WALLPAPER_ACTION, SHOW_GRID_ACTION, SHOW_IN_FILES_ACTION,
-        SHOW_LIST_ACTION, SHOW_ORIGINAL_ACTION, SHRINK_THUMBNAILS_ACTION,
+        SHOW_LIST_ACTION, SHOW_MOSAIC_ACTION, SHOW_ORIGINAL_ACTION, SHRINK_THUMBNAILS_ACTION,
         TOGGLE_DUPLICATE_SKIPPING_ACTION, TOGGLE_FAVORITE_ACTION, TRASH_SELECTED_ACTION,
         ToastOffer, UNDO_ACTION, collection_parameter, smart_collection_parameter, tag_parameter,
     };
@@ -386,6 +387,9 @@ mod imp {
     fn install_view_actions(class: &mut <PigouneWindow as ObjectSubclass>::Class) {
         class.install_action(SHOW_GRID_ACTION, None, |window, _, _| {
             window.choose_view_mode("grid");
+        });
+        class.install_action(SHOW_MOSAIC_ACTION, None, |window, _, _| {
+            window.choose_view_mode("mosaic");
         });
         class.install_action(SHOW_LIST_ACTION, None, |window, _, _| {
             window.choose_view_mode("list");

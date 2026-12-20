@@ -65,7 +65,7 @@ impl PigouneAssetGrid {
         view.add_controller(space);
     }
 
-    pub(super) fn add_row_rename_keys(&self, view: &gtk::ColumnView) {
+    pub(super) fn add_row_rename_keys(&self, view: &impl IsA<gtk::Widget>) {
         let Some(rename) = self.imp().rename_requested.borrow().clone() else {
             return;
         };
@@ -94,7 +94,7 @@ impl PigouneAssetGrid {
         view.add_controller(keys);
     }
 
-    pub(super) fn add_row_trash_key(&self, view: &gtk::ColumnView) {
+    pub(super) fn add_row_trash_key(&self, view: &impl IsA<gtk::Widget>) {
         let Some(trash) = self.imp().trash_requested.borrow().clone() else {
             return;
         };
@@ -228,7 +228,7 @@ impl PigouneAssetGrid {
         true
     }
 
-    fn make_row_draggable(&self, widget: &gtk::Widget) {
+    pub(super) fn make_row_draggable(&self, widget: &gtk::Widget) {
         let source = gtk::DragSource::builder()
             .actions(gdk::DragAction::MOVE | gdk::DragAction::COPY)
             .build();
@@ -312,6 +312,9 @@ impl PigouneAssetGrid {
 }
 
 fn thumbnail_picture_of_row(widget: &gtk::Widget) -> Option<gtk::Picture> {
+    if let Some(thumbnail) = widget.downcast_ref::<PigouneListThumbnail>() {
+        return Some(thumbnail.picture());
+    }
     let row = row_of(widget)?;
     let mut cells = Vec::new();
     cells_in(&row, &mut cells);

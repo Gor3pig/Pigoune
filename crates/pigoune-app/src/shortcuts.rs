@@ -14,7 +14,7 @@ pub struct Customizable {
     pub locked: bool,
 }
 
-pub const CUSTOMIZABLE: [Customizable; 34] = [
+pub const CUSTOMIZABLE: [Customizable; 35] = [
     Customizable {
         action: "win.create-library",
         defaults: &["<Control>n"],
@@ -111,8 +111,13 @@ pub const CUSTOMIZABLE: [Customizable; 34] = [
         locked: false,
     },
     Customizable {
-        action: "win.show-list",
+        action: "win.show-mosaic",
         defaults: &["<Control>2"],
+        locked: false,
+    },
+    Customizable {
+        action: "win.show-list",
+        defaults: &["<Control>3"],
         locked: false,
     },
     Customizable {
@@ -310,6 +315,7 @@ pub fn label(action: &str) -> String {
         "win.enlarge-thumbnails" => gettext("Enlarge Thumbnails"),
         "win.shrink-thumbnails" => gettext("Shrink Thumbnails"),
         "win.show-grid" => gettext("Show the Grid View"),
+        "win.show-mosaic" => gettext("Show the Mosaic View"),
         "win.show-list" => gettext("Show the List View"),
         "win.preferences" => gettext("Preferences"),
         "app.help" => gettext("Help"),
@@ -594,13 +600,17 @@ mod tests {
     }
 
     #[test]
-    fn the_view_shortcuts_are_taken_by_the_two_view_actions() {
+    fn the_view_shortcuts_are_taken_by_the_three_view_actions() {
         assert_eq!(
             validate("win.search", "<Control>1", &none()),
             Err(Refusal::Taken("win.show-grid"))
         );
         assert_eq!(
             validate("win.search", "<Control>2", &none()),
+            Err(Refusal::Taken("win.show-mosaic"))
+        );
+        assert_eq!(
+            validate("win.search", "<Control>3", &none()),
             Err(Refusal::Taken("win.show-list"))
         );
     }

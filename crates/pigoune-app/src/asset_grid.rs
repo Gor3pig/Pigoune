@@ -20,6 +20,7 @@ use crate::thumbnails::ThumbnailCache;
 
 mod list_behaviour;
 mod list_footer_view;
+mod mosaic_panel;
 mod view_mode;
 
 pub use view_mode::LIST_MODE;
@@ -29,6 +30,9 @@ pub mod view_tests;
 
 #[cfg(test)]
 pub mod list_tests;
+
+#[cfg(test)]
+pub mod mosaic_tests;
 
 pub const MENU_KEYS: &str = "<Shift>F10|Menu";
 
@@ -89,6 +93,7 @@ mod imp {
         #[property(get, set = Self::set_view_mode)]
         pub view_mode: RefCell<String>,
         pub list: std::cell::OnceCell<crate::asset_list::AssetList>,
+        pub mosaic: std::cell::OnceCell<super::mosaic_panel::MosaicPanel>,
         pub favorite_toggled: RefCell<Option<crate::list_columns::FavoriteToggled>>,
         pub preview_requested: RefCell<Option<super::PreviewCallback>>,
         pub rename_requested: RefCell<Option<Rc<dyn Fn()>>>,
@@ -135,6 +140,7 @@ mod imp {
                 tile_background: RefCell::default(),
                 view_mode: RefCell::default(),
                 list: std::cell::OnceCell::new(),
+                mosaic: std::cell::OnceCell::new(),
                 favorite_toggled: RefCell::default(),
                 preview_requested: RefCell::default(),
                 rename_requested: RefCell::default(),
@@ -293,6 +299,9 @@ impl PigouneAssetGrid {
     }
 
     pub fn enlarge_tiles(&self) {
+        if self.is_mosaic() {
+            return;
+        }
         if self.is_listing() {
             self.step_list_thumbnails(1);
         } else {
@@ -301,6 +310,9 @@ impl PigouneAssetGrid {
     }
 
     pub fn shrink_tiles(&self) {
+        if self.is_mosaic() {
+            return;
+        }
         if self.is_listing() {
             self.step_list_thumbnails(-1);
         } else {
@@ -453,6 +465,9 @@ impl PigouneAssetGrid {
         if self.is_listing() {
             return self.list_thumbnail_bounds(id, target);
         }
+        if self.is_mosaic() {
+            return self.mosaic_thumbnail_bounds(id, target);
+        }
         let grid_view = self.imp().grid_view.get();
         let visible_area = grid_view.compute_bounds(target)?;
         let mut cell = grid_view.first_child();
@@ -511,6 +526,9 @@ impl PigouneAssetGrid {
     fn flash_tiles_of(&self, ids: &HashSet<AssetId>) -> bool {
         if self.is_listing() {
             return self.flash_rows_of(ids);
+        }
+        if self.is_mosaic() {
+            return self.flash_mosaic_of(ids);
         }
         let mut flashed = false;
         let mut child = self.imp().grid_view.first_child();
@@ -603,6 +621,9 @@ impl PigouneAssetGrid {
         if let Some(view) = self.list_view() {
             self.open_preview_from_rows(&view);
         }
+        if let Some(view) = self.mosaic_view() {
+            self.open_preview_from_mosaic(&view);
+        }
         let grid_view = &self.imp().grid_view;
         let on_activate = Rc::clone(&callback);
         grid_view.connect_activate(glib::clone!(
@@ -633,6 +654,9 @@ impl PigouneAssetGrid {
             .rename_requested
             .replace(Some(Rc::clone(&callback)));
         if let Some(view) = self.list_view() {
+            self.add_row_rename_keys(&view);
+        }
+        if let Some(view) = self.mosaic_view() {
             self.add_row_rename_keys(&view);
         }
         let keys = gtk::EventControllerKey::new();
@@ -666,6 +690,9 @@ impl PigouneAssetGrid {
             .trash_requested
             .replace(Some(Rc::clone(&callback)));
         if let Some(view) = self.list_view() {
+            self.add_row_trash_key(&view);
+        }
+        if let Some(view) = self.mosaic_view() {
             self.add_row_trash_key(&view);
         }
         let keys = gtk::EventControllerKey::new();
@@ -853,6 +880,9 @@ impl PigouneAssetGrid {
             .replace(Some(Rc::clone(&callback)));
         if let Some(view) = self.list_view() {
             self.add_row_context_menu(&view);
+        }
+        if let Some(view) = self.mosaic_view() {
+            self.add_mosaic_context_menu(&view);
         }
         let click = gtk::GestureClick::builder()
             .button(gdk::BUTTON_SECONDARY)

@@ -55,10 +55,11 @@
       <choices>
         <choice value="grid"/>
         <choice value="list"/>
+        <choice value="mosaic"/>
       </choices>
       <default>"grid"</default>
       <summary>View mode</summary>
-      <description>Whether the assets are shown as a grid of thumbnails or as a list with columns.</description>
+      <description>Whether the assets are shown as a grid of thumbnails, as a list with columns or as a mosaic of thumbnails that keep their proportions.</description>
     </key>
     <key name="list-thumbnail-size" type="s">
       <choices>

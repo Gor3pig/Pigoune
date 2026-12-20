@@ -11,33 +11,77 @@ use crate::asset_sort::SortCriterion;
 
 const GRID_VIEW_PAGE: &str = "grid";
 const LIST_VIEW_PAGE: &str = "list";
+pub const MOSAIC_VIEW_PAGE: &str = "mosaic";
 pub const LIST_MODE: &str = "list";
+pub const MOSAIC_MODE: &str = "mosaic";
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ActiveView {
+    Grid,
+    List,
+    Mosaic,
+}
+
+impl ActiveView {
+    fn of_mode(mode: &str) -> Self {
+        match mode {
+            LIST_MODE => Self::List,
+            MOSAIC_MODE => Self::Mosaic,
+            _ => Self::Grid,
+        }
+    }
+
+    fn page(self) -> &'static str {
+        match self {
+            Self::Grid => GRID_VIEW_PAGE,
+            Self::List => LIST_VIEW_PAGE,
+            Self::Mosaic => MOSAIC_VIEW_PAGE,
+        }
+    }
+}
 
 impl PigouneAssetGrid {
     pub fn is_listing(&self) -> bool {
-        self.imp().view_stack.visible_child_name().as_deref() == Some(LIST_VIEW_PAGE)
+        self.active_view() == ActiveView::List
+    }
+
+    fn active_view(&self) -> ActiveView {
+        match self.imp().view_stack.visible_child_name().as_deref() {
+            Some(LIST_VIEW_PAGE) => ActiveView::List,
+            Some(MOSAIC_VIEW_PAGE) => ActiveView::Mosaic,
+            _ => ActiveView::Grid,
+        }
     }
 
     pub(super) fn show_view(&self, mode: &str) {
-        let listing = mode == LIST_MODE;
-        if listing == self.is_listing() {
+        let wanted = ActiveView::of_mode(mode);
+        if wanted == self.active_view() {
             return;
         }
         let imp = self.imp();
         let fraction = self.scrolled_fraction();
         let had_focus = self.holds_focus();
-        if listing {
-            let list = self.list();
-            list.show_model(self.selection().as_ref());
-            imp.view_stack.set_visible_child_name(LIST_VIEW_PAGE);
-        } else {
-            imp.view_stack.set_visible_child_name(GRID_VIEW_PAGE);
-            if let Some(list) = imp.list.get() {
-                list.show_model(None);
+        self.release_inactive_models();
+        match wanted {
+            ActiveView::List => self.list().show_model(self.selection().as_ref()),
+            ActiveView::Mosaic => {
+                self.mosaic().view.show_model(self.selection().as_ref());
             }
+            ActiveView::Grid => {}
         }
-        self.show_footer(listing);
+        imp.view_stack.set_visible_child_name(wanted.page());
+        self.show_footer(wanted == ActiveView::List);
         self.scroll_to_fraction_later(fraction, had_focus);
+    }
+
+    fn release_inactive_models(&self) {
+        let imp = self.imp();
+        if let Some(list) = imp.list.get() {
+            list.show_model(None);
+        }
+        if let Some(panel) = imp.mosaic.get() {
+            panel.view.show_model(None);
+        }
     }
 
     pub fn connect_favorite_toggled(&self, callback: impl Fn(&PigouneAssetObject) + 'static) {
@@ -144,9 +188,10 @@ impl PigouneAssetGrid {
 
     fn active_scrolled_window(&self) -> gtk::ScrolledWindow {
         let imp = self.imp();
-        match imp.list.get().filter(|_| self.is_listing()) {
-            Some(list) => list.widget().clone(),
-            None => imp.scrolled_window.get(),
+        match (self.active_view(), imp.list.get(), imp.mosaic.get()) {
+            (ActiveView::List, Some(list), _) => list.widget().clone(),
+            (ActiveView::Mosaic, _, Some(panel)) => panel.scrolled_window.clone(),
+            _ => imp.scrolled_window.get(),
         }
     }
 
@@ -182,20 +227,27 @@ impl PigouneAssetGrid {
 
     pub(super) fn focus_active_view(&self) {
         let imp = self.imp();
-        match imp.list.get().filter(|_| self.is_listing()) {
-            Some(list) => list.column_view().grab_focus(),
-            None => imp.grid_view.grab_focus(),
+        match (self.active_view(), imp.list.get(), imp.mosaic.get()) {
+            (ActiveView::List, Some(list), _) => list.column_view().grab_focus(),
+            (ActiveView::Mosaic, _, Some(panel)) => panel.view.grab_focus(),
+            _ => imp.grid_view.grab_focus(),
         };
     }
 
     pub(super) fn scroll_to_row(&self, row: u32, flags: gtk::ListScrollFlags) {
         let imp = self.imp();
-        match imp.list.get().filter(|_| self.is_listing()) {
-            Some(list) => {
+        match (self.active_view(), imp.list.get(), imp.mosaic.get()) {
+            (ActiveView::List, Some(list), _) => {
                 list.column_view()
                     .scroll_to(row, None::<&gtk::ColumnViewColumn>, flags, None);
             }
-            None => imp.grid_view.scroll_to(row, flags, None),
+            (ActiveView::Mosaic, _, Some(panel)) => {
+                if flags.contains(gtk::ListScrollFlags::FOCUS) {
+                    panel.view.move_cursor(row);
+                }
+                panel.view.scroll_to_position_centered(row);
+            }
+            _ => imp.grid_view.scroll_to(row, flags, None),
         }
     }
 }
