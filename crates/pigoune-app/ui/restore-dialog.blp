@@ -33,7 +33,11 @@ template $PigouneRestoreDialog: Adw.Dialog {
       }
     }
 
-    content: Stack pages {
+    content: Adw.Clamp {
+      maximum-size: 460;
+      tightening-threshold: 460;
+
+      child: Stack pages {
       transition-type: crossfade;
       vhomogeneous: true;
 
@@ -168,6 +172,7 @@ template $PigouneRestoreDialog: Adw.Dialog {
           ]
         };
       }
+    };
     };
   };
 }

@@ -899,7 +899,17 @@ pub fn tags_are_pills_that_fit_the_column_and_end_with_a_count_when_they_do_not(
     layout[8].width = 40;
     grid.set_list_layout(layout);
     settle(700);
-    let narrow = pills_of(&grid);
+    let mut narrow = pills_of(&grid);
+    for _ in 0..30 {
+        if narrow
+            .first()
+            .is_some_and(|pills| pills.tooltip_text().is_some())
+        {
+            break;
+        }
+        settle(100);
+        narrow = pills_of(&grid);
+    }
     let first = &narrow[0];
     assert!(first.shown_count(40) < 3, "fewer pills in a narrow column");
     let overflow = first

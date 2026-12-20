@@ -418,3 +418,16 @@ pub fn a_restoration_cancelled_while_running_closes_the_window_and_leaves_nothin
     );
     window.close();
 }
+
+pub fn the_window_stays_narrow_whatever_the_length_of_the_folder_path() {
+    let folder = Folder::new("backup-narrow");
+    let library = library_in(&folder, &["red-dot.png"]);
+    let (window, dialog) = open(&library, 0);
+    let long = std::path::PathBuf::from(format!("/tmp/{}", "a-very-long-folder-name/".repeat(8)));
+    dialog.choose_folder(long);
+    settle(300);
+    let width = dialog.imp().pages.width();
+    assert!(width > 0 && width <= 470, "the pages are {width} px wide");
+    dialog.close();
+    window.close();
+}

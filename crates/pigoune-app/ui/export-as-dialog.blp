@@ -33,7 +33,11 @@ template $PigouneExportAsDialog: Adw.Dialog {
       }
     }
 
-    content: Box {
+    content: Adw.Clamp {
+      maximum-size: 460;
+      tightening-threshold: 460;
+
+      child: Box {
       orientation: vertical;
       margin-top: 12;
       margin-bottom: 24;
@@ -287,6 +291,7 @@ template $PigouneExportAsDialog: Adw.Dialog {
           }
         }
       }
+    };
     };
   };
 }
