@@ -965,3 +965,9 @@ textview.annotation-editor {
   outline: 4px solid @accent_color;
   outline-offset: -4px;
 }
+
+.mosaic-view .mosaic-lasso {
+  border: 1px solid @accent_color;
+  background-color: alpha(@accent_bg_color, 0.25);
+  border-radius: 2px;
+}

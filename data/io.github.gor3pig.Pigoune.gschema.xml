@@ -71,6 +71,16 @@
       <summary>List thumbnail size</summary>
       <description>Size of the thumbnails when the assets are shown as a list.</description>
     </key>
+    <key name="mosaic-size" type="s">
+      <choices>
+        <choice value="small"/>
+        <choice value="medium"/>
+        <choice value="large"/>
+      </choices>
+      <default>"medium"</default>
+      <summary>Mosaic row height</summary>
+      <description>Height of the rows of thumbnails when the assets are shown as a mosaic.</description>
+    </key>
     <key name="show-list-footer" type="b">
       <default>true</default>
       <summary>Show the list footer</summary>

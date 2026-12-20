@@ -112,6 +112,22 @@ template $PigouneGridHeader: Adw.Bin {
     }
 
     [end]
+    MenuButton mosaic_size_button {
+      visible: bind template.mosaic;
+      icon-name: "image-x-generic-symbolic";
+      tooltip-text: _("Thumbnail Size");
+      menu-model: mosaic_size_menu;
+
+      accessibility {
+        label: _("Thumbnail Size");
+      }
+
+      styles [
+        "flat",
+      ]
+    }
+
+    [end]
     Button {
       visible: bind template.shows-zoom-buttons;
       icon-name: "zoom-in-symbolic";
@@ -239,6 +255,30 @@ menu list_size_menu {
     item {
       label: _("Large");
       action: "win.list-thumbnail-size";
+      target: "large";
+    }
+  }
+}
+
+menu mosaic_size_menu {
+  section {
+    label: _("Thumbnail Size");
+
+    item {
+      label: _("Small");
+      action: "win.mosaic-size";
+      target: "small";
+    }
+
+    item {
+      label: _("Medium");
+      action: "win.mosaic-size";
+      target: "medium";
+    }
+
+    item {
+      label: _("Large");
+      action: "win.mosaic-size";
       target: "large";
     }
   }

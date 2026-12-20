@@ -55,6 +55,10 @@ mod imp {
         pub cursor: Cell<Option<u32>>,
         pub anchor: Cell<Option<u32>>,
         pub deferred_collapse: Cell<Option<u32>>,
+        pub lasso: gtk::Box,
+        pub lasso_origin: Cell<Option<(i32, i32)>>,
+        pub lasso_area: Cell<Option<(i32, i32, i32, i32)>>,
+        pub lasso_base: RefCell<Option<gtk::Bitset>>,
         pub focused: Cell<bool>,
         pub make_draggable: RefCell<Option<super::TileCallback>>,
         pub activated: RefCell<Option<super::PositionCallback>>,
@@ -79,6 +83,10 @@ mod imp {
                 cursor: Cell::new(None),
                 anchor: Cell::new(None),
                 deferred_collapse: Cell::new(None),
+                lasso: gtk::Box::default(),
+                lasso_origin: Cell::new(None),
+                lasso_area: Cell::new(None),
+                lasso_base: RefCell::default(),
                 focused: Cell::new(false),
                 make_draggable: RefCell::default(),
                 activated: RefCell::default(),
@@ -123,9 +131,14 @@ mod imp {
             view.add_css_class("mosaic-view");
             view.set_accessible_role(gtk::AccessibleRole::Grid);
             view.setup_input();
+            self.lasso.add_css_class("mosaic-lasso");
+            self.lasso.set_visible(false);
+            self.lasso.set_can_target(false);
+            self.lasso.set_parent(&*view);
         }
 
         fn dispose(&self) {
+            self.lasso.unparent();
             for (_, tile) in self.tiles.take() {
                 tile.unparent();
             }
@@ -508,6 +521,7 @@ impl PigouneMosaicView {
                 })
                 .collect()
         };
+        self.place_lasso(offset);
         self.recycle_tiles_outside(&wanted);
         for (position, frame) in wanted {
             let tile = self.tile_at_position(position);
@@ -606,6 +620,26 @@ impl PigouneMosaicView {
         ));
         self.add_controller(click);
 
+        let lasso = gtk::GestureDrag::builder()
+            .button(gdk::BUTTON_PRIMARY)
+            .build();
+        lasso.connect_drag_begin(glib::clone!(
+            #[weak(rename_to = view)]
+            self,
+            move |gesture, x, y| view.lasso_begin(gesture, x, y)
+        ));
+        lasso.connect_drag_update(glib::clone!(
+            #[weak(rename_to = view)]
+            self,
+            move |gesture, dx, dy| view.lasso_update(gesture, dx, dy)
+        ));
+        lasso.connect_drag_end(glib::clone!(
+            #[weak(rename_to = view)]
+            self,
+            move |_, _, _| view.lasso_end()
+        ));
+        self.add_controller(lasso);
+
         let keys = gtk::EventControllerKey::new();
         keys.connect_key_pressed(glib::clone!(
             #[weak(rename_to = view)]
@@ -633,6 +667,102 @@ impl PigouneMosaicView {
     #[cfg(test)]
     pub fn activate_key_for_tests(&self, key: gdk::Key, modifiers: gdk::ModifierType) {
         self.key_pressed(key, modifiers);
+    }
+
+    fn lasso_begin(&self, gesture: &gtk::GestureDrag, x: f64, y: f64) {
+        let imp = self.imp();
+        if self.position_at(x, y).is_some() {
+            gesture.set_state(gtk::EventSequenceState::Denied);
+            return;
+        }
+        let additive = gesture
+            .current_event_state()
+            .contains(gdk::ModifierType::CONTROL_MASK);
+        let base = if additive {
+            self.selection().map(|selection| selection.selection())
+        } else {
+            None
+        };
+        imp.lasso_base.replace(base);
+        imp.lasso_origin
+            .set(Some((to_i32(x), to_i32(y) + self.scroll_offset())));
+    }
+
+    fn lasso_update(&self, gesture: &gtk::GestureDrag, dx: f64, dy: f64) {
+        let imp = self.imp();
+        let Some((start_x, start_y)) = imp.lasso_origin.get() else {
+            return;
+        };
+        let Some((_, pressed_y)) = gesture.start_point() else {
+            return;
+        };
+        let current_x = (start_x + to_i32(dx)).clamp(0, self.width().max(1));
+        let current_y = (to_i32(pressed_y + dy) + self.scroll_offset()).max(0);
+        imp.lasso_area.set(Some((
+            start_x.min(current_x),
+            start_y.min(current_y),
+            start_x.max(current_x),
+            start_y.max(current_y),
+        )));
+        self.apply_lasso();
+        self.queue_allocate();
+    }
+
+    fn apply_lasso(&self) {
+        let imp = self.imp();
+        let (Some((left, top, right, bottom)), Some(selection)) =
+            (imp.lasso_area.get(), self.selection())
+        else {
+            return;
+        };
+        let chosen = imp
+            .lasso_base
+            .borrow()
+            .as_ref()
+            .map_or_else(gtk::Bitset::new_empty, gtk::Bitset::copy);
+        for position in imp.layout.borrow().positions_in(left, top, right, bottom) {
+            chosen.add(position);
+        }
+        selection.set_selection(&chosen, &gtk::Bitset::new_range(0, selection.n_items()));
+    }
+
+    #[cfg(test)]
+    pub fn lasso_for_tests(&self, area: (i32, i32, i32, i32), additive: bool) {
+        let imp = self.imp();
+        let base = if additive {
+            self.selection().map(|selection| selection.selection())
+        } else {
+            None
+        };
+        imp.lasso_base.replace(base);
+        imp.lasso_area.set(Some(area));
+        self.apply_lasso();
+        self.lasso_end();
+    }
+
+    fn lasso_end(&self) {
+        let imp = self.imp();
+        imp.lasso_origin.set(None);
+        imp.lasso_area.set(None);
+        imp.lasso_base.take();
+        imp.lasso.set_visible(false);
+    }
+
+    fn place_lasso(&self, offset: i32) {
+        let imp = self.imp();
+        let Some((left, top, right, bottom)) = imp.lasso_area.get() else {
+            return;
+        };
+        imp.lasso.set_visible(true);
+        imp.lasso.size_allocate(
+            &gdk::Rectangle::new(
+                left,
+                top - offset,
+                (right - left).max(1),
+                (bottom - top).max(1),
+            ),
+            -1,
+        );
     }
 
     fn focus_entered(&self) {

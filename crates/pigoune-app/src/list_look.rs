@@ -9,6 +9,17 @@ const SMALL_SIDE: i32 = 32;
 const MEDIUM_SIDE: i32 = 48;
 const LARGE_SIDE: i32 = 64;
 const THUMBNAIL_COLUMN_MARGIN: i32 = 24;
+const SMALL_ROW_HEIGHT: i32 = 64;
+const MEDIUM_ROW_HEIGHT: i32 = 112;
+const LARGE_ROW_HEIGHT: i32 = 176;
+
+pub fn mosaic_row_height(size: &str) -> i32 {
+    match size {
+        SMALL => SMALL_ROW_HEIGHT,
+        LARGE => LARGE_ROW_HEIGHT,
+        _ => MEDIUM_ROW_HEIGHT,
+    }
+}
 
 pub fn thumbnail_side(size: &str) -> i32 {
     match size {
@@ -57,6 +68,14 @@ mod tests {
         assert_eq!(thumbnail_side(MEDIUM), 48);
         assert_eq!(thumbnail_side(LARGE), 64);
         assert_eq!(thumbnail_side("something else"), 48);
+    }
+
+    #[test]
+    fn each_size_has_its_own_mosaic_row_height() {
+        assert_eq!(super::mosaic_row_height(SMALL), 64);
+        assert_eq!(super::mosaic_row_height(MEDIUM), 112);
+        assert_eq!(super::mosaic_row_height(LARGE), 176);
+        assert_eq!(super::mosaic_row_height("something else"), 112);
     }
 
     #[test]

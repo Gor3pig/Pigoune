@@ -1,4 +1,5 @@
 use adw::subclass::prelude::ObjectSubclassIsExt;
+use gtk::glib;
 use gtk::prelude::*;
 
 use super::PigouneAssetGrid;
@@ -141,5 +142,91 @@ pub fn a_click_selects_and_the_keys_move_the_cursor() {
     assert_eq!(selected_ids(&grid), vec![at(0)]);
     key(gtk::gdk::Key::Left, gtk::gdk::ModifierType::empty());
     assert_eq!(selected_ids(&grid), vec![at(0)]);
+    window.close();
+}
+
+pub fn the_three_sizes_set_the_row_height_and_the_zoom_actions_step_them() {
+    let (window, grid) = shown_grid();
+    show_mosaic(&grid);
+    let view = grid.mosaic_view().expect("built");
+    grid.set_mosaic_size("medium".to_owned());
+    assert_eq!(view.row_height(), 112);
+    grid.set_mosaic_size("large".to_owned());
+    wait_until(|| view.layout().rows[0].height > 140);
+    let large = view.layout().rows[0].height;
+    assert!((140..=215).contains(&large), "{large}");
+    grid.set_mosaic_size("small".to_owned());
+    wait_until(|| view.layout().rows[0].height < 85);
+    let small = view.layout().rows[0].height;
+    assert!((50..=80).contains(&small), "{small}");
+
+    let tiles_before = grid.tile_size();
+    let list_before = grid.list_thumbnail_size();
+    grid.enlarge_tiles();
+    assert_eq!(grid.mosaic_size(), "medium");
+    grid.enlarge_tiles();
+    grid.enlarge_tiles();
+    assert_eq!(grid.mosaic_size(), "large");
+    grid.shrink_tiles();
+    assert_eq!(grid.mosaic_size(), "medium");
+    assert_eq!(
+        grid.tile_size(),
+        tiles_before,
+        "the grid size is left alone"
+    );
+    assert_eq!(grid.list_thumbnail_size(), list_before);
+    window.close();
+}
+
+pub fn a_mosaic_built_after_the_size_was_chosen_starts_with_it() {
+    let (window, grid) = shown_grid();
+    grid.set_mosaic_size("large".to_owned());
+    show_mosaic(&grid);
+    assert_eq!(grid.mosaic_view().expect("built").row_height(), 176);
+    window.close();
+}
+
+pub fn the_lasso_selects_the_tiles_it_touches_and_ctrl_keeps_the_others() {
+    let (window, grid) = shown_grid();
+    show_mosaic(&grid);
+    let view = grid.mosaic_view().expect("built");
+    let layout = view.layout();
+    let second = layout.rows[1].clone();
+    view.lasso_for_tests((0, 0, 5, second.top + 2), false);
+    assert_eq!(selected_ids(&grid).len(), 2);
+    view.lasso_for_tests((0, second.top + 2, 5, second.top + 4), false);
+    assert_eq!(
+        selected_ids(&grid).len(),
+        1,
+        "a new lasso replaces the selection"
+    );
+    view.lasso_for_tests((0, 0, 5, 5), true);
+    assert_eq!(
+        selected_ids(&grid).len(),
+        2,
+        "with Ctrl the selection is kept"
+    );
+    window.close();
+}
+
+pub fn the_header_shows_the_mosaic_size_menu_only_in_mosaic_mode() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let window = gtk::Window::new();
+    let header = glib::Object::new::<crate::grid_header::PigouneGridHeader>();
+    window.set_child(Some(&header));
+    window.present();
+    settle(200);
+    assert!(header.shows_zoom_buttons() && header.shows_zoom_scale());
+    assert!(!header.mosaic_size_button().is_visible());
+    header.set_mosaic(true);
+    settle(100);
+    assert!(!header.shows_zoom_buttons() && !header.shows_zoom_scale());
+    assert!(header.mosaic_size_button().is_visible());
+    assert!(!header.list_size_button().is_visible());
+    header.set_mosaic(false);
+    settle(100);
+    assert!(header.shows_zoom_buttons() && header.shows_zoom_scale());
+    assert!(!header.mosaic_size_button().is_visible());
     window.close();
 }

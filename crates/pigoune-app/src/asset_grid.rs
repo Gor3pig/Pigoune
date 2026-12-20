@@ -23,7 +23,7 @@ mod list_footer_view;
 mod mosaic_panel;
 mod view_mode;
 
-pub use view_mode::LIST_MODE;
+pub use view_mode::{LIST_MODE, MOSAIC_MODE};
 
 #[cfg(test)]
 pub mod view_tests;
@@ -81,6 +81,8 @@ mod imp {
         pub show_list_footer: Cell<bool>,
         #[property(get, set = Self::set_list_thumbnail_size)]
         pub list_thumbnail_size: RefCell<String>,
+        #[property(get, set = Self::set_mosaic_size)]
+        pub mosaic_size: RefCell<String>,
         pub list_look: Rc<crate::list_look::ListLook>,
         pub relations: Rc<crate::list_relations::RelationsLoader>,
         pub footer_pending: std::cell::Cell<bool>,
@@ -132,6 +134,7 @@ mod imp {
                 animate_on_hover: Cell::new(true),
                 show_list_footer: Cell::new(true),
                 list_thumbnail_size: RefCell::default(),
+                mosaic_size: RefCell::default(),
                 list_look: Rc::default(),
                 relations: Rc::default(),
                 list_layout: RefCell::new(crate::list_layout::defaults()),
@@ -181,6 +184,14 @@ mod imp {
             self.list_look.thumbnail_side.set(pixels);
             if let Some(list) = self.list.get() {
                 list.show_thumbnail_side(pixels);
+            }
+        }
+
+        fn set_mosaic_size(&self, choice: String) {
+            let height = crate::list_look::mosaic_row_height(&choice);
+            self.mosaic_size.replace(choice);
+            if let Some(panel) = self.mosaic.get() {
+                panel.view.set_row_height(height);
             }
         }
 
@@ -300,9 +311,8 @@ impl PigouneAssetGrid {
 
     pub fn enlarge_tiles(&self) {
         if self.is_mosaic() {
-            return;
-        }
-        if self.is_listing() {
+            self.step_mosaic_rows(1);
+        } else if self.is_listing() {
             self.step_list_thumbnails(1);
         } else {
             self.resize_tiles(next_larger_step(self.tile_size()));
@@ -311,13 +321,17 @@ impl PigouneAssetGrid {
 
     pub fn shrink_tiles(&self) {
         if self.is_mosaic() {
-            return;
-        }
-        if self.is_listing() {
+            self.step_mosaic_rows(-1);
+        } else if self.is_listing() {
             self.step_list_thumbnails(-1);
         } else {
             self.resize_tiles(next_smaller_step(self.tile_size()));
         }
+    }
+
+    fn step_mosaic_rows(&self, step: i32) {
+        let size = crate::list_look::next_size(&self.mosaic_size(), step);
+        self.set_mosaic_size(size.to_owned());
     }
 
     fn step_list_thumbnails(&self, step: i32) {

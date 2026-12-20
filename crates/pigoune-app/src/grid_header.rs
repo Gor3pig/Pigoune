@@ -43,6 +43,8 @@ mod imp {
         #[template_child]
         pub list_size_button: TemplateChild<gtk::MenuButton>,
         #[template_child]
+        pub mosaic_size_button: TemplateChild<gtk::MenuButton>,
+        #[template_child]
         pub details_button: TemplateChild<gtk::ToggleButton>,
         #[template_child]
         pub filter_button: TemplateChild<gtk::MenuButton>,
@@ -77,6 +79,8 @@ mod imp {
         pub tight: Cell<bool>,
         #[property(get, set)]
         pub listing: Cell<bool>,
+        #[property(get, set)]
+        pub mosaic: Cell<bool>,
         #[property(get)]
         pub shows_zoom_buttons: Cell<bool>,
         #[property(get)]
@@ -130,6 +134,7 @@ mod imp {
             header.connect_narrow_notify(super::PigouneGridHeader::refresh_zoom_controls);
             header.connect_compact_notify(super::PigouneGridHeader::refresh_zoom_controls);
             header.connect_listing_notify(super::PigouneGridHeader::refresh_zoom_controls);
+            header.connect_mosaic_notify(super::PigouneGridHeader::refresh_zoom_controls);
             header.refresh_zoom_controls();
         }
     }
@@ -149,11 +154,18 @@ impl PigouneGridHeader {
         self.imp().list_size_button.get()
     }
 
+    #[cfg(test)]
+    pub fn mosaic_size_button(&self) -> gtk::MenuButton {
+        self.imp().mosaic_size_button.get()
+    }
+
     fn refresh_zoom_controls(&self) {
         let imp = self.imp();
+        let sized_elsewhere = self.listing() || self.mosaic();
         imp.shows_zoom_buttons
-            .set(!self.narrow() && !self.listing());
-        imp.shows_zoom_scale.set(!self.compact() && !self.listing());
+            .set(!self.narrow() && !sized_elsewhere);
+        imp.shows_zoom_scale
+            .set(!self.compact() && !sized_elsewhere);
         self.notify_shows_zoom_buttons();
         self.notify_shows_zoom_scale();
     }

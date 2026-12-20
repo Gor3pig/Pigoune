@@ -1267,6 +1267,10 @@ fn rendering_suite() {
     crate::asset_grid::mosaic_tests::the_mosaic_is_built_only_when_asked_for_and_shares_the_grid_model();
     crate::asset_grid::mosaic_tests::the_mosaic_rows_fill_the_width_and_scrolling_brings_other_tiles();
     crate::asset_grid::mosaic_tests::a_click_selects_and_the_keys_move_the_cursor();
+    crate::asset_grid::mosaic_tests::the_three_sizes_set_the_row_height_and_the_zoom_actions_step_them();
+    crate::asset_grid::mosaic_tests::a_mosaic_built_after_the_size_was_chosen_starts_with_it();
+    crate::asset_grid::mosaic_tests::the_lasso_selects_the_tiles_it_touches_and_ctrl_keeps_the_others();
+    crate::asset_grid::mosaic_tests::the_header_shows_the_mosaic_size_menu_only_in_mosaic_mode();
     crate::asset_grid::view_tests::the_headers_and_the_sort_settings_follow_each_other();
     crate::asset_grid::view_tests::a_click_on_a_star_reports_the_row_and_changes_nothing_else();
     crate::asset_grid::list_tests::the_rows_follow_the_callbacks_whether_they_come_before_or_after_the_list();

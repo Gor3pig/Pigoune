@@ -67,6 +67,7 @@ pub fn compute(
     target_height: i32,
     gap: i32,
 ) -> MosaicLayout {
+    let ratios: Vec<f64> = ratios.into_iter().collect();
     let width = width.max(1);
     let target_height = target_height.max(1);
     let mut layout = MosaicLayout {
@@ -74,32 +75,62 @@ pub fn compute(
         gap,
         ..MosaicLayout::default()
     };
-    let mut pending: Vec<f64> = Vec::new();
-    let mut first = 0_u32;
+    let target = f64::from(target_height);
+    let mut start = 0;
     let mut top = 0_i32;
-    for ratio in ratios {
-        pending.push(ratio);
-        let sum: f64 = pending.iter().sum();
-        let gaps = gap * i32::try_from(pending.len() - 1).unwrap_or(i32::MAX);
-        if sum * f64::from(target_height) + f64::from(gaps) >= f64::from(width) {
-            let height = ((f64::from(width - gaps)) / sum).max(1.0);
-            push_row(&mut layout, &mut top, first, &pending, height, true);
-            first += u32::try_from(pending.len()).unwrap_or(0);
-            pending.clear();
-        }
-    }
-    if !pending.is_empty() {
+    while start < ratios.len() {
+        let (end, fills_the_width) = row_end(&ratios, start, width, target, gap);
+        let row = &ratios[start..end];
+        let sum: f64 = row.iter().sum();
+        let height = if fills_the_width {
+            (f64::from(width - gaps_of(row.len(), gap)) / sum).max(1.0)
+        } else {
+            target
+        };
         push_row(
             &mut layout,
             &mut top,
-            first,
-            &pending,
-            f64::from(target_height),
-            false,
+            u32::try_from(start).unwrap_or(0),
+            row,
+            height,
+            fills_the_width,
         );
+        start = end;
     }
     layout.total_height = (top - gap).max(0);
     layout
+}
+
+fn gaps_of(count: usize, gap: i32) -> i32 {
+    gap * i32::try_from(count.saturating_sub(1)).unwrap_or(i32::MAX)
+}
+
+fn height_filling(width: i32, ratios: &[f64], gap: i32) -> f64 {
+    f64::from(width - gaps_of(ratios.len(), gap)) / ratios.iter().sum::<f64>()
+}
+
+fn row_end(ratios: &[f64], start: usize, width: i32, target: f64, gap: i32) -> (usize, bool) {
+    let mut end = start;
+    let mut sum = 0.0;
+    loop {
+        sum += ratios[end];
+        end += 1;
+        let overflows = sum * target + f64::from(gaps_of(end - start, gap)) >= f64::from(width);
+        if overflows {
+            break;
+        }
+        if end == ratios.len() {
+            return (end, false);
+        }
+    }
+    if end - start >= 2 {
+        let with_last = height_filling(width, &ratios[start..end], gap);
+        let without_last = height_filling(width, &ratios[start..end - 1], gap);
+        if (without_last - target).abs() < (with_last - target).abs() {
+            end -= 1;
+        }
+    }
+    (end, true)
 }
 
 fn push_row(
@@ -186,6 +217,21 @@ impl MosaicLayout {
         first..last.max(first)
     }
 
+    pub fn positions_in(&self, left: i32, top: i32, right: i32, bottom: i32) -> Vec<u32> {
+        let mut found = Vec::new();
+        for index in self.visible_rows(top, bottom + 1) {
+            let row = &self.rows[index];
+            let mut x = 0;
+            for (offset, width) in row.widths.iter().enumerate() {
+                if x <= right && x + width > left {
+                    found.push(row.first + u32::try_from(offset).unwrap_or(0));
+                }
+                x += width + self.gap;
+            }
+        }
+        found
+    }
+
     pub fn neighbour(&self, position: u32, direction: Direction) -> Option<u32> {
         let row = self.row_of(position)?;
         let frame = self.frame_of(position)?;
@@ -243,11 +289,24 @@ mod tests {
     }
 
     #[test]
-    fn a_full_row_is_never_taller_than_the_target_by_more_than_a_pixel() {
+    fn a_full_row_stays_close_to_the_target_height() {
         let ratios = [1.0; 30];
         let layout = rows_of(&ratios, 500, 100, 4);
         for row in &layout.rows[..layout.rows.len() - 1] {
-            assert!(row.height <= 101, "{}", row.height);
+            assert!((75..=125).contains(&row.height), "{}", row.height);
+        }
+    }
+
+    #[test]
+    fn a_row_takes_the_tile_count_that_lands_nearest_to_the_target() {
+        let layout = rows_of(&[1.0; 20], 900, 176, 4);
+        for row in &layout.rows[..layout.rows.len() - 1] {
+            assert_eq!(row.widths.len(), 5);
+            assert!(row.height >= 176, "{}", row.height);
+        }
+        let layout = rows_of(&[1.0; 20], 840, 176, 4);
+        for row in &layout.rows[..layout.rows.len() - 1] {
+            assert_eq!(row.widths.len(), 5);
         }
     }
 
@@ -333,6 +392,23 @@ mod tests {
         assert!(layout.rows[range.end].top >= 250);
         let later = layout.visible_rows(layout.rows[5].top + 10, layout.rows[5].top + 20);
         assert_eq!(later, 5..6);
+    }
+
+    #[test]
+    fn a_rectangle_picks_the_tiles_it_touches() {
+        let layout = rows_of(&[1.0; 40], 440, 100, 8);
+        let first = &layout.rows[0];
+        let second = &layout.rows[1];
+        let everything = layout.positions_in(0, 0, 440, layout.total_height);
+        assert_eq!(everything.len(), 40);
+        let corner = layout.positions_in(0, 0, 5, 5);
+        assert_eq!(corner, vec![0]);
+        let across = layout.positions_in(0, first.height - 2, 5, second.top + 2);
+        assert_eq!(across, vec![0, second.first]);
+        let in_a_gap = layout.positions_in(first.widths[0] + 2, 10, first.widths[0] + 4, 20);
+        assert!(in_a_gap.is_empty());
+        let gap_to_tile = layout.positions_in(first.widths[0] + 2, 10, first.widths[0] + 12, 20);
+        assert_eq!(gap_to_tile, vec![1]);
     }
 
     #[test]

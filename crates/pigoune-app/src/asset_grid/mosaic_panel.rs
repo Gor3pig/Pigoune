@@ -27,6 +27,7 @@ impl PigouneAssetGrid {
             let view = PigouneMosaicView::default();
             view.set_thumbnails(&imp.thumbnails);
             view.set_look(&imp.list_look);
+            view.set_row_height(crate::list_look::mosaic_row_height(&self.mosaic_size()));
             view.set_make_draggable(Rc::new(glib::clone!(
                 #[weak(rename_to = grid)]
                 self,
