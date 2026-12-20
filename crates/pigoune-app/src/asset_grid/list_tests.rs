@@ -363,3 +363,155 @@ pub fn the_header_swaps_the_zoom_controls_for_the_size_menu_in_list_mode() {
     assert!(!header.list_size_button().is_visible());
     window.close();
 }
+
+fn find_widget(root: &gtk::Widget, matches: &dyn Fn(&gtk::Widget) -> bool) -> Option<gtk::Widget> {
+    if matches(root) {
+        return Some(root.clone());
+    }
+    let mut child = root.first_child();
+    while let Some(current) = child {
+        if let Some(found) = find_widget(&current, matches) {
+            return Some(found);
+        }
+        child = current.next_sibling();
+    }
+    None
+}
+
+fn visible_column_ids(grid: &PigouneAssetGrid) -> Vec<String> {
+    grid.list_view()
+        .expect("the list")
+        .columns()
+        .iter::<gtk::ColumnViewColumn>()
+        .flatten()
+        .filter(gtk::ColumnViewColumn::is_visible)
+        .filter_map(|column| column.id().map(|id| id.to_string()))
+        .collect()
+}
+
+pub fn a_stored_layout_is_applied_when_the_list_is_built_and_when_it_changes() {
+    let (window, grid, _assets) = grid_in_a_window(900);
+    let mut layout = crate::list_layout::defaults();
+    layout[2].visible = false;
+    layout[3].width = 150;
+    grid.set_list_layout(layout);
+    grid.set_view_mode("list");
+    settle(300);
+    assert_eq!(
+        visible_column_ids(&grid),
+        [
+            "thumbnail",
+            "name",
+            "dimensions",
+            "size",
+            "added",
+            "favorite"
+        ]
+    );
+    let dimensions = grid
+        .list_view()
+        .expect("the list")
+        .columns()
+        .item(3)
+        .and_downcast::<gtk::ColumnViewColumn>()
+        .expect("column");
+    assert_eq!(dimensions.fixed_width(), 150);
+
+    grid.set_list_layout(crate::list_layout::defaults());
+    assert_eq!(visible_column_ids(&grid).len(), 7);
+    assert_eq!(dimensions.fixed_width(), 110);
+    window.close();
+}
+
+pub fn the_header_menu_actions_hide_columns_reset_them_and_report_once_settled() {
+    let (window, grid, _assets) = grid_in_a_window(900);
+    grid.set_view_mode("list");
+    settle(300);
+    let reports = Rc::new(RefCell::new(Vec::new()));
+    grid.connect_list_layout_changed({
+        let reports = reports.clone();
+        move |layout| reports.borrow_mut().push(layout.to_vec())
+    });
+    let view = grid.list_view().expect("the list");
+    let activate = |action: &str| {
+        view.activate_action(&format!("columns.{action}"), None)
+            .expect("the column action exists");
+    };
+    activate("show-name");
+    assert!(
+        visible_column_ids(&grid).contains(&"name".to_owned()),
+        "the name stays"
+    );
+
+    activate("show-size");
+    activate("show-type");
+    settle(900);
+    assert_eq!(
+        reports.borrow().len(),
+        1,
+        "two quick changes make one report"
+    );
+    let reported = reports.borrow()[0].clone();
+    assert_eq!(reported.iter().filter(|column| !column.visible).count(), 2);
+    assert_eq!(
+        visible_column_ids(&grid),
+        ["thumbnail", "name", "dimensions", "added", "favorite"]
+    );
+
+    activate("show-size");
+    settle(900);
+    assert_eq!(reports.borrow().len(), 2);
+    assert!(visible_column_ids(&grid).contains(&"size".to_owned()));
+
+    let name = view
+        .columns()
+        .item(1)
+        .and_downcast::<gtk::ColumnViewColumn>()
+        .expect("name");
+    name.set_fixed_width(300);
+    name.set_fixed_width(310);
+    settle(900);
+    assert_eq!(reports.borrow().len(), 3, "resizing reports too, once");
+    assert_eq!(
+        reports.borrow()[2]
+            .iter()
+            .find(|column| column.id == "name")
+            .map(|column| column.width),
+        Some(310)
+    );
+
+    activate("reset");
+    settle(900);
+    assert_eq!(visible_column_ids(&grid).len(), 7);
+    assert_eq!(name.fixed_width(), 220);
+    let last = reports.borrow().last().cloned().expect("a report");
+    assert!(
+        crate::list_layout::to_stored(&last).is_empty(),
+        "back to defaults"
+    );
+    window.close();
+}
+
+pub fn a_right_click_is_recognised_on_the_header_and_not_on_the_rows() {
+    let (window, grid, _assets) = grid_in_a_window(900);
+    grid.set_view_mode("list");
+    settle(500);
+    let view = grid.list_view().expect("the list");
+    let header = find_widget(view.upcast_ref(), &|widget| widget.css_name() == "header")
+        .expect("the header of the list");
+    let inside = header
+        .compute_point(&view, &gtk::graphene::Point::new(20.0, 5.0))
+        .expect("a point in the header");
+    assert!(crate::list_columns_menu::is_on_header(
+        &view,
+        f64::from(inside.x()),
+        f64::from(inside.y())
+    ));
+    let below = f64::from(inside.y()) + f64::from(header.height()) + 80.0;
+    assert!(!crate::list_columns_menu::is_on_header(
+        &view,
+        f64::from(inside.x()),
+        below
+    ));
+    window.close();
+}

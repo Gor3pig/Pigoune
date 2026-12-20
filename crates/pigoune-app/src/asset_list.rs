@@ -1,5 +1,6 @@
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::time::Duration;
 
 use gtk::glib;
 use gtk::prelude::*;
@@ -7,15 +8,28 @@ use gtk::prelude::*;
 use crate::asset_sort::SortCriterion;
 use crate::list_cell::cells_in;
 use crate::list_columns::{self, RowBehaviour};
+use crate::list_layout::{self, ColumnLayout};
 use crate::list_look::thumbnail_column_width;
 use crate::list_thumbnail::PigouneListThumbnail;
 use crate::thumbnails::ThumbnailCache;
+
+pub type LayoutCallback = Rc<dyn Fn(&[ColumnLayout])>;
+
+const LAYOUT_REPORT_DELAY: Duration = Duration::from_millis(400);
+
+#[derive(Default)]
+struct LayoutReporter {
+    callback: RefCell<Option<LayoutCallback>>,
+    applying: Cell<bool>,
+    timer: RefCell<Option<glib::SourceId>>,
+}
 
 #[derive(Clone)]
 pub struct AssetList {
     scrolled_window: gtk::ScrolledWindow,
     column_view: gtk::ColumnView,
     following_settings: Rc<Cell<bool>>,
+    layout_reporter: Rc<LayoutReporter>,
 }
 
 impl AssetList {
@@ -25,8 +39,10 @@ impl AssetList {
             .tab_behavior(gtk::ListTabBehavior::Item)
             .build();
         column_view.add_css_class("asset-list");
+        let layout_reporter = Rc::new(LayoutReporter::default());
         for column in list_columns::all(thumbnails, behaviour) {
             column_view.append_column(&column);
+            watch_layout_of(&column, &column_view, &layout_reporter);
         }
         let scrolled_window = gtk::ScrolledWindow::builder()
             .hscrollbar_policy(gtk::PolicyType::Automatic)
@@ -37,7 +53,46 @@ impl AssetList {
             scrolled_window,
             column_view,
             following_settings: Rc::new(Cell::new(false)),
+            layout_reporter,
         }
+    }
+
+    pub fn layout(&self) -> Vec<ColumnLayout> {
+        layout_of(&self.column_view)
+    }
+
+    pub fn apply_layout(&self, layout: &[ColumnLayout]) {
+        let reporter = &self.layout_reporter;
+        reporter.applying.set(true);
+        for wanted in layout {
+            let Some(column) = self.column_with_id(&wanted.id) else {
+                continue;
+            };
+            column.set_visible(wanted.visible);
+            if list_layout::can_be_resized(&wanted.id) {
+                column.set_fixed_width(wanted.width);
+            }
+        }
+        reporter.applying.set(false);
+    }
+
+    pub fn reset_layout(&self) {
+        self.apply_layout(&list_layout::defaults());
+        schedule_layout_report(&self.layout_reporter, &self.column_view.downgrade());
+    }
+
+    pub fn connect_layout_changed(&self, callback: impl Fn(&[ColumnLayout]) + 'static) {
+        self.layout_reporter
+            .callback
+            .replace(Some(Rc::new(callback)));
+    }
+
+    pub fn column_with_id(&self, id: &str) -> Option<gtk::ColumnViewColumn> {
+        self.column_view
+            .columns()
+            .iter::<gtk::ColumnViewColumn>()
+            .flatten()
+            .find(|column| column.id().as_deref() == Some(id))
     }
 
     pub fn widget(&self) -> &gtk::ScrolledWindow {
@@ -135,4 +190,68 @@ impl AssetList {
                     && sorter.primary_sort_order() == order
             })
     }
+}
+
+fn layout_of(column_view: &gtk::ColumnView) -> Vec<ColumnLayout> {
+    column_view
+        .columns()
+        .iter::<gtk::ColumnViewColumn>()
+        .flatten()
+        .filter_map(|column| {
+            let id = column.id()?.to_string();
+            let width = if list_layout::can_be_resized(&id) {
+                column.fixed_width()
+            } else {
+                0
+            };
+            Some(ColumnLayout {
+                id,
+                visible: column.is_visible(),
+                width,
+            })
+        })
+        .collect()
+}
+
+fn watch_layout_of(
+    column: &gtk::ColumnViewColumn,
+    column_view: &gtk::ColumnView,
+    reporter: &Rc<LayoutReporter>,
+) {
+    column.connect_visible_notify(glib::clone!(
+        #[strong]
+        reporter,
+        #[weak]
+        column_view,
+        move |_| schedule_layout_report(&reporter, &column_view.downgrade())
+    ));
+    column.connect_fixed_width_notify(glib::clone!(
+        #[strong]
+        reporter,
+        #[weak]
+        column_view,
+        move |_| schedule_layout_report(&reporter, &column_view.downgrade())
+    ));
+}
+
+fn schedule_layout_report(
+    reporter: &Rc<LayoutReporter>,
+    column_view: &glib::WeakRef<gtk::ColumnView>,
+) {
+    if reporter.applying.get() {
+        return;
+    }
+    if let Some(pending) = reporter.timer.take() {
+        pending.remove();
+    }
+    let reporter_later = Rc::clone(reporter);
+    let view_later = column_view.clone();
+    let timer = glib::timeout_add_local_once(LAYOUT_REPORT_DELAY, move || {
+        reporter_later.timer.take();
+        let callback = reporter_later.callback.borrow().clone();
+        if let (Some(view), Some(callback)) = (view_later.upgrade(), callback) {
+            callback(&layout_of(&view));
+        }
+    });
+    reporter.timer.replace(Some(timer));
 }

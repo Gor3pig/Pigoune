@@ -49,10 +49,44 @@ impl PigouneAssetGrid {
             let list = AssetList::new(&imp.thumbnails, &self.row_behaviour());
             imp.view_stack
                 .add_named(list.widget(), Some(LIST_VIEW_PAGE));
+            self.link_layout_with(&list);
             self.link_sort_with(&list);
             self.attach_list_behaviour(&list);
             list
         })
+    }
+
+    pub fn set_list_layout(&self, layout: Vec<crate::list_layout::ColumnLayout>) {
+        let imp = self.imp();
+        if let Some(list) = imp.list.get() {
+            list.apply_layout(&layout);
+        }
+        imp.list_layout.replace(layout);
+    }
+
+    pub fn connect_list_layout_changed(
+        &self,
+        callback: impl Fn(&[crate::list_layout::ColumnLayout]) + 'static,
+    ) {
+        self.imp()
+            .list_layout_changed
+            .replace(Some(Rc::new(callback)));
+    }
+
+    fn link_layout_with(&self, list: &AssetList) {
+        list.apply_layout(&self.imp().list_layout.borrow());
+        list.connect_layout_changed(glib::clone!(
+            #[weak(rename_to = grid)]
+            self,
+            move |layout| {
+                grid.imp().list_layout.replace(layout.to_vec());
+                let callback = grid.imp().list_layout_changed.borrow().clone();
+                if let Some(callback) = callback {
+                    callback(layout);
+                }
+            }
+        ));
+        crate::list_columns_menu::attach(list);
     }
 
     fn link_sort_with(&self, list: &AssetList) {

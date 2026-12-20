@@ -779,6 +779,7 @@ impl PigouneWindow {
             .imp()
             .asset_grid
             .link_size_adjustment(&window.imp().grid_header.size_adjustment());
+        window.follow_list_columns(&settings);
         window
             .imp()
             .asset_grid
@@ -845,6 +846,22 @@ impl PigouneWindow {
         window.follow_recent_libraries_limit(window.settings());
         window.refresh_recent_libraries();
         window
+    }
+
+    fn follow_list_columns(&self, settings: &gio::Settings) {
+        let grid = &self.imp().asset_grid;
+        let stored: crate::list_layout::StoredLayout = settings.get(settings::LIST_COLUMNS);
+        grid.set_list_layout(crate::list_layout::from_stored(&stored));
+        grid.connect_list_layout_changed(glib::clone!(
+            #[strong]
+            settings,
+            move |layout| {
+                let stored = crate::list_layout::to_stored(layout);
+                if let Err(error) = settings.set(settings::LIST_COLUMNS, stored) {
+                    glib::g_warning!("pigoune", "the list columns were not saved: {error}");
+                }
+            }
+        ));
     }
 
     fn follow_sort_label(&self, settings: &gio::Settings) {

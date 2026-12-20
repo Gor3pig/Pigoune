@@ -73,6 +73,8 @@ mod imp {
         #[property(get, set = Self::set_list_thumbnail_size)]
         pub list_thumbnail_size: RefCell<String>,
         pub list_look: Rc<crate::list_look::ListLook>,
+        pub list_layout: RefCell<Vec<crate::list_layout::ColumnLayout>>,
+        pub list_layout_changed: RefCell<Option<crate::asset_list::LayoutCallback>>,
         #[property(get, set)]
         pub show_formats: Cell<bool>,
         #[property(get, set = Self::set_tile_background)]
@@ -116,6 +118,8 @@ mod imp {
                 animate_on_hover: Cell::new(true),
                 list_thumbnail_size: RefCell::default(),
                 list_look: Rc::default(),
+                list_layout: RefCell::new(crate::list_layout::defaults()),
+                list_layout_changed: RefCell::default(),
                 show_formats: Cell::default(),
                 tile_background: RefCell::default(),
                 view_mode: RefCell::default(),

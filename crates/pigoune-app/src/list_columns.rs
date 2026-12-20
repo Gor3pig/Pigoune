@@ -7,16 +7,11 @@ use gtk::prelude::*;
 use crate::asset_facts;
 use crate::asset_object::PigouneAssetObject;
 use crate::list_cell::{PigouneListCell, cells_in, row_of};
+use crate::list_layout::{self, default_width};
 use crate::list_look::{ListLook, thumbnail_column_width};
 use crate::list_thumbnail::PigouneListThumbnail;
 use crate::thumbnails::ThumbnailCache;
 
-const NAME_COLUMN_WIDTH: i32 = 220;
-const TYPE_COLUMN_WIDTH: i32 = 80;
-const DIMENSIONS_COLUMN_WIDTH: i32 = 110;
-const SIZE_COLUMN_WIDTH: i32 = 90;
-const ADDED_COLUMN_WIDTH: i32 = 110;
-const FAVORITE_COLUMN_WIDTH: i32 = 80;
 const FAVORITE_ICON: &str = "starred-symbolic";
 const NOT_FAVORITE_ICON: &str = "non-starred-symbolic";
 
@@ -39,32 +34,32 @@ pub fn all(
         name_column(behaviour),
         text_column(
             &gettext("Type"),
-            "type",
-            TYPE_COLUMN_WIDTH,
+            list_layout::TYPE,
+            default_width(list_layout::TYPE),
             0.0,
             behaviour,
             |asset| asset_facts::format_name(asset.asset().format).to_owned(),
         ),
         text_column(
             &gettext("Dimensions"),
-            "dimensions",
-            DIMENSIONS_COLUMN_WIDTH,
+            list_layout::DIMENSIONS,
+            default_width(list_layout::DIMENSIONS),
             0.0,
             behaviour,
             |asset| asset_facts::list_dimensions_text(asset.asset().dimensions),
         ),
         text_column(
             &gettext("Size"),
-            "size",
-            SIZE_COLUMN_WIDTH,
+            list_layout::SIZE,
+            default_width(list_layout::SIZE),
             1.0,
             behaviour,
             |asset| asset_facts::byte_size_text(asset.asset().byte_size),
         ),
         text_column(
             &gettext("Date Added"),
-            "added",
-            ADDED_COLUMN_WIDTH,
+            list_layout::ADDED,
+            default_width(list_layout::ADDED),
             0.0,
             behaviour,
             |asset| asset_facts::list_date_text(asset.asset().added_at_unix_ms),
@@ -136,7 +131,7 @@ fn thumbnail_column(
         }
     });
     let column = gtk::ColumnViewColumn::new(None, Some(factory));
-    column.set_id(Some("thumbnail"));
+    column.set_id(Some(list_layout::THUMBNAIL));
     column.set_fixed_width(thumbnail_column_width(behaviour.look.thumbnail_side.get()));
     column.set_resizable(false);
     column
@@ -223,9 +218,10 @@ fn name_column(behaviour: &RowBehaviour) -> gtk::ColumnViewColumn {
     ));
     track_asset_of_cell(&factory);
     let column = gtk::ColumnViewColumn::new(Some(&gettext("Name")), Some(factory));
-    column.set_id(Some("name"));
+    column.set_id(Some(list_layout::NAME));
     column.set_expand(true);
-    column.set_fixed_width(NAME_COLUMN_WIDTH);
+    column.set_resizable(true);
+    column.set_fixed_width(default_width(list_layout::NAME));
     column.set_sorter(Some(&sorting_by_header()));
     column
 }
@@ -270,6 +266,7 @@ fn text_column(
     });
     let column = gtk::ColumnViewColumn::new(Some(title), Some(factory));
     column.set_id(Some(id));
+    column.set_resizable(true);
     column.set_fixed_width(width);
     column.set_sorter(Some(&sorting_by_header()));
     column
@@ -317,7 +314,8 @@ fn favorite_column(favorite_toggled: &FavoriteToggled) -> gtk::ColumnViewColumn 
     ));
     track_asset_of_cell(&factory);
     let column = gtk::ColumnViewColumn::new(Some(&gettext("Favorite")), Some(factory));
-    column.set_id(Some("favorite"));
-    column.set_fixed_width(FAVORITE_COLUMN_WIDTH);
+    column.set_id(Some(list_layout::FAVORITE));
+    column.set_resizable(true);
+    column.set_fixed_width(default_width(list_layout::FAVORITE));
     column
 }
