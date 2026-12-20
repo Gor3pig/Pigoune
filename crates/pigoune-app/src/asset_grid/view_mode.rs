@@ -8,7 +8,6 @@ use super::PigouneAssetGrid;
 use crate::asset_list::AssetList;
 use crate::asset_object::PigouneAssetObject;
 use crate::asset_sort::SortCriterion;
-use crate::list_columns::FavoriteToggled;
 
 const GRID_VIEW_PAGE: &str = "grid";
 const LIST_VIEW_PAGE: &str = "list";
@@ -47,20 +46,11 @@ impl PigouneAssetGrid {
     fn list(&self) -> &AssetList {
         let imp = self.imp();
         imp.list.get_or_init(|| {
-            let favorite_toggled: FavoriteToggled = Rc::new(glib::clone!(
-                #[weak(rename_to = grid)]
-                self,
-                move |asset| {
-                    let callback = grid.imp().favorite_toggled.borrow().clone();
-                    if let Some(callback) = callback {
-                        callback(asset);
-                    }
-                }
-            ));
-            let list = AssetList::new(&imp.thumbnails, &favorite_toggled);
+            let list = AssetList::new(&imp.thumbnails, &self.row_behaviour());
             imp.view_stack
                 .add_named(list.widget(), Some(LIST_VIEW_PAGE));
             self.link_sort_with(&list);
+            self.attach_list_behaviour(&list);
             list
         })
     }

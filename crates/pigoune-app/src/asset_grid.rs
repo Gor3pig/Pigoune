@@ -18,10 +18,14 @@ use crate::grid_columns;
 use crate::list_diff;
 use crate::thumbnails::ThumbnailCache;
 
+mod list_behaviour;
 mod view_mode;
 
 #[cfg(test)]
 pub mod view_tests;
+
+#[cfg(test)]
+pub mod list_tests;
 
 pub const MENU_KEYS: &str = "<Shift>F10|Menu";
 
@@ -72,6 +76,10 @@ mod imp {
         pub view_mode: RefCell<String>,
         pub list: std::cell::OnceCell<crate::asset_list::AssetList>,
         pub favorite_toggled: RefCell<Option<crate::list_columns::FavoriteToggled>>,
+        pub preview_requested: RefCell<Option<super::PreviewCallback>>,
+        pub rename_requested: RefCell<Option<Rc<dyn Fn()>>>,
+        pub trash_requested: RefCell<Option<Rc<dyn Fn()>>>,
+        pub menu_requested: RefCell<Option<Rc<dyn Fn() -> gio::MenuModel>>>,
         #[property(get, set = Self::set_sort_criterion)]
         pub sort_criterion: RefCell<String>,
         #[property(get, set = Self::set_sort_reversed)]
@@ -106,6 +114,10 @@ mod imp {
                 view_mode: RefCell::default(),
                 list: std::cell::OnceCell::new(),
                 favorite_toggled: RefCell::default(),
+                preview_requested: RefCell::default(),
+                rename_requested: RefCell::default(),
+                trash_requested: RefCell::default(),
+                menu_requested: RefCell::default(),
                 sort_criterion: RefCell::default(),
                 sort_reversed: Cell::default(),
                 sort_order: Rc::default(),
@@ -210,6 +222,7 @@ glib::wrapper! {
 
 type ExportCopies = Rc<dyn Fn(&[AssetId]) -> Vec<PathBuf>>;
 type SelectionCallback = Rc<dyn Fn(Vec<PigouneAssetObject>)>;
+type PreviewCallback = Rc<dyn Fn(Option<u32>)>;
 
 const ASSETS_PAGE: &str = "assets";
 const NOTHING_PAGE: &str = "nothing";
@@ -380,6 +393,9 @@ impl PigouneAssetGrid {
         id: AssetId,
         target: &impl IsA<gtk::Widget>,
     ) -> Option<graphene::Rect> {
+        if self.is_listing() {
+            return self.list_thumbnail_bounds(id, target);
+        }
         let grid_view = self.imp().grid_view.get();
         let visible_area = grid_view.compute_bounds(target)?;
         let mut cell = grid_view.first_child();
@@ -436,6 +452,9 @@ impl PigouneAssetGrid {
     }
 
     fn flash_tiles_of(&self, ids: &HashSet<AssetId>) -> bool {
+        if self.is_listing() {
+            return self.flash_rows_of(ids);
+        }
         let mut flashed = false;
         let mut child = self.imp().grid_view.first_child();
         while let Some(cell) = child {
@@ -520,7 +539,13 @@ impl PigouneAssetGrid {
     }
 
     pub fn connect_preview_requested(&self, callback: impl Fn(Option<u32>) + 'static) {
-        let callback = Rc::new(callback);
+        let callback: PreviewCallback = Rc::new(callback);
+        self.imp()
+            .preview_requested
+            .replace(Some(Rc::clone(&callback)));
+        if let Some(view) = self.list_view() {
+            self.open_preview_from_rows(&view);
+        }
         let grid_view = &self.imp().grid_view;
         let on_activate = Rc::clone(&callback);
         grid_view.connect_activate(glib::clone!(
@@ -546,6 +571,13 @@ impl PigouneAssetGrid {
     }
 
     pub fn connect_rename_requested(&self, callback: impl Fn() + 'static) {
+        let callback: Rc<dyn Fn()> = Rc::new(callback);
+        self.imp()
+            .rename_requested
+            .replace(Some(Rc::clone(&callback)));
+        if let Some(view) = self.list_view() {
+            self.add_row_rename_keys(&view);
+        }
         let keys = gtk::EventControllerKey::new();
         keys.connect_key_pressed(glib::clone!(
             #[weak(rename_to = grid)]
@@ -572,6 +604,13 @@ impl PigouneAssetGrid {
     }
 
     pub fn connect_trash_requested(&self, callback: impl Fn() + 'static) {
+        let callback: Rc<dyn Fn()> = Rc::new(callback);
+        self.imp()
+            .trash_requested
+            .replace(Some(Rc::clone(&callback)));
+        if let Some(view) = self.list_view() {
+            self.add_row_trash_key(&view);
+        }
         let keys = gtk::EventControllerKey::new();
         keys.connect_key_pressed(move |_, key, _, modifiers| {
             if key == gdk::Key::Delete && modifiers.is_empty() {
@@ -751,7 +790,13 @@ impl PigouneAssetGrid {
     }
 
     pub fn connect_context_menu_requested(&self, callback: impl Fn() -> gio::MenuModel + 'static) {
-        let callback = Rc::new(callback);
+        let callback: Rc<dyn Fn() -> gio::MenuModel> = Rc::new(callback);
+        self.imp()
+            .menu_requested
+            .replace(Some(Rc::clone(&callback)));
+        if let Some(view) = self.list_view() {
+            self.add_row_context_menu(&view);
+        }
         let click = gtk::GestureClick::builder()
             .button(gdk::BUTTON_SECONDARY)
             .build();
@@ -897,7 +942,12 @@ impl PigouneAssetGrid {
             self,
             #[weak]
             tile,
-            move |source, drag| grid.show_drag_icon(source, drag, &tile)
+            move |source, drag| grid.show_drag_icon(
+                source,
+                drag,
+                &tile.picture(),
+                tile.asset().as_ref()
+            )
         ));
         source.connect_drag_end(glib::clone!(
             #[weak(rename_to = grid)]
@@ -934,9 +984,13 @@ impl PigouneAssetGrid {
         }
     }
 
-    fn show_drag_icon(&self, source: &gtk::DragSource, drag: &gdk::Drag, tile: &PigouneAssetTile) {
-        let picture = tile.picture();
-        let grabbed = tile.asset();
+    fn show_drag_icon(
+        &self,
+        source: &gtk::DragSource,
+        drag: &gdk::Drag,
+        picture: &gtk::Picture,
+        grabbed: Option<&PigouneAssetObject>,
+    ) {
         let selected = self.selected_assets();
         let several = selected.len() > 1
             && grabbed
@@ -944,7 +998,7 @@ impl PigouneAssetGrid {
                 .is_some_and(|grabbed| selected.iter().any(|asset| asset.id() == grabbed.id()));
         let front = picture
             .paintable()
-            .unwrap_or_else(|| gtk::WidgetPaintable::new(Some(&picture)).upcast());
+            .unwrap_or_else(|| gtk::WidgetPaintable::new(Some(picture)).upcast());
         let mut layers = vec![front];
         let mut count = 1;
         if several {
@@ -969,7 +1023,7 @@ impl PigouneAssetGrid {
             drag.set_hotspot(drag_icon::hotspot_x(&icon), icon.hot_y);
             self.imp().drag_caption.replace(Some(caption));
         } else {
-            let icon = gtk::WidgetPaintable::new(Some(&picture));
+            let icon = gtk::WidgetPaintable::new(Some(picture));
             source.set_icon(Some(&icon), picture.width() / 2, picture.height() / 2);
         }
     }

@@ -6,6 +6,7 @@ use gtk::prelude::*;
 
 use crate::asset_facts;
 use crate::asset_object::PigouneAssetObject;
+use crate::list_cell::PigouneListCell;
 use crate::list_thumbnail::PigouneListThumbnail;
 use crate::thumbnails::ThumbnailCache;
 
@@ -20,49 +21,94 @@ const FAVORITE_ICON: &str = "starred-symbolic";
 const NOT_FAVORITE_ICON: &str = "non-starred-symbolic";
 
 pub type FavoriteToggled = Rc<dyn Fn(&PigouneAssetObject)>;
+pub type MakeDraggable = Rc<dyn Fn(&gtk::Widget)>;
+
+#[derive(Clone)]
+pub struct RowBehaviour {
+    pub favorite_toggled: FavoriteToggled,
+    pub make_draggable: MakeDraggable,
+}
 
 pub fn all(
     thumbnails: &Rc<ThumbnailCache>,
-    favorite_toggled: &FavoriteToggled,
+    behaviour: &RowBehaviour,
 ) -> Vec<gtk::ColumnViewColumn> {
     vec![
-        thumbnail_column(thumbnails),
-        name_column(),
-        text_column(&gettext("Type"), "type", TYPE_COLUMN_WIDTH, 0.0, |asset| {
-            asset_facts::format_name(asset.asset().format).to_owned()
-        }),
+        thumbnail_column(thumbnails, behaviour),
+        name_column(behaviour),
+        text_column(
+            &gettext("Type"),
+            "type",
+            TYPE_COLUMN_WIDTH,
+            0.0,
+            behaviour,
+            |asset| asset_facts::format_name(asset.asset().format).to_owned(),
+        ),
         text_column(
             &gettext("Dimensions"),
             "dimensions",
             DIMENSIONS_COLUMN_WIDTH,
             0.0,
+            behaviour,
             |asset| asset_facts::list_dimensions_text(asset.asset().dimensions),
         ),
-        text_column(&gettext("Size"), "size", SIZE_COLUMN_WIDTH, 1.0, |asset| {
-            asset_facts::byte_size_text(asset.asset().byte_size)
-        }),
+        text_column(
+            &gettext("Size"),
+            "size",
+            SIZE_COLUMN_WIDTH,
+            1.0,
+            behaviour,
+            |asset| asset_facts::byte_size_text(asset.asset().byte_size),
+        ),
         text_column(
             &gettext("Date Added"),
             "added",
             ADDED_COLUMN_WIDTH,
             0.0,
+            behaviour,
             |asset| asset_facts::list_date_text(asset.asset().added_at_unix_ms),
         ),
-        favorite_column(favorite_toggled),
+        favorite_column(&behaviour.favorite_toggled),
     ]
+}
+
+fn track_asset_of_cell(factory: &gtk::SignalListItemFactory) {
+    factory.connect_bind(|_, item| {
+        if let Some(cell) = item.downcast_ref::<gtk::ColumnViewCell>()
+            && let Some(wrapper) = cell.child().and_downcast::<PigouneListCell>()
+        {
+            wrapper.show_asset(cell.item().and_downcast_ref::<PigouneAssetObject>());
+        }
+    });
+    factory.connect_unbind(|_, item| {
+        if let Some(cell) = item.downcast_ref::<gtk::ColumnViewCell>()
+            && let Some(wrapper) = cell.child().and_downcast::<PigouneListCell>()
+        {
+            wrapper.show_asset(None);
+        }
+    });
 }
 
 fn sorting_by_header() -> gtk::CustomSorter {
     gtk::CustomSorter::new(|_, _| gtk::Ordering::Equal)
 }
 
-fn thumbnail_column(thumbnails: &Rc<ThumbnailCache>) -> gtk::ColumnViewColumn {
+fn thumbnail_column(
+    thumbnails: &Rc<ThumbnailCache>,
+    behaviour: &RowBehaviour,
+) -> gtk::ColumnViewColumn {
     let factory = gtk::SignalListItemFactory::new();
-    factory.connect_setup(|_, item| {
-        if let Some(cell) = item.downcast_ref::<gtk::ColumnViewCell>() {
-            cell.set_child(Some(&PigouneListThumbnail::new()));
+    factory.connect_setup(glib::clone!(
+        #[strong(rename_to = make_draggable)]
+        behaviour.make_draggable,
+        move |_, item| {
+            if let Some(cell) = item.downcast_ref::<gtk::ColumnViewCell>() {
+                let thumbnail = PigouneListThumbnail::new();
+                make_draggable(thumbnail.upcast_ref());
+                cell.set_child(Some(&thumbnail));
+            }
         }
-    });
+    ));
     factory.connect_bind(glib::clone!(
         #[strong]
         thumbnails,
@@ -91,21 +137,36 @@ fn thumbnail_and_asset(item: &glib::Object) -> Option<(PigouneListThumbnail, Pig
     Some((thumbnail, asset))
 }
 
-fn name_column() -> gtk::ColumnViewColumn {
+fn name_column(behaviour: &RowBehaviour) -> gtk::ColumnViewColumn {
     let factory = gtk::SignalListItemFactory::new();
-    factory.connect_setup(|_, item| {
-        let Some(cell) = item.downcast_ref::<gtk::ColumnViewCell>() else {
-            return;
-        };
-        let label = gtk::Label::builder()
-            .xalign(0.0)
-            .ellipsize(gtk::pango::EllipsizeMode::End)
-            .build();
-        cell.property_expression("item")
-            .chain_property::<PigouneAssetObject>("display-name")
-            .bind(&label, "label", gtk::Widget::NONE);
-        cell.set_child(Some(&label));
-    });
+    factory.connect_setup(glib::clone!(
+        #[strong(rename_to = make_draggable)]
+        behaviour.make_draggable,
+        move |_, item| {
+            let Some(cell) = item.downcast_ref::<gtk::ColumnViewCell>() else {
+                return;
+            };
+            let label = gtk::Label::builder()
+                .xalign(0.0)
+                .ellipsize(gtk::pango::EllipsizeMode::End)
+                .build();
+            cell.property_expression("item")
+                .chain_property::<PigouneAssetObject>("display-name")
+                .bind(&label, "label", gtk::Widget::NONE);
+            label.set_has_tooltip(true);
+            label.connect_query_tooltip(|label, _, _, _, tooltip| {
+                let truncated = label.layout().is_ellipsized();
+                if truncated {
+                    tooltip.set_text(Some(&label.label()));
+                }
+                truncated
+            });
+            let wrapper = PigouneListCell::holding(&label);
+            make_draggable(wrapper.upcast_ref());
+            cell.set_child(Some(&wrapper));
+        }
+    ));
+    track_asset_of_cell(&factory);
     let column = gtk::ColumnViewColumn::new(Some(&gettext("Name")), Some(factory));
     column.set_id(Some("name"));
     column.set_expand(true);
@@ -119,27 +180,36 @@ fn text_column(
     id: &str,
     width: i32,
     alignment: f32,
+    behaviour: &RowBehaviour,
     text_of: impl Fn(&PigouneAssetObject) -> String + 'static,
 ) -> gtk::ColumnViewColumn {
     let factory = gtk::SignalListItemFactory::new();
-    factory.connect_setup(move |_, item| {
-        if let Some(cell) = item.downcast_ref::<gtk::ColumnViewCell>() {
-            let label = gtk::Label::builder()
-                .xalign(alignment)
-                .ellipsize(gtk::pango::EllipsizeMode::End)
-                .css_classes(["numeric"])
-                .build();
-            cell.set_child(Some(&label));
+    factory.connect_setup(glib::clone!(
+        #[strong(rename_to = make_draggable)]
+        behaviour.make_draggable,
+        move |_, item| {
+            if let Some(cell) = item.downcast_ref::<gtk::ColumnViewCell>() {
+                let label = gtk::Label::builder()
+                    .xalign(alignment)
+                    .ellipsize(gtk::pango::EllipsizeMode::End)
+                    .css_classes(["numeric"])
+                    .build();
+                let wrapper = PigouneListCell::holding(&label);
+                make_draggable(wrapper.upcast_ref());
+                cell.set_child(Some(&wrapper));
+            }
         }
-    });
+    ));
+    track_asset_of_cell(&factory);
     factory.connect_bind(move |_, item| {
         let Some(cell) = item.downcast_ref::<gtk::ColumnViewCell>() else {
             return;
         };
-        if let (Some(label), Some(asset)) = (
-            cell.child().and_downcast::<gtk::Label>(),
+        if let (Some(wrapper), Some(asset)) = (
+            cell.child().and_downcast::<PigouneListCell>(),
             cell.item().and_downcast::<PigouneAssetObject>(),
-        ) {
+        ) && let Some(label) = adw::prelude::BinExt::child(&wrapper).and_downcast::<gtk::Label>()
+        {
             label.set_label(&text_of(&asset));
         }
     });
@@ -187,9 +257,10 @@ fn favorite_column(favorite_toggled: &FavoriteToggled) -> gtk::ColumnViewColumn 
                     }
                 }
             ));
-            cell.set_child(Some(&button));
+            cell.set_child(Some(&PigouneListCell::holding(&button)));
         }
     ));
+    track_asset_of_cell(&factory);
     let column = gtk::ColumnViewColumn::new(Some(&gettext("Favorite")), Some(factory));
     column.set_id(Some("favorite"));
     column.set_fixed_width(FAVORITE_COLUMN_WIDTH);

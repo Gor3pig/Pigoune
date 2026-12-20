@@ -20,6 +20,29 @@ pub fn favorite_badge_size(tile_size: i32) -> i32 {
     FAVORITE_BADGE_BASE_SIZE + tile_size.max(0) / TILE_SIZE_PER_BADGE_PIXEL
 }
 
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "thumbnail sides are small enough to be exact in f32"
+)]
+pub fn drawn_picture_bounds(
+    picture: &gtk::Picture,
+    target: &impl IsA<gtk::Widget>,
+) -> Option<graphene::Rect> {
+    let paintable = picture.paintable()?;
+    let space = picture.compute_bounds(target)?;
+    let width = paintable.intrinsic_width().max(1) as f32;
+    let height = paintable.intrinsic_height().max(1) as f32;
+    let scale = (space.width() / width)
+        .min(space.height() / height)
+        .min(1.0);
+    Some(graphene::Rect::new(
+        space.x() + (space.width() - width * scale) / 2.0,
+        space.y() + (space.height() - height * scale) / 2.0,
+        width * scale,
+        height * scale,
+    ))
+}
+
 fn is_whole_image(thumbnail_width: i32, thumbnail_height: i32) -> bool {
     let reduced_side = i32::try_from(thumbnails::THUMBNAIL_PIXELS).unwrap_or(i32::MAX);
     thumbnail_width.max(thumbnail_height) < reduced_side
@@ -207,25 +230,8 @@ impl PigouneAssetTile {
         imp.loading.replace(Some(loading));
     }
 
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "thumbnail sides are small enough to be exact in f32"
-    )]
     pub fn drawn_thumbnail(&self, target: &impl IsA<gtk::Widget>) -> Option<graphene::Rect> {
-        let picture = self.imp().picture.get();
-        let paintable = picture.paintable()?;
-        let space = picture.compute_bounds(target)?;
-        let width = paintable.intrinsic_width().max(1) as f32;
-        let height = paintable.intrinsic_height().max(1) as f32;
-        let scale = (space.width() / width)
-            .min(space.height() / height)
-            .min(1.0);
-        Some(graphene::Rect::new(
-            space.x() + (space.width() - width * scale) / 2.0,
-            space.y() + (space.height() - height * scale) / 2.0,
-            width * scale,
-            height * scale,
-        ))
+        drawn_picture_bounds(&self.imp().picture, target)
     }
 
     pub fn asset(&self) -> Option<PigouneAssetObject> {

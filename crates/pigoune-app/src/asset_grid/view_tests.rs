@@ -10,15 +10,19 @@ use crate::asset_object::{AssetEntry, PigouneAssetObject};
 
 const ASSETS: u128 = 60;
 
-fn id(number: u128) -> AssetId {
+pub fn id(number: u128) -> AssetId {
     AssetId::parse(&format!("00000000-0000-7000-8000-{number:012}")).expect("valid id")
 }
 
-fn object(number: u128) -> PigouneAssetObject {
+pub fn object(number: u128) -> PigouneAssetObject {
+    asset_with_name(number, &format!("asset-{number:03}"))
+}
+
+pub fn asset_with_name(number: u128, name: &str) -> PigouneAssetObject {
     PigouneAssetObject::new(AssetEntry {
         asset: Asset {
             id: id(number),
-            display_name: format!("asset-{number:03}"),
+            display_name: name.to_owned(),
             original_file_name: "logo.png".to_owned(),
             stored_path: PathBuf::from("logo.png"),
             format: AssetFormat::Png,
@@ -42,7 +46,7 @@ fn object(number: u128) -> PigouneAssetObject {
     })
 }
 
-fn settle(duration_ms: u64) {
+pub fn settle(duration_ms: u64) {
     let start = std::time::Instant::now();
     let context = glib::MainContext::default();
     while start.elapsed() < std::time::Duration::from_millis(duration_ms) {
@@ -51,7 +55,7 @@ fn settle(duration_ms: u64) {
     }
 }
 
-fn selected_ids(grid: &PigouneAssetGrid) -> Vec<AssetId> {
+pub fn selected_ids(grid: &PigouneAssetGrid) -> Vec<AssetId> {
     let mut ids: Vec<AssetId> = grid
         .selected_assets()
         .iter()

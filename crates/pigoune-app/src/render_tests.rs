@@ -1266,6 +1266,10 @@ fn rendering_suite() {
     );
     crate::asset_grid::view_tests::the_headers_and_the_sort_settings_follow_each_other();
     crate::asset_grid::view_tests::a_click_on_a_star_reports_the_row_and_changes_nothing_else();
+    crate::asset_grid::list_tests::the_rows_follow_the_callbacks_whether_they_come_before_or_after_the_list();
+    crate::asset_grid::list_tests::every_cell_of_a_row_knows_its_asset_and_the_row_can_be_found();
+    crate::asset_grid::list_tests::dragging_any_cell_of_a_row_carries_that_row_or_the_whole_selection();
+    crate::asset_grid::list_tests::a_long_name_gets_a_tooltip_and_a_short_one_does_not();
     crate::zoom_comparison_tests::the_original_fades_in_inside_the_frame_of_the_annotated_image(
         &rig.renderer,
     );

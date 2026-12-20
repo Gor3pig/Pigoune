@@ -85,6 +85,7 @@ mod languages;
 mod layers_model;
 mod layers_panel;
 mod library_info_dialog;
+mod list_cell;
 mod list_columns;
 mod list_diff;
 mod list_thumbnail;

@@ -5,7 +5,7 @@ use gtk::glib;
 use gtk::prelude::*;
 
 use crate::asset_sort::SortCriterion;
-use crate::list_columns::{self, FavoriteToggled};
+use crate::list_columns::{self, RowBehaviour};
 use crate::thumbnails::ThumbnailCache;
 
 #[derive(Clone)]
@@ -16,13 +16,13 @@ pub struct AssetList {
 }
 
 impl AssetList {
-    pub fn new(thumbnails: &Rc<ThumbnailCache>, favorite_toggled: &FavoriteToggled) -> Self {
+    pub fn new(thumbnails: &Rc<ThumbnailCache>, behaviour: &RowBehaviour) -> Self {
         let column_view = gtk::ColumnView::builder()
             .show_row_separators(true)
             .tab_behavior(gtk::ListTabBehavior::Item)
             .build();
         column_view.add_css_class("asset-list");
-        for column in list_columns::all(thumbnails, favorite_toggled) {
+        for column in list_columns::all(thumbnails, behaviour) {
             column_view.append_column(&column);
         }
         let scrolled_window = gtk::ScrolledWindow::builder()

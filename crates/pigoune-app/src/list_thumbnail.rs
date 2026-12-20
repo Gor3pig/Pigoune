@@ -2,9 +2,10 @@ use std::rc::Rc;
 
 use adw::subclass::prelude::*;
 use gtk::glib;
+use gtk::prelude::IsA;
 
 use crate::asset_object::PigouneAssetObject;
-use crate::asset_tile::content_fit_for;
+use crate::asset_tile::{content_fit_for, drawn_picture_bounds};
 use crate::thumbnails::ThumbnailCache;
 
 const LIST_THUMBNAIL_SIDE: i32 = 48;
@@ -82,6 +83,18 @@ impl PigouneListThumbnail {
             }
         ));
         imp.loading.replace(Some(loading));
+    }
+
+    pub fn asset(&self) -> Option<PigouneAssetObject> {
+        self.imp().asset.borrow().clone()
+    }
+
+    pub fn drawn_thumbnail(&self, target: &impl IsA<gtk::Widget>) -> Option<gtk::graphene::Rect> {
+        drawn_picture_bounds(&self.imp().picture, target)
+    }
+
+    pub fn picture(&self) -> gtk::Picture {
+        self.imp().picture.clone()
     }
 
     pub fn forget_asset(&self) {
