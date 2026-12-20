@@ -368,6 +368,7 @@ fn relations_column(
     column.set_resizable(true);
     column.set_visible(false);
     column.set_fixed_width(default_width(id));
+    column.set_sorter(Some(&sorting_by_header()));
     column
 }
 
@@ -416,5 +417,6 @@ fn favorite_column(favorite_toggled: &FavoriteToggled) -> gtk::ColumnViewColumn 
     column.set_id(Some(list_layout::FAVORITE));
     column.set_resizable(true);
     column.set_fixed_width(default_width(list_layout::FAVORITE));
+    column.set_sorter(Some(&sorting_by_header()));
     column
 }

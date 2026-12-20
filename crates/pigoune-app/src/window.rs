@@ -927,6 +927,9 @@ impl PigouneWindow {
             "size" => gettext("Size"),
             "created" => pgettext("file date", "Created"),
             "modified" => pgettext("file date", "Modified"),
+            "tags" => gettext("Tags"),
+            "collections" => gettext("Collections"),
+            "favorite" => gettext("Favorite"),
             _ => gettext("Date Added"),
         };
         self.imp().grid_header.show_sort_criterion(&label);
@@ -5566,6 +5569,7 @@ impl PigouneWindow {
                         asset.set_favorite(true);
                     }
                 }
+                imp.asset_grid.resort_after_favorites_changed();
                 self.schedule_counts_refresh();
                 self.show_favorite_toast(true, &fresh_ids);
             }
@@ -7475,6 +7479,7 @@ impl PigouneWindow {
                 for asset in selected {
                     asset.set_favorite(favorite);
                 }
+                imp.asset_grid.resort_after_favorites_changed();
                 self.schedule_counts_refresh();
                 let showing_favorites = self.displayed_view() == AssetView::Favorites
                     || self.current_filter().favorites_only;

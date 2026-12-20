@@ -9,7 +9,7 @@ use gtk::{gdk, gio, glib, graphene};
 use pigoune_core::AssetId;
 
 use crate::asset_object::PigouneAssetObject;
-use crate::asset_sort::SortedAsset;
+use crate::asset_sort::{SortCriterion, SortedAsset};
 use crate::asset_tile::{PigouneAssetTile, favorite_badge_size};
 use crate::drag_content;
 use crate::drag_icon;
@@ -222,6 +222,7 @@ mod imp {
             if self.sort_order.replace(order) == order {
                 return;
             }
+            self.obj().load_relations_when_sorting_by_them();
             self.obj().resort();
         }
 
@@ -437,6 +438,29 @@ impl PigouneAssetGrid {
         let callback = imp.selection_callback.borrow().clone();
         if let Some(callback) = callback {
             callback(self.selected_assets());
+        }
+    }
+
+    fn sorts_by_relations(&self) -> bool {
+        matches!(
+            self.imp().sort_order.get().criterion,
+            SortCriterion::Tags | SortCriterion::Collections
+        )
+    }
+
+    pub fn load_relations_when_sorting_by_them(&self) {
+        if !self.sorts_by_relations() {
+            return;
+        }
+        let imp = self.imp();
+        let assets: Vec<PigouneAssetObject> =
+            imp.assets.iter::<PigouneAssetObject>().flatten().collect();
+        imp.relations.load_now(&assets);
+    }
+
+    pub fn resort_after_favorites_changed(&self) {
+        if self.imp().sort_order.get().criterion == SortCriterion::Favorite {
+            self.resort();
         }
     }
 
@@ -1211,16 +1235,25 @@ impl PigouneAssetGrid {
                 return gtk::Ordering::Equal;
             };
             let (first_key, second_key) = (first.name_key(), second.name_key());
+            let (first_tags, second_tags) = (first.tags_key(), second.tags_key());
+            let (first_collections, second_collections) =
+                (first.collections_key(), second.collections_key());
             sort_order
                 .get()
                 .compare(
                     &SortedAsset {
                         asset: first.asset(),
                         name_key: &*first_key,
+                        favorite: first.favorite(),
+                        tags: first_tags.as_deref(),
+                        collections: first_collections.as_deref(),
                     },
                     &SortedAsset {
                         asset: second.asset(),
                         name_key: &*second_key,
+                        favorite: second.favorite(),
+                        tags: second_tags.as_deref(),
+                        collections: second_collections.as_deref(),
                     },
                 )
                 .into()

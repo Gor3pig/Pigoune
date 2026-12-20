@@ -53,6 +53,26 @@ impl RelationsLoader {
         self.pending.borrow_mut().retain(|waiting| waiting != asset);
     }
 
+    pub fn load_now(&self, assets: &[PigouneAssetObject]) {
+        let Some(provider) = self.provider.borrow().clone() else {
+            return;
+        };
+        let missing: Vec<&PigouneAssetObject> = assets
+            .iter()
+            .filter(|asset| !asset.has_relations())
+            .collect();
+        for batch in missing.chunks(MOST_ASKED_AT_ONCE) {
+            let ids: Vec<AssetId> = batch.iter().map(|asset| asset.id()).collect();
+            let answers = provider(&ids);
+            for asset in batch {
+                if let Some(relations) = answers.get(&asset.id()) {
+                    let (tags, collections) = relations_text(relations);
+                    asset.show_relations(&tags, &collections);
+                }
+            }
+        }
+    }
+
     fn answer_pending(self: &Rc<Self>) {
         let batch: Vec<PigouneAssetObject> = {
             let mut pending = self.pending.borrow_mut();

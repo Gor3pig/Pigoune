@@ -749,3 +749,89 @@ pub fn the_file_date_columns_start_hidden_show_days_and_leave_unknown_dates_empt
     }
     window.close();
 }
+
+pub fn every_column_but_the_thumbnail_can_be_sorted_from_its_header() {
+    let (window, grid, _assets) = grid_in_a_window(900);
+    grid.set_view_mode("list");
+    settle(300);
+    for column in grid
+        .list_view()
+        .expect("the list")
+        .columns()
+        .iter::<gtk::ColumnViewColumn>()
+        .flatten()
+    {
+        let id = column.id().expect("id");
+        assert_eq!(column.sorter().is_some(), id != "thumbnail", "{id}");
+    }
+    window.close();
+}
+
+pub fn sorting_by_tags_loads_the_tags_of_every_asset_and_orders_the_rows_by_them() {
+    let (window, grid, assets) = grid_in_a_window(900);
+    let asked = answer_with(&grid, "first");
+    grid.set_view_mode("list");
+    settle(300);
+    assert!(
+        asked.borrow().is_empty(),
+        "nothing is asked before the sort"
+    );
+    grid.set_sort_criterion("tags".to_owned());
+    settle(500);
+    let total: usize = asked.borrow().iter().sum();
+    assert_eq!(
+        total,
+        assets.len(),
+        "every asset, not only the visible ones"
+    );
+    let selection = grid.selection().expect("selection");
+    let texts: Vec<String> = (0..selection.n_items())
+        .filter_map(|position| {
+            selection
+                .item(position)
+                .and_downcast::<PigouneAssetObject>()
+        })
+        .map(|asset| asset.tags_text())
+        .collect();
+    let mut expected = texts.clone();
+    expected.sort();
+    assert_eq!(texts, expected, "the rows follow the tags, ascending");
+    grid.set_sort_reversed(true);
+    settle(300);
+    let first = selection
+        .item(0)
+        .and_downcast::<PigouneAssetObject>()
+        .expect("first row")
+        .tags_text();
+    assert_eq!(&first, expected.last().expect("a last text"));
+    window.close();
+}
+
+pub fn sorting_by_favorite_puts_the_favorites_first_and_follows_a_new_favorite() {
+    let (window, grid, assets) = grid_in_a_window(900);
+    grid.set_view_mode("list");
+    settle(300);
+    assets[10].set_favorite(true);
+    grid.set_sort_criterion("favorite".to_owned());
+    settle(300);
+    let selection = grid.selection().expect("selection");
+    let first = |selection: &gtk::MultiSelection| {
+        selection
+            .item(0)
+            .and_downcast::<PigouneAssetObject>()
+            .expect("first row")
+    };
+    assert_eq!(first(&selection), assets[10]);
+    assets[20].set_favorite(true);
+    grid.resort_after_favorites_changed();
+    settle(300);
+    let top: Vec<PigouneAssetObject> = (0..2)
+        .filter_map(|position| {
+            selection
+                .item(position)
+                .and_downcast::<PigouneAssetObject>()
+        })
+        .collect();
+    assert!(top.contains(&assets[10]) && top.contains(&assets[20]));
+    window.close();
+}

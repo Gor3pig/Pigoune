@@ -108,14 +108,19 @@ impl PigouneAssetGrid {
 
     pub fn refresh_relations(&self) {
         let imp = self.imp();
-        let Some(list) = imp.list.get() else {
-            return;
-        };
         for asset in imp.assets.iter::<PigouneAssetObject>().flatten() {
             if asset.has_relations() {
                 asset.forget_relations();
             }
         }
+        if self.sorts_by_relations() {
+            self.load_relations_when_sorting_by_them();
+            self.resort();
+            return;
+        }
+        let Some(list) = imp.list.get() else {
+            return;
+        };
         if !list.shows_relations() {
             return;
         }

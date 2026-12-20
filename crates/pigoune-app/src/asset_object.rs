@@ -30,6 +30,8 @@ mod imp {
     pub struct PigouneAssetObject {
         pub entry: OnceCell<AssetEntry>,
         pub name_key: RefCell<Option<Rc<glib::FilenameCollationKey>>>,
+        pub tags_key: RefCell<Option<Rc<glib::FilenameCollationKey>>>,
+        pub collections_key: RefCell<Option<Rc<glib::FilenameCollationKey>>>,
         #[property(get, set)]
         pub favorite: Cell<bool>,
         #[property(get, set = Self::set_display_name)]
@@ -91,6 +93,8 @@ impl PigouneAssetObject {
     pub fn show_relations(&self, tags: &str, collections: &str) {
         let imp = self.imp();
         imp.relations_loaded.set(true);
+        imp.tags_key.take();
+        imp.collections_key.take();
         imp.tags_text.replace(tags.to_owned());
         imp.collections_text.replace(collections.to_owned());
         self.notify_tags_text();
@@ -100,6 +104,8 @@ impl PigouneAssetObject {
     pub fn forget_relations(&self) {
         let imp = self.imp();
         imp.relations_loaded.set(false);
+        imp.tags_key.take();
+        imp.collections_key.take();
         imp.tags_text.take();
         imp.collections_text.take();
         self.notify_tags_text();
@@ -132,6 +138,28 @@ impl PigouneAssetObject {
                 Rc::new(glib::FilenameCollationKey::from(self.display_name()))
             }),
         )
+    }
+
+    pub fn tags_key(&self) -> Option<Rc<glib::FilenameCollationKey>> {
+        Self::relation_key(&self.imp().tags_key, &self.imp().tags_text)
+    }
+
+    pub fn collections_key(&self) -> Option<Rc<glib::FilenameCollationKey>> {
+        Self::relation_key(&self.imp().collections_key, &self.imp().collections_text)
+    }
+
+    fn relation_key(
+        cache: &std::cell::RefCell<Option<Rc<glib::FilenameCollationKey>>>,
+        text: &std::cell::RefCell<String>,
+    ) -> Option<Rc<glib::FilenameCollationKey>> {
+        let text = text.borrow();
+        if text.is_empty() {
+            return None;
+        }
+        let mut key = cache.borrow_mut();
+        Some(Rc::clone(key.get_or_insert_with(|| {
+            Rc::new(glib::FilenameCollationKey::from(text.as_str()))
+        })))
     }
 
     pub fn text(&self, field: TextField) -> String {

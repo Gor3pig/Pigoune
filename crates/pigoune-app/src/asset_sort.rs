@@ -12,6 +12,9 @@ pub enum SortCriterion {
     Size,
     Created,
     Modified,
+    Tags,
+    Collections,
+    Favorite,
 }
 
 impl SortCriterion {
@@ -23,6 +26,9 @@ impl SortCriterion {
             "size" => Self::Size,
             "created" => Self::Created,
             "modified" => Self::Modified,
+            "tags" => Self::Tags,
+            "collections" => Self::Collections,
+            "favorite" => Self::Favorite,
             _ => Self::Added,
         }
     }
@@ -38,13 +44,21 @@ impl SortCriterion {
             Self::Size => "size",
             Self::Created => "created",
             Self::Modified => "modified",
+            Self::Tags => "tags",
+            Self::Collections => "collections",
+            Self::Favorite => "favorite",
         }
     }
 
     fn natural_direction_is_descending(self) -> bool {
         matches!(
             self,
-            Self::Added | Self::Dimensions | Self::Size | Self::Created | Self::Modified
+            Self::Added
+                | Self::Dimensions
+                | Self::Size
+                | Self::Created
+                | Self::Modified
+                | Self::Favorite
         )
     }
 
@@ -69,7 +83,7 @@ impl SortOrder {
         first: &SortedAsset<Key>,
         second: &SortedAsset<Key>,
     ) -> Ordering {
-        if let Some(unknown_last) = self.unknown_date_last(first.asset, second.asset) {
+        if let Some(unknown_last) = self.unknown_last(first, second) {
             return unknown_last;
         }
         let natural = match self.criterion {
@@ -88,6 +102,9 @@ impl SortOrder {
                 .asset
                 .file_modified_at_unix_ms
                 .cmp(&first.asset.file_modified_at_unix_ms),
+            SortCriterion::Tags => first.tags.cmp(&second.tags),
+            SortCriterion::Collections => first.collections.cmp(&second.collections),
+            SortCriterion::Favorite => second.favorite.cmp(&first.favorite),
         };
         let ordering = natural.then_with(|| newest_first(first.asset, second.asset));
         if self.reversed {
@@ -99,15 +116,21 @@ impl SortOrder {
 }
 
 impl SortOrder {
-    fn unknown_date_last(self, first: &Asset, second: &Asset) -> Option<Ordering> {
-        let date_of = |asset: &Asset| match self.criterion {
-            SortCriterion::Created => Some(asset.file_created_at_unix_ms),
-            SortCriterion::Modified => Some(asset.file_modified_at_unix_ms),
+    fn unknown_last<Key: Ord + ?Sized>(
+        self,
+        first: &SortedAsset<Key>,
+        second: &SortedAsset<Key>,
+    ) -> Option<Ordering> {
+        let is_known = |asset: &SortedAsset<Key>| match self.criterion {
+            SortCriterion::Created => Some(asset.asset.file_created_at_unix_ms.is_some()),
+            SortCriterion::Modified => Some(asset.asset.file_modified_at_unix_ms.is_some()),
+            SortCriterion::Tags => Some(asset.tags.is_some()),
+            SortCriterion::Collections => Some(asset.collections.is_some()),
             _ => None,
         };
-        match (date_of(first)?, date_of(second)?) {
-            (None, Some(_)) => Some(Ordering::Greater),
-            (Some(_), None) => Some(Ordering::Less),
+        match (is_known(first)?, is_known(second)?) {
+            (false, true) => Some(Ordering::Greater),
+            (true, false) => Some(Ordering::Less),
             _ => None,
         }
     }
@@ -116,6 +139,9 @@ impl SortOrder {
 pub struct SortedAsset<'a, Key: Ord + ?Sized> {
     pub asset: &'a Asset,
     pub name_key: &'a Key,
+    pub favorite: bool,
+    pub tags: Option<&'a Key>,
+    pub collections: Option<&'a Key>,
 }
 
 fn newest_first(first: &Asset, second: &Asset) -> Ordering {
@@ -176,6 +202,9 @@ mod tests {
             .map(|(asset, name_key)| SortedAsset {
                 asset,
                 name_key: *name_key,
+                favorite: asset.is_favorite,
+                tags: None,
+                collections: None,
             })
             .collect();
         entries.sort_by(|first, second| order.compare(first, second));
@@ -195,6 +224,9 @@ mod tests {
             SortCriterion::Size,
             SortCriterion::Created,
             SortCriterion::Modified,
+            SortCriterion::Tags,
+            SortCriterion::Collections,
+            SortCriterion::Favorite,
         ] {
             for reversed in [false, true] {
                 let descending = criterion.is_shown_descending(reversed);
@@ -300,7 +332,13 @@ mod tests {
         let mut entries: Vec<SortedAsset<gtk::glib::FilenameCollationKey>> = assets
             .iter()
             .zip(&keys)
-            .map(|(asset, name_key)| SortedAsset { asset, name_key })
+            .map(|(asset, name_key)| SortedAsset {
+                asset,
+                name_key,
+                favorite: asset.is_favorite,
+                tags: None,
+                collections: None,
+            })
             .collect();
         entries.sort_by(|first, second| order(SortCriterion::Name, false).compare(first, second));
         let sorted: Vec<&str> = entries
@@ -361,6 +399,82 @@ mod tests {
         assert_eq!(
             sorted_names(&assets, &["a", "b"], order(SortCriterion::Created, false)),
             ["second", "first"]
+        );
+    }
+
+    struct Labelled {
+        asset: Asset,
+        tags: Option<&'static str>,
+        collections: Option<&'static str>,
+    }
+
+    fn labelled(name: &str, added: i64, tags: Option<&'static str>, favorite: bool) -> Labelled {
+        Labelled {
+            asset: Asset {
+                is_favorite: favorite,
+                ..asset(name, AssetFormat::Png, 64, 100, added)
+            },
+            tags,
+            collections: tags,
+        }
+    }
+
+    fn sorted_by_labels(
+        items: &[Labelled],
+        criterion: SortCriterion,
+        reversed: bool,
+    ) -> Vec<String> {
+        let mut entries: Vec<SortedAsset<str>> = items
+            .iter()
+            .map(|item| SortedAsset {
+                asset: &item.asset,
+                name_key: "",
+                favorite: item.asset.is_favorite,
+                tags: item.tags,
+                collections: item.collections,
+            })
+            .collect();
+        entries.sort_by(|first, second| order(criterion, reversed).compare(first, second));
+        entries
+            .iter()
+            .map(|entry| entry.asset.display_name.clone())
+            .collect()
+    }
+
+    fn labelled_samples() -> Vec<Labelled> {
+        vec![
+            labelled("none", 1, None, false),
+            labelled("zebra", 2, Some("zebra"), true),
+            labelled("apple", 3, Some("apple"), false),
+            labelled("mango", 4, Some("mango"), false),
+        ]
+    }
+
+    #[test]
+    fn tags_and_collections_sort_alphabetically_with_the_unlabelled_last_both_ways() {
+        let items = labelled_samples();
+        for criterion in [SortCriterion::Tags, SortCriterion::Collections] {
+            assert_eq!(
+                sorted_by_labels(&items, criterion, false),
+                ["apple", "mango", "zebra", "none"]
+            );
+            assert_eq!(
+                sorted_by_labels(&items, criterion, true),
+                ["zebra", "mango", "apple", "none"]
+            );
+        }
+    }
+
+    #[test]
+    fn favorites_come_first_and_the_reverse_puts_them_last() {
+        let items = labelled_samples();
+        assert_eq!(
+            sorted_by_labels(&items, SortCriterion::Favorite, false),
+            ["zebra", "mango", "apple", "none"]
+        );
+        assert_eq!(
+            sorted_by_labels(&items, SortCriterion::Favorite, true),
+            ["none", "apple", "mango", "zebra"]
         );
     }
 }

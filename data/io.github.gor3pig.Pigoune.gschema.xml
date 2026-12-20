@@ -43,6 +43,9 @@
         <choice value="size"/>
         <choice value="created"/>
         <choice value="modified"/>
+        <choice value="tags"/>
+        <choice value="collections"/>
+        <choice value="favorite"/>
       </choices>
       <default>"added"</default>
       <summary>Sort criterion</summary>
