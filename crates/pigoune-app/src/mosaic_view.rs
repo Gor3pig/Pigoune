@@ -1,10 +1,12 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use gettextrs::gettext;
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
 use gtk::{gdk, glib};
 
+use crate::asset_facts;
 use crate::asset_object::PigouneAssetObject;
 use crate::list_look::ListLook;
 use crate::list_thumbnail::PigouneListThumbnail;
@@ -17,6 +19,8 @@ type PositionCallback = Rc<dyn Fn(u32)>;
 pub const GAP: i32 = 4;
 pub const DEFAULT_ROW_HEIGHT: i32 = 112;
 const ROWS_KEPT_OFF_SCREEN: i32 = 1;
+const LASSO_SCROLL_EDGE: i32 = 24;
+const LASSO_SCROLL_STEP: i32 = 40;
 
 mod imp {
     use std::cell::{Cell, RefCell};
@@ -130,6 +134,9 @@ mod imp {
             view.set_overflow(gtk::Overflow::Hidden);
             view.add_css_class("mosaic-view");
             view.set_accessible_role(gtk::AccessibleRole::Grid);
+            view.update_property(&[gtk::accessible::Property::Label(&gettextrs::gettext(
+                "Assets",
+            ))]);
             view.setup_input();
             self.lasso.add_css_class("mosaic-lasso");
             self.lasso.set_visible(false);
@@ -340,6 +347,31 @@ impl PigouneMosaicView {
         imp.cursor.set(Some(position));
         self.scroll_to_position(position);
         self.refresh_tile_states();
+        self.describe_cursor();
+    }
+
+    fn describe_cursor(&self) {
+        let imp = self.imp();
+        if !imp.focused.get() {
+            return;
+        }
+        let (Some(position), Some(selection)) = (imp.cursor.get(), self.selection()) else {
+            return;
+        };
+        let Some(asset) = self.asset_at(position) else {
+            return;
+        };
+        let mut parts = vec![
+            asset.display_name(),
+            asset_facts::format_name(asset.asset().format).to_owned(),
+        ];
+        if asset.asset().is_favorite {
+            parts.push(gettext("favorite"));
+        }
+        if selection.is_selected(position) {
+            parts.push(gettext("selected"));
+        }
+        self.update_property(&[gtk::accessible::Property::Description(&parts.join(", "))]);
     }
 
     pub fn set_anchor(&self, position: Option<u32>) {
@@ -696,6 +728,7 @@ impl PigouneMosaicView {
         let Some((_, pressed_y)) = gesture.start_point() else {
             return;
         };
+        self.scroll_towards_pointer(pressed_y + dy);
         let current_x = (start_x + to_i32(dx)).clamp(0, self.width().max(1));
         let current_y = (to_i32(pressed_y + dy) + self.scroll_offset()).max(0);
         imp.lasso_area.set(Some((
@@ -706,6 +739,19 @@ impl PigouneMosaicView {
         )));
         self.apply_lasso();
         self.queue_allocate();
+    }
+
+    fn scroll_towards_pointer(&self, pointer_y: f64) {
+        let Some(adjustment) = self.vadjustment() else {
+            return;
+        };
+        let edge = f64::from(LASSO_SCROLL_EDGE);
+        let step = f64::from(LASSO_SCROLL_STEP);
+        if pointer_y < edge {
+            adjustment.set_value(adjustment.value() - step);
+        } else if pointer_y > f64::from(self.height()) - edge {
+            adjustment.set_value(adjustment.value() + step);
+        }
     }
 
     fn apply_lasso(&self) {

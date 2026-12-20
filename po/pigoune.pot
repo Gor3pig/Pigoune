@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 13:04+0100\n"
+"POT-Creation-Date: 2026-12-20 13:35+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -4741,13 +4741,19 @@ msgid "Smart Collections"
 msgstr ""
 
 #: crates/pigoune-app/ui/asset-grid.blp:35
+#: crates/pigoune-app/src/mosaic_view.rs:135
 #: crates/pigoune-app/ui/preferences-dialog.blp:140
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:30
 msgid "Assets"
 msgstr ""
 
 #: crates/pigoune-app/src/asset_tile.rs:308
+#: crates/pigoune-app/src/mosaic_view.rs:365
 msgid "favorite"
+msgstr ""
+
+#: crates/pigoune-app/src/mosaic_view.rs:368
+msgid "selected"
 msgstr ""
 
 #: crates/pigoune-app/src/sidebar_item.rs:158
