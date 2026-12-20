@@ -99,6 +99,7 @@ mod list_diff;
 mod list_footer;
 mod list_layout;
 mod list_look;
+mod list_pills;
 mod list_relations;
 mod list_thumbnail;
 mod load_slots;

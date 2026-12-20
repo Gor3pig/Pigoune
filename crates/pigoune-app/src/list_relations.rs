@@ -13,6 +13,19 @@ const LIST_SEPARATOR: &str = ", ";
 
 pub type RelationsProvider = Rc<dyn Fn(&[AssetId]) -> HashMap<AssetId, AssetRelations>>;
 
+pub fn tag_labels(relations: &AssetRelations) -> Vec<String> {
+    relations
+        .tags
+        .iter()
+        .map(|path| path.join(TAG_PATH_SEPARATOR))
+        .collect()
+}
+
+fn show(asset: &PigouneAssetObject, relations: &AssetRelations) {
+    let (tags, collections) = relations_text(relations);
+    asset.show_relations(&tags, &collections, tag_labels(relations));
+}
+
 pub fn relations_text(relations: &AssetRelations) -> (String, String) {
     let tags: Vec<String> = relations
         .tags
@@ -66,8 +79,7 @@ impl RelationsLoader {
             let answers = provider(&ids);
             for asset in batch {
                 if let Some(relations) = answers.get(&asset.id()) {
-                    let (tags, collections) = relations_text(relations);
-                    asset.show_relations(&tags, &collections);
+                    show(asset, relations);
                 }
             }
         }
@@ -85,8 +97,7 @@ impl RelationsLoader {
             let answers = provider(&ids);
             for asset in &batch {
                 if let Some(relations) = answers.get(&asset.id()) {
-                    let (tags, collections) = relations_text(relations);
-                    asset.show_relations(&tags, &collections);
+                    show(asset, relations);
                 }
             }
         }
@@ -103,7 +114,7 @@ impl RelationsLoader {
 mod tests {
     use pigoune_core::AssetRelations;
 
-    use super::relations_text;
+    use super::{relations_text, tag_labels};
 
     #[test]
     fn tags_show_their_whole_path_and_everything_is_comma_separated() {
@@ -117,6 +128,21 @@ mod tests {
         let (tags, collections) = relations_text(&relations);
         assert_eq!(tags, "Work \u{203a} Clients, Animals");
         assert_eq!(collections, "Brands, Tech");
+    }
+
+    #[test]
+    fn every_tag_becomes_one_pill_label_with_its_whole_path() {
+        let relations = AssetRelations {
+            tags: vec![
+                vec!["Work".to_owned(), "Clients, Big".to_owned()],
+                vec!["Animals".to_owned()],
+            ],
+            collections: Vec::new(),
+        };
+        assert_eq!(
+            tag_labels(&relations),
+            ["Work \u{203a} Clients, Big", "Animals"]
+        );
     }
 
     #[test]

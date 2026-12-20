@@ -9,6 +9,7 @@ use crate::asset_object::PigouneAssetObject;
 use crate::list_cell::{PigouneListCell, cells_in, row_of};
 use crate::list_layout::{self, default_width};
 use crate::list_look::{ListLook, thumbnail_column_width};
+use crate::list_pills::PigouneListPills;
 use crate::list_relations::RelationsLoader;
 use crate::list_thumbnail::PigouneListThumbnail;
 use crate::thumbnails::ThumbnailCache;
@@ -78,12 +79,19 @@ pub fn all(
             behaviour,
             |asset| asset.asset().file_modified_at_unix_ms,
         ),
-        relations_column(&gettext("Tags"), list_layout::TAGS, "tags-text", behaviour),
+        relations_column(
+            &gettext("Tags"),
+            list_layout::TAGS,
+            "tags-text",
+            behaviour,
+            true,
+        ),
         relations_column(
             &gettext("Collections"),
             list_layout::COLLECTIONS,
             "collections-text",
             behaviour,
+            false,
         ),
         favorite_column(&behaviour.favorite_toggled),
     ]
@@ -309,6 +317,7 @@ fn relations_column(
     id: &str,
     property: &'static str,
     behaviour: &RowBehaviour,
+    as_pills: bool,
 ) -> gtk::ColumnViewColumn {
     let factory = gtk::SignalListItemFactory::new();
     factory.connect_setup(glib::clone!(
@@ -318,6 +327,16 @@ fn relations_column(
             let Some(cell) = item.downcast_ref::<gtk::ColumnViewCell>() else {
                 return;
             };
+            if as_pills {
+                let pills = PigouneListPills::default();
+                cell.property_expression("item")
+                    .chain_property::<PigouneAssetObject>("tag-labels")
+                    .bind(&pills, "labels", gtk::Widget::NONE);
+                let wrapper = PigouneListCell::holding(&pills);
+                make_draggable(wrapper.upcast_ref());
+                cell.set_child(Some(&wrapper));
+                return;
+            }
             let label = gtk::Label::builder()
                 .xalign(0.0)
                 .ellipsize(gtk::pango::EllipsizeMode::End)

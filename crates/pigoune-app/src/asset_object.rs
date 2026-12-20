@@ -48,6 +48,8 @@ mod imp {
         pub tags_text: RefCell<String>,
         #[property(get)]
         pub collections_text: RefCell<String>,
+        #[property(get)]
+        pub tag_labels: RefCell<Vec<String>>,
         pub relations_loaded: Cell<bool>,
     }
 
@@ -90,13 +92,15 @@ impl PigouneAssetObject {
         object
     }
 
-    pub fn show_relations(&self, tags: &str, collections: &str) {
+    pub fn show_relations(&self, tags: &str, collections: &str, tag_labels: Vec<String>) {
         let imp = self.imp();
         imp.relations_loaded.set(true);
         imp.tags_key.take();
         imp.collections_key.take();
         imp.tags_text.replace(tags.to_owned());
         imp.collections_text.replace(collections.to_owned());
+        imp.tag_labels.replace(tag_labels);
+        self.notify_tag_labels();
         self.notify_tags_text();
         self.notify_collections_text();
     }
@@ -108,6 +112,8 @@ impl PigouneAssetObject {
         imp.collections_key.take();
         imp.tags_text.take();
         imp.collections_text.take();
+        imp.tag_labels.take();
+        self.notify_tag_labels();
         self.notify_tags_text();
         self.notify_collections_text();
     }

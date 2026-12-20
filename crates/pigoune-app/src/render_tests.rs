@@ -1310,6 +1310,7 @@ fn rendering_suite() {
     crate::asset_grid::list_tests::the_footer_follows_the_assets_that_come_and_go();
     crate::asset_grid::list_tests::every_column_title_can_take_the_keyboard_focus();
     crate::asset_grid::list_tests::the_footer_can_be_turned_off_and_back_on();
+    crate::asset_grid::list_tests::tags_are_pills_that_fit_the_column_and_end_with_a_count_when_they_do_not();
     crate::asset_grid::list_tests::every_column_but_the_thumbnail_can_be_sorted_from_its_header();
     crate::asset_grid::list_tests::sorting_by_tags_loads_the_tags_of_every_asset_and_orders_the_rows_by_them();
     crate::asset_grid::list_tests::sorting_by_favorite_puts_the_favorites_first_and_follows_a_new_favorite();

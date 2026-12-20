@@ -520,6 +520,22 @@ pub fn a_right_click_is_recognised_on_the_header_and_not_on_the_rows() {
     window.close();
 }
 
+fn pills_of(grid: &PigouneAssetGrid) -> Vec<crate::list_pills::PigouneListPills> {
+    cells(grid)
+        .iter()
+        .filter_map(|cell| {
+            find_widget(cell, &|widget| {
+                widget.is::<crate::list_pills::PigouneListPills>()
+            })
+        })
+        .filter_map(|widget| {
+            widget
+                .downcast::<crate::list_pills::PigouneListPills>()
+                .ok()
+        })
+        .collect()
+}
+
 fn label_texts(grid: &PigouneAssetGrid) -> Vec<String> {
     cells(grid)
         .iter()
@@ -582,12 +598,15 @@ pub fn showing_the_tags_column_asks_in_batches_and_fills_the_cells() {
     let calls = asked.borrow().clone();
     assert!(!calls.is_empty(), "showing the column asks");
     assert!(calls.iter().all(|count| *count <= 200 && *count > 0));
-    let texts = label_texts(&grid);
+    let labels: Vec<String> = pills_of(&grid)
+        .iter()
+        .flat_map(crate::list_pills::PigouneListPills::labels)
+        .collect();
     assert!(
-        texts
+        labels
             .iter()
             .any(|text| text.starts_with("first-tag \u{203a} ")),
-        "the tag path is shown with its separator: {texts:?}"
+        "the tag path is shown with its separator: {labels:?}"
     );
     assert!(
         assets.iter().filter(|asset| asset.has_relations()).count() >= 8,
@@ -833,5 +852,61 @@ pub fn sorting_by_favorite_puts_the_favorites_first_and_follows_a_new_favorite()
         })
         .collect();
     assert!(top.contains(&assets[10]) && top.contains(&assets[20]));
+    window.close();
+}
+
+fn answer_with_three_tags(grid: &PigouneAssetGrid) {
+    grid.connect_relations_provider(Rc::new(|ids: &[pigoune_core::AssetId]| {
+        ids.iter()
+            .map(|id| {
+                (
+                    *id,
+                    pigoune_core::AssetRelations {
+                        tags: vec![
+                            vec!["aa".to_owned()],
+                            vec!["bb".to_owned()],
+                            vec!["cc".to_owned()],
+                        ],
+                        collections: Vec::new(),
+                    },
+                )
+            })
+            .collect()
+    }));
+}
+
+pub fn tags_are_pills_that_fit_the_column_and_end_with_a_count_when_they_do_not() {
+    let (window, grid, _assets) = grid_in_a_window(1100);
+    answer_with_three_tags(&grid);
+    grid.set_view_mode("list");
+    settle(300);
+    let mut layout = crate::list_layout::defaults();
+    layout[8].visible = true;
+    layout[8].width = 400;
+    grid.set_list_layout(layout.clone());
+    settle(700);
+    let wide = pills_of(&grid);
+    assert!(!wide.is_empty(), "the tags column shows pills");
+    assert_eq!(
+        wide[0].shown_count(380),
+        3,
+        "all three fit in a wide column"
+    );
+    assert!(
+        wide[0].tooltip_text().is_none(),
+        "nothing hidden, no tooltip"
+    );
+    layout[8].width = 40;
+    grid.set_list_layout(layout);
+    settle(700);
+    let narrow = pills_of(&grid);
+    let first = &narrow[0];
+    assert!(first.shown_count(40) < 3, "fewer pills in a narrow column");
+    let overflow = first
+        .first_child()
+        .and_downcast::<gtk::Label>()
+        .expect("count");
+    assert!(overflow.label().starts_with('+'), "{}", overflow.label());
+    assert_eq!(first.tooltip_text().as_deref(), Some("aa, bb, cc"));
     window.close();
 }
