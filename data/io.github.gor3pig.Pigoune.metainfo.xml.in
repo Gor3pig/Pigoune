@@ -15,10 +15,13 @@
     <ul>
       <li>Import SVG, PNG, JPEG, WebP, AVIF, HEIC, JPEG XL, GIF, TIFF, BMP, ICO, PSD, Krita, OpenRaster, ICNS, SVGZ, TGA, DDS, QOI, EXR, HDR, GIMP, PDF, EPS and Illustrator files</li>
       <li>Organize with nested collections, smart collections, tags and favorites</li>
+      <li>Browse as a grid, a mosaic that keeps proportions or a list with sortable columns</li>
+      <li>Rename a whole selection in one go, with a preview</li>
       <li>Find anything instantly with search and filters, also from the GNOME search</li>
       <li>Reuse assets with drag and drop or the clipboard</li>
       <li>Convert assets to PNG, JPEG, WebP, AVIF or ICO, at any size</li>
       <li>Take screenshots or paste images and annotate them in the app</li>
+      <li>Back up a whole library in one ZIP file and restore it anywhere</li>
       <li>Portable libraries, fully local, original files never touched</li>
     </ul>
   </description>

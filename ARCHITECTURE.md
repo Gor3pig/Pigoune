@@ -29,7 +29,9 @@ crates/
 
 Everything that touches a library lives here: creating and opening libraries, the database
 schema and its migrations, importing files and folders, duplicates, collections, smart
-collections, tags, favorites, metadata, search and filters, the trash, export and undo.
+collections, tags, favorites, metadata, search and filters, the trash, export, undo, batch
+renaming (`batch_rename.rs`) and backup and restoration (`backup.rs`, `backup_io.rs`,
+`backup_restore.rs`).
 
 - **Commands and undo.** Every change goes through a command (`AssetCommand`,
   `CollectionCommand`, `TagCommand`, `SmartCollectionCommand`). Applying a command returns its exact inverse, which the
@@ -216,6 +218,7 @@ My logos.pigoune/
   The same format 16 covers macOS icons and compressed SVG. `media/icns.rs` walks the entries of an ICNS file by seeking, maps the known entry types to their side in pixels (listed like the sizes of an ICO), and extracts the largest entry that starts like a PNG or a JPEG 2000 image, both of which the image decoder reads; the old entries (`is32`, `il32`, `ih32`, `it32`, run-length RGB planes with their `*8mk` alpha mask, up to 128 pixels) are decoded when no larger modern image exists and encoded again as a PNG by a small encoder, so the rest of the code sees an ordinary image; both decoders were compared pixel by pixel with another reader on a real file. `media/svgz.rs` recognizes a gzip stream whose first bytes inflate to markup, inflates it with the same bounded `miniz_oxide` call (size limit of an SVG, CRC and length checked) and reuses the SVG reader of `media/svg.rs`; the image decoder draws the file itself, and `AssetFormat::is_vector` makes a compressed SVG sharp like an SVG at every zoom.
   The same format 16 also covers five texture and render formats that the image decoder already draws. DDS, QOI, OpenEXR and Radiance HDR have signatures that `media/format.rs` checks completely (the DDS header size, the QOI channels and color space, the Radiance `#?RADIANCE` or `#?RGBE` line) and the sizes come from `imagesize`. TGA has no signature, so `media/tga.rs` only accepts a header that is plausible in every field (type, color map, depth, reserved bits, sizes) together with the TGA 2.0 footer, or the extension `.tga` and a file long enough for its pixels; the test throws 2000 random buffers at it. The files are given to the decoder as they are, and one it cannot read (an uncompressed DDS) is refused at import by the usual decoding check.
   Format 17 adds GIMP (`xcf`), PDF, EPS and Illustrator (`ai`) files, again with no change to the tables. `media/xcf.rs` reads the structure of an XCF file (header, layer properties, groups through the item path, masks, tiles stored raw, run-length or zlib, every sample precision) one layer or one band of rows at a time and never panics on a damaged file. `media/xcf_composite.rs` draws the layers in bands of rows so that memory stays bounded, and `media/xcf_blend.rs` holds the blend functions; each layer is blended in the blend space, composite space and composite mode that GIMP itself records in the file (negative values mean "automatic, resolved as"). The result was compared pixel by pixel with PNG exports made by GIMP 3.2.8 for every blend mode and a range of scenes (`tests/fixtures/gimp-composed`), and agrees within one level of 255; modes that are not reproduced set `GimpRender::approximate`, which the preview shows as a banner. `media/pages.rs` recognizes PDF, encapsulated PostScript and Illustrator files by their content (an Illustrator file is a PDF with Illustrator private data, or old PostScript made by Illustrator) and reads the size of the first page and the page count by scanning the file, compressed object streams included, without running any program. `page_renderer.rs` in the application draws the first page with the bundled Ghostscript (see "Bundled programs").
+  Format 18 adds two nullable columns to `assets`, `file_created_at_unix_ms` and `file_modified_at_unix_ms`, which `file_dates.rs` fills at import from the source file (the modification time, and the birth time when the file system gives one). Assets imported before the format keep them empty, since their original dates were not kept, and replacing or re-importing the same content leaves the dates alone. The migration checks `pragma_table_info` first, so an interrupted or repeated run is harmless. Versions 3.x refuse a library of format 18, because `oldest_compatible_version(18)` is 4.0.
   A library created by a newer version of Pigoune is refused with a clear message.
 - SQLite runs with `journal_mode=DELETE` and `synchronous=FULL`: a library is a single file at
   rest and survives power failures.
@@ -256,11 +259,33 @@ Importing a folder recreates its tree as nested collections.
   the asset record: `Library::relations_of` answers for a batch of assets in a few queries, and
   `list_relations.rs` asks for the rows on screen when the interface is idle and forgets rows that
   scrolled away. The footer (`list_footer.rs`) counts what is shown and selected.
+- **Mosaic view.** A third page of the same inner stack. `mosaic_layout.rs` is pure arithmetic: it packs
+  the thumbnails, with their real aspect ratios, into justified rows of a wanted height and a gap, and
+  answers which rows are visible. `mosaic_view.rs` is a scrolling widget that places only the tiles
+  of the visible rows (plus a few rows of margin) and recycles them from a pool, so that a very large
+  library costs no more than a small one; it shares the selection model of the grid and the list, and
+  `asset_grid/mosaic_panel.rs` gives it the behaviours of the other views (preview, rename, delete,
+  context menu, drag and drop, rectangle selection, keyboard). The row height and the gap come from the
+  `mosaic-size` and `mosaic-spacing` settings, and a change relays the rows out at once.
+- **Row density and sizes.** The thumbnail sizes of the list and the mosaic and the row density of the
+  list are set in the Display preferences, not in the header bar. The density is a CSS class on the
+  column view (`density-compact`, `density-comfortable`); `list_look.rs` holds the sizes shared by the
+  views.
+- **Tag pills.** The Tags column draws small pills with its own widget (`list_pills.rs`): it measures
+  and allocates its children itself, keeps the pills that fit, and ends with a "+N" label and a tooltip
+  holding the full list when some do not.
 - **Grid performance.** The grid adapts its maximum number of columns to its visible width.
   GTK keeps widgets for a number of rows times the maximum column count, and accessibility
   updates scale badly with many widgets, so a fixed high maximum makes large libraries slow.
 - **Sorting** happens in the application rather than the core, to compare names the way Files
-  does in the user's language.
+  does in the user's language. `asset_sort.rs` orders by every criterion of the list, including the
+  tags and collections, whose relations are loaded for all the assets first (the way the rows on
+  screen are), with the assets that have none always last.
+- **Backup and restore.** `PigouneBackupDialog` and `PigouneRestoreDialog` are single windows with
+  settings, progress, done and failed pages, sharing `backup_progress.rs`. The work runs on a
+  worker thread, can be cancelled, and the main window refuses to close while it runs. The archive
+  is a plain ZIP of the library folder without the cache, written to a hidden `.partial` file and
+  renamed at the end; the database is copied consistently with `VACUUM INTO`.
 - **Highlights** such as the "found it" glow are driven frame by frame with tick callbacks and
   plain CSS classes, so they also work when system animations are turned off.
 - **Adaptive layout.** Breakpoints collapse the details panel, then the sidebar, on narrow

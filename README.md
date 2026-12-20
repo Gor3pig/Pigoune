@@ -40,7 +40,7 @@ Your original files are never touched.
 </td>
 <td width="33%" valign="top">
 
-**Organize**<br>Collections, smart collections, nested tags, favorites.
+**Organize**<br>Collections, smart collections, nested tags, favorites, batch renaming.
 
 </td>
 <td width="33%" valign="top">
@@ -62,7 +62,7 @@ Your original files are never touched.
 </td>
 <td width="33%" valign="top">
 
-**Enjoy**<br>Grid or list, zoomable preview, animations on hover, trash and undo.
+**Enjoy**<br>Grid, mosaic or list, zoomable preview, animations on hover, trash and undo, and a one-file backup of your library.
 
 </td>
 </tr>

@@ -13,7 +13,7 @@ Pigoune keeps all your graphic assets (icons, logos, illustrations) in one tidy 
 - [Getting started](#getting-started): create a library and bring assets in
 - [Organizing](#organizing): collections, tags and favorites
 - [Finding assets](#finding-assets): search, filters and smart collections
-- [Looking at assets](#looking-at-assets): the grid, the list and the detailed preview
+- [Looking at assets](#looking-at-assets): the grid, the mosaic, the list and the detailed preview
 
 **Use**
 
@@ -23,7 +23,7 @@ Pigoune keeps all your graphic assets (icons, logos, illustrations) in one tidy 
 
 **Go further**
 
-- [Your library](#your-library): storage, health, duplicates, export
+- [Your library](#your-library): backup, storage, health, duplicates, export
 - [Preferences](#preferences): the settings
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Questions and answers](#questions-and-answers)
@@ -243,7 +243,7 @@ In the details panel:
 |---|---|
 | **Rename** | Click the name of the asset, or press <kbd>F2</kbd>. |
 | **Note and Credits** | Write a note and record the source, the license and the author, which is handy when you reuse the asset later. |
-| **File** | Shows when the asset was added and the name of the original file. |
+| **File** | Shows when the asset was added, the name of the original file and, when known, the dates the file was created and last modified. |
 | **Quick actions** | Under the name, **Open With…**, **Copy** and **Export…** act on the asset directly. |
 
 Each group folds and unfolds with a click on its title. The title also shows a short summary. Pigoune remembers which ones are open.
@@ -253,6 +253,20 @@ Each group folds and unfolds with a click on its title. The title also shows a s
 Select several assets with <kbd>Ctrl</kbd>+click, <kbd>Shift</kbd>+click, a rectangle drawn from an empty area of the grid, or <kbd>Ctrl</kbd>+<kbd>A</kbd>.
 
 The details panel then shows a summary and lets you change favorites and tags for all of them. Dragging and the right-click menu work on the whole selection.
+
+#### Rename several assets
+
+Press <kbd>F2</kbd>, or right-click and choose **Rename N Assets…**, to rename all the selected assets at once. A window offers three modes:
+
+| Mode | What it does |
+|---|---|
+| **Replace** | Replaces a piece of text in every name. Choose the **Text to Find**, the **Replace With** text and whether to **Match Case**. |
+| **Add** | Adds a **Text to Add** before or after each name (**Position**). |
+| **Number** | Gives every asset the same **Base Name** followed by a number. Choose the **Separator**, the number to **Start At** and how many **Digits** to fill with zeros. |
+
+The **Preview** lists each name before and after the change, and says how many assets will be renamed. **Rename** is turned off if a name would become empty. Two assets may end up with the same name.
+
+Only the name shown in Pigoune changes, never the original file. One <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes the whole renaming, and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> does it again.
 
 > [!TIP]
 > A tag carried by only some of the selected assets has a dashed outline and its count (such as 2/5). Click its name to open it, or the small **+** next to it to add it to all of them.
@@ -378,21 +392,32 @@ It always searches the whole library, the trash left aside. Assets cannot be dro
 
 ## Looking at assets
 
-Browse the grid, then open the detailed preview to examine an asset closely.
+Browse the assets as a grid, a mosaic or a list, then open the detailed preview to examine an asset closely. The three buttons next to the sort button, or <kbd>Ctrl</kbd>+<kbd>1</kbd>, <kbd>Ctrl</kbd>+<kbd>2</kbd> and <kbd>Ctrl</kbd>+<kbd>3</kbd>, switch between the **Grid View**, the **Mosaic View** and the **List View**. Pigoune remembers your choice.
 
 ### The grid
 
 - **Size**: change the thumbnail size with the slider above the grid, or with <kbd>Ctrl</kbd>+<kbd>+</kbd> and <kbd>Ctrl</kbd>+<kbd>-</kbd>. The slider sets the smallest size: thumbnails grow slightly so that each row fills the whole width of the window.
-- **Sort**: use the sort button to order the grid by date added, name, type, dimensions or size.
+- **Sort**: use the sort button to order the grid by date added, name, type, dimensions, size, date created, date modified, tags, collections or favorite. **Reverse Order** in the same menu flips it.
 - **Animations**: animated GIF, PNG and WebP images play when you hover over them, unless your system is set to reduce animations.
+
+### The mosaic
+
+The mosaic shows every thumbnail with its real proportions, packed in rows that fill the width of the window, so wide and tall images sit together without empty margins. It shows no names: hover over a thumbnail to read its name, or look at the details panel.
+
+- **Select**: click, <kbd>Ctrl</kbd>+click and <kbd>Shift</kbd>+click work as in the grid. To select several thumbnails at once, press on an empty area and draw a rectangle; hold <kbd>Ctrl</kbd> to add to the selection.
+- **Keyboard**: the arrow keys move between thumbnails (<kbd>Up</kbd> and <kbd>Down</kbd> go to the closest thumbnail in the row above or below), <kbd>Home</kbd>, <kbd>End</kbd>, <kbd>Page Up</kbd> and <kbd>Page Down</kbd> jump further, <kbd>Space</kbd> opens the preview and <kbd>F2</kbd> renames.
+- **Same actions as the grid**: the right-click menu, dragging to a collection or out of Pigoune, and deleting work in the same way.
+- **Size and spacing**: the height of the rows (Small, Medium or Large) and the space between thumbnails (Tight, Normal or Spacious) are set in [Preferences](#display). <kbd>Ctrl</kbd>+<kbd>+</kbd> and <kbd>Ctrl</kbd>+<kbd>-</kbd> step through the sizes.
 
 ### The list
 
-The two buttons next to the sort button, or <kbd>Ctrl</kbd>+<kbd>1</kbd> and <kbd>Ctrl</kbd>+<kbd>2</kbd>, switch between the grid and the list. The list shows one asset per row, with its thumbnail and its details in columns. Pigoune remembers your choice.
+The list shows one asset per row, with its thumbnail and its details in columns.
 
-- **Columns**: Thumbnail, Name, Type, Dimensions, Size, Date Added and Favorite are shown at first. Right-click a column title to show or hide columns, including **Tags** and **Collections**, or to reset them. Drag the edge of a title to resize a column. The width and the choice of columns are remembered.
-- **Sort**: click a column title to sort by it, and click again to reverse the order. The sort button does the same.
-- **Thumbnail size**: the size button of the top bar offers Small, Medium and Large thumbnails, and <kbd>Ctrl</kbd>+<kbd>+</kbd> and <kbd>Ctrl</kbd>+<kbd>-</kbd> step through them.
+- **Columns**: Thumbnail, Name, Type, Dimensions, Size, Date Added and Favorite are shown at first. Right-click a column title to show or hide columns, including **Tags**, **Collections**, **Created** and **Modified**, or to reset them. Drag the edge of a title to resize a column. The width and the choice of columns are remembered.
+- **Tags**: they appear as small pills. As many as fit are shown, followed by a count such as **+2**; hover over it to see them all.
+- **Dates**: **Created** and **Modified** are the dates of the original file when it was imported, shown as a day. They show a dash for assets imported before Pigoune 4.0, and when the file system does not know the creation date.
+- **Sort**: click the title of any column but the thumbnail to sort by it, and click again to reverse the order. The sort button does the same. Assets without tags, collections or a date always come last, and sorting by favorite puts the favorites first.
+- **Thumbnail size and row height**: **Thumbnail Size** and **Row Density** are set in [Preferences](#display). <kbd>Ctrl</kbd>+<kbd>+</kbd> and <kbd>Ctrl</kbd>+<kbd>-</kbd> step through the thumbnail sizes.
 - **Rows behave like thumbnails**: select with <kbd>Ctrl</kbd>+click, <kbd>Shift</kbd>+click or <kbd>Ctrl</kbd>+<kbd>A</kbd>, open the preview with <kbd>Space</kbd> or a double-click, rename with <kbd>F2</kbd>, use the same right-click menu, and drag rows out of Pigoune or onto a collection of the sidebar. Animated images play when you hover over a row.
 - **Footer**: a line under the list gives the number and the total size of the assets shown, and of those selected. Turn it off with **Show the List Footer** in **Preferences**.
 - **Keyboard**: <kbd>Shift</kbd>+<kbd>Tab</kbd> goes from the rows to the column titles. The arrow keys move between titles, <kbd>Enter</kbd> sorts, <kbd>Menu</kbd> or <kbd>Shift</kbd>+<kbd>F10</kbd> opens the columns menu and <kbd>Tab</kbd> goes back to the rows.
@@ -832,14 +857,35 @@ A library is a regular folder whose name ends with `.pigoune`. Everything Pigoun
 - `library.db`: the database holding collections, tags and all other information.
 - `cache/`: the thumbnails and the analysis data of the images, which Pigoune can rebuild at any time.
 
-### Move and back up
+### Move a library
 
-Because everything is inside this folder, a library is **portable**: copy it to an external drive or to another computer and open it there with Pigoune. To back it up, copy the whole folder while Pigoune is closed.
+Because everything is inside this folder, a library is **portable**: copy it to an external drive or to another computer and open it there with Pigoune. You can also copy the whole folder while Pigoune is closed.
 
 A library can only be open in one Pigoune window at a time. If you keep a library in a synced folder (Nextcloud, Syncthing…), close Pigoune on one computer before opening it on another.
 
 > [!NOTE]
-> A library that has been opened and upgraded with Pigoune 3.1 can no longer be opened with Pigoune 3.0 or older. **Manage Library** shows which versions can open it.
+> A library that has been opened and upgraded with a newer Pigoune can no longer be opened with an older one. For example, a library opened with Pigoune 4.0 is refused by Pigoune 3.x, and one upgraded with Pigoune 3.1 is refused by 3.0 or older. **Manage Library** shows which versions can open it. Make a backup before you update if you may want to go back.
+
+### Back up and restore
+
+A backup puts the whole library in a single ZIP archive: the assets, their collections, tags, notes and dates, and the trash if you wish. It does not hold the thumbnails, which Pigoune rebuilds. Any file manager can open the archive.
+
+**Back up**: choose **Back Up Library…** in the main menu.
+
+1. Choose the folder to **Save In**. The archive is named after the library and the day, such as `Logos 2026-12-20.zip`, and never replaces an existing file.
+2. Turn **Include the Trash** on to keep the assets in the trash too (it is off at first).
+3. Leave **Verify the Archive After It Is Created** on to have Pigoune read the archive again and make sure it is intact. It takes a little longer.
+4. Click **Back Up**. A bar shows the progress, and you can cancel. The last page gives the number of files and the size, and **Show in Files** opens the folder.
+
+Pigoune does not quit while a backup is running: wait for it to finish or cancel it first.
+
+**Restore**: choose **Restore a Backup…** in the main menu. It works even when no library is open.
+
+1. Choose the **Backup** file (a ZIP archive made by Pigoune) and the folder to **Restore In**.
+2. Click **Restore**. Pigoune checks the archive before it copies anything.
+3. **Open the Library** opens the restored library.
+
+A restoration always creates a **new** library next to your others, named like the original (with `(2)` added if that name is taken). It never replaces an existing library. Pigoune refuses a file that is not a backup, a damaged archive, and a backup made by a newer version than yours.
 
 ### Manage Library
 
@@ -987,6 +1033,26 @@ Open **Preferences** from the main menu, or press <kbd>Ctrl</kbd>+<kbd>,</kbd>. 
 
 When names are not clickable, only the thumbnail reacts to clicks, double-clicks and drags, and a selection rectangle can start from the name.
 
+#### List options
+
+| Setting | What it does |
+|---|---|
+| **Row Density** | The height of the rows of the list: **Compact**, **Standard** or **Comfortable**. It applies at once. |
+| **Show the List Footer** | A line under the list gives the number and size of the assets shown and selected. |
+
+#### Thumbnail size
+
+| Setting | What it does |
+|---|---|
+| **In the List** | The size of the thumbnail of each row: Small, Medium or Large. |
+| **In the Mosaic** | The height of the rows of thumbnails: Small, Medium or Large. |
+
+#### Mosaic options
+
+| Setting | What it does |
+|---|---|
+| **Spacing** | The space between the thumbnails: **Tight**, **Normal** or **Spacious**. It applies at once. |
+
 #### Sidebar options
 
 | Setting | What it does |
@@ -1046,14 +1112,14 @@ Press <kbd>Ctrl</kbd>+<kbd>?</kbd> to see every shortcut in Pigoune. Most of the
 | Select all / deselect all | <kbd>Ctrl</kbd>+<kbd>A</kbd> / <kbd>Esc</kbd> |
 | Copy | <kbd>Ctrl</kbd>+<kbd>C</kbd> |
 | Larger / smaller thumbnails | <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> |
-| Grid / list | <kbd>Ctrl</kbd>+<kbd>1</kbd> / <kbd>Ctrl</kbd>+<kbd>2</kbd> |
+| Grid / mosaic / list | <kbd>Ctrl</kbd>+<kbd>1</kbd> / <kbd>Ctrl</kbd>+<kbd>2</kbd> / <kbd>Ctrl</kbd>+<kbd>3</kbd> |
 | Context menu | <kbd>Menu</kbd> or <kbd>Shift</kbd>+<kbd>F10</kbd> |
 
 ### Organizing assets
 
 | Action | Shortcut |
 |---|---|
-| Rename the selected asset | <kbd>F2</kbd> |
+| Rename the selected asset (or all the selected assets) | <kbd>F2</kbd> |
 | Add to or remove from favorites | <kbd>Ctrl</kbd>+<kbd>D</kbd> |
 | Add a tag | <kbd>Ctrl</kbd>+<kbd>T</kbd> |
 | Add to a collection | <kbd>Ctrl</kbd>+<kbd>K</kbd> |
@@ -1114,6 +1180,10 @@ The Software app takes care of it: it offers each new version, and installs it b
 If Pigoune stays open, a banner at the top of the window also says so within half an hour. Click **Update**, wait for the installation, then click **Restart**.
 
 This describes the Flatpak version, the recommended one. If you installed the RPM or DEB package from the Pigoune repository, your system updates it with the rest: `sudo dnf upgrade` (or `sudo zypper update`) and `sudo apt upgrade`. If you installed one of these packages from a downloaded file, download the next one and install it the same way. The AppImage can be updated with an AppImage manager such as AppImageUpdate or AppManager. The installation commands are in the [README](https://github.com/Gor3pig/Pigoune#installation).
+
+### Can I go back to Pigoune 3 after updating?
+
+Pigoune 4.0 upgrades the library to a new format the first time it opens it, so that it can keep the dates of your files. Pigoune 3.x cannot open a library upgraded this way. Before you update, make a backup with **Back Up Library…** (see [Back up and restore](#back-up-and-restore)), or copy the library folder. To go back, restore the backup or open the copy with Pigoune 3.
 
 ### Why does Pigoune say a file is unreadable?
 

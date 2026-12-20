@@ -40,7 +40,7 @@ rangée et agréable à parcourir. Vos fichiers d’origine ne sont jamais touch
 </td>
 <td width="33%" valign="top">
 
-**Organiser**<br>Collections, collections dynamiques, tags imbriqués, favoris.
+**Organiser**<br>Collections, collections dynamiques, tags imbriqués, favoris, renommage en lot.
 
 </td>
 <td width="33%" valign="top">
@@ -62,7 +62,7 @@ rangée et agréable à parcourir. Vos fichiers d’origine ne sont jamais touch
 </td>
 <td width="33%" valign="top">
 
-**Admirer**<br>Grille ou liste, aperçu avec zoom, animations au survol, corbeille et annulation.
+**Admirer**<br>Grille, mosaïque ou liste, aperçu avec zoom, animations au survol, corbeille et annulation, et une sauvegarde de votre bibliothèque en un seul fichier.
 
 </td>
 </tr>

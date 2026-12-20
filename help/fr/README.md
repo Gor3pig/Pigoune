@@ -13,7 +13,7 @@ Pigoune range tous vos éléments graphiques (icônes, logos, illustrations) dan
 - [Premiers pas](#premiers-pas) : créer une bibliothèque et y faire entrer des éléments
 - [Organiser](#organiser) : collections, tags et favoris
 - [Retrouver un élément](#retrouver-un-élément) : recherche, filtres et collections dynamiques
-- [Regarder vos éléments](#regarder-vos-éléments) : la grille, la liste et l’aperçu détaillé
+- [Regarder vos éléments](#regarder-vos-éléments) : la grille, la mosaïque, la liste et l’aperçu détaillé
 
 **Utiliser**
 
@@ -23,7 +23,7 @@ Pigoune range tous vos éléments graphiques (icônes, logos, illustrations) dan
 
 **Aller plus loin**
 
-- [Votre bibliothèque](#votre-bibliothèque) : stockage, santé, doublons, export
+- [Votre bibliothèque](#votre-bibliothèque) : sauvegarde, stockage, santé, doublons, export
 - [Préférences](#préférences) : les réglages
 - [Raccourcis clavier](#raccourcis-clavier)
 - [Questions et réponses](#questions-et-réponses)
@@ -243,7 +243,7 @@ Dans le panneau de détails :
 |---|---|
 | **Renommer** | Cliquez sur le nom de l’élément, ou appuyez sur <kbd>F2</kbd>. |
 | **Note et crédits** | Écrivez une note et indiquez la source, la licence et l’auteur, ce qui est utile pour réutiliser l’élément. |
-| **Fichier** | Indique quand l’élément a été ajouté et le nom du fichier d’origine. |
+| **Fichier** | Indique quand l’élément a été ajouté, le nom du fichier d’origine et, quand elles sont connues, les dates de création et de dernière modification du fichier. |
 | **Actions rapides** | Sous le nom, **Ouvrir avec…**, **Copier** et **Exporter…** agissent directement sur l’élément. |
 
 Chaque groupe se replie et se déplie d’un clic sur son titre. Le titre affiche aussi un court résumé. Pigoune retient ceux qui sont ouverts.
@@ -253,6 +253,20 @@ Chaque groupe se replie et se déplie d’un clic sur son titre. Le titre affich
 Sélectionnez plusieurs éléments avec <kbd>Ctrl</kbd>+clic, <kbd>Maj</kbd>+clic, un rectangle tracé depuis un espace vide de la grille, ou <kbd>Ctrl</kbd>+<kbd>A</kbd>.
 
 Le panneau de détails affiche alors un résumé et permet de changer les favoris et les tags de tous. Le glisser et le menu du clic droit agissent sur toute la sélection.
+
+#### Renommer plusieurs éléments
+
+Appuyez sur <kbd>F2</kbd>, ou faites un clic droit et choisissez **Renommer N éléments…**, pour renommer d’un coup tous les éléments sélectionnés. Une fenêtre propose trois modes :
+
+| Mode | Ce qu’il fait |
+|---|---|
+| **Remplacer** | Remplace un morceau de texte dans chaque nom. Choisissez le **Texte à chercher**, le texte **Remplacer par** et si vous voulez **Respecter la casse**. |
+| **Ajouter** | Ajoute un **Texte à ajouter** avant ou après chaque nom (**Position**). |
+| **Numéroter** | Donne à chaque élément le même **Nom de base** suivi d’un numéro. Choisissez le **Séparateur**, le numéro où **Commencer à** et le nombre de **Chiffres** complétés par des zéros. |
+
+L’**Aperçu** liste chaque nom avant et après le changement, et indique combien d’éléments seront renommés. **Renommer** est désactivé si un nom devenait vide. Deux éléments peuvent finir avec le même nom.
+
+Seul le nom affiché dans Pigoune change, jamais le fichier d’origine. Un seul <kbd>Ctrl</kbd>+<kbd>Z</kbd> annule tout le renommage, et <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>Z</kbd> le refait.
 
 > [!TIP]
 > Un tag porté par une partie seulement des éléments sélectionnés est entouré de pointillés, avec son nombre (par exemple 2/5). Cliquez sur son nom pour l’ouvrir, ou sur le petit **+** à côté pour l’ajouter à tous.
@@ -378,21 +392,32 @@ Elle cherche toujours dans toute la bibliothèque, sauf la corbeille. On ne peut
 
 ## Regarder vos éléments
 
-Parcourez la grille, puis ouvrez l’aperçu détaillé pour examiner un élément de près.
+Parcourez les éléments en grille, en mosaïque ou en liste, puis ouvrez l’aperçu détaillé pour examiner un élément de près. Les trois boutons à côté du bouton de tri, ou <kbd>Ctrl</kbd>+<kbd>1</kbd>, <kbd>Ctrl</kbd>+<kbd>2</kbd> et <kbd>Ctrl</kbd>+<kbd>3</kbd>, font passer de la **Vue en grille** à la **Vue mosaïque** et à la **Vue liste**. Pigoune se souvient de votre choix.
 
 ### La grille
 
 - **Taille** : changez la taille des vignettes avec le curseur au-dessus de la grille, ou avec <kbd>Ctrl</kbd>+<kbd>+</kbd> et <kbd>Ctrl</kbd>+<kbd>-</kbd>. Le curseur fixe la taille minimale : les vignettes grandissent légèrement pour que chaque rangée occupe toute la largeur de la fenêtre.
-- **Tri** : le bouton de tri ordonne la grille par date d’ajout, nom, type, dimensions ou poids.
+- **Tri** : le bouton de tri ordonne la grille par date d’ajout, nom, type, dimensions, poids, date de création, date de modification, tags, collections ou favori. **Ordre inverse**, dans le même menu, l’inverse.
 - **Animations** : les GIF, PNG et WebP animés s’animent au survol, sauf si votre système est réglé pour réduire les animations.
+
+### La mosaïque
+
+La mosaïque montre chaque vignette avec ses vraies proportions, rangées sur des lignes qui remplissent la largeur de la fenêtre : les images larges et hautes se côtoient sans marges vides. Elle n’affiche aucun nom : survolez une vignette pour lire son nom, ou regardez le panneau de détails.
+
+- **Sélectionner** : le clic, <kbd>Ctrl</kbd>+clic et <kbd>Maj</kbd>+clic fonctionnent comme dans la grille. Pour sélectionner plusieurs vignettes d’un coup, appuyez sur un espace vide et tracez un rectangle ; gardez <kbd>Ctrl</kbd> enfoncée pour ajouter à la sélection.
+- **Clavier** : les flèches passent d’une vignette à l’autre (<kbd>Haut</kbd> et <kbd>Bas</kbd> vont à la vignette la plus proche de la ligne du dessus ou du dessous), <kbd>Début</kbd>, <kbd>Fin</kbd>, <kbd>Page préc.</kbd> et <kbd>Page suiv.</kbd> vont plus loin, <kbd>Espace</kbd> ouvre l’aperçu et <kbd>F2</kbd> renomme.
+- **Mêmes actions que la grille** : le menu du clic droit, le glisser vers une collection ou hors de Pigoune, et la suppression fonctionnent de la même façon.
+- **Taille et espacement** : la hauteur des lignes (Petite, Moyenne ou Grande) et l’espace entre les vignettes (Serré, Normal ou Aéré) se règlent dans les [Préférences](#affichage). <kbd>Ctrl</kbd>+<kbd>+</kbd> et <kbd>Ctrl</kbd>+<kbd>-</kbd> passent d’une taille à l’autre.
 
 ### La liste
 
-Les deux boutons à côté du bouton de tri, ou <kbd>Ctrl</kbd>+<kbd>1</kbd> et <kbd>Ctrl</kbd>+<kbd>2</kbd>, font passer de la grille à la liste. La liste montre un élément par ligne, avec sa vignette et ses détails en colonnes. Pigoune se souvient de votre choix.
+La liste montre un élément par ligne, avec sa vignette et ses détails en colonnes.
 
-- **Colonnes** : Vignette, Nom, Type, Dimensions, Poids, Date d’ajout et Favori sont affichées au départ. Un clic droit sur un titre de colonne permet d’afficher ou de masquer des colonnes, dont **Tags** et **Collections**, ou de les réinitialiser. Faites glisser le bord d’un titre pour redimensionner une colonne. Le choix des colonnes et leur largeur sont mémorisés.
-- **Tri** : cliquez sur le titre d’une colonne pour trier par elle, et cliquez de nouveau pour inverser l’ordre. Le bouton de tri fait la même chose.
-- **Taille des vignettes** : le bouton de taille de la barre du haut propose des vignettes Petites, Moyennes et Grandes, et <kbd>Ctrl</kbd>+<kbd>+</kbd> et <kbd>Ctrl</kbd>+<kbd>-</kbd> passent de l’une à l’autre.
+- **Colonnes** : Vignette, Nom, Type, Dimensions, Poids, Date d’ajout et Favori sont affichées au départ. Un clic droit sur un titre de colonne permet d’afficher ou de masquer des colonnes, dont **Tags**, **Collections**, **Créé** et **Modifié**, ou de les réinitialiser. Faites glisser le bord d’un titre pour redimensionner une colonne. Le choix des colonnes et leur largeur sont mémorisés.
+- **Tags** : ils apparaissent en petites pastilles. Celles qui tiennent sont affichées, suivies d’un compte comme **+2** ; survolez-le pour les voir toutes.
+- **Dates** : **Créé** et **Modifié** sont les dates du fichier d’origine au moment de l’import, affichées en jour. Elles montrent un tiret pour les éléments importés avant Pigoune 4.0, et quand le système de fichiers ne connaît pas la date de création.
+- **Tri** : cliquez sur le titre d’une colonne, sauf la vignette, pour trier par elle, et cliquez de nouveau pour inverser l’ordre. Le bouton de tri fait la même chose. Les éléments sans tag, sans collection ou sans date viennent toujours en dernier, et le tri par favori place les favoris en premier.
+- **Taille des vignettes et hauteur des lignes** : **Taille des vignettes** et **Densité des lignes** se règlent dans les [Préférences](#affichage). <kbd>Ctrl</kbd>+<kbd>+</kbd> et <kbd>Ctrl</kbd>+<kbd>-</kbd> passent d’une taille de vignette à l’autre.
 - **Les lignes se comportent comme les vignettes** : sélectionnez avec <kbd>Ctrl</kbd>+clic, <kbd>Maj</kbd>+clic ou <kbd>Ctrl</kbd>+<kbd>A</kbd>, ouvrez l’aperçu avec <kbd>Espace</kbd> ou un double-clic, renommez avec <kbd>F2</kbd>, utilisez le même menu du clic droit, et faites glisser des lignes hors de Pigoune ou sur une collection de la barre latérale. Les images animées s’animent au survol d’une ligne.
 - **Pied de page** : une ligne sous la liste donne le nombre et le poids total des éléments affichés, et de ceux qui sont sélectionnés. Désactivez-le avec **Afficher le pied de page de la liste** dans les **Préférences**.
 - **Clavier** : <kbd>Maj</kbd>+<kbd>Tab</kbd> passe des lignes aux titres de colonnes. Les flèches se déplacent entre les titres, <kbd>Entrée</kbd> trie, <kbd>Menu</kbd> ou <kbd>Maj</kbd>+<kbd>F10</kbd> ouvre le menu des colonnes et <kbd>Tab</kbd> revient aux lignes.
@@ -832,14 +857,35 @@ Une bibliothèque est un simple dossier dont le nom se termine par `.pigoune`. T
 - `library.db` : la base de données qui contient les collections, les tags et toutes les autres informations.
 - `cache/` : les vignettes et les données d’analyse des images, que Pigoune peut refaire à tout moment.
 
-### La déplacer et la sauvegarder
+### La déplacer
 
-Comme tout se trouve dans ce dossier, une bibliothèque est **portable** : copiez-la sur un disque externe ou sur un autre ordinateur et ouvrez-la là-bas avec Pigoune. Pour la sauvegarder, copiez le dossier entier pendant que Pigoune est fermé.
+Comme tout se trouve dans ce dossier, une bibliothèque est **portable** : copiez-la sur un disque externe ou sur un autre ordinateur et ouvrez-la là-bas avec Pigoune. Vous pouvez aussi copier le dossier entier pendant que Pigoune est fermé.
 
 Une bibliothèque ne peut être ouverte que dans une seule fenêtre de Pigoune à la fois. Si vous la gardez dans un dossier synchronisé (Nextcloud, Syncthing…), fermez Pigoune sur un ordinateur avant de l’ouvrir sur un autre.
 
 > [!NOTE]
-> Une bibliothèque ouverte et mise à niveau avec Pigoune 3.1 ne peut plus être ouverte avec Pigoune 3.0 ou plus ancien. **Gérer la bibliothèque** indique quelles versions peuvent l’ouvrir.
+> Une bibliothèque ouverte et mise à niveau avec un Pigoune plus récent ne peut plus être ouverte avec un plus ancien. Par exemple, une bibliothèque ouverte avec Pigoune 4.0 est refusée par Pigoune 3.x, et une bibliothèque mise à niveau avec Pigoune 3.1 est refusée par 3.0 ou plus ancien. **Gérer la bibliothèque** indique quelles versions peuvent l’ouvrir. Faites une sauvegarde avant de mettre à jour si vous pensez revenir en arrière.
+
+### La sauvegarder et la restaurer
+
+Une sauvegarde met toute la bibliothèque dans une seule archive ZIP : les éléments, leurs collections, tags, notes et dates, et la corbeille si vous le souhaitez. Elle ne contient pas les vignettes, que Pigoune reconstruit. N’importe quel gestionnaire de fichiers peut ouvrir l’archive.
+
+**Sauvegarder** : choisissez **Sauvegarder la bibliothèque…** dans le menu principal.
+
+1. Choisissez le dossier **Enregistrer dans**. L’archive porte le nom de la bibliothèque et le jour, par exemple `Logos 2026-12-20.zip`, et ne remplace jamais un fichier existant.
+2. Activez **Inclure la corbeille** pour garder aussi les éléments de la corbeille (désactivé au départ).
+3. Laissez **Vérifier l’archive après sa création** activé pour que Pigoune relise l’archive et s’assure qu’elle est intacte. Cela prend un peu plus de temps.
+4. Cliquez sur **Sauvegarder**. Une barre montre la progression, et vous pouvez annuler. La dernière page donne le nombre de fichiers et le poids, et **Afficher dans Fichiers** ouvre le dossier.
+
+Pigoune ne se ferme pas pendant une sauvegarde : attendez qu’elle se termine ou annulez-la d’abord.
+
+**Restaurer** : choisissez **Restaurer une sauvegarde…** dans le menu principal. Cela fonctionne même sans bibliothèque ouverte.
+
+1. Choisissez le fichier de **Sauvegarde** (une archive ZIP faite par Pigoune) et le dossier où **Restaurer dans**.
+2. Cliquez sur **Restaurer**. Pigoune vérifie l’archive avant de copier quoi que ce soit.
+3. **Ouvrir la bibliothèque** ouvre la bibliothèque restaurée.
+
+Une restauration crée toujours une **nouvelle** bibliothèque à côté des autres, au nom de l’original (avec `(2)` ajouté si ce nom est pris). Elle ne remplace jamais une bibliothèque existante. Pigoune refuse un fichier qui n’est pas une sauvegarde, une archive abîmée, et une sauvegarde faite par une version plus récente que la vôtre.
 
 ### Gérer la bibliothèque
 
@@ -987,6 +1033,26 @@ Ouvrez les **Préférences** depuis le menu principal, ou appuyez sur <kbd>Ctrl<
 
 Quand les noms ne sont pas cliquables, seule la vignette réagit aux clics, aux doubles clics et aux glissers, et un rectangle de sélection peut partir du nom.
 
+#### Options de la liste
+
+| Réglage | Ce qu’il fait |
+|---|---|
+| **Densité des lignes** | La hauteur des lignes de la liste : **Compacte**, **Standard** ou **Confortable**. Elle s’applique aussitôt. |
+| **Afficher le pied de page de la liste** | Une ligne sous la liste donne le nombre et le poids des éléments affichés et sélectionnés. |
+
+#### Taille des vignettes
+
+| Réglage | Ce qu’il fait |
+|---|---|
+| **Dans la liste** | La taille de la vignette de chaque ligne : Petite, Moyenne ou Grande. |
+| **Dans la mosaïque** | La hauteur des lignes de vignettes : Petite, Moyenne ou Grande. |
+
+#### Options de la mosaïque
+
+| Réglage | Ce qu’il fait |
+|---|---|
+| **Espacement** | L’espace entre les vignettes : **Serré**, **Normal** ou **Aéré**. Il s’applique aussitôt. |
+
 #### Options de la barre latérale
 
 | Réglage | Ce qu’il fait |
@@ -1046,14 +1112,14 @@ Appuyez sur <kbd>Ctrl</kbd>+<kbd>?</kbd> pour voir tous les raccourcis de Pigoun
 | Tout sélectionner / tout désélectionner | <kbd>Ctrl</kbd>+<kbd>A</kbd> / <kbd>Échap</kbd> |
 | Copier | <kbd>Ctrl</kbd>+<kbd>C</kbd> |
 | Vignettes plus grandes / plus petites | <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> |
-| Grille / liste | <kbd>Ctrl</kbd>+<kbd>1</kbd> / <kbd>Ctrl</kbd>+<kbd>2</kbd> |
+| Grille / mosaïque / liste | <kbd>Ctrl</kbd>+<kbd>1</kbd> / <kbd>Ctrl</kbd>+<kbd>2</kbd> / <kbd>Ctrl</kbd>+<kbd>3</kbd> |
 | Menu contextuel | <kbd>Menu</kbd> ou <kbd>Maj</kbd>+<kbd>F10</kbd> |
 
 ### Ranger vos éléments
 
 | Action | Raccourci |
 |---|---|
-| Renommer l’élément sélectionné | <kbd>F2</kbd> |
+| Renommer l’élément sélectionné (ou tous les éléments sélectionnés) | <kbd>F2</kbd> |
 | Ajouter aux favoris ou en retirer | <kbd>Ctrl</kbd>+<kbd>D</kbd> |
 | Ajouter un tag | <kbd>Ctrl</kbd>+<kbd>T</kbd> |
 | Ajouter à une collection | <kbd>Ctrl</kbd>+<kbd>K</kbd> |
@@ -1114,6 +1180,10 @@ L’application Logiciels s’en charge : il propose chaque nouvelle version, e
 Si Pigoune reste ouvert, une bannière en haut de la fenêtre l’annonce aussi dans la demi-heure. Cliquez sur **Mettre à jour**, attendez la fin de l’installation, puis cliquez sur **Redémarrer**.
 
 Cela décrit la version Flatpak, la recommandée. Si vous avez installé le paquet RPM ou DEB depuis le dépôt de Pigoune, votre système le met à jour avec le reste : `sudo dnf upgrade` (ou `sudo zypper update`) et `sudo apt upgrade`. Si vous l’avez installé depuis un fichier téléchargé, téléchargez le suivant et installez-le de la même façon. L’AppImage peut être mise à jour avec un gestionnaire d’AppImage comme AppImageUpdate ou AppManager. Les commandes d’installation sont dans le [README](https://github.com/Gor3pig/Pigoune/blob/main/README.fr.md#installation).
+
+### Puis-je revenir à Pigoune 3 après la mise à jour ?
+
+Pigoune 4.0 met la bibliothèque au nouveau format la première fois qu’il l’ouvre, afin de garder les dates de vos fichiers. Pigoune 3.x ne peut pas ouvrir une bibliothèque mise à niveau ainsi. Avant de mettre à jour, faites une sauvegarde avec **Sauvegarder la bibliothèque…** (voir [La sauvegarder et la restaurer](#la-sauvegarder-et-la-restaurer)), ou copiez le dossier de la bibliothèque. Pour revenir en arrière, restaurez la sauvegarde ou ouvrez la copie avec Pigoune 3.
 
 ### Pourquoi Pigoune dit-il qu’un fichier est illisible ?
 
