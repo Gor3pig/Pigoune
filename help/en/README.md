@@ -258,6 +258,8 @@ The details panel then shows a summary and lets you change favorites and tags fo
 
 Press <kbd>F2</kbd>, or right-click and choose **Rename N Assets…**, to rename all the selected assets at once. A window offers three modes:
 
+<img src="../../data/screenshots/16.png" alt="The window to rename eight assets in Number mode, with the base name, the separator and a preview of the new names" width="720">
+
 | Mode | What it does |
 |---|---|
 | **Replace** | Replaces a piece of text in every name. Choose the **Text to Find**, the **Replace With** text and whether to **Match Case**. |
@@ -404,6 +406,8 @@ Browse the assets as a grid, a mosaic or a list, then open the detailed preview 
 
 The mosaic shows every thumbnail with its real proportions, packed in rows that fill the width of the window, so wide and tall images sit together without empty margins. It shows no names: hover over a thumbnail to read its name, or look at the details panel.
 
+<img src="../../data/screenshots/14.png" alt="The mosaic showing wallpapers of different proportions next to square icons, packed in rows without margins" width="720">
+
 - **Select**: click, <kbd>Ctrl</kbd>+click and <kbd>Shift</kbd>+click work as in the grid. To select several thumbnails at once, press on an empty area and draw a rectangle; hold <kbd>Ctrl</kbd> to add to the selection.
 - **Keyboard**: the arrow keys move between thumbnails (<kbd>Up</kbd> and <kbd>Down</kbd> go to the closest thumbnail in the row above or below), <kbd>Home</kbd>, <kbd>End</kbd>, <kbd>Page Up</kbd> and <kbd>Page Down</kbd> jump further, <kbd>Space</kbd> opens the preview and <kbd>F2</kbd> renames.
 - **Same actions as the grid**: the right-click menu, dragging to a collection or out of Pigoune, and deleting work in the same way.
@@ -412,6 +416,8 @@ The mosaic shows every thumbnail with its real proportions, packed in rows that 
 ### The list
 
 The list shows one asset per row, with its thumbnail and its details in columns.
+
+<img src="../../data/screenshots/15.png" alt="The list with the Name, Type, Dimensions, Size, Modified and Tags columns, the tags shown as small pills" width="720">
 
 - **Columns**: Thumbnail, Name, Type, Dimensions, Size, Date Added and Favorite are shown at first. Right-click a column title to show or hide columns, including **Tags**, **Collections**, **Created** and **Modified**, or to reset them. Drag the edge of a title to resize a column. The width and the choice of columns are remembered.
 - **Tags**: they appear as small pills. As many as fit are shown, followed by a count such as **+2**; hover over it to see them all.

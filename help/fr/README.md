@@ -258,6 +258,8 @@ Le panneau de détails affiche alors un résumé et permet de changer les favori
 
 Appuyez sur <kbd>F2</kbd>, ou faites un clic droit et choisissez **Renommer N éléments…**, pour renommer d’un coup tous les éléments sélectionnés. Une fenêtre propose trois modes :
 
+<img src="../../data/screenshots/16.png" alt="La fenêtre pour renommer huit éléments en mode Numéroter, avec le nom de base, le séparateur et l’aperçu des nouveaux noms" width="720">
+
 | Mode | Ce qu’il fait |
 |---|---|
 | **Remplacer** | Remplace un morceau de texte dans chaque nom. Choisissez le **Texte à chercher**, le texte **Remplacer par** et si vous voulez **Respecter la casse**. |
@@ -404,6 +406,8 @@ Parcourez les éléments en grille, en mosaïque ou en liste, puis ouvrez l’ap
 
 La mosaïque montre chaque vignette avec ses vraies proportions, rangées sur des lignes qui remplissent la largeur de la fenêtre : les images larges et hautes se côtoient sans marges vides. Elle n’affiche aucun nom : survolez une vignette pour lire son nom, ou regardez le panneau de détails.
 
+<img src="../../data/screenshots/14.png" alt="La mosaïque avec des fonds d’écran de proportions différentes à côté d’icônes carrées, rangés sans marges" width="720">
+
 - **Sélectionner** : le clic, <kbd>Ctrl</kbd>+clic et <kbd>Maj</kbd>+clic fonctionnent comme dans la grille. Pour sélectionner plusieurs vignettes d’un coup, appuyez sur un espace vide et tracez un rectangle ; gardez <kbd>Ctrl</kbd> enfoncée pour ajouter à la sélection.
 - **Clavier** : les flèches passent d’une vignette à l’autre (<kbd>Haut</kbd> et <kbd>Bas</kbd> vont à la vignette la plus proche de la ligne du dessus ou du dessous), <kbd>Début</kbd>, <kbd>Fin</kbd>, <kbd>Page préc.</kbd> et <kbd>Page suiv.</kbd> vont plus loin, <kbd>Espace</kbd> ouvre l’aperçu et <kbd>F2</kbd> renomme.
 - **Mêmes actions que la grille** : le menu du clic droit, le glisser vers une collection ou hors de Pigoune, et la suppression fonctionnent de la même façon.
@@ -412,6 +416,8 @@ La mosaïque montre chaque vignette avec ses vraies proportions, rangées sur de
 ### La liste
 
 La liste montre un élément par ligne, avec sa vignette et ses détails en colonnes.
+
+<img src="../../data/screenshots/15.png" alt="La liste avec les colonnes Nom, Type, Dimensions, Taille, Modifié et Tags, les tags affichés en petites pastilles" width="720">
 
 - **Colonnes** : Vignette, Nom, Type, Dimensions, Poids, Date d’ajout et Favori sont affichées au départ. Un clic droit sur un titre de colonne permet d’afficher ou de masquer des colonnes, dont **Tags**, **Collections**, **Créé** et **Modifié**, ou de les réinitialiser. Faites glisser le bord d’un titre pour redimensionner une colonne. Le choix des colonnes et leur largeur sont mémorisés.
 - **Tags** : ils apparaissent en petites pastilles. Celles qui tiennent sont affichées, suivies d’un compte comme **+2** ; survolez-le pour les voir toutes.
