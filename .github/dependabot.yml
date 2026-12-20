@@ -7,3 +7,11 @@ updates:
       interval: monthly
     commit-message:
       prefix: ci
+  - package-ecosystem: cargo
+    directory: /
+    target-branch: dev
+    open-pull-requests-limit: 3
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: deps
