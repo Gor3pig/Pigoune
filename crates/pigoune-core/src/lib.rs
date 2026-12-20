@@ -1,8 +1,10 @@
 pub mod annotations;
+mod batch_rename;
 pub mod library;
 mod media;
 mod raster;
 
+pub use batch_rename::{BatchRenameError, NewName, RenameRule, Side, batch_command, new_names};
 #[cfg(feature = "migration-stops")]
 pub use library::MigrationStop;
 pub use library::{
