@@ -850,6 +850,20 @@ impl PigouneWindow {
 
     fn follow_list_columns(&self, settings: &gio::Settings) {
         let grid = &self.imp().asset_grid;
+        grid.connect_relations_provider(Rc::new(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            #[upgrade_or_default]
+            move |ids| {
+                window
+                    .imp()
+                    .library
+                    .borrow()
+                    .as_ref()
+                    .and_then(|library| library.relations_of(ids).ok())
+                    .unwrap_or_default()
+            }
+        )));
         let stored: crate::list_layout::StoredLayout = settings.get(settings::LIST_COLUMNS);
         grid.set_list_layout(crate::list_layout::from_stored(&stored));
         grid.connect_list_layout_changed(glib::clone!(
@@ -4740,6 +4754,7 @@ impl PigouneWindow {
 
     fn refresh_selected_tags(&self) {
         let imp = self.imp();
+        imp.asset_grid.refresh_relations();
         let selected = self.targeted_ids();
         if selected.is_empty() {
             return;
@@ -6712,6 +6727,7 @@ impl PigouneWindow {
     }
 
     fn refresh_sidebar_revealing(&self, reveal: Vec<CollectionId>) {
+        self.imp().asset_grid.refresh_relations();
         #[cfg(test)]
         SIDEBAR_REFRESHES.with(|count| count.set(count.get() + 1));
         let imp = self.imp();

@@ -56,6 +56,28 @@ impl PigouneAssetGrid {
         })
     }
 
+    pub fn connect_relations_provider(&self, provider: crate::list_relations::RelationsProvider) {
+        self.imp().relations.set_provider(provider);
+    }
+
+    pub fn refresh_relations(&self) {
+        let imp = self.imp();
+        let Some(list) = imp.list.get() else {
+            return;
+        };
+        for asset in imp.assets.iter::<PigouneAssetObject>().flatten() {
+            if asset.has_relations() {
+                asset.forget_relations();
+            }
+        }
+        if !list.shows_relations() {
+            return;
+        }
+        for asset in list.assets_on_screen() {
+            imp.relations.request(&asset);
+        }
+    }
+
     pub fn set_list_layout(&self, layout: Vec<crate::list_layout::ColumnLayout>) {
         let imp = self.imp();
         if let Some(list) = imp.list.get() {

@@ -7,7 +7,7 @@ mod raster;
 pub use library::MigrationStop;
 pub use library::{
     ALMOST_IDENTICAL_DISTANCE, AdoptError, AnnotatedError, AnnotationRender, Annotations, Asset,
-    AssetCommand, AssetError, AssetFilter, AssetId, AssetView, CACHE_DIR_NAME,
+    AssetCommand, AssetError, AssetFilter, AssetId, AssetRelations, AssetView, CACHE_DIR_NAME,
     CURRENT_FORMAT_VERSION, CacheFile, Change, ChangeStamp, ClipboardInstall, Collection,
     CollectionCommand, CollectionError, CollectionId, CollectionLook, CollectionPath,
     CollectionRemoval, ColorShare, ConfirmedRemoval, CopyFailure, CopyReport, DATABASE_FILE_NAME,

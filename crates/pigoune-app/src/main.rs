@@ -91,6 +91,7 @@ mod list_columns_menu;
 mod list_diff;
 mod list_layout;
 mod list_look;
+mod list_relations;
 mod list_thumbnail;
 mod load_slots;
 mod mask_alert;

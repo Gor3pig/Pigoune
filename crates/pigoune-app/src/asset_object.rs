@@ -42,6 +42,11 @@ mod imp {
         pub license: RefCell<String>,
         #[property(get, set)]
         pub author: RefCell<String>,
+        #[property(get)]
+        pub tags_text: RefCell<String>,
+        #[property(get)]
+        pub collections_text: RefCell<String>,
+        pub relations_loaded: Cell<bool>,
     }
 
     impl PigouneAssetObject {
@@ -81,6 +86,28 @@ impl PigouneAssetObject {
             unreachable!("a new asset object has no entry yet");
         }
         object
+    }
+
+    pub fn show_relations(&self, tags: &str, collections: &str) {
+        let imp = self.imp();
+        imp.relations_loaded.set(true);
+        imp.tags_text.replace(tags.to_owned());
+        imp.collections_text.replace(collections.to_owned());
+        self.notify_tags_text();
+        self.notify_collections_text();
+    }
+
+    pub fn forget_relations(&self) {
+        let imp = self.imp();
+        imp.relations_loaded.set(false);
+        imp.tags_text.take();
+        imp.collections_text.take();
+        self.notify_tags_text();
+        self.notify_collections_text();
+    }
+
+    pub fn has_relations(&self) -> bool {
+        self.imp().relations_loaded.get()
     }
 
     fn entry(&self) -> &AssetEntry {

@@ -73,6 +73,7 @@ mod imp {
         #[property(get, set = Self::set_list_thumbnail_size)]
         pub list_thumbnail_size: RefCell<String>,
         pub list_look: Rc<crate::list_look::ListLook>,
+        pub relations: Rc<crate::list_relations::RelationsLoader>,
         pub list_layout: RefCell<Vec<crate::list_layout::ColumnLayout>>,
         pub list_layout_changed: RefCell<Option<crate::asset_list::LayoutCallback>>,
         #[property(get, set)]
@@ -118,6 +119,7 @@ mod imp {
                 animate_on_hover: Cell::new(true),
                 list_thumbnail_size: RefCell::default(),
                 list_look: Rc::default(),
+                relations: Rc::default(),
                 list_layout: RefCell::new(crate::list_layout::defaults()),
                 list_layout_changed: RefCell::default(),
                 show_formats: Cell::default(),

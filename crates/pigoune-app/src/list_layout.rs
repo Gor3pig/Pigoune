@@ -4,9 +4,22 @@ pub const TYPE: &str = "type";
 pub const DIMENSIONS: &str = "dimensions";
 pub const SIZE: &str = "size";
 pub const ADDED: &str = "added";
+pub const TAGS: &str = "tags";
+pub const COLLECTIONS: &str = "collections";
 pub const FAVORITE: &str = "favorite";
 
-pub const ALL: [&str; 7] = [THUMBNAIL, NAME, TYPE, DIMENSIONS, SIZE, ADDED, FAVORITE];
+pub const ALL: [&str; 9] = [
+    THUMBNAIL,
+    NAME,
+    TYPE,
+    DIMENSIONS,
+    SIZE,
+    ADDED,
+    TAGS,
+    COLLECTIONS,
+    FAVORITE,
+];
+const HIDDEN_AT_START: [&str; 2] = [TAGS, COLLECTIONS];
 
 const SMALLEST_WIDTH: i32 = 48;
 const LARGEST_WIDTH: i32 = 1200;
@@ -20,7 +33,9 @@ pub struct ColumnLayout {
     pub width: i32,
 }
 
-const DEFAULT_WIDTHS: [(&str, i32); 6] = [
+const DEFAULT_WIDTHS: [(&str, i32); 8] = [
+    (TAGS, 220),
+    (COLLECTIONS, 180),
     (NAME, 220),
     (TYPE, 80),
     (DIMENSIONS, 110),
@@ -48,7 +63,7 @@ pub fn defaults() -> Vec<ColumnLayout> {
     ALL.iter()
         .map(|id| ColumnLayout {
             id: (*id).to_owned(),
-            visible: true,
+            visible: !HIDDEN_AT_START.contains(id),
             width: default_width(id),
         })
         .collect()
@@ -80,7 +95,10 @@ pub fn to_stored(layout: &[ColumnLayout]) -> StoredLayout {
 
 #[cfg(test)]
 mod tests {
-    use super::{ADDED, ColumnLayout, NAME, THUMBNAIL, TYPE, defaults, from_stored, to_stored};
+    use super::{
+        ADDED, COLLECTIONS, ColumnLayout, NAME, TAGS, THUMBNAIL, TYPE, defaults, from_stored,
+        to_stored,
+    };
 
     fn stored(id: &str, visible: bool, width: i32) -> (String, bool, i32) {
         (id.to_owned(), visible, width)
@@ -97,7 +115,8 @@ mod tests {
     fn nothing_stored_means_every_column_with_its_default_width() {
         let layout = from_stored(&[]);
         assert_eq!(layout, defaults());
-        assert!(layout.iter().all(|column| column.visible));
+        assert_eq!(layout.iter().filter(|column| column.visible).count(), 7);
+        assert!(!column(&layout, TAGS).visible && !column(&layout, COLLECTIONS).visible);
         assert_eq!(column(&layout, NAME).width, 220);
     }
 

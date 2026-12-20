@@ -452,7 +452,11 @@ pub fn the_header_menu_actions_hide_columns_reset_them_and_report_once_settled()
         "two quick changes make one report"
     );
     let reported = reports.borrow()[0].clone();
-    assert_eq!(reported.iter().filter(|column| !column.visible).count(), 2);
+    assert_eq!(
+        reported.iter().filter(|column| !column.visible).count(),
+        4,
+        "type and size, plus the tags and collections that start hidden"
+    );
     assert_eq!(
         visible_column_ids(&grid),
         ["thumbnail", "name", "dimensions", "added", "favorite"]
@@ -513,5 +517,107 @@ pub fn a_right_click_is_recognised_on_the_header_and_not_on_the_rows() {
         f64::from(inside.x()),
         below
     ));
+    window.close();
+}
+
+fn label_texts(grid: &PigouneAssetGrid) -> Vec<String> {
+    cells(grid)
+        .iter()
+        .filter_map(|cell| adw::prelude::BinExt::child(cell.downcast_ref::<adw::Bin>()?))
+        .filter_map(|child| child.downcast::<gtk::Label>().ok())
+        .map(|label| label.label().to_string())
+        .collect()
+}
+
+type Asked = Rc<RefCell<Vec<usize>>>;
+
+fn answer_with(grid: &PigouneAssetGrid, prefix: &'static str) -> Asked {
+    let asked: Asked = Rc::default();
+    grid.connect_relations_provider(Rc::new({
+        let asked = asked.clone();
+        move |ids: &[pigoune_core::AssetId]| {
+            asked.borrow_mut().push(ids.len());
+            ids.iter()
+                .map(|id| {
+                    (
+                        *id,
+                        pigoune_core::AssetRelations {
+                            tags: vec![vec![
+                                format!("{prefix}-tag"),
+                                format!("{id}")[30..].to_owned(),
+                            ]],
+                            collections: vec![format!("{prefix}-collection")],
+                        },
+                    )
+                })
+                .collect()
+        }
+    }));
+    asked
+}
+
+pub fn the_tags_and_collections_columns_cost_nothing_while_hidden() {
+    let (window, grid, _assets) = grid_in_a_window(900);
+    let asked = answer_with(&grid, "first");
+    grid.set_view_mode("list");
+    settle(600);
+    assert!(asked.borrow().is_empty(), "hidden columns ask nothing");
+    assert!(
+        visible_column_ids(&grid)
+            .iter()
+            .all(|id| id != "tags" && id != "collections")
+    );
+    window.close();
+}
+
+pub fn showing_the_tags_column_asks_in_batches_and_fills_the_cells() {
+    let (window, grid, assets) = grid_in_a_window(900);
+    let asked = answer_with(&grid, "first");
+    grid.set_view_mode("list");
+    settle(300);
+    let mut layout = crate::list_layout::defaults();
+    layout[6].visible = true;
+    grid.set_list_layout(layout);
+    settle(700);
+    let calls = asked.borrow().clone();
+    assert!(!calls.is_empty(), "showing the column asks");
+    assert!(calls.iter().all(|count| *count <= 200 && *count > 0));
+    let texts = label_texts(&grid);
+    assert!(
+        texts
+            .iter()
+            .any(|text| text.starts_with("first-tag \u{203a} ")),
+        "the tag path is shown with its separator: {texts:?}"
+    );
+    assert!(
+        assets.iter().filter(|asset| asset.has_relations()).count() >= 8,
+        "the visible assets know their relations"
+    );
+    let total: usize = calls.iter().sum();
+    settle(500);
+    assert_eq!(
+        asked.borrow().iter().sum::<usize>(),
+        total,
+        "nothing is asked twice"
+    );
+    window.close();
+}
+
+pub fn a_refresh_forgets_the_relations_and_asks_again_for_the_rows_on_screen() {
+    let (window, grid, _assets) = grid_in_a_window(900);
+    let _asked = answer_with(&grid, "first");
+    grid.set_view_mode("list");
+    let mut layout = crate::list_layout::defaults();
+    layout[7].visible = true;
+    grid.set_list_layout(layout);
+    settle(700);
+    assert!(label_texts(&grid).contains(&"first-collection".to_owned()));
+    let after = answer_with(&grid, "second");
+    grid.refresh_relations();
+    settle(700);
+    let texts = label_texts(&grid);
+    assert!(texts.contains(&"second-collection".to_owned()), "{texts:?}");
+    assert!(!texts.contains(&"first-collection".to_owned()));
+    assert!(!after.borrow().is_empty());
     window.close();
 }

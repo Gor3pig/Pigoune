@@ -32,6 +32,7 @@ mod live_transfer;
 mod overview;
 mod query_cache;
 mod records;
+mod relations;
 mod remove_record;
 mod replace;
 mod schema;
@@ -98,6 +99,7 @@ pub use library_export::{
 pub use live_transfer::ClipboardInstall;
 pub use overview::LibraryOverview;
 pub use records::LibraryRecords;
+pub use relations::AssetRelations;
 #[cfg(feature = "migration-stops")]
 pub use schema::MigrationStop;
 pub use schema::{CURRENT_FORMAT_VERSION, oldest_compatible_version};

@@ -5,8 +5,9 @@ use std::time::Duration;
 use gtk::glib;
 use gtk::prelude::*;
 
+use crate::asset_object::PigouneAssetObject;
 use crate::asset_sort::SortCriterion;
-use crate::list_cell::cells_in;
+use crate::list_cell::{asset_behind, cells_in};
 use crate::list_columns::{self, RowBehaviour};
 use crate::list_layout::{self, ColumnLayout};
 use crate::list_look::thumbnail_column_width;
@@ -121,6 +122,25 @@ impl AssetList {
         {
             thumbnail.set_side(side);
         }
+    }
+
+    pub fn shows_relations(&self) -> bool {
+        [list_layout::TAGS, list_layout::COLLECTIONS]
+            .iter()
+            .filter_map(|id| self.column_with_id(id))
+            .any(|column| column.is_visible())
+    }
+
+    pub fn assets_on_screen(&self) -> Vec<PigouneAssetObject> {
+        let mut cells = Vec::new();
+        cells_in(self.column_view.upcast_ref(), &mut cells);
+        let mut assets: Vec<PigouneAssetObject> = Vec::new();
+        for asset in cells.iter().filter_map(asset_behind) {
+            if !assets.contains(&asset) {
+                assets.push(asset);
+            }
+        }
+        assets
     }
 
     pub fn show_model(&self, model: Option<&gtk::MultiSelection>) {

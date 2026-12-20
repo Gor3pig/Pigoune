@@ -88,7 +88,7 @@ pub fn the_list_is_built_only_when_asked_for_and_shares_the_grid_model() {
     settle(300);
     let list = grid.imp().list.get().expect("the list was built");
     assert!(grid.is_listing());
-    assert_eq!(list.column_view().columns().n_items(), 7);
+    assert_eq!(list.column_view().columns().n_items(), 9);
     assert_eq!(
         list.column_view().model().expect("list model"),
         grid.selection()

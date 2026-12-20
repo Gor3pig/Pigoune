@@ -34,6 +34,7 @@ impl PigouneAssetGrid {
             favorite_toggled,
             make_draggable,
             look: Rc::clone(&self.imp().list_look),
+            relations: Rc::clone(&self.imp().relations),
         }
     }
 
