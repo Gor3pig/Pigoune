@@ -41,6 +41,8 @@
         <choice value="type"/>
         <choice value="dimensions"/>
         <choice value="size"/>
+        <choice value="created"/>
+        <choice value="modified"/>
       </choices>
       <default>"added"</default>
       <summary>Sort criterion</summary>

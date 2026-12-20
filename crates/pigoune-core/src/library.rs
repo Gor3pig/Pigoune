@@ -22,6 +22,7 @@ mod duplicates;
 mod error;
 mod export;
 mod export_lifetime;
+mod file_dates;
 mod health;
 mod history;
 mod id;

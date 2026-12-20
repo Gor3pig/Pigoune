@@ -166,6 +166,8 @@ impl PigouneAssetObject {
             is_animated,
             embedded_sizes,
             added_at_unix_ms,
+            file_created_at_unix_ms,
+            file_modified_at_unix_ms,
             trashed_at_unix_ms,
             is_favorite: _,
             note: _,
@@ -185,6 +187,8 @@ impl PigouneAssetObject {
             && *is_animated == other.is_animated
             && *embedded_sizes == other.embedded_sizes
             && *added_at_unix_ms == other.added_at_unix_ms
+            && *file_created_at_unix_ms == other.file_created_at_unix_ms
+            && *file_modified_at_unix_ms == other.file_modified_at_unix_ms
             && *trashed_at_unix_ms == other.trashed_at_unix_ms
             && *colors == other.colors
             && self.source_file() == newer.source_file()
@@ -301,6 +305,8 @@ mod tests {
             is_animated: false,
             embedded_sizes: Vec::new(),
             added_at_unix_ms: 1,
+            file_created_at_unix_ms: None,
+            file_modified_at_unix_ms: None,
             trashed_at_unix_ms: None,
             is_favorite: favorite,
             note: String::new(),

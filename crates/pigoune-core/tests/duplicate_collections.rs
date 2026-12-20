@@ -406,6 +406,12 @@ fn a_format_13_library_gains_the_setting_switched_off() {
         .execute("ALTER TABLE collections DROP COLUMN skip_duplicates", [])
         .expect("column is dropped");
     connection
+        .execute_batch(
+            "ALTER TABLE assets DROP COLUMN file_created_at_unix_ms;
+             ALTER TABLE assets DROP COLUMN file_modified_at_unix_ms;",
+        )
+        .expect("date columns are dropped");
+    connection
         .pragma_update(None, "user_version", 13)
         .expect("version updated");
     drop(connection);
@@ -436,8 +442,8 @@ fn a_format_13_library_gains_the_setting_switched_off() {
 }
 
 #[test]
-fn the_current_format_is_17() {
-    assert_eq!(CURRENT_FORMAT_VERSION, 17);
+fn the_current_format_is_18() {
+    assert_eq!(CURRENT_FORMAT_VERSION, 18);
 }
 
 #[test]

@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use adw::prelude::*;
 use adw::subclass::prelude::*;
-use gettextrs::{gettext, ngettext};
+use gettextrs::{gettext, ngettext, pgettext};
 use gtk::{gdk, gio, glib, graphene};
 use pigoune_core::{
     AdoptError, AnnotatedError, AnnotationRender, AssetCommand, AssetError, AssetFilter, AssetId,
@@ -925,6 +925,8 @@ impl PigouneWindow {
             "type" => gettext("Type"),
             "dimensions" => gettext("Dimensions"),
             "size" => gettext("Size"),
+            "created" => pgettext("file date", "Created"),
+            "modified" => pgettext("file date", "Modified"),
             _ => gettext("Date Added"),
         };
         self.imp().grid_header.show_sort_criterion(&label);

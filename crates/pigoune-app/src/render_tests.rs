@@ -1310,6 +1310,8 @@ fn rendering_suite() {
     crate::asset_grid::list_tests::the_footer_follows_the_assets_that_come_and_go();
     crate::asset_grid::list_tests::every_column_title_can_take_the_keyboard_focus();
     crate::asset_grid::list_tests::the_footer_can_be_turned_off_and_back_on();
+    crate::asset_details::date_tests::the_file_section_shows_the_dates_that_are_known_and_hides_the_others();
+    crate::asset_grid::list_tests::the_file_date_columns_start_hidden_show_days_and_leave_unknown_dates_empty();
     crate::asset_grid::list_tests::the_header_swaps_the_zoom_controls_for_the_size_menu_in_list_mode();
     crate::zoom_comparison_tests::the_original_fades_in_inside_the_frame_of_the_annotated_image(
         &rig.renderer,

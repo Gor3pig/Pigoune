@@ -17,7 +17,8 @@ const EMBEDDED_SIZES_SEPARATOR: char = ',';
 const ASSET_COLUMNS: &str =
     "id, display_name, original_file_name, stored_path, format, width, height,
     byte_size, content_hash, is_animated, embedded_sizes, added_at_unix_ms, trashed_at_unix_ms,
-    is_favorite, note, source_url, license, author, colors";
+    is_favorite, note, source_url, license, author, colors,
+    file_created_at_unix_ms, file_modified_at_unix_ms";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Asset {
@@ -32,6 +33,8 @@ pub struct Asset {
     pub is_animated: bool,
     pub embedded_sizes: Vec<Dimensions>,
     pub added_at_unix_ms: i64,
+    pub file_created_at_unix_ms: Option<i64>,
+    pub file_modified_at_unix_ms: Option<i64>,
     pub trashed_at_unix_ms: Option<i64>,
     pub is_favorite: bool,
     pub note: String,
@@ -429,6 +432,8 @@ fn asset_from_row(row: &Row) -> rusqlite::Result<Asset> {
         is_animated: row.get("is_animated")?,
         embedded_sizes: row.get::<_, EmbeddedSizes>("embedded_sizes")?.0,
         added_at_unix_ms: row.get("added_at_unix_ms")?,
+        file_created_at_unix_ms: row.get("file_created_at_unix_ms")?,
+        file_modified_at_unix_ms: row.get("file_modified_at_unix_ms")?,
         trashed_at_unix_ms: row.get("trashed_at_unix_ms")?,
         is_favorite: row.get("is_favorite")?,
         note: row.get("note")?,

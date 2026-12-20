@@ -19,6 +19,15 @@ pub fn object(number: u128) -> PigouneAssetObject {
 }
 
 pub fn asset_with_name(number: u128, name: &str) -> PigouneAssetObject {
+    asset_with_dates(number, name, None, None)
+}
+
+pub fn asset_with_dates(
+    number: u128,
+    name: &str,
+    created: Option<i64>,
+    modified: Option<i64>,
+) -> PigouneAssetObject {
     PigouneAssetObject::new(AssetEntry {
         asset: Asset {
             id: id(number),
@@ -32,6 +41,8 @@ pub fn asset_with_name(number: u128, name: &str) -> PigouneAssetObject {
             is_animated: false,
             embedded_sizes: Vec::new(),
             added_at_unix_ms: i64::try_from(number).expect("small"),
+            file_created_at_unix_ms: created,
+            file_modified_at_unix_ms: modified,
             trashed_at_unix_ms: None,
             is_favorite: false,
             note: String::new(),
@@ -88,7 +99,7 @@ pub fn the_list_is_built_only_when_asked_for_and_shares_the_grid_model() {
     settle(300);
     let list = grid.imp().list.get().expect("the list was built");
     assert!(grid.is_listing());
-    assert_eq!(list.column_view().columns().n_items(), 9);
+    assert_eq!(list.column_view().columns().n_items(), 11);
     assert_eq!(
         list.column_view().model().expect("list model"),
         grid.selection()

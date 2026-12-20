@@ -5,7 +5,7 @@ use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 
 use super::PigouneAssetGrid;
-use super::view_tests::{asset_with_name, id, settle};
+use super::view_tests::{asset_with_dates, asset_with_name, id, settle};
 use crate::asset_object::PigouneAssetObject;
 use crate::list_cell::{asset_behind, cells_in};
 use crate::list_thumbnail::PigouneListThumbnail;
@@ -454,8 +454,8 @@ pub fn the_header_menu_actions_hide_columns_reset_them_and_report_once_settled()
     let reported = reports.borrow()[0].clone();
     assert_eq!(
         reported.iter().filter(|column| !column.visible).count(),
-        4,
-        "type and size, plus the tags and collections that start hidden"
+        6,
+        "type and size, plus the dates, tags and collections that start hidden"
     );
     assert_eq!(
         visible_column_ids(&grid),
@@ -576,7 +576,7 @@ pub fn showing_the_tags_column_asks_in_batches_and_fills_the_cells() {
     grid.set_view_mode("list");
     settle(300);
     let mut layout = crate::list_layout::defaults();
-    layout[6].visible = true;
+    layout[8].visible = true;
     grid.set_list_layout(layout);
     settle(700);
     let calls = asked.borrow().clone();
@@ -608,7 +608,7 @@ pub fn a_refresh_forgets_the_relations_and_asks_again_for_the_rows_on_screen() {
     let _asked = answer_with(&grid, "first");
     grid.set_view_mode("list");
     let mut layout = crate::list_layout::defaults();
-    layout[7].visible = true;
+    layout[9].visible = true;
     grid.set_list_layout(layout);
     settle(700);
     assert!(label_texts(&grid).contains(&"first-collection".to_owned()));
@@ -670,7 +670,7 @@ pub fn every_column_title_can_take_the_keyboard_focus() {
         titles += 1;
         child = title.next_sibling();
     }
-    assert_eq!(titles, 9);
+    assert_eq!(titles, 11);
     window.close();
 }
 
@@ -690,5 +690,62 @@ pub fn the_footer_can_be_turned_off_and_back_on() {
     grid.set_show_list_footer(true);
     settle(200);
     assert!(grid.footer_text().expect("back").contains("selected"));
+    window.close();
+}
+
+const CREATED_MS: i64 = 1_700_000_000_000;
+const MODIFIED_MS: i64 = 1_650_000_000_000;
+
+pub fn the_file_date_columns_start_hidden_show_days_and_leave_unknown_dates_empty() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let window = gtk::Window::new();
+    window.set_default_size(1100, 600);
+    let grid = PigouneAssetGrid::default();
+    window.set_child(Some(&grid));
+    let dated = asset_with_dates(1, "dated", Some(CREATED_MS), Some(MODIFIED_MS));
+    let undated = asset_with_name(2, "undated");
+    grid.show_assets(&[dated, undated]);
+    window.present();
+    grid.set_view_mode("list");
+    settle(300);
+    let shown = visible_column_ids(&grid);
+    assert!(!shown.contains(&"created".to_owned()));
+    assert!(!shown.contains(&"modified".to_owned()));
+
+    let mut layout = crate::list_layout::defaults();
+    for column in &mut layout {
+        if column.id == "created" || column.id == "modified" {
+            column.visible = true;
+        }
+    }
+    grid.set_list_layout(layout);
+    settle(300);
+    let texts = label_texts(&grid);
+    let created = crate::asset_facts::list_date_text(CREATED_MS);
+    let modified = crate::asset_facts::list_date_text(MODIFIED_MS);
+    assert!(texts.contains(&created), "{texts:?}");
+    assert!(texts.contains(&modified), "{texts:?}");
+    assert_ne!(created, modified);
+    assert!(!created.contains(':'), "a day, not a time: {created}");
+    assert_eq!(
+        texts
+            .iter()
+            .filter(|text| text.as_str() == "\u{2014}")
+            .count(),
+        2,
+        "the asset without dates shows two empty cells: {texts:?}"
+    );
+    for id in ["created", "modified"] {
+        let column = grid
+            .list_view()
+            .expect("the list")
+            .columns()
+            .iter::<gtk::ColumnViewColumn>()
+            .flatten()
+            .find(|column| column.id().as_deref() == Some(id))
+            .expect("column");
+        assert!(column.sorter().is_some(), "{id} is a sort key");
+    }
     window.close();
 }

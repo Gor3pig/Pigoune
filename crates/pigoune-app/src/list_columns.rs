@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use gettextrs::gettext;
+use gettextrs::{gettext, pgettext};
 use gtk::glib;
 use gtk::prelude::*;
 
@@ -66,6 +66,18 @@ pub fn all(
             behaviour,
             |asset| asset_facts::list_date_text(asset.asset().added_at_unix_ms),
         ),
+        file_date_column(
+            &pgettext("file date", "Created"),
+            list_layout::CREATED,
+            behaviour,
+            |asset| asset.asset().file_created_at_unix_ms,
+        ),
+        file_date_column(
+            &pgettext("file date", "Modified"),
+            list_layout::MODIFIED,
+            behaviour,
+            |asset| asset.asset().file_modified_at_unix_ms,
+        ),
         relations_column(&gettext("Tags"), list_layout::TAGS, "tags-text", behaviour),
         relations_column(
             &gettext("Collections"),
@@ -75,6 +87,17 @@ pub fn all(
         ),
         favorite_column(&behaviour.favorite_toggled),
     ]
+}
+
+fn file_date_column(
+    title: &str,
+    id: &str,
+    behaviour: &RowBehaviour,
+    date_of: impl Fn(&PigouneAssetObject) -> Option<i64> + 'static,
+) -> gtk::ColumnViewColumn {
+    text_column(title, id, default_width(id), 0.0, behaviour, move |asset| {
+        asset_facts::file_date_text(date_of(asset))
+    })
 }
 
 fn track_asset_of_cell(factory: &gtk::SignalListItemFactory) {

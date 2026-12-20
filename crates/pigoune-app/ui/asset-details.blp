@@ -552,6 +552,66 @@ template $PigouneAssetDetails: Adw.Bin {
                         row: 2;
                       }
                     }
+
+                    Label created_title {
+                      label: C_("file date", "Created");
+                      xalign: 0;
+                      yalign: 0;
+                      visible: false;
+
+                      layout {
+                        column: 0;
+                        row: 3;
+                      }
+
+                      styles [
+                        "dim-label",
+                      ]
+                    }
+
+                    Label created_value {
+                      xalign: 0;
+                      wrap: true;
+                      wrap-mode: word_char;
+                      selectable: true;
+                      hexpand: true;
+                      visible: false;
+
+                      layout {
+                        column: 1;
+                        row: 3;
+                      }
+                    }
+
+                    Label modified_title {
+                      label: C_("file date", "Modified");
+                      xalign: 0;
+                      yalign: 0;
+                      visible: false;
+
+                      layout {
+                        column: 0;
+                        row: 4;
+                      }
+
+                      styles [
+                        "dim-label",
+                      ]
+                    }
+
+                    Label modified_value {
+                      xalign: 0;
+                      wrap: true;
+                      wrap-mode: word_char;
+                      selectable: true;
+                      hexpand: true;
+                      visible: false;
+
+                      layout {
+                        column: 1;
+                        row: 4;
+                      }
+                    }
                   };
                 }
             }

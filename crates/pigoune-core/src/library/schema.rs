@@ -4,7 +4,7 @@ use rusqlite::{Connection, ErrorCode};
 
 use super::{LibraryError, animation_recheck, buckets, details_store, dimension_recheck};
 
-pub const CURRENT_FORMAT_VERSION: u32 = 17;
+pub const CURRENT_FORMAT_VERSION: u32 = 18;
 pub const FORMAT_MOVING_VISUAL_DETAILS: u32 = 12;
 pub const PIGOUNE_APPLICATION_ID: i32 = 0x5049_4755;
 const PAGE_CACHE_KIB: i64 = 65_536;
@@ -22,6 +22,7 @@ enum Migration {
     MoveVisualDetails,
     AnnotationsAndOrientation,
     AddDuplicateSkipping,
+    AddFileDates,
     AcceptPhotoshop,
     AcceptLayeredFormats,
     AcceptGimpAndPageFormats,
@@ -29,7 +30,7 @@ enum Migration {
 
 const FIRST_READING_VERSIONS: [&str; CURRENT_FORMAT_VERSION as usize] = [
     "1.0", "1.4", "1.5", "1.6", "2.0", "2.0", "2.0", "2.2", "2.5", "2.10", "2.11", "2.12", "3.0",
-    "3.1", "3.4", "3.5", "3.6",
+    "3.1", "3.4", "3.5", "3.6", "4.0",
 ];
 
 #[must_use]
@@ -56,6 +57,7 @@ const MIGRATIONS: [Migration; CURRENT_FORMAT_VERSION as usize] = [
     Migration::AcceptPhotoshop,
     Migration::AcceptLayeredFormats,
     Migration::AcceptGimpAndPageFormats,
+    Migration::AddFileDates,
 ];
 
 pub fn configure_connection(connection: &Connection) -> Result<(), LibraryError> {
@@ -163,6 +165,7 @@ fn apply(connection: &Connection, migration: &Migration, root: &Path) -> Result<
             dimension_recheck::correct_oriented_dimensions(connection, root)
         }
         Migration::AddDuplicateSkipping => add_duplicate_skipping(connection),
+        Migration::AddFileDates => add_file_dates(connection),
         Migration::AcceptPhotoshop
         | Migration::AcceptLayeredFormats
         | Migration::AcceptGimpAndPageFormats => Ok(()),
@@ -183,6 +186,18 @@ fn add_duplicate_skipping(connection: &Connection) -> Result<(), LibraryError> {
         return Ok(());
     }
     Ok(connection.execute_batch(include_str!("migrations/v14.sql"))?)
+}
+
+fn add_file_dates(connection: &Connection) -> Result<(), LibraryError> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('assets') WHERE name = 'file_created_at_unix_ms')",
+        [],
+        |row| row.get(0),
+    )?;
+    if present {
+        return Ok(());
+    }
+    Ok(connection.execute_batch(include_str!("migrations/v18.sql"))?)
 }
 
 fn is_not_a_database(error: &rusqlite::Error) -> bool {

@@ -4,22 +4,26 @@ pub const TYPE: &str = "type";
 pub const DIMENSIONS: &str = "dimensions";
 pub const SIZE: &str = "size";
 pub const ADDED: &str = "added";
+pub const CREATED: &str = "created";
+pub const MODIFIED: &str = "modified";
 pub const TAGS: &str = "tags";
 pub const COLLECTIONS: &str = "collections";
 pub const FAVORITE: &str = "favorite";
 
-pub const ALL: [&str; 9] = [
+pub const ALL: [&str; 11] = [
     THUMBNAIL,
     NAME,
     TYPE,
     DIMENSIONS,
     SIZE,
     ADDED,
+    CREATED,
+    MODIFIED,
     TAGS,
     COLLECTIONS,
     FAVORITE,
 ];
-const HIDDEN_AT_START: [&str; 2] = [TAGS, COLLECTIONS];
+const HIDDEN_AT_START: [&str; 4] = [CREATED, MODIFIED, TAGS, COLLECTIONS];
 
 const SMALLEST_WIDTH: i32 = 48;
 const LARGEST_WIDTH: i32 = 1200;
@@ -33,7 +37,7 @@ pub struct ColumnLayout {
     pub width: i32,
 }
 
-const DEFAULT_WIDTHS: [(&str, i32); 8] = [
+const DEFAULT_WIDTHS: [(&str, i32); 10] = [
     (TAGS, 220),
     (COLLECTIONS, 180),
     (NAME, 220),
@@ -41,6 +45,8 @@ const DEFAULT_WIDTHS: [(&str, i32); 8] = [
     (DIMENSIONS, 110),
     (SIZE, 90),
     (ADDED, 110),
+    (CREATED, 110),
+    (MODIFIED, 110),
     (FAVORITE, 80),
 ];
 

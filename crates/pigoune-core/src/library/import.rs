@@ -5,6 +5,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use super::asset::EmbeddedSizes;
 use super::content::{self, ContentDigest};
+use super::file_dates::{self, FileDates};
 use super::import_batch::ImportBatch;
 use super::staging::StagingDir;
 use super::{AssetId, CollectionId, ImportError, Library, LibraryError, clock, collection, layout};
@@ -23,6 +24,7 @@ pub(super) struct PreparedFile {
     original_file_name: String,
     media: MediaInfo,
     digest: ContentDigest,
+    dates: FileDates,
 }
 
 impl PreparedFile {
@@ -192,6 +194,7 @@ pub(super) fn prepare(source: &Path) -> Result<PreparedFile, ImportError> {
         original_file_name,
         media,
         digest,
+        dates: file_dates::dates_of(source),
     })
 }
 
@@ -236,8 +239,9 @@ pub(super) fn insert_asset(
     connection.execute(
         "INSERT INTO assets (id, display_name, original_file_name, stored_path, format,
                              width, height, byte_size, content_hash, is_animated,
-                             embedded_sizes, added_at_unix_ms)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                             embedded_sizes, added_at_unix_ms, file_created_at_unix_ms,
+                             file_modified_at_unix_ms)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
         params![
             id,
             display_name_of(&asset.original_file_name),
@@ -251,6 +255,8 @@ pub(super) fn insert_asset(
             asset.media.is_animated,
             EmbeddedSizes(asset.media.embedded_sizes.clone()),
             clock::now_unix_ms(),
+            asset.dates.created_unix_ms,
+            asset.dates.modified_unix_ms,
         ],
     )?;
     Ok(())

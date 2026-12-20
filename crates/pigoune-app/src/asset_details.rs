@@ -140,6 +140,14 @@ mod imp {
         pub embedded_title: TemplateChild<gtk::Label>,
         #[template_child]
         pub embedded_value: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub created_title: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub created_value: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub modified_title: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub modified_value: TemplateChild<gtk::Label>,
         pub loading: RefCell<Option<glib::JoinHandle<()>>>,
     }
 
@@ -569,7 +577,7 @@ impl PigouneAssetDetails {
         }
     }
 
-    fn describe(&self, object: &PigouneAssetObject) {
+    pub(crate) fn describe(&self, object: &PigouneAssetObject) {
         let imp = self.imp();
         let asset = object.asset();
         imp.name_label.set_text(&object.display_name());
@@ -611,8 +619,24 @@ impl PigouneAssetDetails {
         imp.embedded_value.set_visible(has_embedded_sizes);
         imp.embedded_value
             .set_label(&asset_facts::embedded_sizes_text(&asset.embedded_sizes));
+        Self::show_file_date(
+            &imp.created_title,
+            &imp.created_value,
+            asset.file_created_at_unix_ms,
+        );
+        Self::show_file_date(
+            &imp.modified_title,
+            &imp.modified_value,
+            asset.file_modified_at_unix_ms,
+        );
         imp.color_row
             .set_visible(imp.color_chips.show_colors(&asset.colors));
+    }
+
+    fn show_file_date(title: &gtk::Label, value: &gtk::Label, unix_ms: Option<i64>) {
+        title.set_visible(unix_ms.is_some());
+        value.set_visible(unix_ms.is_some());
+        value.set_label(&asset_facts::file_date_text(unix_ms));
     }
 
     pub fn show_page_count(&self, id: AssetId, pages: Option<u32>) {
@@ -711,5 +735,35 @@ mod tests {
         assert!(is_web_link("  http://example.org "));
         assert!(!is_web_link("livre X, page 12"));
         assert!(!is_web_link("ftp://example.org"));
+    }
+}
+
+#[cfg(test)]
+pub mod date_tests {
+    use gtk::glib;
+    use gtk::prelude::*;
+    use gtk::subclass::prelude::ObjectSubclassIsExt;
+
+    use super::PigouneAssetDetails;
+    use crate::asset_grid::view_tests::asset_with_dates;
+
+    pub fn the_file_section_shows_the_dates_that_are_known_and_hides_the_others() {
+        let _ = adw::init();
+        let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+        let details: PigouneAssetDetails = glib::Object::new();
+        let imp = details.imp();
+        let modified = 1_650_000_000_000;
+        details.describe(&asset_with_dates(1, "one", None, Some(modified)));
+        assert!(!imp.created_title.is_visible() && !imp.created_value.is_visible());
+        assert!(imp.modified_title.is_visible() && imp.modified_value.is_visible());
+        assert_eq!(
+            imp.modified_value.label(),
+            crate::asset_facts::list_date_text(modified)
+        );
+        details.describe(&asset_with_dates(2, "two", Some(modified), None));
+        assert!(imp.created_value.is_visible());
+        assert!(!imp.modified_value.is_visible());
+        details.describe(&asset_with_dates(3, "three", None, None));
+        assert!(!imp.created_value.is_visible() && !imp.modified_value.is_visible());
     }
 }

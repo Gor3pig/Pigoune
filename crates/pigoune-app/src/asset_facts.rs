@@ -64,10 +64,16 @@ pub fn list_dimensions_text(dimensions: Option<Dimensions>) -> String {
     })
 }
 
+const NO_DATE: &str = "\u{2014}";
+
 pub fn list_date_text(added_at_unix_ms: i64) -> String {
     glib::DateTime::from_unix_local(added_at_unix_ms / MILLISECONDS_PER_SECOND)
         .and_then(|moment| moment.format("%x"))
         .map_or_else(|_| gettext("Unknown date"), |text| text.to_string())
+}
+
+pub fn file_date_text(unix_ms: Option<i64>) -> String {
+    unix_ms.map_or_else(|| NO_DATE.to_owned(), list_date_text)
 }
 
 pub fn embedded_sizes_text(sizes: &[Dimensions]) -> String {

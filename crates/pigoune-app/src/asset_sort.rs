@@ -10,6 +10,8 @@ pub enum SortCriterion {
     Type,
     Dimensions,
     Size,
+    Created,
+    Modified,
 }
 
 impl SortCriterion {
@@ -19,6 +21,8 @@ impl SortCriterion {
             "type" => Self::Type,
             "dimensions" => Self::Dimensions,
             "size" => Self::Size,
+            "created" => Self::Created,
+            "modified" => Self::Modified,
             _ => Self::Added,
         }
     }
@@ -32,11 +36,16 @@ impl SortCriterion {
             Self::Type => "type",
             Self::Dimensions => "dimensions",
             Self::Size => "size",
+            Self::Created => "created",
+            Self::Modified => "modified",
         }
     }
 
     fn natural_direction_is_descending(self) -> bool {
-        matches!(self, Self::Added | Self::Dimensions | Self::Size)
+        matches!(
+            self,
+            Self::Added | Self::Dimensions | Self::Size | Self::Created | Self::Modified
+        )
     }
 
     pub fn is_shown_descending(self, reversed: bool) -> bool {
@@ -60,6 +69,9 @@ impl SortOrder {
         first: &SortedAsset<Key>,
         second: &SortedAsset<Key>,
     ) -> Ordering {
+        if let Some(unknown_last) = self.unknown_date_last(first.asset, second.asset) {
+            return unknown_last;
+        }
         let natural = match self.criterion {
             SortCriterion::Added => Ordering::Equal,
             SortCriterion::Name => first.name_key.cmp(second.name_key),
@@ -68,12 +80,35 @@ impl SortOrder {
             }
             SortCriterion::Dimensions => area(second.asset).cmp(&area(first.asset)),
             SortCriterion::Size => second.asset.byte_size.cmp(&first.asset.byte_size),
+            SortCriterion::Created => second
+                .asset
+                .file_created_at_unix_ms
+                .cmp(&first.asset.file_created_at_unix_ms),
+            SortCriterion::Modified => second
+                .asset
+                .file_modified_at_unix_ms
+                .cmp(&first.asset.file_modified_at_unix_ms),
         };
         let ordering = natural.then_with(|| newest_first(first.asset, second.asset));
         if self.reversed {
             ordering.reverse()
         } else {
             ordering
+        }
+    }
+}
+
+impl SortOrder {
+    fn unknown_date_last(self, first: &Asset, second: &Asset) -> Option<Ordering> {
+        let date_of = |asset: &Asset| match self.criterion {
+            SortCriterion::Created => Some(asset.file_created_at_unix_ms),
+            SortCriterion::Modified => Some(asset.file_modified_at_unix_ms),
+            _ => None,
+        };
+        match (date_of(first)?, date_of(second)?) {
+            (None, Some(_)) => Some(Ordering::Greater),
+            (Some(_), None) => Some(Ordering::Less),
+            _ => None,
         }
     }
 }
@@ -122,6 +157,8 @@ mod tests {
             is_animated: false,
             embedded_sizes: Vec::new(),
             added_at_unix_ms: added,
+            file_created_at_unix_ms: None,
+            file_modified_at_unix_ms: None,
             trashed_at_unix_ms: None,
             is_favorite: false,
             note: String::new(),
@@ -156,6 +193,8 @@ mod tests {
             SortCriterion::Type,
             SortCriterion::Dimensions,
             SortCriterion::Size,
+            SortCriterion::Created,
+            SortCriterion::Modified,
         ] {
             for reversed in [false, true] {
                 let descending = criterion.is_shown_descending(reversed);
@@ -275,5 +314,53 @@ mod tests {
     fn unknown_settings_fall_back_to_the_date_added() {
         assert_eq!(SortCriterion::from_setting("bogus"), SortCriterion::Added);
         assert_eq!(SortCriterion::from_setting("size"), SortCriterion::Size);
+    }
+
+    fn dated(name: &str, added: i64, created: Option<i64>, modified: Option<i64>) -> Asset {
+        Asset {
+            file_created_at_unix_ms: created,
+            file_modified_at_unix_ms: modified,
+            ..asset(name, AssetFormat::Png, 64, 100, added)
+        }
+    }
+
+    #[test]
+    fn file_dates_sort_newest_first_and_unknown_dates_stay_last_in_both_directions() {
+        let assets = vec![
+            dated("old", 1, Some(100), Some(900)),
+            dated("unknown", 2, None, None),
+            dated("new", 3, Some(300), Some(700)),
+            dated("middle", 4, Some(200), Some(800)),
+        ];
+        let keys = ["a", "b", "c", "d"];
+        let by = |criterion, reversed| sorted_names(&assets, &keys, order(criterion, reversed));
+        assert_eq!(
+            by(SortCriterion::Created, false),
+            ["new", "middle", "old", "unknown"]
+        );
+        assert_eq!(
+            by(SortCriterion::Created, true),
+            ["old", "middle", "new", "unknown"]
+        );
+        assert_eq!(
+            by(SortCriterion::Modified, false),
+            ["old", "middle", "new", "unknown"]
+        );
+        assert_eq!(
+            by(SortCriterion::Modified, true),
+            ["new", "middle", "old", "unknown"]
+        );
+    }
+
+    #[test]
+    fn two_unknown_dates_fall_back_to_newest_added_first() {
+        let assets = vec![
+            dated("first", 1, None, None),
+            dated("second", 2, None, None),
+        ];
+        assert_eq!(
+            sorted_names(&assets, &["a", "b"], order(SortCriterion::Created, false)),
+            ["second", "first"]
+        );
     }
 }
