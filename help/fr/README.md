@@ -394,7 +394,7 @@ Les deux boutons à côté du bouton de tri, ou <kbd>Ctrl</kbd>+<kbd>1</kbd> et 
 - **Tri** : cliquez sur le titre d’une colonne pour trier par elle, et cliquez de nouveau pour inverser l’ordre. Le bouton de tri fait la même chose.
 - **Taille des vignettes** : le bouton de taille de la barre du haut propose des vignettes Petites, Moyennes et Grandes, et <kbd>Ctrl</kbd>+<kbd>+</kbd> et <kbd>Ctrl</kbd>+<kbd>-</kbd> passent de l’une à l’autre.
 - **Les lignes se comportent comme les vignettes** : sélectionnez avec <kbd>Ctrl</kbd>+clic, <kbd>Maj</kbd>+clic ou <kbd>Ctrl</kbd>+<kbd>A</kbd>, ouvrez l’aperçu avec <kbd>Espace</kbd> ou un double-clic, renommez avec <kbd>F2</kbd>, utilisez le même menu du clic droit, et faites glisser des lignes hors de Pigoune ou sur une collection de la barre latérale. Les images animées s’animent au survol d’une ligne.
-- **Pied de page** : une ligne sous la liste donne le nombre et le poids total des éléments affichés, et de ceux qui sont sélectionnés.
+- **Pied de page** : une ligne sous la liste donne le nombre et le poids total des éléments affichés, et de ceux qui sont sélectionnés. Désactivez-le avec **Afficher le pied de page de la liste** dans les **Préférences**.
 - **Clavier** : <kbd>Maj</kbd>+<kbd>Tab</kbd> passe des lignes aux titres de colonnes. Les flèches se déplacent entre les titres, <kbd>Entrée</kbd> trie, <kbd>Menu</kbd> ou <kbd>Maj</kbd>+<kbd>F10</kbd> ouvre le menu des colonnes et <kbd>Tab</kbd> revient aux lignes.
 
 ### L’aperçu détaillé

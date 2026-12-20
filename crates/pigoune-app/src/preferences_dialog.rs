@@ -22,6 +22,7 @@ pub fn present(parent: &impl IsA<gtk::Widget>, settings: &gio::Settings) {
         ("show_names_row", settings::SHOW_NAMES),
         ("names_clickable_row", settings::NAMES_CLICKABLE),
         ("animate_on_hover_row", settings::ANIMATE_ON_HOVER),
+        ("show_list_footer_row", settings::SHOW_LIST_FOOTER),
         ("show_counts_row", settings::SHOW_COUNTS),
         ("show_tags_row", settings::SHOW_TAGS),
         ("show_formats_row", settings::SHOW_FORMATS),

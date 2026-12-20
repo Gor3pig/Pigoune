@@ -1555,6 +1555,13 @@ impl PigouneWindow {
             .build();
         settings
             .bind(
+                settings::SHOW_LIST_FOOTER,
+                &*self.imp().asset_grid,
+                "show-list-footer",
+            )
+            .build();
+        settings
+            .bind(
                 settings::SHOW_FORMATS,
                 &*self.imp().asset_grid,
                 "show-formats",

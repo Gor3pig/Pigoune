@@ -67,7 +67,7 @@ impl PigouneAssetGrid {
             }
         }
         let footer = &self.imp().list_footer;
-        footer.set_visible(figures.shown > 0 && self.is_listing());
+        footer.set_visible(figures.shown > 0 && self.is_listing() && self.show_list_footer());
         footer.set_label(&footer_text(figures));
     }
 

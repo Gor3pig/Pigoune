@@ -673,3 +673,22 @@ pub fn every_column_title_can_take_the_keyboard_focus() {
     assert_eq!(titles, 9);
     window.close();
 }
+
+pub fn the_footer_can_be_turned_off_and_back_on() {
+    let (window, grid, _assets) = grid_in_a_window(900);
+    grid.set_view_mode("list");
+    settle(300);
+    assert!(grid.footer_text().is_some());
+    grid.set_show_list_footer(false);
+    settle(200);
+    assert_eq!(grid.footer_text(), None);
+    grid.selection()
+        .expect("selection")
+        .select_range(0, 1, true);
+    settle(300);
+    assert_eq!(grid.footer_text(), None);
+    grid.set_show_list_footer(true);
+    settle(200);
+    assert!(grid.footer_text().expect("back").contains("selected"));
+    window.close();
+}

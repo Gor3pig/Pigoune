@@ -73,6 +73,8 @@ mod imp {
         pub names_clickable: Cell<bool>,
         #[property(get, set = Self::set_animate_on_hover, default = true)]
         pub animate_on_hover: Cell<bool>,
+        #[property(get, set = Self::set_show_list_footer, default = true)]
+        pub show_list_footer: Cell<bool>,
         #[property(get, set = Self::set_list_thumbnail_size)]
         pub list_thumbnail_size: RefCell<String>,
         pub list_look: Rc<crate::list_look::ListLook>,
@@ -123,6 +125,7 @@ mod imp {
                 show_names: Cell::new(true),
                 names_clickable: Cell::new(true),
                 animate_on_hover: Cell::new(true),
+                show_list_footer: Cell::new(true),
                 list_thumbnail_size: RefCell::default(),
                 list_look: Rc::default(),
                 relations: Rc::default(),
@@ -156,6 +159,14 @@ mod imp {
         fn set_animate_on_hover(&self, animates: bool) {
             self.animate_on_hover.set(animates);
             self.list_look.animates_on_hover.set(animates);
+        }
+
+        fn set_show_list_footer(&self, shown: bool) {
+            self.show_list_footer.set(shown);
+            let grid = self.obj();
+            if grid.is_listing() {
+                grid.show_footer(true);
+            }
         }
 
         fn set_list_thumbnail_size(&self, choice: String) {

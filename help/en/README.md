@@ -394,7 +394,7 @@ The two buttons next to the sort button, or <kbd>Ctrl</kbd>+<kbd>1</kbd> and <kb
 - **Sort**: click a column title to sort by it, and click again to reverse the order. The sort button does the same.
 - **Thumbnail size**: the size button of the top bar offers Small, Medium and Large thumbnails, and <kbd>Ctrl</kbd>+<kbd>+</kbd> and <kbd>Ctrl</kbd>+<kbd>-</kbd> step through them.
 - **Rows behave like thumbnails**: select with <kbd>Ctrl</kbd>+click, <kbd>Shift</kbd>+click or <kbd>Ctrl</kbd>+<kbd>A</kbd>, open the preview with <kbd>Space</kbd> or a double-click, rename with <kbd>F2</kbd>, use the same right-click menu, and drag rows out of Pigoune or onto a collection of the sidebar. Animated images play when you hover over a row.
-- **Footer**: a line under the list gives the number and the total size of the assets shown, and of those selected.
+- **Footer**: a line under the list gives the number and the total size of the assets shown, and of those selected. Turn it off with **Show the List Footer** in **Preferences**.
 - **Keyboard**: <kbd>Shift</kbd>+<kbd>Tab</kbd> goes from the rows to the column titles. The arrow keys move between titles, <kbd>Enter</kbd> sorts, <kbd>Menu</kbd> or <kbd>Shift</kbd>+<kbd>F10</kbd> opens the columns menu and <kbd>Tab</kbd> goes back to the rows.
 
 ### The detailed preview
