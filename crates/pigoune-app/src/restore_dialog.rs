@@ -93,6 +93,10 @@ glib::wrapper! {
 
 #[gtk::template_callbacks]
 impl PigouneRestoreDialog {
+    pub fn is_running(&self) -> bool {
+        self.imp().running.get()
+    }
+
     pub fn new(on_open: impl Fn(&Path) + 'static) -> Self {
         let dialog: Self = glib::Object::new();
         dialog.imp().on_open.replace(Some(Box::new(on_open)));

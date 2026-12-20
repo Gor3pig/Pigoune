@@ -6590,7 +6590,21 @@ impl PigouneWindow {
     }
 
     fn needs_leave_confirmation(&self) -> bool {
-        self.imp().importing.get() || self.has_unsaved_item_changes()
+        self.imp().importing.get()
+            || self.has_unsaved_item_changes()
+            || self.backup_or_restore_is_running()
+    }
+
+    fn backup_or_restore_is_running(&self) -> bool {
+        let Some(dialog) = self.visible_dialog() else {
+            return false;
+        };
+        dialog
+            .downcast_ref::<PigouneBackupDialog>()
+            .is_some_and(PigouneBackupDialog::is_running)
+            || dialog
+                .downcast_ref::<PigouneRestoreDialog>()
+                .is_some_and(PigouneRestoreDialog::is_running)
     }
 
     fn has_unsaved_item_changes(&self) -> bool {
@@ -6609,6 +6623,10 @@ impl PigouneWindow {
     }
 
     pub async fn confirm_leaving(&self) -> bool {
+        if self.backup_or_restore_is_running() {
+            self.explain_that_a_backup_is_running().await;
+            return false;
+        }
         if self.imp().importing.get() && !self.confirm_stopping_import().await {
             return false;
         }
@@ -6623,6 +6641,19 @@ impl PigouneWindow {
         if self.is_editing() {
             self.imp().editor.finish_draft();
         }
+    }
+
+    async fn explain_that_a_backup_is_running(&self) {
+        let dialog = adw::AlertDialog::new(
+            Some(&gettext("A Backup or Restoration Is Running")),
+            Some(&gettext(
+                "Wait for it to finish, or cancel it in its window, before quitting.",
+            )),
+        );
+        dialog.add_response("close", &gettext("_Close"));
+        dialog.set_default_response(Some("close"));
+        dialog.set_close_response("close");
+        dialog.choose_future(Some(self)).await;
     }
 
     async fn confirm_stopping_import(&self) -> bool {

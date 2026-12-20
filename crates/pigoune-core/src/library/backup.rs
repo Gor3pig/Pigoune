@@ -84,6 +84,8 @@ struct Entry {
     size: u64,
 }
 
+type WrittenFiles = (Vec<(String, u64)>, usize);
+
 struct Inventory {
     entries: Vec<Entry>,
     unavailable: usize,
@@ -160,8 +162,8 @@ impl BackupPlan {
         let partial = partial_path(archive)?;
         let mut meter = Meter::new(BackupPhase::Writing, total, progress);
         let outcome = Self::write_archive(&partial, &inventory, &mut meter);
-        let written = match outcome {
-            Ok(Some(written)) => written,
+        let (written, skipped) = match outcome {
+            Ok(Some(done)) => done,
             Ok(None) => {
                 let _ = fs::remove_file(&partial);
                 return Ok(None);
@@ -192,7 +194,7 @@ impl BackupPlan {
             archive: archive.to_path_buf(),
             files: written.len(),
             bytes: total,
-            unavailable: inventory.unavailable,
+            unavailable: inventory.unavailable + skipped,
             verified: verify,
         }))
     }
@@ -220,6 +222,9 @@ impl BackupPlan {
 
     fn list_asset_files(&self, asset: AssetId, entries: &mut Vec<Entry>) {
         let folder = layout::asset_dir(&self.root, asset);
+        if fs::symlink_metadata(&folder).is_ok_and(|metadata| metadata.is_symlink()) {
+            return;
+        }
         let Ok(listing) = fs::read_dir(&folder) else {
             return;
         };
@@ -254,12 +259,14 @@ impl BackupPlan {
         partial: &Path,
         inventory: &Inventory,
         meter: &mut Meter<F>,
-    ) -> Result<Option<Vec<(String, u64)>>, BackupError> {
+    ) -> Result<Option<WrittenFiles>, BackupError> {
         let file = File::create_new(partial)?;
         let mut writer = ZipWriter::new(file);
         let mut written = Vec::with_capacity(inventory.entries.len());
+        let mut skipped = 0;
         for entry in &inventory.entries {
             let Ok(mut source) = File::open(&entry.source) else {
+                skipped += 1;
                 continue;
             };
             let options = SimpleFileOptions::default()
@@ -273,7 +280,7 @@ impl BackupPlan {
             }
         }
         writer.finish()?.sync_all()?;
-        Ok(Some(written))
+        Ok(Some((written, skipped)))
     }
 
     fn verify_archive<F: FnMut(BackupProgress) -> ControlFlow<()>>(
@@ -318,11 +325,8 @@ fn partial_path(archive: &Path) -> Result<PathBuf, BackupError> {
     if !parent.is_dir() {
         return Err(LibraryError::NotFound(parent.to_path_buf()).into());
     }
-    Ok(parent.join(format!(
-        ".{}.{}.partial",
-        name.to_string_lossy(),
-        Uuid::now_v7()
-    )))
+    let shortened: String = name.to_string_lossy().chars().take(80).collect();
+    Ok(parent.join(format!(".{shortened}.{}.partial", Uuid::now_v7())))
 }
 
 #[must_use]

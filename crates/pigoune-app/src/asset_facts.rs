@@ -66,14 +66,20 @@ pub fn list_dimensions_text(dimensions: Option<Dimensions>) -> String {
 
 const NO_DATE: &str = "\u{2014}";
 
-pub fn list_date_text(added_at_unix_ms: i64) -> String {
-    glib::DateTime::from_unix_local(added_at_unix_ms / MILLISECONDS_PER_SECOND)
+fn day_of(unix_ms: i64) -> Option<glib::GString> {
+    glib::DateTime::from_unix_local(unix_ms.div_euclid(MILLISECONDS_PER_SECOND))
         .and_then(|moment| moment.format("%x"))
-        .map_or_else(|_| gettext("Unknown date"), |text| text.to_string())
+        .ok()
+}
+
+pub fn list_date_text(added_at_unix_ms: i64) -> String {
+    day_of(added_at_unix_ms).map_or_else(|| gettext("Unknown date"), |text| text.to_string())
 }
 
 pub fn file_date_text(unix_ms: Option<i64>) -> String {
-    unix_ms.map_or_else(|| NO_DATE.to_owned(), list_date_text)
+    unix_ms
+        .and_then(day_of)
+        .map_or_else(|| NO_DATE.to_owned(), |day| day.to_string())
 }
 
 pub fn embedded_sizes_text(sizes: &[Dimensions]) -> String {
@@ -185,7 +191,7 @@ pub fn byte_size_text(byte_size: u64) -> String {
 }
 
 pub fn added_at_text(added_at_unix_ms: i64) -> String {
-    glib::DateTime::from_unix_local(added_at_unix_ms / MILLISECONDS_PER_SECOND)
+    glib::DateTime::from_unix_local(added_at_unix_ms.div_euclid(MILLISECONDS_PER_SECOND))
         .and_then(|moment| moment.format(&date_pattern()))
         .map_or_else(|_| gettext("Unknown date"), |text| text.to_string())
 }
@@ -208,6 +214,17 @@ mod tests {
         animation_badge_text, date_pattern, duration_text, embedded_sizes_text, formats_text,
         frames_text, pages_text,
     };
+
+    #[test]
+    fn a_file_date_is_a_day_or_an_empty_mark_when_unknown_or_out_of_range() {
+        assert_eq!(super::file_date_text(None), "\u{2014}");
+        assert_eq!(super::file_date_text(Some(i64::MAX)), "\u{2014}");
+        assert_eq!(super::file_date_text(Some(i64::MIN)), "\u{2014}");
+        assert_eq!(
+            super::file_date_text(Some(-1)),
+            super::list_date_text(-1000)
+        );
+    }
 
     #[test]
     fn each_format_is_listed_once_in_order_of_appearance() {

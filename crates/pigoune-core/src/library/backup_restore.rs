@@ -35,11 +35,9 @@ pub fn restore_backup(
     let contents = read_contents(&mut reader)?;
     let total = contents.items.iter().map(|item| item.size).sum();
     let destination = free_destination(parent, &contents.folder_name);
-    let staging = StagingDir::create(parent.join(format!(
-        ".{}.{}.partial",
-        contents.folder_name,
-        Uuid::now_v7()
-    )))?;
+    let shortened: String = contents.folder_name.chars().take(80).collect();
+    let staging =
+        StagingDir::create(parent.join(format!(".{shortened}.{}.partial", Uuid::now_v7())))?;
     let mut meter = Meter::new(BackupPhase::Restoring, total, progress);
     for item in &contents.items {
         let target = staging.path().join(&item.relative);

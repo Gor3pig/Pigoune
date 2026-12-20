@@ -433,3 +433,58 @@ fn a_backup_name_is_never_taken_twice() {
     let third = pigoune_core::free_backup_path(folder.path(), "Essai 2026-12-20");
     assert_eq!(third.file_name().expect("name"), "Essai 2026-12-20 (3).zip");
 }
+
+#[cfg(unix)]
+#[test]
+fn an_asset_folder_that_is_a_link_to_elsewhere_is_not_followed() {
+    let mut setup = Setup::new();
+    let id = import(&mut setup.library, "green-square.webp");
+    let asset = setup.library.asset(id).expect("lookup").expect("asset");
+    let folder = setup
+        .library
+        .original_of(&asset)
+        .expect("file")
+        .path()
+        .parent()
+        .expect("asset folder")
+        .to_path_buf();
+    let elsewhere = setup.workspace.path().join("elsewhere");
+    fs::create_dir(&elsewhere).expect("outside folder");
+    fs::write(elsewhere.join("secret.txt"), b"private").expect("outside file");
+    fs::remove_dir_all(&folder).expect("folder removed");
+    std::os::unix::fs::symlink(&elsewhere, &folder).expect("link");
+    let report = setup
+        .library
+        .backup_plan(true)
+        .expect("plan")
+        .run(&setup.archive_path(), true, keep_going)
+        .expect("backup")
+        .expect("not cancelled");
+    assert_eq!(report.files, 1);
+    assert_eq!(report.unavailable, 1);
+    let names = entries_of(&setup.archive_path());
+    assert!(names.iter().all(|name| !name.contains("secret")));
+}
+
+#[test]
+fn a_very_long_archive_name_can_still_be_written() {
+    let mut setup = Setup::new();
+    import(&mut setup.library, "navy-tile.bmp");
+    let archive = setup
+        .workspace
+        .path()
+        .join(format!("{}.zip", "n".repeat(240)));
+    setup
+        .library
+        .backup_plan(true)
+        .expect("plan")
+        .run(&archive, true, keep_going)
+        .expect("a long name does not break the temporary file")
+        .expect("not cancelled");
+    assert!(archive.is_file());
+    assert!(
+        leftovers(setup.workspace.path())
+            .iter()
+            .all(|name| !name.ends_with(".partial"))
+    );
+}

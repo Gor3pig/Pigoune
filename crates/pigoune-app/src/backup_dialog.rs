@@ -98,6 +98,10 @@ glib::wrapper! {
 
 #[gtk::template_callbacks]
 impl PigouneBackupDialog {
+    pub fn is_running(&self) -> bool {
+        self.imp().running.get()
+    }
+
     pub fn new(
         library_name: &str,
         trashed_assets: usize,

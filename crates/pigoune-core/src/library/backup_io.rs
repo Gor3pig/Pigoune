@@ -24,6 +24,7 @@ pub struct Meter<F> {
     done: u64,
     total: u64,
     last_report: Option<Instant>,
+    buffer: Vec<u8>,
     progress: F,
 }
 
@@ -34,6 +35,7 @@ impl<F: FnMut(BackupProgress) -> ControlFlow<()>> Meter<F> {
             done: 0,
             total,
             last_report: None,
+            buffer: Vec::new(),
             progress,
         }
     }
@@ -68,14 +70,16 @@ impl<F: FnMut(BackupProgress) -> ControlFlow<()>> Meter<F> {
         reader: &mut impl Read,
         writer: &mut impl Write,
     ) -> io::Result<ControlFlow<(), u64>> {
-        let mut buffer = vec![0_u8; CHUNK_BYTES];
+        if self.buffer.is_empty() {
+            self.buffer = vec![0_u8; CHUNK_BYTES];
+        }
         let mut copied = 0_u64;
         loop {
-            let read = reader.read(&mut buffer)?;
+            let read = reader.read(&mut self.buffer)?;
             if read == 0 {
                 return Ok(ControlFlow::Continue(copied));
             }
-            writer.write_all(&buffer[..read])?;
+            writer.write_all(&self.buffer[..read])?;
             copied += read as u64;
             if self.advance(read as u64).is_break() {
                 return Ok(ControlFlow::Break(()));
