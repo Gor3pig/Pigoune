@@ -1107,14 +1107,14 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/gettext-rs/gettext-rs-0.8.0.crate",
-        "sha256": "9df5e3fa8c077b15fdfa8ce130e2bc73d663b8aaa6d51b71421b8659980b1d80",
-        "dest": "cargo/vendor/gettext-rs-0.8.0"
+        "url": "https://static.crates.io/crates/gettext-rs/gettext-rs-0.9.0.crate",
+        "sha256": "e2e3f1878b8f6a5e40c08523d0450e9fa158fec184775363b4da84bfe5366075",
+        "dest": "cargo/vendor/gettext-rs-0.9.0"
     },
     {
         "type": "inline",
-        "contents": "{\"package\": \"9df5e3fa8c077b15fdfa8ce130e2bc73d663b8aaa6d51b71421b8659980b1d80\", \"files\": {}}",
-        "dest": "cargo/vendor/gettext-rs-0.8.0",
+        "contents": "{\"package\": \"e2e3f1878b8f6a5e40c08523d0450e9fa158fec184775363b4da84bfe5366075\", \"files\": {}}",
+        "dest": "cargo/vendor/gettext-rs-0.9.0",
         "dest-filename": ".cargo-checksum.json"
     },
     {
@@ -2602,14 +2602,14 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/roxmltree/roxmltree-0.21.1.crate",
-        "sha256": "f1964b10c76125c36f8afe190065a4bf9a87bf324842c05701330bba9f1cacbb",
-        "dest": "cargo/vendor/roxmltree-0.21.1"
+        "url": "https://static.crates.io/crates/roxmltree/roxmltree-0.21.3.crate",
+        "sha256": "4a9cd7b33b8883867a277a43930e18c9ba8a6e0c4950fddc95e4bab50609787a",
+        "dest": "cargo/vendor/roxmltree-0.21.3"
     },
     {
         "type": "inline",
-        "contents": "{\"package\": \"f1964b10c76125c36f8afe190065a4bf9a87bf324842c05701330bba9f1cacbb\", \"files\": {}}",
-        "dest": "cargo/vendor/roxmltree-0.21.1",
+        "contents": "{\"package\": \"4a9cd7b33b8883867a277a43930e18c9ba8a6e0c4950fddc95e4bab50609787a\", \"files\": {}}",
+        "dest": "cargo/vendor/roxmltree-0.21.3",
         "dest-filename": ".cargo-checksum.json"
     },
     {
