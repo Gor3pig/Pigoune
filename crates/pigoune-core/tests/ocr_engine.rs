@@ -76,7 +76,7 @@ fn a_reader_that_crashes_gives_an_error_and_not_a_panic() {
 fn a_missing_reader_gives_an_error() {
     let engine = OcrEngine::new("/nonexistent/reader", None);
 
-    assert!(read(&engine).is_err());
+    assert!(matches!(read(&engine), Err(OcrError::Unavailable(_))));
 }
 
 #[test]

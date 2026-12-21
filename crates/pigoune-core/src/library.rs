@@ -131,6 +131,7 @@ pub struct Library {
     connection: Connection,
     history: History,
     screen: Option<Dimensions>,
+    searches_image_text: bool,
     query_cache: query_cache::SharedQueryCache,
     _exclusive_access: Option<File>,
 }
@@ -213,6 +214,7 @@ impl Library {
             connection,
             history: History::default(),
             screen: None,
+            searches_image_text: false,
             query_cache: query_cache::SharedQueryCache::default(),
             _exclusive_access: exclusive_access,
         };
@@ -222,6 +224,10 @@ impl Library {
 
     pub fn set_screen(&mut self, screen: Option<Dimensions>) {
         self.screen = screen;
+    }
+
+    pub fn set_image_text_search(&mut self, enabled: bool) {
+        self.searches_image_text = enabled;
     }
 
     #[must_use]

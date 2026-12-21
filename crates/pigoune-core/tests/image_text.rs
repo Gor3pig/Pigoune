@@ -37,14 +37,10 @@ impl Fixture {
             .expect("text is recorded");
     }
 
-    fn found(&self, query: &str, image_text: bool) -> Vec<AssetId> {
-        let filter = AssetFilter {
-            text: query.to_owned(),
-            image_text,
-            ..AssetFilter::default()
-        };
+    fn found(&mut self, query: &str, image_text: bool) -> Vec<AssetId> {
+        self.library.set_image_text_search(image_text);
         self.library
-            .find_assets_in(AssetView::All, &filter)
+            .find_assets_in(AssetView::All, &AssetFilter::text(query))
             .expect("search succeeds")
             .into_iter()
             .map(|asset| asset.id)

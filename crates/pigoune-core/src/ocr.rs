@@ -15,6 +15,8 @@ const WORD_LEVEL: &str = "5";
 const CONFIDENCE_COLUMN: usize = 10;
 const TEXT_COLUMN: usize = 11;
 const COLUMNS: usize = 12;
+const NOT_RUNNABLE: i32 = 126;
+const NOT_FOUND: i32 = 127;
 const LONGEST_OUTPUT: u64 = 8 * 1024 * 1024;
 
 #[derive(Debug, Error)]
@@ -88,10 +90,12 @@ impl OcrEngine {
             }
         };
         let output = reader.join().unwrap_or_default();
-        if status.success() {
-            Ok(output)
-        } else {
-            Err(OcrError::Failed(status.to_string()))
+        match status.code() {
+            Some(0) => Ok(output),
+            Some(NOT_RUNNABLE | NOT_FOUND) => Err(OcrError::Unavailable(std::io::Error::other(
+                status.to_string(),
+            ))),
+            _ => Err(OcrError::Failed(status.to_string())),
         }
     }
 

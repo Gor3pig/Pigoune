@@ -280,6 +280,12 @@
       <summary>Search the whole library</summary>
       <description>Whether searches and filters look in the whole library, except in the trash and smart collections.</description>
     </key>
+    <key name="read-image-text" type="b">
+      <default>false</default>
+    </key>
+    <key name="image-text-languages" type="as">
+      <default>[]</default>
+    </key>
     <key name="show-tags" type="b">
       <default>true</default>
       <summary>Show tags</summary>

@@ -89,6 +89,7 @@ mod icon_sides;
 mod icon_theme;
 mod image_check;
 mod image_conversion;
+mod image_text_reading;
 mod import_progress_dialog;
 mod import_report;
 mod languages;

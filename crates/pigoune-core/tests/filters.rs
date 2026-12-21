@@ -175,7 +175,6 @@ fn the_chosen_filters_are_counted_without_the_text() {
         shapes: vec![AssetShape::Landscape, AssetShape::Square],
         fits_screen: true,
         screen: None,
-        image_text: false,
     };
 
     assert_eq!(filter.chosen_filters(), 8);

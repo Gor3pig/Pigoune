@@ -344,6 +344,7 @@ mod imp {
         pub pending_reveal: RefCell<Option<crate::search_provider::Reveal>>,
         pub pending_import: RefCell<Vec<std::path::PathBuf>>,
         pub analysing_colors: Cell<bool>,
+        pub reading_image_text: Cell<bool>,
         pub rebuilding_thumbnails: Cell<Option<u32>>,
         pub activity: crate::analysis_pace::Activity,
         pub library_generation: Cell<u32>,
@@ -876,6 +877,7 @@ impl PigouneWindow {
             .set(settings)
             .expect("settings are set only once, at construction");
         window.follow_recent_libraries_limit(window.settings());
+        window.follow_image_text_setting();
         window.refresh_recent_libraries();
         window
     }
@@ -2420,6 +2422,7 @@ impl PigouneWindow {
         let mut library = library;
         library.set_screen(imp.screen.get());
         imp.library.replace(Some(library));
+        self.apply_image_text_setting();
         imp.library_generation
             .set(imp.library_generation.get().wrapping_add(1));
         self.store_recent_libraries(&recent_libraries::with_opened(
@@ -2471,6 +2474,7 @@ impl PigouneWindow {
                 }
             }
             window.imp().analysing_colors.set(false);
+            window.read_image_texts();
         });
     }
 
@@ -2483,12 +2487,12 @@ impl PigouneWindow {
         .any(|pending| pending.as_ref().is_some_and(|files| !files.is_empty()))
     }
 
-    async fn wait_for_calm_in(&self, generation: u32) -> bool {
+    pub(crate) async fn wait_for_calm_in(&self, generation: u32) -> bool {
         self.imp().activity.wait_for_calm().await;
         self.is_library_generation(generation)
     }
 
-    fn is_library_generation(&self, generation: u32) -> bool {
+    pub(crate) fn is_library_generation(&self, generation: u32) -> bool {
         self.imp().library_generation.get() == generation
     }
 
@@ -6911,7 +6915,7 @@ impl PigouneWindow {
         imp.asset_grid.focus_selected_later();
     }
 
-    fn refresh_assets(&self) {
+    pub(crate) fn refresh_assets(&self) {
         self.imp().asset_preview.close();
         self.refresh_sidebar();
         self.refresh_grid();
@@ -8062,7 +8066,7 @@ impl PigouneWindow {
     }
 }
 
-fn readable_original(library: &Library, asset: &pigoune_core::Asset) -> Option<PathBuf> {
+pub(crate) fn readable_original(library: &Library, asset: &pigoune_core::Asset) -> Option<PathBuf> {
     let original = library.original_of(asset).ok()?;
     original.check().ok()?;
     Some(original.path().to_path_buf())
@@ -8373,6 +8377,10 @@ pub mod import_tests;
 #[cfg(test)]
 #[path = "window_analysis_tests.rs"]
 pub mod analysis_tests;
+
+#[cfg(test)]
+#[path = "window_image_text_tests.rs"]
+pub mod image_text_tests;
 
 #[cfg(test)]
 mod tests {

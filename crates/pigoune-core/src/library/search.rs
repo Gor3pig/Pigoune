@@ -22,7 +22,6 @@ pub struct AssetFilter {
     pub shapes: Vec<AssetShape>,
     pub fits_screen: bool,
     pub screen: Option<Dimensions>,
-    pub image_text: bool,
 }
 
 impl AssetFilter {
@@ -114,7 +113,7 @@ impl Library {
     ) -> Vec<&'a Asset> {
         let groups = search_groups(&filter.text);
         let image_texts =
-            (filter.image_text && !groups.is_empty()).then(|| self.image_texts_by_asset());
+            (self.searches_image_text && !groups.is_empty()).then(|| self.image_texts_by_asset());
         let mut cache = self.query_cache.lock(self.connection.total_changes());
         let cacheable = self.connection.is_autocommit();
         let no_tags = Vec::new();
