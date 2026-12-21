@@ -424,7 +424,40 @@ pub fn rapid_openings_and_closings_with_a_pending_refresh_stay_consistent() {
     assert_eq!(rows(window), first_rows, "everything works after the storm");
 }
 
-const OPENING_TESTS: [(&str, fn()); 6] = [
+fn menu_actions(menu: &gio::MenuModel) -> Vec<String> {
+    let mut actions = Vec::new();
+    for position in 0..menu.n_items() {
+        if let Some(action) = menu
+            .item_attribute_value(position, "action", None)
+            .and_then(|value| value.str().map(str::to_owned))
+        {
+            actions.push(action);
+        }
+        if let Some(section) = menu.item_link(position, "section") {
+            actions.extend(menu_actions(&section));
+        }
+    }
+    actions
+}
+
+pub fn the_welcome_menu_offers_to_restore_a_backup_before_any_library_is_open() {
+    let rig = rig();
+    let window = &rig.window;
+    assert!(window.imp().library.borrow().is_none());
+    let menu = window
+        .imp()
+        .welcome_menu_button
+        .menu_model()
+        .expect("the welcome menu is set");
+    let actions = menu_actions(&menu);
+    assert!(
+        actions.contains(&"win.restore-backup".to_owned()),
+        "the welcome menu offers {actions:?}"
+    );
+    assert!(!super::OPEN_LIBRARY_ACTIONS.contains(&"win.restore-backup"));
+}
+
+const OPENING_TESTS: [(&str, fn()); 7] = [
     (
         "opening_a_library_refreshes_the_sidebar_once_and_shows_the_same_rows",
         opening_a_library_refreshes_the_sidebar_once_and_shows_the_same_rows,
@@ -448,6 +481,10 @@ const OPENING_TESTS: [(&str, fn()); 6] = [
     (
         "rapid_openings_and_closings_with_a_pending_refresh_stay_consistent",
         rapid_openings_and_closings_with_a_pending_refresh_stay_consistent,
+    ),
+    (
+        "the_welcome_menu_offers_to_restore_a_backup_before_any_library_is_open",
+        the_welcome_menu_offers_to_restore_a_backup_before_any_library_is_open,
     ),
 ];
 
