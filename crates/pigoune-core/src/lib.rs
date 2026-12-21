@@ -2,6 +2,7 @@ pub mod annotations;
 mod batch_rename;
 pub mod library;
 mod media;
+mod ocr;
 mod raster;
 
 pub use batch_rename::{BatchRenameError, NewName, RenameRule, Side, batch_command, new_names};
@@ -42,5 +43,9 @@ pub use media::{
     photoshop_file_is_intact, photoshop_problem, read_merged_image, read_merged_image_file,
     read_merged_image_from, render_gimp_file, single_size_icon, visual_analysis, visual_detail,
     visual_hash,
+};
+pub use ocr::{
+    DEFAULT_TIMEOUT as OCR_TIMEOUT, MIN_WORD_CONFIDENCE, OcrEngine, OcrError, recipe as ocr_recipe,
+    tesseract_language,
 };
 pub use raster::{RgbaImage, fitted_within};

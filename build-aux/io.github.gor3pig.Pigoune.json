@@ -79,6 +79,115 @@
       ]
     },
     {
+      "name": "leptonica",
+      "buildsystem": "cmake-ninja",
+      "builddir": true,
+      "config-opts": [
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DBUILD_SHARED_LIBS=ON",
+        "-DBUILD_PROG=OFF"
+      ],
+      "sources": [
+        {
+          "type": "archive",
+          "url": "https://github.com/DanBloomberg/leptonica/releases/download/1.87.0/leptonica-1.87.0.tar.gz",
+          "sha256": "c73363397f96eb1295602bf44d708a994ad42046c791bf03ea0505d829bdb6a7"
+        }
+      ],
+      "cleanup": [
+        "/bin",
+        "/include",
+        "/lib/*.a",
+        "/lib/cmake",
+        "/lib/pkgconfig"
+      ]
+    },
+    {
+      "name": "tesseract",
+      "buildsystem": "cmake-ninja",
+      "builddir": true,
+      "config-opts": [
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DBUILD_TRAINING_TOOLS=OFF",
+        "-DBUILD_TESTS=OFF",
+        "-DDISABLE_CURL=ON",
+        "-DDISABLE_ARCHIVE=ON",
+        "-DOPENMP_BUILD=OFF",
+        "-DGRAPHICS_DISABLED=ON",
+        "-DSW_BUILD=OFF"
+      ],
+      "sources": [
+        {
+          "type": "archive",
+          "url": "https://github.com/tesseract-ocr/tesseract/archive/refs/tags/5.5.6.tar.gz",
+          "sha256": "0344a7f4dee60cb59aa3898537db71e704657e7ed5d1ab3d4abf21f15c8a6cdd"
+        }
+      ],
+      "cleanup": [
+        "/include",
+        "/lib/*.a",
+        "/lib/cmake",
+        "/lib/pkgconfig",
+        "/share/man"
+      ]
+    },
+    {
+      "name": "tessdata-fast",
+      "buildsystem": "simple",
+      "build-commands": [
+        "install -Dm644 eng.traineddata /app/share/tessdata/eng.traineddata",
+        "install -Dm644 fra.traineddata /app/share/tessdata/fra.traineddata",
+        "install -Dm644 deu.traineddata /app/share/tessdata/deu.traineddata",
+        "install -Dm644 spa.traineddata /app/share/tessdata/spa.traineddata",
+        "install -Dm644 ita.traineddata /app/share/tessdata/ita.traineddata",
+        "install -Dm644 nld.traineddata /app/share/tessdata/nld.traineddata",
+        "install -Dm644 pol.traineddata /app/share/tessdata/pol.traineddata",
+        "install -Dm644 por.traineddata /app/share/tessdata/por.traineddata"
+      ],
+      "sources": [
+        {
+          "type": "file",
+          "url": "https://github.com/tesseract-ocr/tessdata_fast/raw/4.1.0/eng.traineddata",
+          "sha256": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2"
+        },
+        {
+          "type": "file",
+          "url": "https://github.com/tesseract-ocr/tessdata_fast/raw/4.1.0/fra.traineddata",
+          "sha256": "ced037562e8c80c13122dece28dd477d399af80911a28791a66a63ac1e3445ca"
+        },
+        {
+          "type": "file",
+          "url": "https://github.com/tesseract-ocr/tessdata_fast/raw/4.1.0/deu.traineddata",
+          "sha256": "19d219bbb6672c869d20a9636c6816a81eb9a71796cb93ebe0cb1530e2cdb22d"
+        },
+        {
+          "type": "file",
+          "url": "https://github.com/tesseract-ocr/tessdata_fast/raw/4.1.0/spa.traineddata",
+          "sha256": "6f2e04d02774a18f01bed44b1111f2cd7f3ba7ac9dc4373cd3f898a40ea6b464"
+        },
+        {
+          "type": "file",
+          "url": "https://github.com/tesseract-ocr/tessdata_fast/raw/4.1.0/ita.traineddata",
+          "sha256": "b8f89e1e785118dac4d51ae042c029a64edb5c3ee42ef73027a6d412748d8827"
+        },
+        {
+          "type": "file",
+          "url": "https://github.com/tesseract-ocr/tessdata_fast/raw/4.1.0/nld.traineddata",
+          "sha256": "ced0e5e046a84c908a6aa7accbef9a232c4a5d9a8276691b81c6ee64d02963f6"
+        },
+        {
+          "type": "file",
+          "url": "https://github.com/tesseract-ocr/tessdata_fast/raw/4.1.0/pol.traineddata",
+          "sha256": "c4476cdbc0e33d898d32345122b7be1cbf85ace15f920f06c7714756e1ef79b2"
+        },
+        {
+          "type": "file",
+          "url": "https://github.com/tesseract-ocr/tessdata_fast/raw/4.1.0/por.traineddata",
+          "sha256": "c4932b937207a9514b7514d518b931a99938c02a28a5a5a553f8599ed58b7deb"
+        }
+      ]
+    },
+    {
       "name": "pigoune",
       "buildsystem": "meson",
       "config-opts": [
