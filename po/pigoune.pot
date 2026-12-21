@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 10:20+0100\n"
+"POT-Creation-Date: 2026-12-21 11:23+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -7146,7 +7146,7 @@ msgid "Annotate the Selected Image"
 msgstr ""
 
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:73
-msgid "Rename the Selected Asset"
+msgid "Rename the Selected Assets"
 msgstr ""
 
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:78
