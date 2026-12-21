@@ -406,7 +406,7 @@ Parcourez les éléments en grille, en mosaïque ou en liste, puis ouvrez l’ap
 
 La mosaïque montre chaque vignette avec ses vraies proportions, rangées sur des lignes qui remplissent la largeur de la fenêtre : les images larges et hautes se côtoient sans marges vides. Elle n’affiche aucun nom : survolez une vignette pour lire son nom, ou regardez le panneau de détails.
 
-<img src="../../data/screenshots/14.png" alt="La mosaïque avec des fonds d’écran de proportions différentes à côté d’icônes carrées, rangés sans marges" width="720">
+<img src="../../data/screenshots/14.png" alt="La mosaïque d’une collection de fonds d’écran larges, hauts et carrés, rangés en lignes complètes sans marges" width="720">
 
 - **Sélectionner** : le clic, <kbd>Ctrl</kbd>+clic et <kbd>Maj</kbd>+clic fonctionnent comme dans la grille. Pour sélectionner plusieurs vignettes d’un coup, appuyez sur un espace vide et tracez un rectangle ; gardez <kbd>Ctrl</kbd> enfoncée pour ajouter à la sélection.
 - **Clavier** : les flèches passent d’une vignette à l’autre (<kbd>Haut</kbd> et <kbd>Bas</kbd> vont à la vignette la plus proche de la ligne du dessus ou du dessous), <kbd>Début</kbd>, <kbd>Fin</kbd>, <kbd>Page préc.</kbd> et <kbd>Page suiv.</kbd> vont plus loin, <kbd>Espace</kbd> ouvre l’aperçu et <kbd>F2</kbd> renomme.

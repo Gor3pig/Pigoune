@@ -406,7 +406,7 @@ Browse the assets as a grid, a mosaic or a list, then open the detailed preview 
 
 The mosaic shows every thumbnail with its real proportions, packed in rows that fill the width of the window, so wide and tall images sit together without empty margins. It shows no names: hover over a thumbnail to read its name, or look at the details panel.
 
-<img src="../../data/screenshots/14.png" alt="The mosaic showing wallpapers of different proportions next to square icons, packed in rows without margins" width="720">
+<img src="../../data/screenshots/14.png" alt="The mosaic showing a collection of wallpapers, wide, tall and square, packed in full rows without margins" width="720">
 
 - **Select**: click, <kbd>Ctrl</kbd>+click and <kbd>Shift</kbd>+click work as in the grid. To select several thumbnails at once, press on an empty area and draw a rectangle; hold <kbd>Ctrl</kbd> to add to the selection.
 - **Keyboard**: the arrow keys move between thumbnails (<kbd>Up</kbd> and <kbd>Down</kbd> go to the closest thumbnail in the row above or below), <kbd>Home</kbd>, <kbd>End</kbd>, <kbd>Page Up</kbd> and <kbd>Page Down</kbd> jump further, <kbd>Space</kbd> opens the preview and <kbd>F2</kbd> renames.
