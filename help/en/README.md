@@ -508,7 +508,7 @@ Some applications, such as Files, may show a move pointer. It is the copy handed
 
 ### Export to a folder
 
-Choose **Export To…** in the right-click menu, then a folder. Existing files are never overwritten.
+Choose **Export To…** in the right-click menu, then a folder. Existing files are never overwritten. A window shows the progress and lets you cancel; the files already copied stay in the folder.
 
 To export the whole library as ordinary folders, use the **Export** tab of **Manage Library** (see [Export the whole library](#export-the-whole-library)).
 

@@ -1,6 +1,5 @@
 use std::fs;
 use std::future::Future;
-use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::rc::Rc;
@@ -14,12 +13,12 @@ use gtk::{gdk, gio, glib, graphene};
 use pigoune_core::{
     AdoptError, AnnotatedError, AnnotationRender, AssetCommand, AssetError, AssetFilter, AssetId,
     AssetView, ChangeStamp, CollectionCommand, CollectionId, CollectionLook, CollectionPath,
-    CollectionRemoval, ConfirmedRemoval, Dimensions, DuplicateError, DuplicateKind, FlatFiles,
-    HealthPlan, IgnoreId, IgnoredEntry, ImportError, ImportSummary, Library, LibraryError,
-    LibraryExportReport, RemovalError, RenameRule, RgbaImage, SIMILAR_DISTANCE, SimilarSearch,
-    SmartCollection, SmartCollectionCommand, SmartCollectionId, TRASH_RETENTION, Tag, TagCommand,
-    TagError, TagId, TextField, TrashEmptied, UndoError, VisualAnalysis, VisualDetail,
-    batch_command, dominant_colors, library_display_name, visual_analysis,
+    CollectionRemoval, ConfirmedRemoval, Dimensions, DuplicateError, DuplicateKind, ExportProgress,
+    FlatFiles, HealthPlan, IgnoreId, IgnoredEntry, ImportError, ImportSummary, Library,
+    LibraryError, LibraryExportReport, RemovalError, RenameRule, RgbaImage, SIMILAR_DISTANCE,
+    SimilarSearch, SmartCollection, SmartCollectionCommand, SmartCollectionId, TRASH_RETENTION,
+    Tag, TagCommand, TagError, TagId, TextField, TrashEmptied, UndoError, VisualAnalysis,
+    VisualDetail, batch_command, dominant_colors, library_display_name, visual_analysis,
 };
 
 use crate::analysis_pace;
@@ -57,12 +56,12 @@ use crate::editor::EditedCapture;
 use crate::error_messages;
 use crate::export_as_dialog::PigouneExportAsDialog;
 use crate::export_outcome::{self, Outcome as ExportOutcome};
+use crate::export_progress::ExportRun;
 use crate::flatpak_updates::FlatpakUpdates;
 use crate::grid_header::SearchScope;
 use crate::health_page::{Adopted, HealthActions, Refusal, Replaced, Trashed};
 use crate::host_path;
 use crate::image_conversion::{self, ConversionSettings};
-use crate::import_progress_dialog::PigouneImportProgressDialog;
 use crate::import_report;
 use crate::library_info_dialog::{LibraryReport, PigouneLibraryInfoDialog};
 use crate::mask_alert::{self, MaskChoice, Operation, Scope};
@@ -4225,16 +4224,34 @@ impl PigouneWindow {
         if !self.output_is_allowed(&selected, Operation::Export).await {
             return;
         }
+        let title = ngettext(
+            "Exporting {count} Asset…",
+            "Exporting {count} Assets…",
+            u32::try_from(selected.len()).unwrap_or(u32::MAX),
+        )
+        .replace("{count}", &selected.len().to_string());
+        let run = ExportRun::start(self, &title);
         let flats = self.flat_files_for(&selected).await;
-        let exported = self
+        let plan = self
             .imp()
             .library
             .borrow()
             .as_ref()
-            .map(|library| library.export_to(&selected, &path, &flats));
+            .map(|library| library.selection_export_plan(&selected, &path, &flats));
+        let exported = match plan {
+            Some(Ok(plan)) if !run.is_canceled() => {
+                let reporter = run.reporter();
+                gio::spawn_blocking(move || plan.run(reporter)).await.ok()
+            }
+            Some(Ok(_)) | None => None,
+            Some(Err(error)) => Some(Err(error)),
+        };
+        run.finish();
         match exported {
             Some(Ok(report)) => {
-                if !report.copies.is_empty() {
+                if report.canceled {
+                    self.show_canceled_export_toast(report.copies.len(), &folder);
+                } else if !report.copies.is_empty() {
                     self.show_export_toast(report.copies.len(), &folder);
                 }
                 if !report.failures.is_empty() {
@@ -4306,25 +4323,10 @@ impl PigouneWindow {
         if !self.confirm_library_export().await {
             return;
         }
-        let (progress_sender, progress_receiver) = async_channel::unbounded();
-        let cancel_requested = Arc::new(AtomicBool::new(false));
-        let dialog = PigouneImportProgressDialog::new();
-        dialog.set_title(&gettext("Exporting “{name}”…").replace("{name}", &name));
-        dialog.connect_cancel_requested(glib::clone!(
-            #[strong]
-            cancel_requested,
-            move || cancel_requested.store(true, Ordering::Relaxed)
-        ));
-        dialog.present(Some(self));
-        glib::spawn_future_local(glib::clone!(
-            #[weak]
-            dialog,
-            async move {
-                while let Ok(progress) = progress_receiver.recv().await {
-                    dialog.show_export_progress(progress);
-                }
-            }
-        ));
+        let run = ExportRun::start(
+            self,
+            &gettext("Exporting “{name}”…").replace("{name}", &name),
+        );
         let annotated: Vec<AssetId> = self
             .imp()
             .library
@@ -4334,23 +4336,15 @@ impl PigouneWindow {
             .map(|ids| ids.into_iter().collect())
             .unwrap_or_default();
         let flats = self.flat_files_for(&annotated).await;
-        if cancel_requested.load(Ordering::Relaxed) {
-            dialog.force_close();
+        if run.is_canceled() {
+            run.finish();
             return;
         }
-        let worker_cancel_requested = Arc::clone(&cancel_requested);
-        let outcome = gio::spawn_blocking(move || {
-            plan.run_with_progress(&destination, &flats, |progress| {
-                let _ = progress_sender.send_blocking(progress);
-                if worker_cancel_requested.load(Ordering::Relaxed) {
-                    ControlFlow::Break(())
-                } else {
-                    ControlFlow::Continue(())
-                }
-            })
-        })
-        .await;
-        dialog.force_close();
+        let reporter = run.reporter();
+        let outcome =
+            gio::spawn_blocking(move || plan.run_with_progress(&destination, &flats, reporter))
+                .await;
+        run.finish();
         match outcome {
             Ok(Ok(report)) => self.finish_library_export(&report),
             Ok(Err(error)) => self.show_export_error(&error),
@@ -4468,16 +4462,14 @@ impl PigouneWindow {
         let Some(path) = folder.path() else {
             return;
         };
-        let progress = adw::Toast::new(&conversion_report::progress_text(
-            assets.len(),
-            settings.format,
-        ));
-        progress.set_use_markup(false);
-        progress.set_timeout(0);
-        self.imp().toast_overlay.add_toast(progress.clone());
+        let run = ExportRun::start(
+            self,
+            &conversion_report::progress_text(assets.len(), settings.format),
+        );
         let mut exported = 0;
+        let mut canceled = false;
         let mut failures = Vec::new();
-        for asset in assets {
+        for (index, asset) in assets.iter().enumerate() {
             match self
                 .convert_one(asset, &path, paused_frame.clone(), settings)
                 .await
@@ -4488,9 +4480,19 @@ impl PigouneWindow {
                     reason,
                 }),
             }
+            let progress = ExportProgress {
+                done: index + 1,
+                total: assets.len(),
+            };
+            if run.advance(progress).is_break() {
+                canceled = index + 1 < assets.len();
+                break;
+            }
         }
-        progress.dismiss();
-        if exported > 0 {
+        run.finish();
+        if canceled {
+            self.show_canceled_export_toast(exported, &folder);
+        } else if exported > 0 {
             self.show_folder_toast(
                 &conversion_report::success_text(exported, settings.format, &folder_name(&folder)),
                 &folder,

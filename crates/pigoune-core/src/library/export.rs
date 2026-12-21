@@ -1,12 +1,14 @@
 use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::{self, Write};
+use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 
 use uuid::Uuid;
 
 use super::cache_guard;
 use super::export_lifetime::{self, SpaceProbe};
+use super::library_export::ExportProgress;
 use super::live_transfer;
 use super::{Asset, AssetId, Library, LibraryError, OriginalFile, layout};
 
@@ -21,6 +23,92 @@ pub struct CopyFailure {
 pub struct CopyReport {
     pub copies: Vec<PathBuf>,
     pub failures: Vec<CopyFailure>,
+    pub canceled: bool,
+}
+
+#[derive(Debug)]
+struct PlannedCopy {
+    asset: AssetId,
+    display_name: String,
+    base: String,
+    extension: Option<String>,
+    source: io::Result<Source>,
+}
+
+#[derive(Debug)]
+pub struct SelectionExportPlan {
+    folder: PathBuf,
+    copies: Vec<PlannedCopy>,
+}
+
+impl SelectionExportPlan {
+    #[must_use]
+    pub fn total(&self) -> usize {
+        self.copies.len()
+    }
+
+    pub fn run(
+        self,
+        mut progress: impl FnMut(ExportProgress) -> ControlFlow<()>,
+    ) -> Result<CopyReport, LibraryError> {
+        let total = self.copies.len();
+        let mut taken = HashSet::new();
+        let mut report = CopyReport {
+            copies: Vec::new(),
+            failures: Vec::new(),
+            canceled: false,
+        };
+        for (index, planned) in self.copies.into_iter().enumerate() {
+            copy_planned(planned, &self.folder, &mut taken, &mut report)?;
+            let done = index + 1;
+            if progress(ExportProgress { done, total }).is_break() {
+                report.canceled = true;
+                break;
+            }
+        }
+        Ok(report)
+    }
+}
+
+fn copy_planned(
+    planned: PlannedCopy,
+    folder: &Path,
+    taken: &mut HashSet<String>,
+    report: &mut CopyReport,
+) -> Result<(), LibraryError> {
+    let first = report.copies.is_empty() && report.failures.is_empty();
+    let mut fail = |error: io::Error| {
+        report.failures.push(CopyFailure {
+            asset: planned.asset,
+            display_name: planned.display_name.clone(),
+            error,
+        });
+    };
+    let mut source = match planned.source.and_then(|source| source.open()) {
+        Ok(source) => source,
+        Err(error) => {
+            fail(error);
+            return Ok(());
+        }
+    };
+    let (mut file, copy) =
+        match create_free_file(folder, &planned.base, planned.extension.as_deref(), taken) {
+            Ok(created) => created,
+            Err(error) if first => return Err(error.into()),
+            Err(error) => {
+                fail(error);
+                return Ok(());
+            }
+        };
+    match io::copy(&mut source, &mut file) {
+        Ok(_) => report.copies.push(copy),
+        Err(error) => {
+            drop(file);
+            let _ = fs::remove_file(&copy);
+            fail(error);
+        }
+    }
+    Ok(())
 }
 
 const MAX_NAME_BYTES: usize = 200;
@@ -223,7 +311,20 @@ impl Library {
         if !folder.is_dir() {
             return Err(LibraryError::NotFound(folder.to_path_buf()));
         }
-        self.copy_into(assets, folder, flats)
+        self.selection_export_plan(assets, folder, flats)?
+            .run(|_| ControlFlow::Continue(()))
+    }
+
+    pub fn selection_export_plan(
+        &self,
+        assets: &[AssetId],
+        folder: &Path,
+        flats: &FlatFiles,
+    ) -> Result<SelectionExportPlan, LibraryError> {
+        if !folder.is_dir() {
+            return Err(LibraryError::NotFound(folder.to_path_buf()));
+        }
+        self.plan_selection(assets, folder, flats)
     }
 
     pub fn save_converted(
@@ -246,57 +347,34 @@ impl Library {
         Ok(path)
     }
 
-    fn copy_into(
+    fn plan_selection(
         &self,
         assets: &[AssetId],
         folder: &Path,
         flats: &FlatFiles,
-    ) -> Result<CopyReport, LibraryError> {
+    ) -> Result<SelectionExportPlan, LibraryError> {
         let annotated = self.annotated_ids()?;
-        let mut taken = HashSet::new();
         let mut copies = Vec::new();
-        let mut failures = Vec::new();
         for id in assets {
             let Some(asset) = self.asset(*id)? else {
                 continue;
             };
             let (source, extension) = match self.source_of(&asset, annotated.contains(id), flats) {
-                Ok(found) => found,
-                Err(error) => {
-                    failures.push(failure_of(&asset, io::Error::other(error)));
-                    continue;
-                }
+                Ok((source, extension)) => (Ok(source), extension),
+                Err(error) => (Err(io::Error::other(error)), None),
             };
-            let mut source = match source.open() {
-                Ok(source) => source,
-                Err(error) => {
-                    failures.push(failure_of(&asset, error));
-                    continue;
-                }
-            };
-            let (mut file, copy) = match create_free_file(
-                folder,
-                &base_name_of(&asset),
-                extension.as_deref(),
-                &mut taken,
-            ) {
-                Ok(created) => created,
-                Err(error) if copies.is_empty() && failures.is_empty() => return Err(error.into()),
-                Err(error) => {
-                    failures.push(failure_of(&asset, error));
-                    continue;
-                }
-            };
-            match io::copy(&mut source, &mut file) {
-                Ok(_) => copies.push(copy),
-                Err(error) => {
-                    drop(file);
-                    let _ = fs::remove_file(&copy);
-                    failures.push(failure_of(&asset, error));
-                }
-            }
+            copies.push(PlannedCopy {
+                asset: asset.id,
+                display_name: asset.display_name.clone(),
+                base: base_name_of(&asset),
+                extension,
+                source,
+            });
         }
-        Ok(CopyReport { copies, failures })
+        Ok(SelectionExportPlan {
+            folder: folder.to_path_buf(),
+            copies,
+        })
     }
 }
 
@@ -323,14 +401,6 @@ impl Source {
 
     pub(super) fn open(&self) -> io::Result<File> {
         self.read().map_err(cache_guard::into_io)
-    }
-}
-
-fn failure_of(asset: &Asset, error: io::Error) -> CopyFailure {
-    CopyFailure {
-        asset: asset.id,
-        display_name: asset.display_name.clone(),
-        error,
     }
 }
 

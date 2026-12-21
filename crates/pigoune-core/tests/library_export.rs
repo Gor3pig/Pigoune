@@ -588,3 +588,58 @@ fn walk_files(folder: &Path) -> usize {
         })
         .sum()
 }
+
+fn three_ids(setup: &Setup) -> Vec<AssetId> {
+    setup
+        .library
+        .visible_assets()
+        .expect("assets")
+        .into_iter()
+        .map(|asset| asset.id)
+        .collect()
+}
+
+#[test]
+fn a_selection_is_copied_with_a_progress_for_each_file() {
+    let setup = setup_with_three_files();
+    let ids = three_ids(&setup);
+    let mut seen = Vec::new();
+
+    let report = setup
+        .library
+        .selection_export_plan(&ids, setup.destination.path(), &FlatFiles::new())
+        .expect("plan")
+        .run(|progress| {
+            seen.push(progress);
+            ControlFlow::Continue(())
+        })
+        .expect("copies");
+
+    assert_eq!(report.copies.len(), 3);
+    assert!(!report.canceled);
+    assert_eq!(seen.last(), Some(&ExportProgress { done: 3, total: 3 }));
+    assert_eq!(seen.len(), 3);
+}
+
+#[test]
+fn canceling_a_selection_copy_keeps_the_files_already_copied() {
+    let setup = setup_with_three_files();
+    let ids = three_ids(&setup);
+
+    let report = setup
+        .library
+        .selection_export_plan(&ids, setup.destination.path(), &FlatFiles::new())
+        .expect("plan")
+        .run(|progress| {
+            if progress.done == 1 {
+                ControlFlow::Break(())
+            } else {
+                ControlFlow::Continue(())
+            }
+        })
+        .expect("a canceled copy still reports");
+
+    assert!(report.canceled);
+    assert_eq!(report.copies.len(), 1);
+    assert_eq!(names_in(setup.destination.path()).len(), 1);
+}
