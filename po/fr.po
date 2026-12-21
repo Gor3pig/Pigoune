@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 11:23+0100\n"
+"POT-Creation-Date: 2026-12-21 11:43+0100\n"
 "PO-Revision-Date: 2026-10-01 00:00+0200\n"
 "Last-Translator: Gor3pig\n"
 "Language-Team: French\n"
@@ -17,20 +17,17 @@ msgid "Pigoune"
 msgstr "Pigoune"
 
 #: data/io.github.gor3pig.Pigoune.desktop.in:4
-msgid "Organize, find and reuse your icons, logos and illustrations"
-msgstr "Rangez, retrouvez et réutilisez vos icônes, logos et illustrations"
+#: data/io.github.gor3pig.Pigoune.metainfo.xml.in:8
+msgid "Organize, find and reuse your graphic assets"
+msgstr "Rangez, retrouvez et réutilisez vos éléments graphiques"
 
 #: data/io.github.gor3pig.Pigoune.desktop.in:11
-msgid "icons;logos;svg;assets;library;graphics;"
-msgstr "icônes;logos;svg;éléments;ressources;bibliothèque;graphismes;images;"
+msgid "icons;logos;illustrations;svg;assets;library;graphics;"
+msgstr "icônes;logos;illustrations;svg;éléments;ressources;bibliothèque;graphismes;images;"
 
 #: data/io.github.gor3pig.Pigoune.desktop.in:16
 msgid "Take a Screenshot"
 msgstr "Faire une capture d’écran"
-
-#: data/io.github.gor3pig.Pigoune.metainfo.xml.in:8
-msgid "Organize, find and reuse your graphic assets"
-msgstr "Rangez, retrouvez et réutilisez vos éléments graphiques"
 
 #: data/io.github.gor3pig.Pigoune.metainfo.xml.in:10
 msgid ""
@@ -10885,6 +10882,9 @@ msgstr "_Exclure"
 #: crates/pigoune-app/src/collection_skipping.rs:141
 msgid "_Include"
 msgstr "_Inclure"
+
+#~ msgid "Organize, find and reuse your icons, logos and illustrations"
+#~ msgstr "Rangez, retrouvez et réutilisez vos icônes, logos et illustrations"
 
 #~ msgid "Select a single asset to rename it."
 #~ msgstr "Sélectionnez un seul élément pour le renommer."

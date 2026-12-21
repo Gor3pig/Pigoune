@@ -3,7 +3,7 @@
 Name:           pigoune
 Version:        4.0.0
 Release:        1%{?dist}
-Summary:        Local library for icons, logos and illustrations
+Summary:        Organize, find and reuse your graphic assets
 License:        GPL-3.0-or-later AND OFL-1.1 AND MIT
 URL:            https://gor3pig.github.io/Pigoune/
 Source0:        pigoune-%{version}.tar.gz

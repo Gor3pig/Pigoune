@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 11:23+0100\n"
+"POT-Creation-Date: 2026-12-21 11:43+0100\n"
 "PO-Revision-Date: 2026-10-06 10:06+0200\n"
 "Last-Translator: Gor3pig\n"
 "Language-Team: Spanish\n"
@@ -17,19 +17,16 @@ msgid "Pigoune"
 msgstr ""
 
 #: data/io.github.gor3pig.Pigoune.desktop.in:4
-msgid "Organize, find and reuse your icons, logos and illustrations"
+#: data/io.github.gor3pig.Pigoune.metainfo.xml.in:8
+msgid "Organize, find and reuse your graphic assets"
 msgstr ""
 
 #: data/io.github.gor3pig.Pigoune.desktop.in:11
-msgid "icons;logos;svg;assets;library;graphics;"
+msgid "icons;logos;illustrations;svg;assets;library;graphics;"
 msgstr ""
 
 #: data/io.github.gor3pig.Pigoune.desktop.in:16
 msgid "Take a Screenshot"
-msgstr ""
-
-#: data/io.github.gor3pig.Pigoune.metainfo.xml.in:8
-msgid "Organize, find and reuse your graphic assets"
 msgstr ""
 
 #: data/io.github.gor3pig.Pigoune.metainfo.xml.in:10

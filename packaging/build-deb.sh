@@ -56,7 +56,7 @@ Recommends: ghostscript
 Section: graphics
 Priority: optional
 Homepage: https://gor3pig.github.io/Pigoune/
-Description: Local library for icons, logos and illustrations
+Description: Organize, find and reuse your graphic assets
  Pigoune is a GNOME application that keeps your icons, logos and
  illustrations in a local library: import them, find them again, tag and
  group them, convert them, annotate screenshots and reuse them anywhere.
