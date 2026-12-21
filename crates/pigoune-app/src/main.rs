@@ -67,6 +67,8 @@ mod editor_tool;
 mod error_messages;
 mod export_as_dialog;
 mod export_outcome;
+#[cfg(test)]
+mod export_progress_tests;
 mod export_size;
 mod filter_choices;
 mod filter_popover;

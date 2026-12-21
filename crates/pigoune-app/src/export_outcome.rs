@@ -65,6 +65,7 @@ mod tests {
         LibraryExportReport {
             folder: PathBuf::from("/export"),
             exported,
+            canceled: false,
             failures,
         }
     }

@@ -1003,6 +1003,7 @@ The **Export** tab copies every asset into a folder you choose.
 - Assets that belong to no collection go into an **Unclassified** folder. An asset that belongs to several collections is copied into each of them. Assets in the trash are left out.
 - An annotated image is exported as its original **and** a copy of the annotated image. See [Hide what is private](#hide-what-is-private).
 - Nothing is ever overwritten: if a folder with that name already exists, the export is created as `Name (2)`. The button is disabled when the library is empty.
+- A window shows how many files are done and has a **Cancel** button. If you cancel, the files already copied stay in the folder.
 
 > [!NOTE]
 > Tags, notes and favorites stay in Pigoune, so this is not a full backup. For that, copy the library folder.

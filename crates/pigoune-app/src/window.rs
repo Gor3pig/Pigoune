@@ -1,5 +1,6 @@
 use std::fs;
 use std::future::Future;
+use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::rc::Rc;
@@ -61,6 +62,7 @@ use crate::grid_header::SearchScope;
 use crate::health_page::{Adopted, HealthActions, Refusal, Replaced, Trashed};
 use crate::host_path;
 use crate::image_conversion::{self, ConversionSettings};
+use crate::import_progress_dialog::PigouneImportProgressDialog;
 use crate::import_report;
 use crate::library_info_dialog::{LibraryReport, PigouneLibraryInfoDialog};
 use crate::mask_alert::{self, MaskChoice, Operation, Scope};
@@ -4304,10 +4306,25 @@ impl PigouneWindow {
         if !self.confirm_library_export().await {
             return;
         }
-        let progress = adw::Toast::new(&gettext("Exporting “{name}”…").replace("{name}", &name));
-        progress.set_use_markup(false);
-        progress.set_timeout(0);
-        self.imp().toast_overlay.add_toast(progress.clone());
+        let (progress_sender, progress_receiver) = async_channel::unbounded();
+        let cancel_requested = Arc::new(AtomicBool::new(false));
+        let dialog = PigouneImportProgressDialog::new();
+        dialog.set_title(&gettext("Exporting “{name}”…").replace("{name}", &name));
+        dialog.connect_cancel_requested(glib::clone!(
+            #[strong]
+            cancel_requested,
+            move || cancel_requested.store(true, Ordering::Relaxed)
+        ));
+        dialog.present(Some(self));
+        glib::spawn_future_local(glib::clone!(
+            #[weak]
+            dialog,
+            async move {
+                while let Ok(progress) = progress_receiver.recv().await {
+                    dialog.show_export_progress(progress);
+                }
+            }
+        ));
         let annotated: Vec<AssetId> = self
             .imp()
             .library
@@ -4317,8 +4334,23 @@ impl PigouneWindow {
             .map(|ids| ids.into_iter().collect())
             .unwrap_or_default();
         let flats = self.flat_files_for(&annotated).await;
-        let outcome = gio::spawn_blocking(move || plan.run(&destination, &flats)).await;
-        progress.dismiss();
+        if cancel_requested.load(Ordering::Relaxed) {
+            dialog.force_close();
+            return;
+        }
+        let worker_cancel_requested = Arc::clone(&cancel_requested);
+        let outcome = gio::spawn_blocking(move || {
+            plan.run_with_progress(&destination, &flats, |progress| {
+                let _ = progress_sender.send_blocking(progress);
+                if worker_cancel_requested.load(Ordering::Relaxed) {
+                    ControlFlow::Break(())
+                } else {
+                    ControlFlow::Continue(())
+                }
+            })
+        })
+        .await;
+        dialog.force_close();
         match outcome {
             Ok(Ok(report)) => self.finish_library_export(&report),
             Ok(Err(error)) => self.show_export_error(&error),
@@ -4353,6 +4385,10 @@ impl PigouneWindow {
 
     fn finish_library_export(&self, report: &LibraryExportReport) {
         let folder = gio::File::for_path(&report.folder);
+        if report.canceled {
+            self.show_canceled_export_toast(report.exported, &folder);
+            return;
+        }
         match export_outcome::outcome_of(report) {
             ExportOutcome::Complete(count) => {
                 if count > 0 {
@@ -4732,6 +4768,17 @@ impl PigouneWindow {
             adw::AlertDialog::new(Some(&gettext("Unable to Open the Asset")), Some(details));
         alert.add_response(CLOSE_RESPONSE, &gettext("_Close"));
         alert.present(Some(self));
+    }
+
+    fn show_canceled_export_toast(&self, count: usize, folder: &gio::File) {
+        let message = ngettext(
+            "Export canceled: {count} asset was copied to “{name}”",
+            "Export canceled: {count} assets were copied to “{name}”",
+            u32::try_from(count).unwrap_or(u32::MAX),
+        )
+        .replace("{count}", &count.to_string())
+        .replace("{name}", &folder_name(folder));
+        self.show_folder_toast(&message, folder);
     }
 
     fn show_export_toast(&self, count: usize, folder: &gio::File) {

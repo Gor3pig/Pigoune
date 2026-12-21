@@ -2,7 +2,7 @@ use adw::prelude::*;
 use adw::subclass::prelude::*;
 use gettextrs::{gettext, ngettext};
 use gtk::glib;
-use pigoune_core::ImportProgress;
+use pigoune_core::{ExportProgress, ImportProgress};
 
 type CancelRequestedCallback = Box<dyn Fn()>;
 
@@ -75,6 +75,27 @@ impl PigouneImportProgressDialog {
         let status = ngettext(
             "{done} file processed out of {total}",
             "{done} files processed out of {total}",
+            u32::try_from(progress.done).unwrap_or(u32::MAX),
+        )
+        .replace("{done}", &progress.done.to_string())
+        .replace("{total}", &progress.total.to_string());
+        imp.status_label.set_label(&status);
+        let milestone = milestone(progress.done, progress.total);
+        if milestone > imp.announced_milestone.get() {
+            imp.announced_milestone.set(milestone);
+            self.announce(&status, gtk::AccessibleAnnouncementPriority::Low);
+        }
+    }
+
+    pub fn show_export_progress(&self, progress: ExportProgress) {
+        let imp = self.imp();
+        if progress.total > 0 {
+            imp.progress_bar
+                .set_fraction(fraction(progress.done, progress.total));
+        }
+        let status = ngettext(
+            "{done} file exported out of {total}",
+            "{done} files exported out of {total}",
             u32::try_from(progress.done).unwrap_or(u32::MAX),
         )
         .replace("{done}", &progress.done.to_string())

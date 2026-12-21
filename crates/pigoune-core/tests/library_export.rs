@@ -1,11 +1,13 @@
 use std::fs;
+use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 
 use pigoune_core::annotations::{
     AnnotationDocument, AnnotationObject, BLUR, Geometry, Options, Rect, Shape,
 };
 use pigoune_core::{
-    AssetCommand, AssetId, CollectionCommand, CollectionId, FlatFiles, ImportOutcome, Library,
+    AssetCommand, AssetId, CollectionCommand, CollectionId, ExportProgress, FlatFiles,
+    ImportOutcome, Library,
 };
 
 fn sample(name: &str) -> PathBuf {
@@ -520,4 +522,69 @@ fn a_flattened_name_never_overwrites_an_existing_file() {
     assert_eq!(names.len(), 3, "{names:?}");
     assert!(names.contains(&"blue-photo.jpg".to_owned()));
     assert!(names.contains(&"blue-photo (annoté).png".to_owned()));
+}
+
+fn setup_with_three_files() -> Setup {
+    let mut setup = Setup::new();
+    let logos = setup.collection("Logos", None);
+    import(&mut setup.library, "red-dot.png", Some(logos));
+    import(&mut setup.library, "blue-photo.jpg", Some(logos));
+    import(&mut setup.library, "dark-circle.svg", None);
+    setup
+}
+
+#[test]
+fn the_progress_counts_every_file_up_to_the_total() {
+    let setup = setup_with_three_files();
+    let mut seen = Vec::new();
+
+    let report = setup
+        .plan()
+        .run_with_progress(setup.destination.path(), &FlatFiles::new(), |progress| {
+            seen.push(progress);
+            ControlFlow::Continue(())
+        })
+        .expect("export succeeds");
+
+    assert_eq!(
+        seen,
+        [
+            ExportProgress { done: 1, total: 3 },
+            ExportProgress { done: 2, total: 3 },
+            ExportProgress { done: 3, total: 3 },
+        ]
+    );
+    assert_eq!(report.exported, 3);
+    assert!(!report.canceled);
+}
+
+#[test]
+fn canceling_stops_after_the_current_file_and_keeps_what_was_copied() {
+    let setup = setup_with_three_files();
+
+    let report = setup
+        .plan()
+        .run_with_progress(setup.destination.path(), &FlatFiles::new(), |progress| {
+            if progress.done == 2 {
+                ControlFlow::Break(())
+            } else {
+                ControlFlow::Continue(())
+            }
+        })
+        .expect("a canceled export still reports");
+
+    assert!(report.canceled);
+    assert_eq!(report.exported, 2);
+    let copied: usize = walk_files(&report.folder);
+    assert_eq!(copied, 2, "nothing more is copied after the cancellation");
+}
+
+fn walk_files(folder: &Path) -> usize {
+    fs::read_dir(folder)
+        .expect("folder is readable")
+        .map(|entry| {
+            let path = entry.expect("entry").path();
+            if path.is_dir() { walk_files(&path) } else { 1 }
+        })
+        .sum()
 }

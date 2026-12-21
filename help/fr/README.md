@@ -1003,6 +1003,7 @@ L’onglet **Export** copie tous les éléments dans un dossier de votre choix.
 - Les éléments qui n’appartiennent à aucune collection vont dans un dossier **Non classés**. Un élément qui appartient à plusieurs collections est copié dans chacune. Les éléments à la corbeille sont laissés de côté.
 - Une image annotée est exportée avec son original **et** une copie de l’image annotée. Voir [Cacher ce qui est privé](#cacher-ce-qui-est-privé).
 - Rien n’est jamais écrasé : si un dossier du même nom existe déjà, l’export est créé sous le nom `Nom (2)`. Le bouton est grisé quand la bibliothèque est vide.
+- Une fenêtre indique le nombre de fichiers déjà copiés et propose **Annuler**. Si vous annulez, les fichiers déjà copiés restent dans le dossier.
 
 > [!NOTE]
 > Les tags, notes et favoris restent dans Pigoune : ce n’est donc pas une sauvegarde complète. Pour cela, copiez le dossier de la bibliothèque.

@@ -101,7 +101,8 @@ pub use layout::{
     CACHE_DIR_NAME, DATABASE_FILE_NAME, FILES_DIR_NAME, LIBRARY_EXTENSION, library_display_name,
 };
 pub use library_export::{
-    ExportFailure, ExportOutline, LibraryExportPlan, LibraryExportReport, OutlineFolder,
+    ExportFailure, ExportOutline, ExportProgress, LibraryExportPlan, LibraryExportReport,
+    OutlineFolder,
 };
 pub use live_transfer::ClipboardInstall;
 pub use overview::LibraryOverview;

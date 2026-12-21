@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io;
+use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 
 use super::AssetId;
@@ -64,11 +65,18 @@ pub struct ExportFailure {
     pub error: LibraryError,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ExportProgress {
+    pub done: usize,
+    pub total: usize,
+}
+
 #[derive(Debug, Default)]
 pub struct LibraryExportReport {
     pub folder: PathBuf,
     pub exported: usize,
     pub failures: Vec<ExportFailure>,
+    pub canceled: bool,
 }
 
 impl Library {
@@ -232,6 +240,15 @@ impl LibraryExportPlan {
         destination: &Path,
         flats: &FlatFiles,
     ) -> Result<LibraryExportReport, LibraryError> {
+        self.run_with_progress(destination, flats, |_| ControlFlow::Continue(()))
+    }
+
+    pub fn run_with_progress(
+        &self,
+        destination: &Path,
+        flats: &FlatFiles,
+        mut progress: impl FnMut(ExportProgress) -> ControlFlow<()>,
+    ) -> Result<LibraryExportReport, LibraryError> {
         if !destination.is_dir() {
             return Err(LibraryError::NotFound(destination.to_path_buf()));
         }
@@ -240,7 +257,15 @@ impl LibraryExportPlan {
             folder: folder.clone(),
             ..LibraryExportReport::default()
         };
-        write_folder(&self.root_folder, &folder, flats, &mut report)?;
+        let mut run = Run {
+            flats,
+            progress: &mut progress,
+            report: &mut report,
+            done: 0,
+            total: self.total,
+        };
+        let flow = write_folder(&self.root_folder, &folder, &mut run)?;
+        report.canceled = flow.is_break();
         Ok(report)
     }
 }
@@ -256,28 +281,50 @@ impl FolderPlan {
     }
 }
 
+struct Run<'a> {
+    flats: &'a FlatFiles,
+    progress: &'a mut dyn FnMut(ExportProgress) -> ControlFlow<()>,
+    report: &'a mut LibraryExportReport,
+    done: usize,
+    total: usize,
+}
+
+impl Run<'_> {
+    fn advance(&mut self) -> ControlFlow<()> {
+        self.done += 1;
+        (self.progress)(ExportProgress {
+            done: self.done,
+            total: self.total,
+        })
+    }
+}
+
 fn write_folder(
     plan: &FolderPlan,
     path: &Path,
-    flats: &FlatFiles,
-    report: &mut LibraryExportReport,
-) -> Result<(), LibraryError> {
+    run: &mut Run<'_>,
+) -> Result<ControlFlow<()>, LibraryError> {
     let mut taken = HashSet::new();
     for file in &plan.files {
-        match copy_file(file, path, flats, &mut taken) {
-            Ok(()) => report.exported += 1,
-            Err(error) => report.failures.push(ExportFailure {
+        match copy_file(file, path, run.flats, &mut taken) {
+            Ok(()) => run.report.exported += 1,
+            Err(error) => run.report.failures.push(ExportFailure {
                 name: file.display_name.clone(),
                 annotated_copy: file.flat_of.is_some(),
                 error: error.into(),
             }),
         }
+        if run.advance().is_break() {
+            return Ok(ControlFlow::Break(()));
+        }
     }
     for sub_plan in &plan.folders {
         let sub_path = create_free_folder(path, &sub_plan.name, &mut taken)?;
-        write_folder(sub_plan, &sub_path, flats, report)?;
+        if write_folder(sub_plan, &sub_path, run)?.is_break() {
+            return Ok(ControlFlow::Break(()));
+        }
     }
-    Ok(())
+    Ok(ControlFlow::Continue(()))
 }
 
 fn copy_file(
