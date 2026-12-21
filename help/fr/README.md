@@ -264,7 +264,7 @@ Appuyez sur <kbd>F2</kbd>, ou faites un clic droit et choisissez **Renommer N é
 |---|---|
 | **Remplacer** | Remplace un morceau de texte dans chaque nom. Choisissez le **Texte à chercher**, le texte **Remplacer par** et si vous voulez **Respecter la casse**. |
 | **Ajouter** | Ajoute un **Texte à ajouter** avant ou après chaque nom (**Position**). |
-| **Numéroter** | Donne à chaque élément le même **Nom de base** suivi d’un numéro, placé avant ou après le nom (**Position**). Choisissez le **Séparateur**, le numéro où **Commencer à** et le nombre de **Chiffres** complétés par des zéros. |
+| **Numéroter** | Donne à chaque élément le même **Nom de base** suivi d’un numéro, placé avant ou après le nom (**Position**). Choisissez le **Séparateur**, le numéro où **Commencer à** et le nombre de **Chiffres** complétés par des zéros. Activez **Conserver les noms actuels** pour seulement ajouter le numéro à chaque nom, sans changer le nom. |
 
 L’**Aperçu** liste chaque nom avant et après le changement, et indique combien d’éléments seront renommés. **Renommer** est désactivé si un nom devenait vide. Deux éléments peuvent finir avec le même nom.
 

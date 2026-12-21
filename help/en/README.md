@@ -264,7 +264,7 @@ Press <kbd>F2</kbd>, or right-click and choose **Rename N Assets…**, to rename
 |---|---|
 | **Replace** | Replaces a piece of text in every name. Choose the **Text to Find**, the **Replace With** text and whether to **Match Case**. |
 | **Add** | Adds a **Text to Add** before or after each name (**Position**). |
-| **Number** | Gives every asset the same **Base Name** followed by a number, placed before or after the name (**Position**). Choose the **Separator**, the number to **Start At** and how many **Digits** to fill with zeros. |
+| **Number** | Gives every asset the same **Base Name** followed by a number, placed before or after the name (**Position**). Choose the **Separator**, the number to **Start At** and how many **Digits** to fill with zeros. Turn on **Keep the Current Names** to only add the number to each name, without changing the name. |
 
 The **Preview** lists each name before and after the change, and says how many assets will be renamed. **Rename** is turned off if a name would become empty. Two assets may end up with the same name.
 

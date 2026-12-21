@@ -137,7 +137,8 @@ pub fn the_add_and_number_modes_build_their_rules() {
             start: 8,
             digits: 3,
             separator: " ".to_owned(),
-            side: Side::After
+            side: Side::After,
+            keep_names: false
         }
     );
     let rows = preview_texts(&dialog);
@@ -150,6 +151,20 @@ pub fn the_add_and_number_modes_build_their_rules() {
     assert_eq!(rows_first(&dialog), vec!["Logo A", "008 Holiday"]);
     imp.number_side_toggles.set_active_name(Some("after"));
     settle(100);
+    assert_eq!(rows_first(&dialog), vec!["Logo A", "Holiday 008"]);
+
+    assert!(imp.base_row.is_sensitive());
+    imp.keep_names_row.set_active(true);
+    settle(100);
+    assert!(!imp.base_row.is_sensitive());
+    assert_eq!(rows_first(&dialog), vec!["Logo A", "Logo A 008"]);
+    imp.number_side_toggles.set_active_name(Some("before"));
+    settle(100);
+    assert_eq!(rows_first(&dialog), vec!["Logo A", "008 Logo A"]);
+    imp.keep_names_row.set_active(false);
+    imp.number_side_toggles.set_active_name(Some("after"));
+    settle(100);
+    assert!(imp.base_row.is_sensitive());
     assert_eq!(rows_first(&dialog), vec!["Logo A", "Holiday 008"]);
     dialog.close();
     window.close();

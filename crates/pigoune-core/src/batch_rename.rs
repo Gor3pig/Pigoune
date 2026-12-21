@@ -23,6 +23,7 @@ pub enum RenameRule {
         digits: u8,
         separator: String,
         side: Side,
+        keep_names: bool,
     },
 }
 
@@ -95,7 +96,15 @@ fn renamed(rule: &RenameRule, name: &str, index: usize) -> String {
             digits,
             separator,
             side,
-        } => numbered(base, *start, *digits, separator, *side, index),
+            keep_names,
+        } => numbered(
+            if *keep_names { name } else { base },
+            *start,
+            *digits,
+            separator,
+            *side,
+            index,
+        ),
     }
 }
 
@@ -258,6 +267,7 @@ mod tests {
             digits,
             separator: separator.to_owned(),
             side: Side::After,
+            keep_names: false,
         }
     }
 
@@ -269,6 +279,7 @@ mod tests {
             digits: 2,
             separator: "-".to_owned(),
             side: Side::Before,
+            keep_names: false,
         };
         assert_eq!(
             new_names(&rule, &["a", "b"]),
@@ -280,8 +291,33 @@ mod tests {
             digits: 1,
             separator: "-".to_owned(),
             side: Side::Before,
+            keep_names: false,
         };
         assert_eq!(new_names(&bare, &["a"]), vec![changed("5")]);
+    }
+
+    #[test]
+    fn keeping_the_names_numbers_them_before_or_after() {
+        let rule = |side, keep_names| RenameRule::Number {
+            base: "ignored".to_owned(),
+            start: 1,
+            digits: 3,
+            separator: "-".to_owned(),
+            side,
+            keep_names,
+        };
+        assert_eq!(
+            new_names(&rule(Side::Before, true), &["Holiday", "Beach"]),
+            vec![changed("001-Holiday"), changed("002-Beach")]
+        );
+        assert_eq!(
+            new_names(&rule(Side::After, true), &["Holiday", "Beach"]),
+            vec![changed("Holiday-001"), changed("Beach-002")]
+        );
+        assert_eq!(
+            new_names(&rule(Side::After, false), &["Holiday"]),
+            vec![changed("ignored-001")]
+        );
     }
 
     #[test]

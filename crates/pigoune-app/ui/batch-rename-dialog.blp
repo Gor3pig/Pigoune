@@ -147,6 +147,12 @@ template $PigouneBatchRenameDialog: Adw.Dialog {
                 "boxed-list",
               ]
 
+              Adw.SwitchRow keep_names_row {
+                title: _("Keep the Current Names");
+                subtitle: _("Only add the number to each name.");
+                notify::active => $on_keep_names_toggled() swapped;
+              }
+
               Adw.EntryRow base_row {
                 title: _("Base Name");
                 activates-default: true;

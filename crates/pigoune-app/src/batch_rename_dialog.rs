@@ -39,6 +39,8 @@ mod imp {
         #[template_child]
         pub base_row: TemplateChild<adw::EntryRow>,
         #[template_child]
+        pub keep_names_row: TemplateChild<adw::SwitchRow>,
+        #[template_child]
         pub separator_row: TemplateChild<adw::EntryRow>,
         #[template_child]
         pub start_row: TemplateChild<adw::SpinRow>,
@@ -120,6 +122,7 @@ impl PigouneBatchRenameDialog {
                 digits: u8::try_from(spin_value(&imp.digits_row)).unwrap_or(1),
                 separator: imp.separator_row.text().to_string(),
                 side: side_of(&imp.number_side_toggles),
+                keep_names: imp.keep_names_row.is_active(),
             },
         }
     }
@@ -127,6 +130,13 @@ impl PigouneBatchRenameDialog {
     #[template_callback]
     fn on_cancel_clicked(&self) {
         self.close();
+    }
+
+    #[template_callback]
+    fn on_keep_names_toggled(&self) {
+        let imp = self.imp();
+        imp.base_row.set_sensitive(!imp.keep_names_row.is_active());
+        self.on_rule_changed();
     }
 
     #[template_callback]

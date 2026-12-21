@@ -74,6 +74,7 @@ fn numbering() -> RenameRule {
         digits: 2,
         separator: " ".to_owned(),
         side: Side::After,
+        keep_names: false,
     }
 }
 

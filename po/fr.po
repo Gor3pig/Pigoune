@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 09:59+0100\n"
+"POT-Creation-Date: 2026-12-21 10:20+0100\n"
 "PO-Revision-Date: 2026-10-01 00:00+0200\n"
 "Last-Translator: Gor3pig\n"
 "Language-Team: French\n"
@@ -5719,39 +5719,39 @@ msgstr "La restauration s’est arrêtée de façon inattendue."
 msgid "“{name}” was created in the folder you chose."
 msgstr "« {name} » a été créée dans le dossier choisi."
 
-#: crates/pigoune-app/src/batch_rename_dialog.rs:92
+#: crates/pigoune-app/src/batch_rename_dialog.rs:94
 #, rust-format
 msgid "Rename {} Asset"
 msgid_plural "Rename {} Assets"
 msgstr[0] "Renommer {} élément"
 msgstr[1] "Renommer {} éléments"
 
-#: crates/pigoune-app/src/batch_rename_dialog.rs:178
+#: crates/pigoune-app/src/batch_rename_dialog.rs:188
 #, rust-format
 msgid "{} name would be empty."
 msgid_plural "{} names would be empty."
 msgstr[0] "{} nom serait vide."
 msgstr[1] "{} noms seraient vides."
 
-#: crates/pigoune-app/src/batch_rename_dialog.rs:185
+#: crates/pigoune-app/src/batch_rename_dialog.rs:195
 msgid "No asset would be renamed."
 msgstr "Aucun élément ne serait renommé."
 
-#: crates/pigoune-app/src/batch_rename_dialog.rs:188
+#: crates/pigoune-app/src/batch_rename_dialog.rs:198
 #, rust-format
 msgid "{} asset will be renamed."
 msgid_plural "{} assets will be renamed."
 msgstr[0] "{} élément sera renommé."
 msgstr[1] "{} éléments seront renommés."
 
-#: crates/pigoune-app/src/batch_rename_dialog.rs:206
+#: crates/pigoune-app/src/batch_rename_dialog.rs:216
 #, rust-format
 msgid "And {} more asset"
 msgid_plural "And {} more assets"
 msgstr[0] "Et {} autre élément"
 msgstr[1] "Et {} autres éléments"
 
-#: crates/pigoune-app/src/batch_rename_dialog.rs:260
+#: crates/pigoune-app/src/batch_rename_dialog.rs:270
 msgid "(empty name)"
 msgstr "(nom vide)"
 
@@ -5913,41 +5913,49 @@ msgid "Text to Add"
 msgstr "Texte à ajouter"
 
 #: crates/pigoune-app/ui/batch-rename-dialog.blp:118
-#: crates/pigoune-app/ui/batch-rename-dialog.blp:157
+#: crates/pigoune-app/ui/batch-rename-dialog.blp:163
 msgid "Position"
 msgstr "Position"
 
 #: crates/pigoune-app/ui/batch-rename-dialog.blp:128
-#: crates/pigoune-app/ui/batch-rename-dialog.blp:167
+#: crates/pigoune-app/ui/batch-rename-dialog.blp:173
 msgid "Before the Name"
 msgstr "Avant le nom"
 
 #: crates/pigoune-app/ui/batch-rename-dialog.blp:133
-#: crates/pigoune-app/ui/batch-rename-dialog.blp:172
+#: crates/pigoune-app/ui/batch-rename-dialog.blp:178
 msgid "After the Name"
 msgstr "Après le nom"
 
 #: crates/pigoune-app/ui/batch-rename-dialog.blp:151
+msgid "Keep the Current Names"
+msgstr "Conserver les noms actuels"
+
+#: crates/pigoune-app/ui/batch-rename-dialog.blp:152
+msgid "Only add the number to each name."
+msgstr "Ajoute seulement le numéro à chaque nom."
+
+#: crates/pigoune-app/ui/batch-rename-dialog.blp:157
 msgid "Base Name"
 msgstr "Nom de base"
 
-#: crates/pigoune-app/ui/batch-rename-dialog.blp:178
+#: crates/pigoune-app/ui/batch-rename-dialog.blp:184
 msgid "Separator"
 msgstr "Séparateur"
 
-#: crates/pigoune-app/ui/batch-rename-dialog.blp:185
+#: crates/pigoune-app/ui/batch-rename-dialog.blp:191
 msgid "Start At"
 msgstr "Commencer à"
 
-#: crates/pigoune-app/ui/batch-rename-dialog.blp:198
+#: crates/pigoune-app/ui/batch-rename-dialog.blp:204
 msgid "Digits"
 msgstr "Chiffres"
 
-#: crates/pigoune-app/ui/batch-rename-dialog.blp:199
+#: crates/pigoune-app/ui/batch-rename-dialog.blp:205
 msgid "Numbers are filled with zeros up to this length."
 msgstr "Les numéros sont complétés par des zéros jusqu’à cette longueur."
 
-#: crates/pigoune-app/ui/batch-rename-dialog.blp:219
+#: crates/pigoune-app/ui/batch-rename-dialog.blp:225
 #: crates/pigoune-app/ui/collection-look-dialog.blp:50
 msgid "Preview"
 msgstr "Aperçu"
