@@ -28,67 +28,67 @@
 
   <screenshots>
     <screenshot type="default">
-      <image type="source" width="2900" height="1700">https://raw.githubusercontent.com/Gor3pig/Pigoune/v3.6.4/data/screenshots/01.png</image>
+      <image type="source" width="2900" height="1700">https://raw.githubusercontent.com/Gor3pig/Pigoune/v4.0.0/data/screenshots/01.png</image>
       <caption>Browse your graphic assets in a thumbnail grid</caption>
     </screenshot>
     <screenshot>
-      <image type="source" width="2900" height="1700">https://raw.githubusercontent.com/Gor3pig/Pigoune/v3.6.4/data/screenshots/14.png</image>
+      <image type="source" width="2900" height="1700">https://raw.githubusercontent.com/Gor3pig/Pigoune/v4.0.0/data/screenshots/14.png</image>
       <caption>Browse in a mosaic that keeps the proportions of every image</caption>
     </screenshot>
     <screenshot>
-      <image type="source" width="2900" height="1700">https://raw.githubusercontent.com/Gor3pig/Pigoune/v3.6.4/data/screenshots/15.png</image>
+      <image type="source" width="2900" height="1700">https://raw.githubusercontent.com/Gor3pig/Pigoune/v4.0.0/data/screenshots/15.png</image>
       <caption>Read your library as a list with tags, dates and sizes</caption>
     </screenshot>
     <screenshot>
-      <image type="source" width="2900" height="1700">https://raw.githubusercontent.com/Gor3pig/Pigoune/v3.6.4/data/screenshots/16.png</image>
+      <image type="source" width="2900" height="1700">https://raw.githubusercontent.com/Gor3pig/Pigoune/v4.0.0/data/screenshots/16.png</image>
       <caption>Rename many assets at once, with a live preview</caption>
     </screenshot>
     <screenshot>
-      <image type="source" width="2900" height="1700">https://raw.githubusercontent.com/Gor3pig/Pigoune/v3.6.4/data/screenshots/02.png</image>
+      <image type="source" width="2900" height="1700">https://raw.githubusercontent.com/Gor3pig/Pigoune/v4.0.0/data/screenshots/02.png</image>
       <caption>Narrow down your library with search and filters</caption>
     </screenshot>
     <screenshot>
-      <image type="source" width="2900" height="1700">https://raw.githubusercontent.com/Gor3pig/Pigoune/v3.6.4/data/screenshots/03.png</image>
+      <image type="source" width="2900" height="1700">https://raw.githubusercontent.com/Gor3pig/Pigoune/v4.0.0/data/screenshots/03.png</image>
       <caption>Look closely at an asset and step through its animation</caption>
     </screenshot>
     <screenshot>
-      <image type="source" width="2900" height="1700">https://raw.githubusercontent.com/Gor3pig/Pigoune/v3.6.4/data/screenshots/04.png</image>
+      <image type="source" width="2900" height="1700">https://raw.githubusercontent.com/Gor3pig/Pigoune/v4.0.0/data/screenshots/04.png</image>
       <caption>Convert assets to PNG, JPEG, WebP, AVIF or ICO</caption>
     </screenshot>
     <screenshot>
-      <image type="source" width="2900" height="1700">https://raw.githubusercontent.com/Gor3pig/Pigoune/v3.6.4/data/screenshots/05.png</image>
+      <image type="source" width="2900" height="1700">https://raw.githubusercontent.com/Gor3pig/Pigoune/v4.0.0/data/screenshots/05.png</image>
       <caption>See what your library holds, in light or dark style</caption>
     </screenshot>
     <screenshot>
-      <image type="source" width="2900" height="1700">https://raw.githubusercontent.com/Gor3pig/Pigoune/v3.6.4/data/screenshots/06.png</image>
+      <image type="source" width="2900" height="1700">https://raw.githubusercontent.com/Gor3pig/Pigoune/v4.0.0/data/screenshots/06.png</image>
       <caption>Combine words with “and” or “or” in one click</caption>
     </screenshot>
     <screenshot>
-      <image type="source" width="2900" height="1700">https://raw.githubusercontent.com/Gor3pig/Pigoune/v3.6.4/data/screenshots/07.png</image>
+      <image type="source" width="2900" height="1700">https://raw.githubusercontent.com/Gor3pig/Pigoune/v4.0.0/data/screenshots/07.png</image>
       <caption>Save a search as a smart collection that fills itself</caption>
     </screenshot>
     <screenshot>
-      <image type="source" width="2900" height="1700">https://raw.githubusercontent.com/Gor3pig/Pigoune/v3.6.4/data/screenshots/08.png</image>
+      <image type="source" width="2900" height="1700">https://raw.githubusercontent.com/Gor3pig/Pigoune/v4.0.0/data/screenshots/08.png</image>
       <caption>Find the images that fit your screen</caption>
     </screenshot>
     <screenshot>
-      <image type="source" width="2580" height="1540">https://raw.githubusercontent.com/Gor3pig/Pigoune/v3.6.4/data/screenshots/09.png</image>
+      <image type="source" width="2580" height="1540">https://raw.githubusercontent.com/Gor3pig/Pigoune/v4.0.0/data/screenshots/09.png</image>
       <caption>Frame any image and set it as your wallpaper</caption>
     </screenshot>
     <screenshot>
-      <image type="source" width="2900" height="1700">https://raw.githubusercontent.com/Gor3pig/Pigoune/v3.6.4/data/screenshots/10.png</image>
+      <image type="source" width="2900" height="1700">https://raw.githubusercontent.com/Gor3pig/Pigoune/v4.0.0/data/screenshots/10.png</image>
       <caption>Nest your tags and browse them level by level</caption>
     </screenshot>
     <screenshot>
-      <image type="source" width="2900" height="1700">https://raw.githubusercontent.com/Gor3pig/Pigoune/v3.6.4/data/screenshots/11.png</image>
+      <image type="source" width="2900" height="1700">https://raw.githubusercontent.com/Gor3pig/Pigoune/v4.0.0/data/screenshots/11.png</image>
       <caption>Check that every file of your library is still there and intact</caption>
     </screenshot>
     <screenshot>
-      <image type="source" width="2740" height="1540">https://raw.githubusercontent.com/Gor3pig/Pigoune/v3.6.4/data/screenshots/12.png</image>
+      <image type="source" width="2740" height="1540">https://raw.githubusercontent.com/Gor3pig/Pigoune/v4.0.0/data/screenshots/12.png</image>
       <caption>Annotate a screenshot or any image without touching the original</caption>
     </screenshot>
     <screenshot>
-      <image type="source" width="2740" height="1540">https://raw.githubusercontent.com/Gor3pig/Pigoune/v3.6.4/data/screenshots/13.png</image>
+      <image type="source" width="2740" height="1540">https://raw.githubusercontent.com/Gor3pig/Pigoune/v4.0.0/data/screenshots/13.png</image>
       <caption>Layers, hand-drawn looks and panels that fold away</caption>
     </screenshot>
   </screenshots>
@@ -124,6 +124,19 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="4.0.0" date="2026-12-21">
+      <description>
+        <p>Pigoune 4.0 adds a mosaic view, batch renaming, one-file backup and restore, and a richer list.</p>
+        <ul>
+          <li>New mosaic view: every thumbnail keeps its real proportions, packed in full rows. Choose the row height and the spacing in Preferences.</li>
+          <li>Rename many assets at once by replacing text, adding text or numbering them, with a live preview and a single undo.</li>
+          <li>Back up the whole library to one file and restore it from the main menu.</li>
+          <li>The list shows tags as pills, the dates of the original file (Created and Modified), sorts on every column and offers three row densities.</li>
+          <li>The thumbnail sizes now live in Preferences, under Display.</li>
+          <li>Important: a library opened with Pigoune 4.0 is upgraded to a new format that Pigoune 3 cannot open. Back up your library before updating.</li>
+        </ul>
+      </description>
+    </release>
     <release version="3.6.4" date="2026-12-19">
       <description>
         <p>The AppImage no longer opens a black window on some systems.</p>
