@@ -2691,7 +2691,15 @@ impl PigouneWindow {
             .library
             .borrow()
             .as_ref()
-            .and_then(|library| library.analysis_backlog().ok())
+            .and_then(|library| {
+                if self.image_text_is_wanted() {
+                    library
+                        .analysis_backlog_with_text(&self.image_text_recipe())
+                        .ok()
+                } else {
+                    library.analysis_backlog().ok()
+                }
+            })
             .unwrap_or_default()
     }
 

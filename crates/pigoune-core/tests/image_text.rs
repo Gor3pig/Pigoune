@@ -158,3 +158,35 @@ fn forgetting_all_texts_empties_the_search_and_refills_the_waiting_list() {
     assert!(fixture.found("secours", true).is_empty());
     assert_eq!(fixture.waiting(), vec![asset]);
 }
+
+#[test]
+fn the_analysis_backlog_counts_images_waiting_for_their_text() {
+    let mut fixture = Fixture::new();
+    let asset = fixture.import("blue-photo.jpg");
+    fixture
+        .library
+        .record_colors(asset, &[])
+        .expect("colors are recorded");
+    fixture
+        .library
+        .record_visual_analysis_batch(&[(asset, None)])
+        .expect("hash is recorded");
+    assert_eq!(fixture.library.analysis_backlog().expect("backlog"), (0, 1));
+    assert_eq!(
+        fixture
+            .library
+            .analysis_backlog_with_text(RECIPE)
+            .expect("backlog with text"),
+        (1, 1)
+    );
+
+    fixture.record(asset, "secours");
+
+    assert_eq!(
+        fixture
+            .library
+            .analysis_backlog_with_text(RECIPE)
+            .expect("backlog with text"),
+        (0, 1)
+    );
+}

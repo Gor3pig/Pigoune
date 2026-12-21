@@ -1,7 +1,11 @@
+use std::cell::Cell;
+use std::rc::Rc;
+
 use adw::prelude::*;
 use gettextrs::gettext;
 use gtk::{gio, glib};
 
+use crate::image_text_reading;
 use crate::languages;
 use crate::list_look;
 use crate::relaunch;
@@ -11,6 +15,17 @@ use crate::toasts;
 
 const PAGES: [&str; 3] = ["general_page", "display_page", "behaviour_page"];
 const RESOURCE: &str = "/io/github/gor3pig/Pigoune/ui/preferences-dialog.ui";
+
+const IMAGE_TEXT_LANGUAGES: [(&str, &str); 8] = [
+    ("en", "eng"),
+    ("fr", "fra"),
+    ("de", "deu"),
+    ("es", "spa"),
+    ("it", "ita"),
+    ("nl", "nld"),
+    ("pl", "pol"),
+    ("pt_BR", "por"),
+];
 
 const TILE_BACKGROUNDS: [&str; 5] = ["transparent", "white", "grey", "black", "checkerboard"];
 
@@ -29,6 +44,7 @@ pub fn present(parent: &impl IsA<gtk::Widget>, settings: &gio::Settings) {
         ("show_formats_row", settings::SHOW_FORMATS),
         ("double_click_opens_row", settings::DOUBLE_CLICK_OPENS),
         ("search_everywhere_row", settings::SEARCH_EVERYWHERE),
+        ("read_image_text_row", settings::READ_IMAGE_TEXT),
         (
             "show_smart_collections_row",
             settings::SHOW_SMART_COLLECTIONS,
@@ -39,6 +55,9 @@ pub fn present(parent: &impl IsA<gtk::Widget>, settings: &gio::Settings) {
         if let Some(row) = builder.object::<adw::SwitchRow>(row) {
             settings.bind(key, &row, "active").build();
         }
+    }
+    if let Some(group) = builder.object::<adw::PreferencesGroup>("image_text_languages_group") {
+        let _ = follow_image_text_languages(&group, settings);
     }
     if let Some(row) = builder.object::<adw::SpinRow>("recent_libraries_row") {
         follow_recent_libraries_limit(&row, settings);
@@ -87,6 +106,59 @@ pub fn present(parent: &impl IsA<gtk::Widget>, settings: &gio::Settings) {
     let conditional_row = builder.object::<adw::SwitchRow>("names_clickable_row");
     dialog.connect_map(move |dialog| fit_to_content(dialog, &pages, conditional_row.as_ref()));
     dialog.present(Some(parent));
+}
+
+pub(crate) fn follow_image_text_languages(
+    group: &adw::PreferencesGroup,
+    settings: &gio::Settings,
+) -> Vec<adw::SwitchRow> {
+    let chosen: Vec<String> = settings
+        .strv(settings::IMAGE_TEXT_LANGUAGES)
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    let read = image_text_reading::languages_to_read(&chosen);
+    let rows: Rc<Vec<(&'static str, adw::SwitchRow)>> = Rc::new(
+        IMAGE_TEXT_LANGUAGES
+            .iter()
+            .map(|(code, engine_code)| {
+                let row = adw::SwitchRow::new();
+                row.set_title(&languages::native_name(code));
+                row.set_active(read.contains(engine_code));
+                group.add(&row);
+                (*code, row)
+            })
+            .collect(),
+    );
+    let adjusting = Rc::new(Cell::new(false));
+    for (_, row) in rows.iter() {
+        row.connect_active_notify(glib::clone!(
+            #[strong]
+            settings,
+            #[strong]
+            rows,
+            #[strong]
+            adjusting,
+            move |row| {
+                if adjusting.get() {
+                    return;
+                }
+                let codes: Vec<&str> = rows
+                    .iter()
+                    .filter(|(_, other)| other.is_active())
+                    .map(|(code, _)| *code)
+                    .collect();
+                if codes.is_empty() {
+                    adjusting.set(true);
+                    row.set_active(true);
+                    adjusting.set(false);
+                    return;
+                }
+                let _ = settings.set_strv(settings::IMAGE_TEXT_LANGUAGES, codes);
+            }
+        ));
+    }
+    rows.iter().map(|(_, row)| row.clone()).collect()
 }
 
 fn application_of(widget: &impl IsA<gtk::Widget>) -> Option<adw::Application> {

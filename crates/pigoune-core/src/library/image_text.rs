@@ -63,6 +63,20 @@ impl Library {
         )?)
     }
 
+    pub fn analysis_backlog_with_text(&self, recipe: &str) -> Result<(u64, u64), LibraryError> {
+        Ok(self.connection.query_row(
+            "SELECT COUNT(CASE WHEN a.colors IS NULL OR a.visual_hash IS NULL
+                                 OR t.asset_id IS NULL OR t.recipe <> ?1
+                                 OR t.content_hash <> a.content_hash THEN 1 END),
+                    COUNT(*)
+             FROM main.assets a
+             LEFT JOIN details.asset_texts t ON t.asset_id = a.id
+             WHERE a.trashed_at_unix_ms IS NULL",
+            [recipe],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )?)
+    }
+
     pub fn record_image_texts(
         &mut self,
         recipe: &str,

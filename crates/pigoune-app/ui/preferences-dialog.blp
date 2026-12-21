@@ -217,6 +217,17 @@ Adw.PreferencesDialog dialog {
         title: _("Search the Whole Library");
         subtitle: _("Except in the trash and smart collections");
       }
+
+      Adw.SwitchRow read_image_text_row {
+        title: _("Search the Text in Images");
+        subtitle: _("Pigoune reads the text of your images on this computer only, quietly, while you are not using it");
+      }
+    }
+
+    Adw.PreferencesGroup image_text_languages_group {
+      visible: bind read_image_text_row.active;
+      title: _("Languages of the Text in Images");
+      description: _("Each language makes the reading slower, and changing the choice reads every image again");
     }
   }
 

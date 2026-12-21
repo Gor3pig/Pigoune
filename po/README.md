@@ -66,6 +66,11 @@ idea everywhere in your language.
 
 3. Translate the file, then run `./check.sh`.
 
+4. To let people search the text of images in that language, add its Tesseract model to the
+   `tessdata-fast` module of `build-aux/io.github.gor3pig.Pigoune.json`, its code to
+   `tesseract_language` in `crates/pigoune-core/src/ocr.rs` and to `IMAGE_TEXT_LANGUAGES` in
+   `crates/pigoune-app/src/preferences_dialog.rs`.
+
 The new language is then offered in **Preferences › General › Interface Language**, and
 Pigoune uses it on its own for people whose system is in that language. If the language list
 shows a code instead of the name of your language, add its name, written in your language,

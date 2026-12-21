@@ -285,6 +285,8 @@ Cliquez dans le champ de recherche, appuyez sur <kbd>Ctrl</kbd>+<kbd>F</kbd>, ou
 
 Pigoune cherche dans les noms, les tags, les notes, les sources, les licences et les auteurs. Il ignore les majuscules, les accents et les ligatures (*coeur* trouve *cœur*), et un fragment de mot suffit : `chat` trouve aussi *château*.
 
+Pigoune peut aussi chercher le texte contenu dans vos images. Activez **Préférences › Comportement › Rechercher le texte des images** et choisissez les langues de ce texte. Pigoune lit alors vos images discrètement, une à la fois, seulement quand vous ne l’utilisez pas, et uniquement sur votre ordinateur : rien n’est envoyé nulle part. La progression apparaît dans la fenêtre d’informations de la bibliothèque. Une fois l’image lue, ses mots sont trouvés par la recherche comme les autres. La lecture n’est pas parfaite : un texte petit, flou ou décoratif peut être manqué ou mal lu. Chaque langue ajoutée ralentit la lecture, et changer le choix des langues relit toutes les images. La fonction est désactivée par défaut.
+
 La recherche ne porte pas sur le format. Pour ne garder que les SVG, par exemple, utilisez le bouton **Filtres**.
 
 #### Où il cherche

@@ -45,7 +45,7 @@ Your original files are never touched.
 </td>
 <td width="33%" valign="top">
 
-**Find**<br>Instant search and filters, even among thousands, also from the GNOME search.
+**Find**<br>Instant search and filters, even among thousands, also from the GNOME search, and, if you turn it on, the text inside your images, read on your computer only.
 
 </td>
 </tr>

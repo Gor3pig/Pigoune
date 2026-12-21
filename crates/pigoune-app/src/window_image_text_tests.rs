@@ -5,8 +5,8 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 
 use adw::subclass::prelude::*;
+use gtk::gio::prelude::*;
 use gtk::glib;
-use gtk::prelude::SettingsExt;
 use pigoune_core::{AssetFilter, Library};
 
 use super::PigouneWindow;
@@ -31,18 +31,17 @@ printf '5\\t1\\t1\\t1\\t1\\t2\\t0\\t0\\t9\\t9\\t95\\tsecours\\n'
 ";
 
 fn waiting(window: &PigouneWindow, root: &Path) -> u64 {
+    let recipe = window.image_text_recipe();
     let library = window.imp().library.borrow();
     match library.as_ref().filter(|library| library.root() == root) {
-        Some(library) => count_waiting(library),
-        None => count_waiting(&Library::open(root).expect("the library opens")),
+        Some(library) => count_waiting(library, &recipe),
+        None => count_waiting(&Library::open(root).expect("the library opens"), &recipe),
     }
 }
 
-fn count_waiting(library: &Library) -> u64 {
-    let languages = crate::image_text_reading::languages_to_read(&[]);
-    let recipe = pigoune_core::ocr_recipe("5.5.6", &languages);
+fn count_waiting(library: &Library, recipe: &str) -> u64 {
     library
-        .count_awaiting_image_text(&recipe)
+        .count_awaiting_image_text(recipe)
         .expect("the waiting images are counted")
         .0
 }
@@ -125,6 +124,44 @@ pub fn enabled_reading_fills_the_texts_and_the_search_finds_them() {
     assert_eq!(found(window, "secours"), 0);
 }
 
+pub fn changing_the_languages_reads_every_image_again() {
+    let rig = rig();
+    let window = &rig.window;
+    let folder = Folder::new("image-text-languages");
+    let root = open(window, &folder);
+    let settings = window
+        .imp()
+        .settings
+        .get()
+        .expect("settings are set")
+        .clone();
+    let group = adw::PreferencesGroup::new();
+    let rows = crate::preferences_dialog::follow_image_text_languages(&group, &settings);
+    enable(window);
+    assert!(pump_until(|| waiting(window, &root) == 0));
+    let first_recipe = window.image_text_recipe();
+
+    rows[2].set_active(true);
+
+    assert_ne!(window.image_text_recipe(), first_recipe);
+    assert_eq!(waiting(window, &root), 2);
+    assert!(
+        pump_until(|| waiting(window, &root) == 0),
+        "the images were not read again"
+    );
+    assert!(
+        settings
+            .strv(settings::IMAGE_TEXT_LANGUAGES)
+            .iter()
+            .any(|code| code == "de")
+    );
+    for row in &rows {
+        row.set_active(false);
+    }
+    assert_eq!(rows.iter().filter(|row| row.is_active()).count(), 1);
+    assert!(!settings.strv(settings::IMAGE_TEXT_LANGUAGES).is_empty());
+}
+
 pub fn disabled_reading_leaves_every_image_waiting() {
     let rig = rig();
     let window = &rig.window;
@@ -201,6 +238,7 @@ fn the_image_text_tests_in_the_isolated_process() {
     match test {
         "fills" => enabled_reading_fills_the_texts_and_the_search_finds_them(),
         "off" => disabled_reading_leaves_every_image_waiting(),
+        "languages" => changing_the_languages_reads_every_image_again(),
         "missing" => a_missing_reader_stops_without_marking_images_as_read(),
         other => panic!("unknown test {other}"),
     }
@@ -212,6 +250,13 @@ fn enabled_reading_fills_the_texts_in_an_isolated_process() {
     let reader = folder_with_reader(FAKE_READER);
     let report = run_child(READER_PRESENT, &reader.0, "fills");
     assert!(report.contains(&format!("{PROOF} fills")), "{report}");
+}
+
+#[test]
+fn changing_the_languages_reads_again_in_an_isolated_process() {
+    let reader = folder_with_reader(FAKE_READER);
+    let report = run_child(READER_PRESENT, &reader.0, "languages");
+    assert!(report.contains(&format!("{PROOF} languages")), "{report}");
 }
 
 #[test]

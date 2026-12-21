@@ -285,6 +285,8 @@ Click the search field, press <kbd>Ctrl</kbd>+<kbd>F</kbd>, or simply start typi
 
 Pigoune searches names, tags, notes, sources, licenses and authors. It ignores case, accents and ligatures (*coeur* finds *cœur*), and a word can match just part of a longer word: `cat` also finds *category*.
 
+Pigoune can also search the text inside your images. Turn on **Preferences › Behavior › Search the Text in Images** and choose the languages of that text. Pigoune then reads your images quietly, one at a time, only while you are not using it, and only on your computer: nothing is sent anywhere. The progress is shown in the library information window. Once an image is read, its words are found by the search like the others. The reading is not perfect: small, blurred or decorative text may be missed or misread. Each language added makes the reading slower, and changing the choice of languages reads every image again. The feature is off by default.
+
 The search does not look at the format. To keep only SVG files, for example, use the **Filters** button.
 
 #### Where it looks

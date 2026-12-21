@@ -86,6 +86,14 @@ impl PigouneWindow {
                 window.refresh_assets();
                 window.read_image_texts();
             });
+        let window = self.clone();
+        self.imp()
+            .settings
+            .get()
+            .expect("settings are set at construction")
+            .connect_changed(Some(settings::IMAGE_TEXT_LANGUAGES), move |_, _| {
+                window.read_image_texts();
+            });
     }
 
     pub(crate) fn apply_image_text_setting(&self) {
@@ -110,20 +118,19 @@ impl PigouneWindow {
         }
         let window = self.clone();
         glib::spawn_future_local(async move {
-            window.read_pending_image_texts().await;
+            while window.read_pending_image_texts().await {}
             window.imp().reading_image_text.set(false);
         });
     }
 
-    fn image_text_is_wanted(&self) -> bool {
+    pub(crate) fn image_text_is_wanted(&self) -> bool {
         self.imp()
             .settings
             .get()
             .is_some_and(|settings| settings.boolean(settings::READ_IMAGE_TEXT))
     }
 
-    async fn read_pending_image_texts(&self) {
-        let generation = self.imp().library_generation.get();
+    fn chosen_languages(&self) -> Vec<&'static str> {
         let chosen: Vec<String> = self
             .imp()
             .settings
@@ -133,7 +140,16 @@ impl PigouneWindow {
             .iter()
             .map(ToString::to_string)
             .collect();
-        let languages = languages_to_read(&chosen);
+        languages_to_read(&chosen)
+    }
+
+    pub(crate) fn image_text_recipe(&self) -> String {
+        pigoune_core::ocr_recipe(ENGINE_VERSION, &self.chosen_languages())
+    }
+
+    async fn read_pending_image_texts(&self) -> bool {
+        let generation = self.imp().library_generation.get();
+        let languages = self.chosen_languages();
         let recipe = pigoune_core::ocr_recipe(ENGINE_VERSION, &languages);
         let engine = engine();
         let scratch = glib::tmp_dir().join(SCRATCH_FILE);
@@ -145,6 +161,10 @@ impl PigouneWindow {
                 if !self.image_text_is_wanted() || !self.wait_for_calm_in(generation).await {
                     self.record_image_texts(generation, &recipe, &read);
                     break 'batches;
+                }
+                if self.chosen_languages() != languages {
+                    self.record_image_texts(generation, &recipe, &read);
+                    return true;
                 }
                 let reading = match file {
                     Some(file) => read_one(&engine, &languages, &file, &scratch).await,
@@ -169,6 +189,7 @@ impl PigouneWindow {
             }
         }
         let _ = std::fs::remove_file(&scratch);
+        false
     }
 
     fn files_awaiting_text(&self, recipe: &str) -> Option<Vec<(AssetId, Option<PathBuf>)>> {
