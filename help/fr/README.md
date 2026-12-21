@@ -508,7 +508,7 @@ Certaines applications, comme Fichiers, peuvent afficher un curseur de déplacem
 
 ### Exporter vers un dossier
 
-Choisissez **Exporter vers…** dans le menu du clic droit, puis un dossier. Les fichiers existants ne sont jamais écrasés. Une fenêtre montre l’avancement et permet d’annuler ; les fichiers déjà copiés restent dans le dossier.
+Choisissez **Exporter vers…** dans le menu du clic droit, puis un dossier. Les fichiers existants ne sont jamais écrasés. Une fenêtre montre l’avancement et permet d’annuler ; les fichiers déjà copiés restent dans le dossier.
 
 Pour exporter toute la bibliothèque en dossiers ordinaires, utilisez l’onglet **Export** de **Gérer la bibliothèque** (voir [Exporter toute la bibliothèque](#exporter-toute-la-bibliothèque)).
 
