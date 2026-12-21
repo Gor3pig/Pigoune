@@ -4,7 +4,7 @@ Name:           pigoune
 Version:        4.0.0
 Release:        1%{?dist}
 Summary:        Organize, find and reuse your graphic assets
-License:        GPL-3.0-or-later AND OFL-1.1 AND MIT
+License:        GPL-3.0-or-later AND MIT AND OFL-1.1
 URL:            https://gor3pig.github.io/Pigoune/
 Source0:        pigoune-%{version}.tar.gz
 
