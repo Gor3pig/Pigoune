@@ -22,6 +22,7 @@ pub struct AssetFilter {
     pub shapes: Vec<AssetShape>,
     pub fits_screen: bool,
     pub screen: Option<Dimensions>,
+    pub image_text: bool,
 }
 
 impl AssetFilter {
@@ -112,9 +113,12 @@ impl Library {
         tags: &HashMap<AssetId, Vec<String>>,
     ) -> Vec<&'a Asset> {
         let groups = search_groups(&filter.text);
+        let image_texts =
+            (filter.image_text && !groups.is_empty()).then(|| self.image_texts_by_asset());
         let mut cache = self.query_cache.lock(self.connection.total_changes());
         let cacheable = self.connection.is_autocommit();
         let no_tags = Vec::new();
+        let no_image_text = String::new();
         assets
             .into_iter()
             .filter(|asset| {
@@ -132,9 +136,15 @@ impl Library {
                         } else {
                             Cow::Owned(searchable_text(asset, tags_of_asset))
                         };
-                        groups
-                            .iter()
-                            .any(|words| words.iter().all(|word| text.contains(word.as_str())))
+                        let image_text = image_texts
+                            .as_ref()
+                            .and_then(|texts| texts.get(&asset.id))
+                            .unwrap_or(&no_image_text);
+                        groups.iter().any(|words| {
+                            words.iter().all(|word| {
+                                text.contains(word.as_str()) || image_text.contains(word.as_str())
+                            })
+                        })
                     })
             })
             .collect()

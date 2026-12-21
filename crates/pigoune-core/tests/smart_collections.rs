@@ -374,6 +374,7 @@ fn smart_collections_survive_reopening_the_library() {
         shapes: vec![AssetShape::Portrait, AssetShape::Square],
         fits_screen: true,
         screen: None,
+        image_text: false,
     };
     let id = fixture.save("Logos", &filter);
     let saved = fixture.library.smart_collection(id).expect("read");

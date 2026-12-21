@@ -27,6 +27,7 @@ mod health;
 mod history;
 mod id;
 mod ignored_duplicates;
+mod image_text;
 mod import;
 mod import_batch;
 mod import_plan;

@@ -1,0 +1,164 @@
+use std::path::{Path, PathBuf};
+
+use pigoune_core::{AssetCommand, AssetFilter, AssetId, AssetView, ImportOutcome, Library};
+use tempfile::TempDir;
+
+const RECIPE: &str = "tesseract|fra+eng|1";
+
+struct Fixture {
+    _workspace: TempDir,
+    library: Library,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        let workspace = tempfile::tempdir().expect("temporary directory");
+        let library = Library::create(workspace.path(), "Essai").expect("library is created");
+        Self {
+            _workspace: workspace,
+            library,
+        }
+    }
+
+    fn import(&mut self, name: &str) -> AssetId {
+        match self
+            .library
+            .import_file(&fixture(name), None)
+            .expect("import succeeds")
+        {
+            ImportOutcome::Imported(id) => id,
+            outcome => panic!("unexpected outcome {outcome:?}"),
+        }
+    }
+
+    fn record(&mut self, asset: AssetId, text: &str) {
+        self.library
+            .record_image_texts(RECIPE, &[(asset, text.to_owned())])
+            .expect("text is recorded");
+    }
+
+    fn found(&self, query: &str, image_text: bool) -> Vec<AssetId> {
+        let filter = AssetFilter {
+            text: query.to_owned(),
+            image_text,
+            ..AssetFilter::default()
+        };
+        self.library
+            .find_assets_in(AssetView::All, &filter)
+            .expect("search succeeds")
+            .into_iter()
+            .map(|asset| asset.id)
+            .collect()
+    }
+
+    fn waiting(&self) -> Vec<AssetId> {
+        self.library
+            .assets_awaiting_image_text(RECIPE, 100)
+            .expect("waiting list")
+    }
+}
+
+fn fixture(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(name)
+}
+
+#[test]
+fn text_found_in_an_image_finds_that_image_only_when_asked() {
+    let mut fixture = Fixture::new();
+    let sign = fixture.import("blue-photo.jpg");
+    fixture.import("dark-circle.svg");
+    fixture.record(sign, "Sortie de secours\nÉtage 2");
+
+    assert_eq!(fixture.found("secours", true), vec![sign]);
+    assert_eq!(fixture.found("etage", true), vec![sign]);
+    assert!(fixture.found("secours", false).is_empty());
+}
+
+#[test]
+fn every_word_of_a_group_may_come_from_the_name_or_from_the_image() {
+    let mut fixture = Fixture::new();
+    let photo = fixture.import("blue-photo.jpg");
+    fixture.record(photo, "panneau secours");
+
+    assert_eq!(fixture.found("blue-photo secours", true), vec![photo]);
+    assert!(fixture.found("blue-photo absent", true).is_empty());
+}
+
+#[test]
+fn a_new_image_waits_until_its_text_is_recorded() {
+    let mut fixture = Fixture::new();
+    let asset = fixture.import("blue-photo.jpg");
+    assert_eq!(fixture.waiting(), vec![asset]);
+    assert_eq!(
+        fixture
+            .library
+            .count_awaiting_image_text(RECIPE)
+            .expect("count"),
+        (1, 1)
+    );
+
+    fixture.record(asset, "");
+    assert!(fixture.waiting().is_empty());
+    assert_eq!(
+        fixture
+            .library
+            .count_awaiting_image_text(RECIPE)
+            .expect("count"),
+        (0, 1)
+    );
+}
+
+#[test]
+fn a_changed_recipe_makes_every_image_wait_again() {
+    let mut fixture = Fixture::new();
+    let asset = fixture.import("blue-photo.jpg");
+    fixture.record(asset, "secours");
+
+    let other = "tesseract|fra+eng+deu|1";
+    assert_eq!(
+        fixture
+            .library
+            .assets_awaiting_image_text(other, 100)
+            .expect("waiting"),
+        vec![asset]
+    );
+    assert_eq!(fixture.found("secours", true), vec![asset]);
+}
+
+#[test]
+fn trashed_images_are_not_waiting_and_deleted_ones_lose_their_text() {
+    let mut fixture = Fixture::new();
+    let asset = fixture.import("blue-photo.jpg");
+    fixture.record(asset, "secours");
+    fixture
+        .library
+        .apply_asset_command(&AssetCommand::SetTrashed {
+            assets: vec![asset],
+            trashed: true,
+        })
+        .expect("trashed");
+    assert!(fixture.waiting().is_empty());
+    fixture.library.empty_trash().expect("emptied");
+
+    assert!(fixture.found("secours", true).is_empty());
+    assert_eq!(
+        fixture
+            .library
+            .count_awaiting_image_text(RECIPE)
+            .expect("count"),
+        (0, 0)
+    );
+}
+
+#[test]
+fn forgetting_all_texts_empties_the_search_and_refills_the_waiting_list() {
+    let mut fixture = Fixture::new();
+    let asset = fixture.import("blue-photo.jpg");
+    fixture.record(asset, "secours");
+    fixture.library.forget_all_image_texts().expect("forgotten");
+
+    assert!(fixture.found("secours", true).is_empty());
+    assert_eq!(fixture.waiting(), vec![asset]);
+}

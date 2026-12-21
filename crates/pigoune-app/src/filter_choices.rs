@@ -94,6 +94,7 @@ impl PigouneFilterChoices {
                 .collect(),
             fits_screen: self.fits_screen_check().is_active(),
             screen: None,
+            image_text: false,
         }
     }
 

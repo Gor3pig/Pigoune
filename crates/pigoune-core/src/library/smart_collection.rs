@@ -129,6 +129,7 @@ fn smart_collection_from_row(row: &Row<'_>) -> rusqlite::Result<SmartCollection>
             shapes: shapes_from_text(&row.get::<_, String>(9)?),
             fits_screen: row.get(10)?,
             screen: None,
+            image_text: false,
         },
         position: row.get(5)?,
         created_at_unix_ms: row.get(6)?,
