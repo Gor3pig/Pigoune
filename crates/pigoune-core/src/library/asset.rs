@@ -10,7 +10,7 @@ use crate::media::{
     self, AnimationTiming, AssetFormat, Dimensions, DominantColor, VisualAnalysis, VisualDetail,
     dominant_from_text,
 };
-use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSql, ToSqlOutput, ValueRef};
+use rusqlite::types::{Assign, FromSql, FromSqlError, FromSqlResult, ToSql, ValueRef};
 use rusqlite::{OptionalExtension, Row, params};
 
 const EMBEDDED_SIZES_SEPARATOR: char = ',';
@@ -450,14 +450,14 @@ fn asset_from_row(row: &Row) -> rusqlite::Result<Asset> {
 pub(super) struct EmbeddedSizes(pub Vec<Dimensions>);
 
 impl ToSql for EmbeddedSizes {
-    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
+    fn to_sql(&self, target: Assign) -> rusqlite::Result<()> {
         let text = self
             .0
             .iter()
             .map(Dimensions::to_string)
             .collect::<Vec<_>>()
             .join(&EMBEDDED_SIZES_SEPARATOR.to_string());
-        Ok(ToSqlOutput::from(text))
+        text.to_sql(target)
     }
 }
 
@@ -476,8 +476,8 @@ impl FromSql for EmbeddedSizes {
 }
 
 impl ToSql for AssetFormat {
-    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
-        Ok(ToSqlOutput::from(self.code()))
+    fn to_sql(&self, target: Assign) -> rusqlite::Result<()> {
+        self.code().to_sql(target)
     }
 }
 

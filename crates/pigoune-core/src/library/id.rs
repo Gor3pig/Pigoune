@@ -1,6 +1,6 @@
 use std::fmt;
 
-use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSql, ToSqlOutput, ValueRef};
+use rusqlite::types::{Assign, FromSql, FromSqlError, FromSqlResult, ToSql, ValueRef};
 use uuid::Uuid;
 
 macro_rules! entity_id {
@@ -26,8 +26,8 @@ macro_rules! entity_id {
         }
 
         impl ToSql for $name {
-            fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
-                Ok(ToSqlOutput::from(self.to_string()))
+            fn to_sql(&self, target: Assign) -> rusqlite::Result<()> {
+                self.to_string().to_sql(target)
             }
         }
 
