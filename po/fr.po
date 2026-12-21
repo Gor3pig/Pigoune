@@ -1867,7 +1867,7 @@ msgstr "Taille des vignettes de la liste"
 
 #: data/io.github.gor3pig.Pigoune.gschema.xml:77
 msgid "Size of the thumbnails when the assets are shown as a list."
-msgstr "Taille des vignettes quand les ressources sont affichées en liste."
+msgstr "Taille des vignettes quand les éléments sont affichées en liste."
 
 #: data/io.github.gor3pig.Pigoune.gschema.xml:86
 msgid "Mosaic row height"
@@ -1885,7 +1885,7 @@ msgstr "Densité des lignes de la liste"
 
 #: data/io.github.gor3pig.Pigoune.gschema.xml:97
 msgid "Height of the rows when the assets are shown as a list."
-msgstr "Hauteur des lignes quand les ressources sont affichées en liste."
+msgstr "Hauteur des lignes quand les éléments sont affichées en liste."
 
 #: data/io.github.gor3pig.Pigoune.gschema.xml:106
 msgid "Mosaic spacing"
