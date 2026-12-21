@@ -35,6 +35,8 @@ mod imp {
         #[template_child]
         pub side_toggles: TemplateChild<adw::ToggleGroup>,
         #[template_child]
+        pub number_side_toggles: TemplateChild<adw::ToggleGroup>,
+        #[template_child]
         pub base_row: TemplateChild<adw::EntryRow>,
         #[template_child]
         pub separator_row: TemplateChild<adw::EntryRow>,
@@ -110,17 +112,14 @@ impl PigouneBatchRenameDialog {
             },
             Some(ADD_MODE) => RenameRule::Add {
                 text: imp.added_text_row.text().to_string(),
-                side: if imp.side_toggles.active_name().as_deref() == Some(BEFORE_SIDE) {
-                    Side::Before
-                } else {
-                    Side::After
-                },
+                side: side_of(&imp.side_toggles),
             },
             Some(_) => RenameRule::Number {
                 base: imp.base_row.text().to_string(),
                 start: spin_value(&imp.start_row),
                 digits: u8::try_from(spin_value(&imp.digits_row)).unwrap_or(1),
                 separator: imp.separator_row.text().to_string(),
+                side: side_of(&imp.number_side_toggles),
             },
         }
     }
@@ -280,4 +279,12 @@ fn name_label(text: &str) -> gtk::Label {
         .ellipsize(gtk::pango::EllipsizeMode::Middle)
         .width_chars(10)
         .build()
+}
+
+fn side_of(toggles: &adw::ToggleGroup) -> Side {
+    if toggles.active_name().as_deref() == Some(BEFORE_SIDE) {
+        Side::Before
+    } else {
+        Side::After
+    }
 }

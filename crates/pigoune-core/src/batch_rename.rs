@@ -22,6 +22,7 @@ pub enum RenameRule {
         start: u32,
         digits: u8,
         separator: String,
+        side: Side,
     },
 }
 
@@ -93,17 +94,28 @@ fn renamed(rule: &RenameRule, name: &str, index: usize) -> String {
             start,
             digits,
             separator,
-        } => numbered(base, *start, *digits, separator, index),
+            side,
+        } => numbered(base, *start, *digits, separator, *side, index),
     }
 }
 
-fn numbered(base: &str, start: u32, digits: u8, separator: &str, index: usize) -> String {
+fn numbered(
+    base: &str,
+    start: u32,
+    digits: u8,
+    separator: &str,
+    side: Side,
+    index: usize,
+) -> String {
     let value = u64::from(start) + u64::try_from(index).unwrap_or(u64::MAX / 2);
     let number = format!("{value:0width$}", width = usize::from(digits));
     if base.is_empty() {
         number
     } else {
-        format!("{base}{separator}{number}")
+        match side {
+            Side::Before => format!("{number}{separator}{base}"),
+            Side::After => format!("{base}{separator}{number}"),
+        }
     }
 }
 
@@ -245,7 +257,31 @@ mod tests {
             start,
             digits,
             separator: separator.to_owned(),
+            side: Side::After,
         }
+    }
+
+    #[test]
+    fn the_number_can_come_before_the_base_name() {
+        let rule = RenameRule::Number {
+            base: "Holiday".to_owned(),
+            start: 1,
+            digits: 2,
+            separator: "-".to_owned(),
+            side: Side::Before,
+        };
+        assert_eq!(
+            new_names(&rule, &["a", "b"]),
+            vec![changed("01-Holiday"), changed("02-Holiday")]
+        );
+        let bare = RenameRule::Number {
+            base: String::new(),
+            start: 5,
+            digits: 1,
+            separator: "-".to_owned(),
+            side: Side::Before,
+        };
+        assert_eq!(new_names(&bare, &["a"]), vec![changed("5")]);
     }
 
     #[test]

@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use pigoune_core::{
-    AssetId, ImportOutcome, Library, NewName, RenameRule, batch_command, new_names,
+    AssetId, ImportOutcome, Library, NewName, RenameRule, Side, batch_command, new_names,
 };
 use tempfile::TempDir;
 
@@ -73,6 +73,7 @@ fn numbering() -> RenameRule {
         start: 1,
         digits: 2,
         separator: " ".to_owned(),
+        side: Side::After,
     }
 }
 

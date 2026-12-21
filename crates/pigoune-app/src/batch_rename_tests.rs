@@ -136,15 +136,27 @@ pub fn the_add_and_number_modes_build_their_rules() {
             base: "Holiday".to_owned(),
             start: 8,
             digits: 3,
-            separator: " ".to_owned()
+            separator: " ".to_owned(),
+            side: Side::After
         }
     );
     let rows = preview_texts(&dialog);
     assert_eq!(rows[0], vec!["Logo A", "Holiday 008"]);
     assert_eq!(rows[3], vec!["Icon 1", "Holiday 011"]);
     assert_eq!(imp.status_label.label(), "4 assets will be renamed.");
+
+    imp.number_side_toggles.set_active_name(Some("before"));
+    settle(100);
+    assert_eq!(rows_first(&dialog), vec!["Logo A", "008 Holiday"]);
+    imp.number_side_toggles.set_active_name(Some("after"));
+    settle(100);
+    assert_eq!(rows_first(&dialog), vec!["Logo A", "Holiday 008"]);
     dialog.close();
     window.close();
+}
+
+fn rows_first(dialog: &PigouneBatchRenameDialog) -> Vec<String> {
+    preview_texts(dialog).remove(0)
 }
 
 pub fn a_name_that_would_be_empty_blocks_the_button_and_says_so() {

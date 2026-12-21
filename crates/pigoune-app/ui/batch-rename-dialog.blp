@@ -153,6 +153,27 @@ template $PigouneBatchRenameDialog: Adw.Dialog {
                 changed => $on_rule_changed() swapped;
               }
 
+              Adw.ActionRow {
+                title: _("Position");
+
+                [suffix]
+                Adw.ToggleGroup number_side_toggles {
+                  valign: center;
+                  active-name: "after";
+                  notify::active-name => $on_rule_changed() swapped;
+
+                  Adw.Toggle {
+                    name: "before";
+                    label: _("Before the Name");
+                  }
+
+                  Adw.Toggle {
+                    name: "after";
+                    label: _("After the Name");
+                  }
+                }
+              }
+
               Adw.EntryRow separator_row {
                 title: _("Separator");
                 activates-default: true;
