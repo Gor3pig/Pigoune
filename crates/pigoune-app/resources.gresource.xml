@@ -341,5 +341,6 @@
     <file>icons/scalable/actions/table-symbolic.svg</file>
     <file>icons/scalable/actions/text-aa-symbolic.svg</file>
     <file>icons/scalable/actions/video-symbolic.svg</file>
+    <file>icons/scalable/actions/view-mosaic-symbolic.svg</file>
   </gresource>
 </gresources>
