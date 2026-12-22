@@ -46,8 +46,8 @@
       "sources": [
         {
           "type": "archive",
-          "url": "https://github.com/ArtifexSoftware/ghostpdl-downloads/releases/download/gs10071/ghostscript-10.07.1.tar.xz",
-          "sha256": "1cdb766de8db8f1e589c817f09c5855ea5f65dfc8540e465a69ac14c18416025"
+          "url": "https://github.com/ArtifexSoftware/ghostpdl-downloads/releases/download/gs10081/ghostscript-10.08.1.tar.xz",
+          "sha256": "d0fd005b1c4bdefdc7f4810c944854475579cd0d64dfdb4aca45203d8744eca8"
         }
       ],
       "cleanup": [

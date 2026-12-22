@@ -17,7 +17,10 @@ the tip of `dev`, so the two branches hold exactly the same commits and never dr
    `whats_new.rs` and translate them in every language of the interface. A version without
    points (a simple fix) opens no window.
 2. Point the screenshot URLs in the metainfo at the new tag, and run `cargo audit` to check
-   the dependencies for known vulnerabilities.
+   the dependencies for known vulnerabilities. Dependabot does not watch the programs that the
+   Flatpak manifest builds: compare Ghostscript, Leptonica and Tesseract with their latest
+   releases, and update their address and `sha256` when a newer one fixes something, above all
+   a security problem.
 3. Commit on `dev` with the title `Release version X.Y.Z`, as the last commit, and push `dev`.
    Wait for the `Check` run of that commit to pass, then fast-forward `main` with
    `git push origin dev:main` (`main` requires the check to have passed on the commit, which
