@@ -177,8 +177,7 @@ jobs:
             ninja-build blueprint-compiler gettext libgtk-4-dev libadwaita-1-dev libseccomp-dev \
             liblcms2-dev libfontconfig-dev libglib2.0-dev-bin desktop-file-utils appstream binutils \
             ghostscript glycin-loaders adwaita-icon-theme shared-mime-info squashfs-tools libc-bin zsync \
-            tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng tesseract-ocr-fra tesseract-ocr-ita \
-            tesseract-ocr-nld tesseract-ocr-pol tesseract-ocr-por tesseract-ocr-spa
+            tesseract-ocr python3
 
       - name: Check out the tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

@@ -294,11 +294,11 @@ Pigoune peut aussi chercher le texte contenu dans vos images. Activez **Préfér
 Les images annotées sont lues telles que vous les voyez, avec leurs annotations et leur recadrage. Le texte que vous écrivez dans une annotation est trouvé lui aussi, et Pigoune relit l’image chaque fois que vous enregistrez ses annotations. Le texte flouté, pixelisé, recouvert ou coupé par le recadrage n’est plus trouvé.
 
 - Les mots d’au moins quatre lettres sont aussi trouvés à l’intérieur de mots plus longs. Les plus courts ne sont trouvés qu’au début d’un mot, pour que `art` ne trouve pas *partir*.
-- Le texte imprimé est bien lu, même petit, un peu penché, un peu flou, dans l’ombre ou clair sur fond sombre. L’écriture à la main, les lettres décoratives et le texte très flou ou très déformé sont souvent manqués.
+- Le texte imprimé est bien lu, même petit, un peu penché, un peu flou, dans l’ombre ou clair sur fond sombre. L’écriture à la main, les lettres décoratives et le texte très flou ou très déformé sont souvent manqués. Quand Pigoune n’est pas sûr d’un mot, il l’écarte plutôt que d’en afficher un faux.
 - Une image qui ne contient qu’une ou deux lettres ou chiffres, comme `A4` ou `42`, est considérée comme sans texte : des lettres isolées sont trop souvent vues par erreur dans les photos.
-- Ne choisissez que les langues utiles : chacune ralentit la lecture. Changer ce choix relit toutes les images.
+- Ne choisissez que les langues utiles : chacune ralentit la lecture. La langue de l’interface est privilégiée quand elle en fait partie. Changer ce choix relit toutes les images.
 - Désactiver l’option efface le texte déjà lu dans la bibliothèque ouverte après une dizaine de secondes, dès que vous laissez Pigoune tranquille un instant. Vos autres bibliothèques sont vidées à leur prochaine ouverture. Vos images, annotations et tags ne sont pas touchés. Si vous réactivez l’option plus tard, toutes les images sont relues.
-- La fonction est désactivée par défaut. Le Flatpak et l’AppImage contiennent tout le nécessaire. Les paquets DEB et RPM installent normalement Tesseract et ses langues avec Pigoune ; si le réglage est grisé, installez-les depuis votre distribution.
+- La fonction est désactivée par défaut. Le Flatpak et l’AppImage contiennent tout le nécessaire. Les paquets DEB et RPM installent normalement Tesseract et ses langues avec Pigoune ; si le réglage est grisé, installez-les depuis votre distribution. Ils utilisent des fichiers de langue plus légers que le Flatpak et l’AppImage, et se trompent donc un peu plus souvent.
 - Tant qu’elle est coupée, la première recherche sans résultat propose de l’activer sur place. Ensuite, une courte ligne rappelle où se trouve l’option.
 - Seule la première page d’un fichier PDF, EPS ou Illustrator est lue.
 - La lecture se met en pause quand l’ordinateur économise l’énergie, puis reprend d’elle-même.

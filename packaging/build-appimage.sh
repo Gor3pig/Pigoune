@@ -11,7 +11,7 @@ runtime_sha256=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
 loaders=/usr/libexec/glycin-loaders
 loader_conf=/usr/share/glycin-loaders
 text_languages=(deu eng fra ita nld pol por spa)
-bundled_packages=(ghostscript fonts-urw-base35 tesseract-ocr tesseract-ocr-eng libleptonica6)
+bundled_packages=(ghostscript fonts-urw-base35 tesseract-ocr libleptonica6)
 homepage=https://github.com/Gor3pig/Pigoune
 update_information="gh-releases-zsync|Gor3pig|Pigoune|latest|Pigoune-*-$arch.AppImage.zsync"
 excluded='^(libGL|libEGL|libGLX|libGLdispatch|libOpenGL|libgbm|libdrm|libnvidia|libcuda)'
@@ -41,18 +41,31 @@ done
 mkdir -p "$app/usr/share/fonts"
 cp -rL /usr/share/fonts/type1/urw-base35 "$app/usr/share/fonts/urw-base35"
 
-tessdata=$(dirname "$(find /usr/share/tesseract-ocr -name eng.traineddata | head -n 1)")
 cp "$(command -v tesseract)" "$app/usr/bin/tesseract.real"
 mkdir -p "$app/usr/share/tessdata/configs"
-cp -L "$tessdata/configs/tsv" "$app/usr/share/tessdata/configs/"
-for language in "${text_languages[@]}"; do
-    cp -L "$tessdata/$language.traineddata" "$app/usr/share/tessdata/"
-done
+cp -L "$(find /usr/share/tesseract-ocr -path '*/configs/tsv' | head -n 1)" "$app/usr/share/tessdata/configs/"
 
 licenses=$app/usr/share/licenses
 for package in "${bundled_packages[@]}"; do
     mkdir -p "$licenses/$package"
     cp -L "/usr/share/doc/$package/copyright" "$licenses/$package/"
+done
+
+models=$licenses/tessdata-best
+mkdir -p "$models"
+python3 - build-aux/io.github.gor3pig.Pigoune.json <<'SOURCES' | while read -r sha256 url; do
+import json, sys
+modules = json.load(open(sys.argv[1]))["modules"]
+for module in modules:
+    if module["name"] == "tessdata-best":
+        for source in module["sources"]:
+            print(source["sha256"], source["url"])
+SOURCES
+    curl --proto '=https' --tlsv1.2 -sSfL "$url" -o "$models/$(basename "$url")"
+    echo "$sha256  $models/$(basename "$url")" | sha256sum --check --quiet
+done
+for language in "${text_languages[@]}"; do
+    mv "$models/$language.traineddata" "$app/usr/share/tessdata/"
 done
 
 wrapped=("$app/usr/bin/pigoune.real" "$app/usr/bin/gs.real" "$app/usr/bin/tesseract.real")
