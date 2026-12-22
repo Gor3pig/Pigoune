@@ -129,6 +129,23 @@ fn a_changed_recipe_makes_every_image_wait_again() {
 }
 
 #[test]
+fn new_images_are_read_before_those_with_text_and_those_without() {
+    let mut fixture = Fixture::new();
+    let with_text = fixture.import("blue-photo.jpg");
+    let never_read = fixture.import("dark-circle.svg");
+    let without_text = fixture.import("red-dot.png");
+    fixture.record(with_text, "secours");
+    fixture.record(without_text, "");
+
+    let waiting = fixture
+        .library
+        .assets_awaiting_image_text("tesseract|fra+eng|2", 100)
+        .expect("waiting");
+
+    assert_eq!(waiting, vec![never_read, with_text, without_text]);
+}
+
+#[test]
 fn texts_to_read_again_stay_searchable_until_they_are_replaced() {
     let mut fixture = Fixture::new();
     let asset = fixture.import("blue-photo.jpg");

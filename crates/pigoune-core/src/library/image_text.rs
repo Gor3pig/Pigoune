@@ -114,7 +114,8 @@ impl Library {
              WHERE a.trashed_at_unix_ms IS NULL
                AND (t.asset_id IS NULL OR t.recipe <> {EXPECTED_RECIPE}
                     OR t.content_hash <> a.content_hash)
-             ORDER BY a.added_at_unix_ms DESC, a.id DESC LIMIT ?2"
+             ORDER BY t.asset_id IS NOT NULL, t.text = '',
+                      a.added_at_unix_ms DESC, a.id DESC LIMIT ?2"
         ))?;
         let ids = statement
             .query_map(

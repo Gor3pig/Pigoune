@@ -23,7 +23,7 @@ const WAITING_AT_ONCE: usize = 200;
 const ENGINE_PROGRAM: &str = "tesseract";
 const FLATPAK_MARKER: &str = "/.flatpak-info";
 const FLATPAK_DATA_FOLDER: &str = "/app/share/tessdata";
-const FALLBACK_LANGUAGE: &str = "eng";
+const ENGLISH: &str = "eng";
 const TIME_TO_CHANGE_ONES_MIND: Duration = Duration::from_secs(10);
 
 enum Reading {
@@ -54,20 +54,27 @@ struct Batch {
     images: Vec<WaitingImage>,
 }
 
-pub fn languages_to_read(chosen: &[String]) -> Vec<&'static str> {
+fn interface_language() -> Option<&'static str> {
+    glib::language_names()
+        .iter()
+        .find_map(|name| pigoune_core::tesseract_language(name))
+}
+
+fn languages_to_read(chosen: &[String], interface: Option<&'static str>) -> Vec<&'static str> {
     let mut languages: Vec<&'static str> = chosen
         .iter()
         .filter_map(|code| pigoune_core::tesseract_language(code))
         .collect();
     if languages.is_empty() {
-        languages = glib::language_names()
-            .iter()
-            .find_map(|name| pigoune_core::tesseract_language(name))
-            .into_iter()
-            .collect();
-        languages.push(FALLBACK_LANGUAGE);
+        languages = interface.into_iter().chain([ENGLISH]).collect();
     }
-    languages.sort_unstable();
+    languages.sort_unstable_by_key(|language| {
+        (
+            *language == ENGLISH,
+            Some(*language) != interface,
+            *language,
+        )
+    });
     languages.dedup();
     languages
 }
@@ -78,7 +85,7 @@ pub fn chosen_languages(settings: &gio::Settings) -> Vec<&'static str> {
         .iter()
         .map(ToString::to_string)
         .collect();
-    languages_to_read(&chosen)
+    languages_to_read(&chosen, interface_language())
 }
 
 fn engine() -> OcrEngine {
@@ -592,17 +599,24 @@ mod tests {
     }
 
     #[test]
-    fn chosen_languages_become_sorted_engine_languages_without_duplicates() {
+    fn the_interface_language_is_read_first_and_english_last() {
         assert_eq!(
-            languages_to_read(&codes(&["fr", "en", "pt_BR", "fr"])),
-            vec!["eng", "fra", "por"]
+            languages_to_read(&codes(&["de", "en", "fr", "pt_BR", "fr"]), Some("fra")),
+            vec!["fra", "deu", "por", "eng"]
+        );
+        assert_eq!(
+            languages_to_read(&codes(&["en", "fr", "de"]), Some("eng")),
+            vec!["deu", "fra", "eng"]
         );
     }
 
     #[test]
     fn unknown_chosen_languages_fall_back_to_the_interface_and_english() {
-        let languages = languages_to_read(&codes(&["ja"]));
-
-        assert!(languages.contains(&"eng"));
+        assert_eq!(
+            languages_to_read(&codes(&["ja"]), Some("fra")),
+            vec!["fra", "eng"]
+        );
+        assert_eq!(languages_to_read(&[], Some("eng")), vec!["eng"]);
+        assert_eq!(languages_to_read(&[], None), vec!["eng"]);
     }
 }
