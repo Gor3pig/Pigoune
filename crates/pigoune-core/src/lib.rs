@@ -3,7 +3,9 @@ mod batch_rename;
 pub mod library;
 mod media;
 mod ocr;
+mod ocr_light;
 mod ocr_page;
+mod ocr_words;
 mod raster;
 
 pub use batch_rename::{BatchRenameError, NewName, RenameRule, Side, batch_command, new_names};

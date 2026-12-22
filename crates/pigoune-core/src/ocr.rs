@@ -1,4 +1,3 @@
-use std::collections::HashSet;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -8,27 +7,21 @@ use std::time::{Duration, Instant};
 
 use thiserror::Error;
 
-use crate::library::comparable;
 use crate::ocr_page::{Page, prepare};
+use crate::ocr_words::{FoundText, words_from_tsv};
 use crate::raster::RgbaImage;
 
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 const WAIT_STEP: Duration = Duration::from_millis(10);
 const LONGEST_STOP: Duration = Duration::from_secs(2);
 const LOWEST_PRIORITY: &str = "19";
-const READING_METHOD: u32 = 2;
+const READING_METHOD: u32 = 3;
 const CONFIDENCE: f32 = 70.0;
 const LIGHT_LETTERS_CONFIDENCE: f32 = 80.0;
-const SCATTERED_CONFIDENCE: f32 = 80.0;
-const REAL_WORD_LETTERS: usize = 3;
+const SMOOTH_CONFIDENCE: f32 = 75.0;
+const SECOND_LOOK_CONFIDENCE: f32 = 80.0;
 const BLOCKS_OF_TEXT: &str = "3";
-const SCATTERED_WORDS: &str = "11";
 const CONTROL_PAGE_SIDE: usize = 64;
-const WORD_LEVEL: &str = "5";
-const LINE_COLUMNS: std::ops::Range<usize> = 2..5;
-const CONFIDENCE_COLUMN: usize = 10;
-const TEXT_COLUMN: usize = 11;
-const COLUMNS: usize = 12;
 const NOT_RUNNABLE: i32 = 126;
 const NOT_FOUND: i32 = 127;
 const LONGEST_OUTPUT: u64 = 8 * 1024 * 1024;
@@ -117,34 +110,44 @@ impl OcrEngine {
         let Some(pages) = prepare(image) else {
             return Ok(String::new());
         };
-        let mut lines = lines_from_tsv(
-            &self.read_page(&pages.whole, languages, BLOCKS_OF_TEXT)?,
-            CONFIDENCE,
-        );
+        let first_look = words_from_tsv(&self.read_page(&pages.whole, languages)?);
+        let mut text = FoundText::default();
+        text.add(&first_look, CONFIDENCE);
         if let Some(letters) = &pages.light_letters {
-            let seen = lines_from_tsv(
-                &self.read_page(letters, languages, BLOCKS_OF_TEXT)?,
-                LIGHT_LETTERS_CONFIDENCE,
-            );
-            add_new_words(&mut lines, seen);
+            let words = words_from_tsv(&self.read_page(letters, languages)?);
+            text.add(&words, LIGHT_LETTERS_CONFIDENCE);
         }
-        if !has_a_real_word(&lines) {
-            let seen = lines_from_tsv(
-                &self.read_page(&pages.whole, languages, SCATTERED_WORDS)?,
-                SCATTERED_CONFIDENCE,
-            );
-            add_new_words(&mut lines, seen);
+        let is_hard_to_read = first_look.are_hard_to_read(CONFIDENCE);
+        let second_look = if is_hard_to_read && pages.is_grainy {
+            Some((pages.smooth(), SMOOTH_CONFIDENCE))
+        } else if is_hard_to_read || pages.is_unevenly_lit {
+            let page = if first_look.are_tall() {
+                pages.sharp()
+            } else {
+                pages.evenly_lit()
+            };
+            Some((page, SECOND_LOOK_CONFIDENCE))
+        } else {
+            None
+        };
+        if let Some((page, confidence)) = second_look {
+            let words = words_from_tsv(&self.read_page(&page, languages)?);
+            text.add(&words, confidence);
         }
-        Ok(lines
-            .iter()
-            .map(|words| words.join(" "))
-            .collect::<Vec<_>>()
-            .join("\n"))
+        Ok(text.into_trusted_text())
     }
 
-    fn read_page(&self, page: &Page, languages: &[&str], layout: &str) -> Result<String, OcrError> {
+    fn read_page(&self, page: &Page, languages: &[&str]) -> Result<String, OcrError> {
         let languages = languages.join("+");
-        let arguments = ["stdin", "stdout", "-l", &languages, "--psm", layout, "tsv"];
+        let arguments = [
+            "stdin",
+            "stdout",
+            "-l",
+            &languages,
+            "--psm",
+            BLOCKS_OF_TEXT,
+            "tsv",
+        ];
         self.run(&arguments, page.to_pgm()).map_err(|problem| {
             let control = Page::blank(CONTROL_PAGE_SIDE, CONTROL_PAGE_SIDE);
             match self.run(&arguments, control.to_pgm()) {
@@ -258,109 +261,9 @@ pub fn recipe(engine_version: &str, languages: &[&str]) -> String {
     )
 }
 
-fn lines_from_tsv(tsv: &str, lowest_confidence: f32) -> Vec<Vec<String>> {
-    let mut lines: Vec<Vec<String>> = Vec::new();
-    let mut current = Vec::new();
-    for row in tsv.lines() {
-        let columns: Vec<&str> = row.splitn(COLUMNS, '\t').collect();
-        if columns.len() < COLUMNS || columns[0] != WORD_LEVEL {
-            continue;
-        }
-        let confident = columns[CONFIDENCE_COLUMN]
-            .parse::<f32>()
-            .is_ok_and(|confidence| confidence >= lowest_confidence);
-        let word = columns[TEXT_COLUMN].trim();
-        if !confident || !word.chars().any(char::is_alphanumeric) {
-            continue;
-        }
-        if lines.is_empty() || current != columns[LINE_COLUMNS] {
-            current = columns[LINE_COLUMNS].to_vec();
-            lines.push(Vec::new());
-        }
-        if let Some(line) = lines.last_mut() {
-            line.push(word.to_owned());
-        }
-    }
-    lines
-}
-
-fn has_a_real_word(lines: &[Vec<String>]) -> bool {
-    lines.iter().flatten().any(|word| {
-        word.chars()
-            .filter(|letter| letter.is_alphanumeric())
-            .count()
-            >= REAL_WORD_LETTERS
-    })
-}
-
-fn add_new_words(lines: &mut Vec<Vec<String>>, seen: Vec<Vec<String>>) {
-    let known: HashSet<String> = lines
-        .iter()
-        .flatten()
-        .map(|word| comparable(word))
-        .collect();
-    lines.extend(
-        seen.into_iter()
-            .filter(|words| words.iter().any(|word| !known.contains(&comparable(word)))),
-    );
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{add_new_words, lines_from_tsv, recipe, tesseract_language};
-
-    const HEADER: &str = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext";
-
-    fn word(line: u32, confidence: &str, text: &str) -> String {
-        format!("5\t1\t1\t1\t{line}\t1\t10\t10\t50\t20\t{confidence}\t{text}")
-    }
-
-    fn line(words: &[&str]) -> Vec<String> {
-        words.iter().map(ToString::to_string).collect()
-    }
-
-    #[test]
-    fn only_confident_words_are_kept_line_by_line() {
-        let tsv = [
-            HEADER.to_owned(),
-            "1\t1\t0\t0\t0\t0\t0\t0\t600\t300\t-1\t".to_owned(),
-            word(1, "96.5", "Sortie"),
-            word(1, "12.0", "xq"),
-            word(1, "70.0", "de"),
-            word(1, "95", "|"),
-            word(2, "91", "secours"),
-            word(3, "-1", "bruit"),
-        ]
-        .join("\n");
-
-        assert_eq!(
-            lines_from_tsv(&tsv, 70.0),
-            vec![line(&["Sortie", "de"]), line(&["secours"])]
-        );
-    }
-
-    #[test]
-    fn empty_and_malformed_rows_are_ignored() {
-        let tsv = [HEADER.to_owned(), word(1, "90", "  "), "5\t1\t2".to_owned()].join("\n");
-
-        assert!(lines_from_tsv(&tsv, 70.0).is_empty());
-        assert!(lines_from_tsv("", 70.0).is_empty());
-    }
-
-    #[test]
-    fn the_second_reading_only_adds_lines_with_something_new() {
-        let mut lines = vec![line(&["Grande", "Fête"])];
-
-        add_new_words(
-            &mut lines,
-            vec![line(&["GRANDE", "fete"]), line(&["Grande", "brocante"])],
-        );
-
-        assert_eq!(
-            lines,
-            vec![line(&["Grande", "Fête"]), line(&["Grande", "brocante"])]
-        );
-    }
+    use super::{recipe, tesseract_language};
 
     #[test]
     fn locales_map_to_engine_languages() {

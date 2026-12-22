@@ -23,15 +23,36 @@ const BACKGROUND_MARGIN: u64 = 8;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Page {
-    width: usize,
-    height: usize,
-    pixels: Vec<u8>,
+    pub width: usize,
+    pub height: usize,
+    pub pixels: Vec<u8>,
 }
 
 #[derive(Debug)]
 pub struct PreparedPages {
     pub whole: Page,
     pub light_letters: Option<Page>,
+    pub is_grainy: bool,
+    pub is_unevenly_lit: bool,
+    shades: Page,
+    tilt: i32,
+}
+
+impl PreparedPages {
+    pub fn smooth(&self) -> Page {
+        self.shades
+            .smoothed()
+            .with_clear_letters()
+            .upright(self.tilt)
+    }
+
+    pub fn evenly_lit(&self) -> Page {
+        self.shades.enlarged().evenly_lit().upright(self.tilt)
+    }
+
+    pub fn sharp(&self) -> Page {
+        self.shades.sharpened().closely_lit().upright(self.tilt)
+    }
 }
 
 impl Page {
@@ -110,7 +131,7 @@ impl Page {
         u8::try_from(mix(upper, lower, down)).unwrap_or(WHITE)
     }
 
-    fn sampled(&self) -> Self {
+    pub fn sampled(&self) -> Self {
         let step = self
             .width
             .max(self.height)
@@ -192,6 +213,14 @@ impl Page {
         }
     }
 
+    fn upright(self, tilt: i32) -> Self {
+        if tilt == 0 {
+            self
+        } else {
+            self.straightened(tilt, self.background())
+        }
+    }
+
     fn straightened(&self, tilt: i32, fill: u8) -> Self {
         let (sine, cosine) = fixed_sine_and_cosine(tilt);
         let half_width = to_fixed(self.width) / 2;
@@ -257,21 +286,16 @@ pub fn prepare(image: &RgbaImage) -> Option<PreparedPages> {
         height,
         pixels,
     };
-    let whole = page(shades).with_clear_letters().enlarged();
-    let light = page(darkest).enlarged();
+    let shades = page(shades);
+    let whole = shades.clone().with_clear_letters().enlarged();
     let tilt = whole.tilt_in_half_degrees();
-    let (whole, light) = if tilt == 0 {
-        (whole, light)
-    } else {
-        let fill = whole.background();
-        (
-            whole.straightened(tilt, fill),
-            light.straightened(tilt, fill),
-        )
-    };
     Some(PreparedPages {
-        whole,
-        light_letters: light.only_light_letters(),
+        whole: whole.upright(tilt),
+        light_letters: page(darkest).enlarged().upright(tilt).only_light_letters(),
+        is_grainy: shades.is_grainy(),
+        is_unevenly_lit: shades.is_unevenly_lit(),
+        shades,
+        tilt,
     })
 }
 
@@ -354,7 +378,7 @@ fn centered(position: usize, ratio: i64) -> i64 {
     (to_fixed(position) * 2 + 1) * ratio / 2 - FIXED_ONE / 2
 }
 
-fn to_index(value: u32) -> usize {
+pub fn to_index(value: u32) -> usize {
     usize::try_from(value).unwrap_or(usize::MAX)
 }
 

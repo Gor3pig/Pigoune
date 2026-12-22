@@ -59,18 +59,43 @@ fn the_reader_receives_the_page_the_languages_and_the_data_folder() {
     );
 }
 
+fn answering_then(folder: &TempDir, first: &str, second: &str) -> PathBuf {
+    let count = folder.path().join("readings");
+    let count = count.display();
+    script(
+        folder,
+        &format!(
+            "cat >/dev/null\n\
+             [ -e {count} ] && word='{second}' || word='{first}'\n\
+             echo reading >> {count}\n\
+             printf '5\\t1\\t1\\t1\\t1\\t1\\t0\\t0\\t9\\t9\\t95\\t%s\\n' \"$word\""
+        ),
+    )
+}
+
+fn readings(folder: &TempDir) -> usize {
+    fs::read_to_string(folder.path().join("readings"))
+        .expect("the readings are counted")
+        .lines()
+        .count()
+}
+
 #[test]
-fn scattered_words_are_looked_for_only_when_no_real_word_was_found() {
+fn a_clear_image_is_read_only_once() {
     let folder = tempfile::tempdir().expect("folder");
-    let answer = "cat >/dev/null\nword=$5$6\n\
-         [ \"$word\" = --psm3 ] && found='FIRST' || found='STOP'\n\
-         printf '5\\t1\\t1\\t1\\t1\\t1\\t0\\t0\\t9\\t9\\t95\\t%s\\n' \"$found\"";
-    let blocks = OcrEngine::new(script(&folder, answer), None);
-    assert_eq!(read(&blocks).expect("text is read"), "FIRST");
+    let engine = OcrEngine::new(answering_then(&folder, "FIRST", "SECOND"), None);
 
-    let scattered = OcrEngine::new(script(&folder, &answer.replace("FIRST", "a")), None);
+    assert_eq!(read(&engine).expect("text is read"), "FIRST");
+    assert_eq!(readings(&folder), 1);
+}
 
-    assert_eq!(read(&scattered).expect("text is read"), "a\nSTOP");
+#[test]
+fn an_image_that_is_hard_to_read_gets_one_second_look() {
+    let folder = tempfile::tempdir().expect("folder");
+    let engine = OcrEngine::new(answering_then(&folder, "a", "SECOND"), None);
+
+    assert_eq!(read(&engine).expect("text is read"), "SECOND");
+    assert_eq!(readings(&folder), 2);
 }
 
 #[test]
