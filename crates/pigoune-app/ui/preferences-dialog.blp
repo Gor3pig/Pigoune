@@ -220,14 +220,13 @@ Adw.PreferencesDialog dialog {
 
       Adw.SwitchRow read_image_text_row {
         title: _("Search the Text in Images");
-        subtitle: _("Pigoune reads the text of your images on this computer only, quietly, while you are not using it");
+        subtitle: _("Pigoune reads it quietly, on this computer only");
       }
-    }
 
-    Adw.PreferencesGroup image_text_languages_group {
-      visible: bind read_image_text_row.active;
-      title: _("Languages of the Text in Images");
-      description: _("Each language makes the reading slower, and changing the choice reads every image again");
+      Adw.ExpanderRow image_text_languages_row {
+        visible: bind read_image_text_row.active;
+        title: _("Languages to Read");
+      }
     }
   }
 

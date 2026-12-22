@@ -1,9 +1,9 @@
-use std::cell::Cell;
 use std::rc::Rc;
 
 use adw::prelude::*;
 use gettextrs::gettext;
 use gtk::{gio, glib};
+use pigoune_core::OcrSetup;
 
 use crate::image_text_reading;
 use crate::languages;
@@ -56,8 +56,15 @@ pub fn present(parent: &impl IsA<gtk::Widget>, settings: &gio::Settings) {
             settings.bind(key, &row, "active").build();
         }
     }
-    if let Some(group) = builder.object::<adw::PreferencesGroup>("image_text_languages_group") {
-        let _ = follow_image_text_languages(&group, settings);
+    if let (Some(switch), Some(row)) = (
+        builder.object::<adw::SwitchRow>("read_image_text_row"),
+        builder.object::<adw::ExpanderRow>("image_text_languages_row"),
+    ) {
+        let languages = follow_image_text_languages(&row, settings);
+        glib::spawn_future_local(async move {
+            let setup = image_text_reading::reader_setup().await;
+            show_reader_setup(&switch, &languages, setup.as_ref());
+        });
     }
     if let Some(row) = builder.object::<adw::SpinRow>("recent_libraries_row") {
         follow_recent_libraries_limit(&row, settings);
@@ -108,57 +115,110 @@ pub fn present(parent: &impl IsA<gtk::Widget>, settings: &gio::Settings) {
     dialog.present(Some(parent));
 }
 
-pub(crate) fn follow_image_text_languages(
-    group: &adw::PreferencesGroup,
-    settings: &gio::Settings,
-) -> Vec<adw::SwitchRow> {
-    let chosen: Vec<String> = settings
-        .strv(settings::IMAGE_TEXT_LANGUAGES)
-        .iter()
-        .map(ToString::to_string)
+pub(crate) struct LanguageChoice {
+    pub code: &'static str,
+    pub engine_code: &'static str,
+    pub row: adw::ActionRow,
+    pub check: gtk::CheckButton,
+}
+
+fn language_choice(code: &'static str, engine_code: &'static str, chosen: bool) -> LanguageChoice {
+    let check = gtk::CheckButton::builder()
+        .active(chosen)
+        .valign(gtk::Align::Center)
+        .build();
+    let row = adw::ActionRow::builder()
+        .title(languages::native_name(code))
+        .activatable_widget(&check)
+        .build();
+    row.add_prefix(&check);
+    LanguageChoice {
+        code,
+        engine_code,
+        row,
+        check,
+    }
+}
+
+fn checked(choices: &[LanguageChoice]) -> impl Iterator<Item = &LanguageChoice> {
+    choices.iter().filter(|choice| choice.check.is_active())
+}
+
+fn summarize_languages(row: &adw::ExpanderRow, choices: &[LanguageChoice]) {
+    let names: Vec<String> = checked(choices)
+        .map(|choice| languages::native_name(choice.code))
         .collect();
-    let read = image_text_reading::languages_to_read(&chosen);
-    let rows: Rc<Vec<(&'static str, adw::SwitchRow)>> = Rc::new(
+    row.set_subtitle(&names.join(", "));
+}
+
+pub(crate) fn follow_image_text_languages(
+    row: &adw::ExpanderRow,
+    settings: &gio::Settings,
+) -> Rc<Vec<LanguageChoice>> {
+    let read = image_text_reading::chosen_languages(settings);
+    let choices: Rc<Vec<LanguageChoice>> = Rc::new(
         IMAGE_TEXT_LANGUAGES
             .iter()
             .map(|(code, engine_code)| {
-                let row = adw::SwitchRow::new();
-                row.set_title(&languages::native_name(code));
-                row.set_active(read.contains(engine_code));
-                group.add(&row);
-                (*code, row)
+                language_choice(code, engine_code, read.contains(engine_code))
             })
             .collect(),
     );
-    let adjusting = Rc::new(Cell::new(false));
-    for (_, row) in rows.iter() {
-        row.connect_active_notify(glib::clone!(
+    summarize_languages(row, &choices);
+    for choice in choices.iter() {
+        row.add_row(&choice.row);
+        let everyone = Rc::downgrade(&choices);
+        choice.check.connect_toggled(glib::clone!(
             #[strong]
             settings,
-            #[strong]
-            rows,
-            #[strong]
-            adjusting,
-            move |row| {
-                if adjusting.get() {
+            #[weak]
+            row,
+            move |check| {
+                let Some(choices) = everyone.upgrade() else {
                     return;
-                }
-                let codes: Vec<&str> = rows
-                    .iter()
-                    .filter(|(_, other)| other.is_active())
-                    .map(|(code, _)| *code)
-                    .collect();
+                };
+                let codes: Vec<&str> = checked(&choices).map(|choice| choice.code).collect();
                 if codes.is_empty() {
-                    adjusting.set(true);
-                    row.set_active(true);
-                    adjusting.set(false);
+                    check.set_active(true);
                     return;
                 }
+                summarize_languages(&row, &choices);
                 let _ = settings.set_strv(settings::IMAGE_TEXT_LANGUAGES, codes);
             }
         ));
     }
-    rows.iter().map(|(_, row)| row.clone()).collect()
+    choices
+}
+
+fn show_reader_setup(
+    switch: &adw::SwitchRow,
+    choices: &[LanguageChoice],
+    setup: Option<&OcrSetup>,
+) {
+    let Some(setup) = setup else {
+        switch.set_sensitive(switch.is_active());
+        switch.set_subtitle(&gettext(
+            "Install Tesseract and its languages to use this option",
+        ));
+        for choice in choices {
+            choice.row.set_sensitive(false);
+        }
+        return;
+    };
+    for choice in choices {
+        let installed = setup
+            .languages
+            .iter()
+            .any(|known| known == choice.engine_code);
+        choice
+            .row
+            .set_sensitive(installed || choice.check.is_active());
+        if !installed {
+            choice
+                .row
+                .set_subtitle(&gettext("Not installed on this computer"));
+        }
+    }
 }
 
 fn application_of(widget: &impl IsA<gtk::Widget>) -> Option<adw::Application> {

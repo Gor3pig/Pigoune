@@ -1,31 +1,94 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use rusqlite::params;
+use rusqlite::{OptionalExtension, params};
 
-use super::search::comparable;
+use super::search::{comparable, query_groups};
 use super::{AssetId, Library, LibraryError};
 
 const LONGEST_STORED_TEXT: usize = 20_000;
-const SHORTEST_WORD: usize = 2;
+const SHORTEST_INNER_PART: usize = 4;
+const LINE_BREAK_HYPHENS: [char; 3] = ['-', '\u{2010}', '\u{ad}'];
+
+pub(super) struct ImageWord(Vec<String>);
+
+impl ImageWord {
+    pub fn new(comparable_word: &str) -> Self {
+        Self(
+            words_of(comparable_word)
+                .map(|part| match part.chars().count() {
+                    1 => format!(" {part} "),
+                    length if length < SHORTEST_INNER_PART => format!(" {part}"),
+                    _ => part.to_owned(),
+                })
+                .collect(),
+        )
+    }
+
+    pub fn is_in(&self, words: &str) -> bool {
+        !self.0.is_empty() && self.0.iter().all(|part| words.contains(part.as_str()))
+    }
+}
+
+fn words_of(text: &str) -> impl Iterator<Item = &str> {
+    text.split(|character: char| !character.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+}
+
+fn searchable_words(text: &str) -> String {
+    let text = comparable(text);
+    let mut words = String::from(" ");
+    let mut cut_word: Option<&str> = None;
+    for line in text.lines() {
+        for (position, word) in words_of(line).enumerate() {
+            if position == 0
+                && let Some(start) = cut_word.take()
+            {
+                words.push_str(start);
+                words.push_str(word);
+                words.push(' ');
+            }
+            words.push_str(word);
+            words.push(' ');
+        }
+        cut_word = line
+            .trim_end()
+            .strip_suffix(LINE_BREAK_HYPHENS)
+            .and_then(|line| words_of(line).last());
+    }
+    words
+}
 
 #[must_use]
-pub fn normalize_image_text(raw: &str) -> String {
-    let mut text = String::new();
-    for word in comparable(raw).split_whitespace() {
-        let word = word.trim_matches(|character: char| !character.is_alphanumeric());
-        if word.chars().count() < SHORTEST_WORD {
-            continue;
-        }
-        if text.len() + word.len() + 1 > LONGEST_STORED_TEXT {
-            break;
-        }
-        if !text.is_empty() {
-            text.push(' ');
-        }
-        text.push_str(word);
+pub fn line_with_query<'a>(text: &'a str, query: &str) -> Option<&'a str> {
+    let wanted: Vec<ImageWord> = query_groups(query)
+        .iter()
+        .flatten()
+        .map(|word| ImageWord::new(&comparable(word)))
+        .collect();
+    text.lines()
+        .map(|line| (line, searchable_words(line)))
+        .map(|(line, words)| {
+            (
+                line,
+                wanted.iter().filter(|word| word.is_in(&words)).count(),
+            )
+        })
+        .rev()
+        .max_by_key(|(_, count)| *count)
+        .filter(|(_, count)| *count > 0)
+        .map(|(line, _)| line)
+}
+
+fn shortened(text: &str) -> &str {
+    let text = text.trim();
+    if text.len() <= LONGEST_STORED_TEXT {
+        return text;
     }
-    text
+    let end = text.floor_char_boundary(LONGEST_STORED_TEXT);
+    text[..end]
+        .rfind(char::is_whitespace)
+        .map_or(&text[..end], |space| &text[..space])
 }
 
 impl Library {
@@ -36,7 +99,7 @@ impl Library {
     ) -> Result<Vec<AssetId>, LibraryError> {
         let mut statement = self.connection.prepare(
             "SELECT a.id FROM main.assets a
-             LEFT JOIN details.asset_texts t ON t.asset_id = a.id
+             LEFT JOIN details.image_texts t ON t.asset_id = a.id
              WHERE a.trashed_at_unix_ms IS NULL
                AND (t.asset_id IS NULL OR t.recipe <> ?1 OR t.content_hash <> a.content_hash)
              ORDER BY a.added_at_unix_ms DESC, a.id DESC LIMIT ?2",
@@ -56,7 +119,7 @@ impl Library {
                                  OR t.content_hash <> a.content_hash THEN 1 END),
                     COUNT(*)
              FROM main.assets a
-             LEFT JOIN details.asset_texts t ON t.asset_id = a.id
+             LEFT JOIN details.image_texts t ON t.asset_id = a.id
              WHERE a.trashed_at_unix_ms IS NULL",
             [recipe],
             |row| Ok((row.get(0)?, row.get(1)?)),
@@ -70,7 +133,7 @@ impl Library {
                                  OR t.content_hash <> a.content_hash THEN 1 END),
                     COUNT(*)
              FROM main.assets a
-             LEFT JOIN details.asset_texts t ON t.asset_id = a.id
+             LEFT JOIN details.image_texts t ON t.asset_id = a.id
              WHERE a.trashed_at_unix_ms IS NULL",
             [recipe],
             |row| Ok((row.get(0)?, row.get(1)?)),
@@ -82,35 +145,53 @@ impl Library {
         recipe: &str,
         batch: &[(AssetId, String)],
     ) -> Result<(), LibraryError> {
-        self.keeping_queries_cached(|library| library.store_image_texts(recipe, batch))
+        let texts: Vec<(AssetId, &str, String)> = batch
+            .iter()
+            .map(|(id, raw)| {
+                let text = shortened(raw);
+                (*id, text, searchable_words(text))
+            })
+            .collect();
+        self.keeping_queries_cached(|library| library.store_image_texts(recipe, &texts))?;
+        if self.connection.is_autocommit() {
+            let words = texts.into_iter().map(|(id, _, words)| (id, words));
+            self.query_cache
+                .adopt_image_texts(self.connection.total_changes(), words.collect());
+        }
+        Ok(())
     }
 
     fn store_image_texts(
         &mut self,
         recipe: &str,
-        batch: &[(AssetId, String)],
+        texts: &[(AssetId, &str, String)],
     ) -> Result<(), LibraryError> {
         let transaction = self.connection.transaction()?;
         {
             let mut statement = transaction.prepare_cached(
-                "INSERT OR REPLACE INTO details.asset_texts (asset_id, recipe, content_hash, text)
-                 SELECT id, ?2, content_hash, ?3 FROM main.assets WHERE id = ?1",
+                "INSERT OR REPLACE INTO details.image_texts
+                     (asset_id, recipe, content_hash, text, words)
+                 SELECT id, ?2, content_hash, ?3, ?4 FROM main.assets WHERE id = ?1",
             )?;
-            for (id, raw) in batch {
-                statement.execute(params![id, recipe, normalize_image_text(raw)])?;
+            for (id, text, words) in texts {
+                statement.execute(params![id, recipe, text, words])?;
             }
         }
         transaction.commit()?;
         Ok(())
     }
 
-    pub fn forget_all_image_texts(&mut self) -> Result<(), LibraryError> {
-        self.keeping_queries_cached(|library| {
-            library
-                .connection
-                .execute("DELETE FROM details.asset_texts", [])?;
-            Ok(())
-        })
+    pub fn image_text(&self, id: AssetId) -> Result<Option<String>, LibraryError> {
+        Ok(self
+            .connection
+            .query_row(
+                "SELECT t.text FROM details.image_texts t
+                 JOIN main.assets a ON a.id = t.asset_id AND a.content_hash = t.content_hash
+                 WHERE t.asset_id = ?1 AND t.text <> ''",
+                [id],
+                |row| row.get(0),
+            )
+            .optional()?)
     }
 
     pub(super) fn image_texts_by_asset(&self) -> Arc<HashMap<AssetId, String>> {
@@ -128,7 +209,7 @@ impl Library {
 
     fn read_image_texts(&self) -> Result<HashMap<AssetId, String>, LibraryError> {
         let mut statement = self.connection.prepare(
-            "SELECT t.asset_id, t.text FROM details.asset_texts t
+            "SELECT t.asset_id, t.words FROM details.image_texts t
              JOIN main.assets a ON a.id = t.asset_id AND a.content_hash = t.content_hash
              WHERE t.text <> ''",
         )?;
@@ -141,29 +222,72 @@ impl Library {
 
 #[cfg(test)]
 mod tests {
-    use super::normalize_image_text;
+    use super::{ImageWord, LONGEST_STORED_TEXT, line_with_query, searchable_words, shortened};
+    use crate::library::comparable;
+
+    fn finds(query: &str, text: &str) -> bool {
+        ImageWord::new(&comparable(query)).is_in(&searchable_words(text))
+    }
 
     #[test]
-    fn case_accents_and_edge_punctuation_are_removed() {
+    fn case_accents_and_punctuation_are_ignored() {
+        let text = "« Élève », L’École !\n(2024) contact@site.fr";
+        for query in [
+            "eleve",
+            "ÉCOLE",
+            "l'école",
+            "L’école",
+            "2024",
+            "contact@site.fr",
+        ] {
+            assert!(finds(query, text), "{query}");
+        }
+    }
+
+    #[test]
+    fn long_words_are_found_inside_others_and_short_ones_only_at_their_start() {
+        assert!(finds("suppe", "Gemüsesuppe"));
+        assert!(finds("par", "Partir demain"));
+        assert!(!finds("art", "Partir demain"));
+        assert!(finds("art", "Musée d’art"));
+        assert!(!finds("a", "Partir demain"));
+        assert!(finds("5", "Page 5"));
+        assert!(!finds("5", "Page 15"));
+    }
+
+    #[test]
+    fn a_word_never_spreads_over_two_words() {
+        assert!(!finds("grandefete", "grande fete"));
+        assert!(!finds("...", "grande fete"));
+    }
+
+    #[test]
+    fn a_word_cut_at_the_end_of_a_line_is_found_whole() {
+        assert!(finds("bibliothèque", "la biblio-\nthèque ouvre"));
+        assert!(finds("ouvre", "la biblio-\nthèque ouvre"));
+    }
+
+    #[test]
+    fn the_line_with_the_most_words_of_the_query_is_shown() {
+        let text = "Musée fermé\nFermeture du musée dimanche\nMerci";
+
+        assert_eq!(line_with_query(text, "musee"), Some("Musée fermé"));
         assert_eq!(
-            normalize_image_text("  « Élève », L'École !\n(2024) "),
-            "eleve l'ecole 2024"
+            line_with_query(text, "MUSÉE dimanche"),
+            Some("Fermeture du musée dimanche")
         );
+        assert_eq!(line_with_query(text, "absent"), None);
+        assert_eq!(line_with_query(text, ""), None);
     }
 
     #[test]
-    fn single_characters_and_symbols_are_dropped() {
-        assert_eq!(normalize_image_text("a | - ~ ok x"), "ok");
-    }
+    fn a_huge_text_is_cut_between_two_words() {
+        let raw = "école ".repeat(50_000);
+        let text = shortened(&raw);
 
-    #[test]
-    fn inner_punctuation_is_kept_so_addresses_stay_searchable() {
-        assert_eq!(normalize_image_text("Mail: me@site.fr."), "mail me@site.fr");
-    }
-
-    #[test]
-    fn a_huge_text_is_cut_to_a_bounded_size() {
-        let raw = "mot ".repeat(50_000);
-        assert!(normalize_image_text(&raw).len() <= 20_000);
+        assert!(text.len() <= LONGEST_STORED_TEXT);
+        assert!(text.ends_with("école"));
+        assert_eq!(shortened("  court  "), "court");
+        assert!(shortened(&"é".repeat(50_000)).len() <= LONGEST_STORED_TEXT);
     }
 }

@@ -89,7 +89,7 @@ impl PigouneSmartCollectionDialog {
         imp.text_row.set_text(&draft.filter.text);
         imp.search_help.set_label(
             &gettext(
-                "Words joined by “and” must all be found, words joined by “or” are alternatives: click between two words to switch. Up to {max} words are searched in the name, tags, note, source, license and author, whatever the case and accents.",
+                "Words joined by “and” must all be found, words joined by “or” are alternatives: click between two words to switch. Up to {max} words are searched in the name, tags, note, source, license, author and the text read in images, whatever the case and accents.",
             )
             .replace("{max}", &MAX_QUERY_WORDS.to_string()),
         );

@@ -255,10 +255,12 @@ fn with_library<T>(work: impl FnOnce(&Library) -> T) -> Option<T> {
             .downcast_ref::<PigouneWindow>()?
             .with_open_library(work);
     }
-    let path = settings::load().string(settings::LAST_LIBRARY_PATH);
+    let settings = settings::load();
+    let path = settings.string(settings::LAST_LIBRARY_PATH);
     if path.is_empty() {
         return None;
     }
-    let library = Library::open(&PathBuf::from(path.as_str())).ok()?;
+    let mut library = Library::open(&PathBuf::from(path.as_str())).ok()?;
+    library.set_image_text_search(settings.boolean(settings::READ_IMAGE_TEXT));
     Some(work(&library))
 }

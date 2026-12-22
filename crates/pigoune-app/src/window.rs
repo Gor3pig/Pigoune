@@ -345,6 +345,8 @@ mod imp {
         pub pending_import: RefCell<Vec<std::path::PathBuf>>,
         pub analysing_colors: Cell<bool>,
         pub reading_image_text: Cell<bool>,
+        pub image_text_requested: Cell<bool>,
+        pub image_text_setup: RefCell<Option<pigoune_core::OcrSetup>>,
         pub rebuilding_thumbnails: Cell<Option<u32>>,
         pub activity: crate::analysis_pace::Activity,
         pub library_generation: Cell<u32>,
@@ -877,7 +879,7 @@ impl PigouneWindow {
             .set(settings)
             .expect("settings are set only once, at construction");
         window.follow_recent_libraries_limit(window.settings());
-        window.follow_image_text_setting();
+        window.follow_image_text_settings(window.settings());
         window.refresh_recent_libraries();
         window
     }
@@ -2487,7 +2489,7 @@ impl PigouneWindow {
         .any(|pending| pending.as_ref().is_some_and(|files| !files.is_empty()))
     }
 
-    pub(crate) async fn wait_for_calm_in(&self, generation: u32) -> bool {
+    async fn wait_for_calm_in(&self, generation: u32) -> bool {
         self.imp().activity.wait_for_calm().await;
         self.is_library_generation(generation)
     }
@@ -2691,14 +2693,9 @@ impl PigouneWindow {
             .library
             .borrow()
             .as_ref()
-            .and_then(|library| {
-                if self.image_text_is_wanted() {
-                    library
-                        .analysis_backlog_with_text(&self.image_text_recipe())
-                        .ok()
-                } else {
-                    library.analysis_backlog().ok()
-                }
+            .and_then(|library| match self.image_text_recipe() {
+                Some(recipe) => library.analysis_backlog_with_text(&recipe).ok(),
+                None => library.analysis_backlog().ok(),
             })
             .unwrap_or_default()
     }
@@ -3420,8 +3417,22 @@ impl PigouneWindow {
             _ => AnnotationAccess::None,
         };
         imp.asset_details.show_annotations(access);
+        self.show_text_of_selection();
         self.refresh_selected_tags();
         self.refresh_selected_collections();
+    }
+
+    pub(crate) fn show_text_of_selection(&self) {
+        let imp = self.imp();
+        let shown = imp.asset_details.shown_asset();
+        let text = shown
+            .filter(|_| self.image_text_is_wanted())
+            .and_then(|id| {
+                let library = imp.library.borrow();
+                library.as_ref()?.image_text(id).ok().flatten()
+            });
+        let query = imp.search_query.borrow().clone();
+        imp.asset_details.show_image_text(text.as_deref(), &query);
     }
 
     fn append_annotation_items(&self, menu: &gio::Menu) {
@@ -6923,13 +6934,13 @@ impl PigouneWindow {
         imp.asset_grid.focus_selected_later();
     }
 
-    pub(crate) fn refresh_assets(&self) {
+    fn refresh_assets(&self) {
         self.imp().asset_preview.close();
         self.refresh_sidebar();
         self.refresh_grid();
     }
 
-    fn refresh_sidebar(&self) {
+    pub(crate) fn refresh_sidebar(&self) {
         self.refresh_sidebar_revealing(Vec::new());
     }
 
@@ -7460,7 +7471,7 @@ impl PigouneWindow {
         self.searched_view(self.imp().current_view.get(), &self.current_filter())
     }
 
-    fn refresh_grid(&self) {
+    pub(crate) fn refresh_grid(&self) {
         self.refresh_import_availability();
         let imp = self.imp();
         let filter = self.current_filter();

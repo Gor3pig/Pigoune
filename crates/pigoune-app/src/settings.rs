@@ -36,6 +36,7 @@ pub const SIDEBAR_TAGS_EXPANDED: &str = "sidebar-tags-expanded";
 pub const DETAILS_ORGANIZATION_EXPANDED: &str = "details-organization-expanded";
 pub const DETAILS_CREDITS_EXPANDED: &str = "details-credits-expanded";
 pub const DETAILS_FILE_EXPANDED: &str = "details-file-expanded";
+pub const DETAILS_IMAGE_TEXT_EXPANDED: &str = "details-image-text-expanded";
 pub const COLLECTION_SORT: &str = "collection-sort";
 pub const COLLECTION_SORT_REVERSED: &str = "collection-sort-reversed";
 pub const SMART_COLLECTION_SORT: &str = "smart-collection-sort";

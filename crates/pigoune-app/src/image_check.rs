@@ -74,6 +74,12 @@ impl ImageCheck {
     }
 }
 
+pub async fn decoder_works() -> bool {
+    decode(glycin::Loader::new_vec(SAMPLE_PNG.to_vec()))
+        .await
+        .is_ok()
+}
+
 async fn decode(loader: glycin::Loader) -> Result<(), glycin::Error> {
     let mut image = loader.load().await?;
     image.next_frame().await.map(|_| ())

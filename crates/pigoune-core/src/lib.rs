@@ -3,6 +3,7 @@ mod batch_rename;
 pub mod library;
 mod media;
 mod ocr;
+mod ocr_page;
 mod raster;
 
 pub use batch_rename::{BatchRenameError, NewName, RenameRule, Side, batch_command, new_names};
@@ -28,9 +29,10 @@ pub use library::{
     SmartCollectionCommand, SmartCollectionError, SmartCollectionId, SpaceProbe, StorageUse,
     TRASH_RETENTION, Tag, TagCommand, TagError, TagId, TextField, TrashEmptied, UndoError,
     VERY_CLOSE_DISTANCE, ViewCounts, VolumeSpace, cache_entry_label, cache_file, comparable,
-    create_cache_folder, free_backup_path, library_display_name, oldest_compatible_version,
-    open_plain_file, query_groups, query_text, query_word_count, restore_backup, same_tag_name,
-    storage_entry_label, thumbnail_cache_bytes_in, write_render_file, write_thumbnail_file,
+    create_cache_folder, free_backup_path, library_display_name, line_with_query,
+    oldest_compatible_version, open_plain_file, query_groups, query_text, query_word_count,
+    restore_backup, same_tag_name, storage_entry_label, thumbnail_cache_bytes_in,
+    write_render_file, write_thumbnail_file,
 };
 pub use media::{
     AnimationTiming, Archive, ArchiveEntry, ArchiveError, AssetColor, AssetFormat, AssetShape,
@@ -45,7 +47,7 @@ pub use media::{
     visual_hash,
 };
 pub use ocr::{
-    DEFAULT_TIMEOUT as OCR_TIMEOUT, MIN_WORD_CONFIDENCE, OcrEngine, OcrError, recipe as ocr_recipe,
-    tesseract_language,
+    OcrEngine, OcrError, OcrSetup, recipe as ocr_recipe, stop_reading, tesseract_language,
 };
+pub use ocr_page::LONGEST_PAGE_SIDE;
 pub use raster::{RgbaImage, fitted_within};

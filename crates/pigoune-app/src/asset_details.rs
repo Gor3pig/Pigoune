@@ -125,6 +125,12 @@ mod imp {
         pub credits_row: TemplateChild<adw::ExpanderRow>,
         #[template_child]
         pub file_row: TemplateChild<adw::ExpanderRow>,
+        #[template_child]
+        pub image_text_list: TemplateChild<gtk::ListBox>,
+        #[template_child]
+        pub image_text_row: TemplateChild<adw::ExpanderRow>,
+        #[template_child]
+        pub image_text_label: TemplateChild<gtk::Label>,
         pub tag_count: std::cell::Cell<usize>,
         pub collection_count: std::cell::Cell<usize>,
         #[template_child]
@@ -426,9 +432,32 @@ impl PigouneAssetDetails {
             ),
             (&*imp.credits_row, settings::DETAILS_CREDITS_EXPANDED),
             (&*imp.file_row, settings::DETAILS_FILE_EXPANDED),
+            (&*imp.image_text_row, settings::DETAILS_IMAGE_TEXT_EXPANDED),
         ] {
             settings.bind(key, row, "expanded").build();
         }
+    }
+
+    pub fn shown_asset(&self) -> Option<AssetId> {
+        self.imp()
+            .showing
+            .borrow()
+            .as_ref()
+            .map(PigouneAssetObject::id)
+    }
+
+    pub fn show_image_text(&self, text: Option<&str>, query: &str) {
+        let imp = self.imp();
+        imp.image_text_list.set_visible(text.is_some());
+        let text = text.unwrap_or_default();
+        if imp.image_text_label.text() != text {
+            imp.image_text_label.set_text(text);
+        }
+        let beginning = || text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let excerpt =
+            pigoune_core::line_with_query(text, query).map_or_else(beginning, str::to_owned);
+        imp.image_text_row
+            .set_subtitle(&glib::markup_escape_text(&excerpt));
     }
 
     fn summarize_organization(&self) {

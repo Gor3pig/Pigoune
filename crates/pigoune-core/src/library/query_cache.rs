@@ -101,7 +101,6 @@ impl SharedQueryCache {
             cache.stamp = Some(after);
             cache.tag_counts = None;
             cache.collection_counts = None;
-            cache.image_texts = None;
         }
     }
 
@@ -191,6 +190,16 @@ impl SharedQueryCache {
         }
         cache.stamp = Some(after);
         true
+    }
+
+    pub fn adopt_image_texts(&self, after: u64, batch: Vec<(AssetId, String)>) {
+        let mut cache = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if cache.stamp != Some(after) {
+            return;
+        }
+        if let Some(texts) = cache.image_texts.as_mut() {
+            Arc::make_mut(texts).extend(batch);
+        }
     }
 
     pub fn lock(&self, stamp: u64) -> MutexGuard<'_, QueryCache> {

@@ -5,6 +5,7 @@ use std::sync::Arc;
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
+use super::image_text::ImageWord;
 use super::{Asset, AssetId, AssetView, Library, LibraryError};
 use crate::media::{AssetColor, AssetFormat, AssetShape, Dimensions, Rgb};
 
@@ -117,7 +118,10 @@ impl Library {
         let mut cache = self.query_cache.lock(self.connection.total_changes());
         let cacheable = self.connection.is_autocommit();
         let no_tags = Vec::new();
-        let no_image_text = String::new();
+        let image_words: Vec<Vec<ImageWord>> = groups
+            .iter()
+            .map(|words| words.iter().map(|word| ImageWord::new(word)).collect())
+            .collect();
         assets
             .into_iter()
             .filter(|asset| {
@@ -135,13 +139,12 @@ impl Library {
                         } else {
                             Cow::Owned(searchable_text(asset, tags_of_asset))
                         };
-                        let image_text = image_texts
-                            .as_ref()
-                            .and_then(|texts| texts.get(&asset.id))
-                            .unwrap_or(&no_image_text);
-                        groups.iter().any(|words| {
-                            words.iter().all(|word| {
-                                text.contains(word.as_str()) || image_text.contains(word.as_str())
+                        let image_text =
+                            image_texts.as_ref().and_then(|texts| texts.get(&asset.id));
+                        groups.iter().zip(&image_words).any(|(words, in_image)| {
+                            words.iter().zip(in_image).all(|(word, in_image)| {
+                                text.contains(word.as_str())
+                                    || image_text.is_some_and(|text| in_image.is_in(text))
                             })
                         })
                     })

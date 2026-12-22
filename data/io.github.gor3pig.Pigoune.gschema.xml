@@ -213,6 +213,11 @@
       <summary>Note and credits section expanded</summary>
       <description>Whether the Note and Credits section of the details panel is expanded.</description>
     </key>
+    <key name="details-image-text-expanded" type="b">
+      <default>false</default>
+      <summary>Text in image section expanded</summary>
+      <description>Whether the Text in Image section of the details panel is expanded.</description>
+    </key>
     <key name="details-file-expanded" type="b">
       <default>false</default>
       <summary>File section expanded</summary>
@@ -282,9 +287,13 @@
     </key>
     <key name="read-image-text" type="b">
       <default>false</default>
+      <summary>Search the text in images</summary>
+      <description>Whether Pigoune reads the text of images, on this computer only, so that searches find it.</description>
     </key>
     <key name="image-text-languages" type="as">
       <default>[]</default>
+      <summary>Languages of the text in images</summary>
+      <description>Codes of the languages read in images, or an empty list for the language of the interface and English.</description>
     </key>
     <key name="show-tags" type="b">
       <default>true</default>

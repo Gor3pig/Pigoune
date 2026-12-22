@@ -10,11 +10,13 @@ const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS details.asset_details (
     asset_id TEXT PRIMARY KEY NOT NULL,
     detail BLOB NOT NULL
 );
-CREATE TABLE IF NOT EXISTS details.asset_texts (
+DROP TABLE IF EXISTS details.asset_texts;
+CREATE TABLE IF NOT EXISTS details.image_texts (
     asset_id TEXT PRIMARY KEY NOT NULL,
     recipe TEXT NOT NULL,
     content_hash TEXT NOT NULL,
-    text TEXT NOT NULL
+    text TEXT NOT NULL,
+    words TEXT NOT NULL
 );";
 const DETAILS_CACHE_KIB: i64 = 65_536;
 const FILE_SETTINGS: &str = "PRAGMA details.journal_mode = DELETE;
@@ -82,7 +84,7 @@ fn forget_in_one_transaction(
         let mut details =
             transaction.prepare_cached("DELETE FROM details.asset_details WHERE asset_id = ?1")?;
         let mut texts =
-            transaction.prepare_cached("DELETE FROM details.asset_texts WHERE asset_id = ?1")?;
+            transaction.prepare_cached("DELETE FROM details.image_texts WHERE asset_id = ?1")?;
         for asset in assets {
             details.execute([asset])?;
             texts.execute([asset])?;
@@ -108,7 +110,7 @@ fn forget_orphans(connection: &Connection) {
     let _ = connection.execute_batch(
         "DELETE FROM details.asset_details
          WHERE asset_id NOT IN (SELECT id FROM main.assets);
-         DELETE FROM details.asset_texts
+         DELETE FROM details.image_texts
          WHERE asset_id NOT IN (SELECT id FROM main.assets);",
     );
 }

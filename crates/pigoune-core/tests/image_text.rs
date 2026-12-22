@@ -149,14 +149,42 @@ fn trashed_images_are_not_waiting_and_deleted_ones_lose_their_text() {
 }
 
 #[test]
-fn forgetting_all_texts_empties_the_search_and_refills_the_waiting_list() {
+fn the_text_is_shown_as_it_was_read_and_only_when_there_is_some() {
+    let mut fixture = Fixture::new();
+    let sign = fixture.import("blue-photo.jpg");
+    let plain = fixture.import("dark-circle.svg");
+    assert_eq!(fixture.library.image_text(sign).expect("read"), None);
+    fixture.record(sign, "Sortie de secours\nÉtage 2");
+    fixture.record(plain, "  ");
+
+    assert_eq!(
+        fixture.library.image_text(sign).expect("read").as_deref(),
+        Some("Sortie de secours\nÉtage 2")
+    );
+    assert_eq!(fixture.library.image_text(plain).expect("read"), None);
+}
+
+#[test]
+fn a_library_with_the_first_version_of_the_table_still_opens() {
     let mut fixture = Fixture::new();
     let asset = fixture.import("blue-photo.jpg");
-    fixture.record(asset, "secours");
-    fixture.library.forget_all_image_texts().expect("forgotten");
+    let root = fixture.library.root().to_path_buf();
+    drop(fixture.library);
+    let details = rusqlite::Connection::open(root.join("cache/visual-details.db")).expect("opens");
+    details
+        .execute_batch(
+            "DROP TABLE image_texts;
+             CREATE TABLE asset_texts (asset_id TEXT PRIMARY KEY NOT NULL, recipe TEXT NOT NULL,
+                 content_hash TEXT NOT NULL, text TEXT NOT NULL);
+             INSERT INTO asset_texts VALUES ('x', 'y', 'z', 'old');",
+        )
+        .expect("the old table is made");
+    drop(details);
 
-    assert!(fixture.found("secours", true).is_empty());
-    assert_eq!(fixture.waiting(), vec![asset]);
+    fixture.library = Library::open(&root).expect("reopens");
+    fixture.record(asset, "secours");
+
+    assert_eq!(fixture.found("secours", true), vec![asset]);
 }
 
 #[test]

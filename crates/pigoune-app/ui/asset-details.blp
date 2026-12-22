@@ -329,6 +329,35 @@ template $PigouneAssetDetails: Adw.Bin {
             }
           }
 
+          ListBox image_text_list {
+            selection-mode: none;
+            visible: false;
+
+            styles [
+              "boxed-list",
+            ]
+
+            Adw.ExpanderRow image_text_row {
+              title: _("Text in Image");
+              subtitle-lines: 1;
+
+              ListBoxRow {
+                activatable: false;
+
+                child: Label image_text_label {
+                  xalign: 0;
+                  wrap: true;
+                  wrap-mode: word_char;
+                  selectable: true;
+                  margin-top: 12;
+                  margin-bottom: 12;
+                  margin-start: 12;
+                  margin-end: 12;
+                };
+              }
+            }
+          }
+
           ListBox {
             selection-mode: none;
 

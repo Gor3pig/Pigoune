@@ -195,7 +195,10 @@ fn main() -> glib::ExitCode {
         .expect("compiled resources are embedded in the binary");
 
     let application = application::build();
-    application.connect_shutdown(|_| page_renderer::stop_all());
+    application.connect_shutdown(|_| {
+        page_renderer::stop_all();
+        pigoune_core::stop_reading();
+    });
     application.run()
 }
 

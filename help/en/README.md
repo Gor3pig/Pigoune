@@ -285,7 +285,12 @@ Click the search field, press <kbd>Ctrl</kbd>+<kbd>F</kbd>, or simply start typi
 
 Pigoune searches names, tags, notes, sources, licenses and authors. It ignores case, accents and ligatures (*coeur* finds *cœur*), and a word can match just part of a longer word: `cat` also finds *category*.
 
-Pigoune can also search the text inside your images. Turn on **Preferences › Behavior › Search the Text in Images** and choose the languages of that text. Pigoune then reads your images quietly, one at a time, only while you are not using it, and only on your computer: nothing is sent anywhere. The progress is shown in the library information window. Once an image is read, its words are found by the search like the others. The reading is not perfect: small, blurred or decorative text may be missed or misread. Each language added makes the reading slower, and changing the choice of languages reads every image again. The feature is off by default.
+Pigoune can also search the text inside your images. Turn on **Preferences › Behavior › Search the Text in Images** and, under **Languages to Read**, choose the languages of that text. Pigoune then reads your images quietly, only while you are not using it, and only on your computer: nothing is sent anywhere. The progress is shown in the library information window, and a search in progress completes itself as images are read. When you select an image, the **Text in Image** section of the details shows what was read, so you can see why it was found, select the text and copy it.
+
+- Words of four letters or more are also found inside longer words. Shorter ones are only found at the start of a word, so that `art` does not find *party*.
+- Printed text is read well, even small, slightly tilted or light on a dark background. Handwriting, decorative letters and strongly distorted text are often missed.
+- Choose only the languages you need: each one makes the reading slower. Changing the choice reads every image again.
+- The feature is off by default. The Flatpak contains everything it needs. With the other packages, install Tesseract and its languages.
 
 The search does not look at the format. To keep only SVG files, for example, use the **Filters** button.
 

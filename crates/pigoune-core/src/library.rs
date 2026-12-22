@@ -97,6 +97,7 @@ pub use id::{AssetId, CollectionId, IgnoreId, SmartCollectionId, TagId};
 pub use ignored_duplicates::{
     DuplicateCommand, DuplicateError, IgnoreAction, IgnoreKind, IgnoreOutcome, IgnoredEntry,
 };
+pub use image_text::line_with_query;
 pub use import::ImportOutcome;
 pub use layout::{
     CACHE_DIR_NAME, DATABASE_FILE_NAME, FILES_DIR_NAME, LIBRARY_EXTENSION, library_display_name,
