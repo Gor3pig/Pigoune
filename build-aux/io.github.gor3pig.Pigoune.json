@@ -87,6 +87,9 @@
         "-DBUILD_SHARED_LIBS=ON",
         "-DBUILD_PROG=OFF"
       ],
+      "license-files": [
+        "leptonica-license.txt"
+      ],
       "sources": [
         {
           "type": "archive",
@@ -144,7 +147,15 @@
         "install -Dm644 pol.traineddata /app/share/tessdata/pol.traineddata",
         "install -Dm644 por.traineddata /app/share/tessdata/por.traineddata"
       ],
+      "license-files": [
+        "LICENSE"
+      ],
       "sources": [
+        {
+          "type": "file",
+          "url": "https://github.com/tesseract-ocr/tessdata_fast/raw/4.1.0/LICENSE",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        },
         {
           "type": "file",
           "url": "https://github.com/tesseract-ocr/tessdata_fast/raw/4.1.0/eng.traineddata",

@@ -11,6 +11,7 @@ runtime_sha256=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
 loaders=/usr/libexec/glycin-loaders
 loader_conf=/usr/share/glycin-loaders
 text_languages=(deu eng fra ita nld pol por spa)
+bundled_packages=(ghostscript fonts-urw-base35 tesseract-ocr tesseract-ocr-eng libleptonica6)
 homepage=https://github.com/Gor3pig/Pigoune
 update_information="gh-releases-zsync|Gor3pig|Pigoune|latest|Pigoune-*-$arch.AppImage.zsync"
 excluded='^(libGL|libEGL|libGLX|libGLdispatch|libOpenGL|libgbm|libdrm|libnvidia|libcuda)'
@@ -46,6 +47,12 @@ mkdir -p "$app/usr/share/tessdata/configs"
 cp -L "$tessdata/configs/tsv" "$app/usr/share/tessdata/configs/"
 for language in "${text_languages[@]}"; do
     cp -L "$tessdata/$language.traineddata" "$app/usr/share/tessdata/"
+done
+
+licenses=$app/usr/share/licenses
+for package in "${bundled_packages[@]}"; do
+    mkdir -p "$licenses/$package"
+    cp -L "/usr/share/doc/$package/copyright" "$licenses/$package/"
 done
 
 wrapped=("$app/usr/bin/pigoune.real" "$app/usr/bin/gs.real" "$app/usr/bin/tesseract.real")
