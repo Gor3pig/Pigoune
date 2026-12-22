@@ -61,6 +61,12 @@ of that release into a new repository and signs it with the key stored in the
 private key; if it is ever lost or stolen, a new key must be created and users must install
 Pigoune again from the new `.flatpakref` file.
 
+The Flatpak file attached to a release is signed with the same key by `website/signed-bundle.sh`,
+in the release workflow: Flatpak refuses to install it without a signature, and the signature
+lets it receive the updates of the repository. The workflow installs the file before attaching
+it. GitHub locks the files of a release once it is published, so try the four packages of the
+draft before publishing: a mistake can then only be fixed in a new version.
+
 ## The four packages of a release
 
 Every release carries four packages, and a release is published only when all of them are
