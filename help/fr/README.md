@@ -405,7 +405,7 @@ Parcourez les éléments en grille, en mosaïque ou en liste, puis ouvrez l’ap
 
 ### La grille
 
-- **Taille** : changez la taille des vignettes avec le curseur au-dessus de la grille, ou avec <kbd>Ctrl</kbd>+<kbd>+</kbd> et <kbd>Ctrl</kbd>+<kbd>-</kbd>. Le curseur fixe la taille minimale : les vignettes grandissent légèrement pour que chaque rangée occupe toute la largeur de la fenêtre.
+- **Taille** : changez la taille des vignettes avec le curseur ou les boutons - et + au-dessus de la grille (seuls les boutons restent quand la fenêtre n’est pas assez large), ou avec <kbd>Ctrl</kbd>+<kbd>+</kbd> et <kbd>Ctrl</kbd>+<kbd>-</kbd>. Le curseur fixe la taille minimale : les vignettes grandissent légèrement pour que chaque rangée occupe toute la largeur de la fenêtre.
 - **Tri** : le bouton de tri ordonne la grille par date d’ajout, nom, type, dimensions, poids, date de création, date de modification, tags, collections ou favori. **Ordre inverse**, dans le même menu, l’inverse.
 - **Animations** : les GIF, PNG et WebP animés s’animent au survol, sauf si votre système est réglé pour réduire les animations.
 

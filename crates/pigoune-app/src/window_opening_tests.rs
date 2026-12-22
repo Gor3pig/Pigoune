@@ -457,7 +457,153 @@ pub fn the_welcome_menu_offers_to_restore_a_backup_before_any_library_is_open() 
     assert!(!super::OPEN_LIBRARY_ACTIONS.contains(&"win.restore-backup"));
 }
 
-const OPENING_TESTS: [(&str, fn()); 7] = [
+struct WidthStep {
+    widest: i32,
+    setters: Vec<(String, String)>,
+}
+
+impl WidthStep {
+    fn sets(&self, object: &str, property: &str) -> bool {
+        self.setters
+            .iter()
+            .any(|(target, name)| target == object && name == property)
+    }
+}
+
+fn between<'a>(text: &'a str, start: &str, end: &str) -> Option<&'a str> {
+    let (_, rest) = text.split_once(start)?;
+    rest.split_once(end).map(|(found, _)| found)
+}
+
+fn width_steps() -> Vec<WidthStep> {
+    let data = gio::resources_lookup_data(
+        "/io/github/gor3pig/Pigoune/ui/window.ui",
+        gio::ResourceLookupFlags::NONE,
+    )
+    .expect("the window layout is found");
+    let layout = std::str::from_utf8(&data).expect("the layout is text");
+    let mut steps = vec![WidthStep {
+        widest: i32::MAX,
+        setters: Vec::new(),
+    }];
+    for step in layout.split("<object class=\"AdwBreakpoint\">").skip(1) {
+        let step = step.split("</object>").next().expect("a breakpoint ends");
+        steps.push(WidthStep {
+            widest: between(step, "max-width: ", "sp<")
+                .and_then(|width| width.parse().ok())
+                .expect("every breakpoint has a widest width"),
+            setters: step
+                .split("<setter ")
+                .skip(1)
+                .filter_map(|setter| {
+                    Some((
+                        between(setter, "object=\"", "\"")?.to_owned(),
+                        between(setter, "property=\"", "\"")?.to_owned(),
+                    ))
+                })
+                .collect(),
+        });
+    }
+    steps
+}
+
+pub fn the_header_fits_beside_the_panels_at_every_window_width() {
+    const PANEL: i32 = 320;
+    const ROOM_FOR_OTHER_THEMES: i32 = 10;
+    let rig = rig();
+    let imp = rig.window.imp();
+    let header = &imp.grid_header;
+    let settings = gtk::Settings::default().expect("the display has settings");
+    let usual_layout = settings.gtk_decoration_layout();
+    let smallest = rig.window.width_request();
+    let steps = width_steps();
+    assert!(steps.len() > 1, "the window adapts to its width");
+
+    for (position, step) in steps.iter().enumerate() {
+        let narrowest = steps
+            .get(position + 1)
+            .map_or(smallest, |next| next.widest + 1);
+        assert!(narrowest <= step.widest, "the steps go from wide to narrow");
+        header.set_compact(step.sets("grid_header", "compact"));
+        header.set_snug(step.sets("grid_header", "snug"));
+        header.set_tight(step.sets("grid_header", "tight"));
+        header.set_narrow(step.sets("grid_header", "narrow"));
+        let sidebar = !step.sets("sidebar_split", "collapsed");
+        let details = !step.sets("details_split", "collapsed");
+        settings.set_gtk_decoration_layout(Some(if details {
+            ""
+        } else {
+            "icon:minimize,maximize,close"
+        }));
+        for label in ["Everywhere", "Affiches de cinéma"] {
+            header.show_search_scope(&crate::grid_header::SearchScope {
+                label: label.to_owned(),
+                wide: false,
+                menu_name: Some(label.to_owned()),
+                detail: None,
+            });
+            for filters in [0, 12] {
+                header.show_filter_count(filters);
+                let (needed, _, _, _) = header.measure(gtk::Orientation::Horizontal, -1);
+                let panels = PANEL * (i32::from(sidebar) + i32::from(details));
+                let spare = if narrowest == smallest {
+                    0
+                } else {
+                    ROOM_FOR_OTHER_THEMES
+                };
+                assert!(
+                    needed + panels + spare <= narrowest,
+                    "at {narrowest} px, {panels} px of panels leave too little room for a header of {needed} px ({label}, {filters} filters)"
+                );
+            }
+        }
+    }
+    settings.set_gtk_decoration_layout(usual_layout.as_deref());
+}
+
+pub fn the_search_text_never_starts_under_the_scope_chip() {
+    let rig = rig();
+    let header = &rig.window.imp().grid_header;
+    assert!(!rig.window.is_visible());
+    header.show_search_scope(&crate::grid_header::SearchScope {
+        label: "Affiches de cinéma".to_owned(),
+        wide: false,
+        menu_name: None,
+        detail: None,
+    });
+    let text_start = || {
+        header
+            .search_entry()
+            .delegate()
+            .and_downcast::<gtk::Text>()
+            .expect("the field holds a text")
+            .margin_start()
+    };
+    let full = text_start();
+    assert!(full > 0, "room is kept before the window is shown");
+    header.set_compact(true);
+    let short = text_start();
+    assert!(short < full, "a shorter chip gives its room back");
+    assert_eq!(
+        header.imp().scope_button.tooltip_text().as_deref(),
+        Some("Affiches de cinéma"),
+        "the full name stays within reach"
+    );
+    header.set_snug(true);
+    assert!(text_start() < short, "the icon alone takes even less");
+    header.set_tight(true);
+    assert_eq!(text_start(), full, "a row of its own shows the full chip");
+}
+
+const OPENING_TESTS: [(&str, fn()); 9] = [
+    (
+        "the_header_fits_beside_the_panels_at_every_window_width",
+        the_header_fits_beside_the_panels_at_every_window_width,
+    ),
+    (
+        "the_search_text_never_starts_under_the_scope_chip",
+        the_search_text_never_starts_under_the_scope_chip,
+    ),
     (
         "opening_a_library_refreshes_the_sidebar_once_and_shows_the_same_rows",
         opening_a_library_refreshes_the_sidebar_once_and_shows_the_same_rows,

@@ -405,7 +405,7 @@ Browse the assets as a grid, a mosaic or a list, then open the detailed preview 
 
 ### The grid
 
-- **Size**: change the thumbnail size with the slider above the grid, or with <kbd>Ctrl</kbd>+<kbd>+</kbd> and <kbd>Ctrl</kbd>+<kbd>-</kbd>. The slider sets the smallest size: thumbnails grow slightly so that each row fills the whole width of the window.
+- **Size**: change the thumbnail size with the slider or the - and + buttons above the grid (only the buttons remain when the window is not wide enough), or with <kbd>Ctrl</kbd>+<kbd>+</kbd> and <kbd>Ctrl</kbd>+<kbd>-</kbd>. The slider sets the smallest size: thumbnails grow slightly so that each row fills the whole width of the window.
 - **Sort**: use the sort button to order the grid by date added, name, type, dimensions, size, date created, date modified, tags, collections or favorite. **Reverse Order** in the same menu flips it.
 - **Animations**: animated GIF, PNG and WebP images play when you hover over them, unless your system is set to reduce animations.
 

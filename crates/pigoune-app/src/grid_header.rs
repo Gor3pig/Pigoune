@@ -17,9 +17,11 @@ pub struct SearchScope {
 
 const CHIP_START: i32 = 30;
 const TEXT_GAP: i32 = 6;
+const FULL_SCOPE_CHARS: i32 = 14;
+const SHORT_SCOPE_CHARS: i32 = 7;
 
 mod imp {
-    use std::cell::Cell;
+    use std::cell::{Cell, RefCell};
 
     use adw::subclass::prelude::*;
     use gtk::glib;
@@ -66,6 +68,7 @@ mod imp {
         pub filter_popover: TemplateChild<PigouneFilterPopover>,
 
         pub scope_choosable: Cell<bool>,
+        pub scope_detail: RefCell<Option<String>>,
 
         #[property(get, set)]
         pub compact: Cell<bool>,
@@ -73,6 +76,8 @@ mod imp {
         pub narrow: Cell<bool>,
         #[property(get, set)]
         pub tight: Cell<bool>,
+        #[property(get, set)]
+        pub snug: Cell<bool>,
         #[property(get, set)]
         pub listing: Cell<bool>,
         #[property(get, set)]
@@ -131,6 +136,9 @@ mod imp {
             header.connect_compact_notify(super::PigouneGridHeader::refresh_zoom_controls);
             header.connect_listing_notify(super::PigouneGridHeader::refresh_zoom_controls);
             header.connect_mosaic_notify(super::PigouneGridHeader::refresh_zoom_controls);
+            header.connect_compact_notify(super::PigouneGridHeader::fit_scope_chip);
+            header.connect_snug_notify(super::PigouneGridHeader::fit_scope_chip);
+            header.connect_tight_notify(super::PigouneGridHeader::fit_scope_chip);
             header.refresh_zoom_controls();
         }
     }
@@ -206,10 +214,7 @@ impl PigouneGridHeader {
         } else {
             imp.scope_button.add_css_class("here");
         }
-        let shown_chars = usize::try_from(imp.scope_label.max_width_chars()).unwrap_or(0);
-        let full_label = (scope.label.chars().count() > shown_chars).then_some(&scope.label);
-        imp.scope_button
-            .set_tooltip_text(scope.detail.as_ref().or(full_label).map(String::as_str));
+        imp.scope_detail.replace(scope.detail.clone());
         imp.scope_button
             .update_property(&[gtk::accessible::Property::Description(
                 scope.detail.as_deref().unwrap_or(&scope.label),
@@ -223,7 +228,29 @@ impl PigouneGridHeader {
             .map_or_else(gio::Menu::new, scope_menu);
         imp.scope_button.set_menu_model(Some(&menu));
         imp.scope_button.set_visible(true);
-        self.update_scope_arrow();
+        self.fit_scope_chip();
+    }
+
+    fn fit_scope_chip(&self) {
+        let imp = self.imp();
+        let own_row = self.tight();
+        let shown_chars = if self.compact() && !own_row {
+            SHORT_SCOPE_CHARS
+        } else {
+            FULL_SCOPE_CHARS
+        };
+        let label_shown = own_row || !self.snug();
+        imp.scope_label.set_max_width_chars(shown_chars);
+        imp.scope_label.set_visible(label_shown);
+        let label = imp.scope_label.label();
+        let shortened =
+            !label_shown || label.chars().count() > usize::try_from(shown_chars).unwrap_or(0);
+        imp.scope_button.set_tooltip_text(
+            imp.scope_detail
+                .borrow()
+                .as_deref()
+                .or(shortened.then_some(label.as_str())),
+        );
         self.align_search_text();
     }
 
@@ -263,7 +290,7 @@ impl PigouneGridHeader {
     fn align_search_text(&self) {
         self.update_scope_arrow();
         let imp = self.imp();
-        let offset = if imp.scope_button.is_visible() {
+        let offset = if imp.scope_button.get_visible() {
             let (_, natural, _, _) = imp.scope_button.measure(gtk::Orientation::Horizontal, -1);
             natural - CHIP_START + TEXT_GAP
         } else {

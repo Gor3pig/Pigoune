@@ -7,7 +7,15 @@ template $PigouneWindow: Adw.ApplicationWindow {
   height-request: 294;
 
   Adw.Breakpoint {
-    condition ("max-width: 1240sp")
+    condition ("max-width: 1480sp")
+
+    setters {
+      grid_header.compact: true;
+    }
+  }
+
+  Adw.Breakpoint {
+    condition ("max-width: 1270sp")
 
     setters {
       details_split.collapsed: true;
@@ -16,7 +24,17 @@ template $PigouneWindow: Adw.ApplicationWindow {
   }
 
   Adw.Breakpoint {
-    condition ("max-width: 900sp")
+    condition ("max-width: 1070sp")
+
+    setters {
+      details_split.collapsed: true;
+      grid_header.compact: true;
+      grid_header.snug: true;
+    }
+  }
+
+  Adw.Breakpoint {
+    condition ("max-width: 990sp")
 
     setters {
       details_split.collapsed: true;

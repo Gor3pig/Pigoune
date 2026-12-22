@@ -290,7 +290,7 @@ Importing a folder recreates its tree as nested collections.
   renamed at the end; the database is copied consistently with `VACUUM INTO`.
 - **Highlights** such as the "found it" glow are driven frame by frame with tick callbacks and
   plain CSS classes, so they also work when system animations are turned off.
-- **Adaptive layout.** Breakpoints collapse the details panel, then the sidebar, on narrow
+- **Adaptive layout.** The header above the grid first drops the thumbnail slider and shortens the search scope; a test checks that it fits beside the panels at the narrowest width of every breakpoint, with the longest scope and all the window buttons. Breakpoints collapse the details panel, then the sidebar, on narrow
   windows.
 - **Search field width.** `search_space.rs` holds the search field and the Filters button and
   shares the room it is given during layout: two thirds of the spare width go to the field, up
