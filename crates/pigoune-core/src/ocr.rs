@@ -14,7 +14,7 @@ use crate::ocr_spots::FoundText;
 use crate::ocr_words::{ReadLine, Word, are_hard_to_read, are_tall, lines_from_tsv};
 use crate::raster::RgbaImage;
 
-const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
+const DEFAULT_TIMEOUT: Duration = Duration::from_secs(60);
 const WAIT_STEP: Duration = Duration::from_millis(10);
 const LONGEST_STOP: Duration = Duration::from_secs(2);
 const LOWEST_PRIORITY: &str = "19";

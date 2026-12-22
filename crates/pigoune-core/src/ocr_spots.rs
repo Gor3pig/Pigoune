@@ -24,6 +24,7 @@ const NARROWEST_SPACE_PERCENT: i64 = 16;
 const MOST_DOUBT_ABOUT_SPACES: f32 = 25.0;
 const WIDEST_SPACE_PERCENT: i64 = 130;
 const COVERED_PERCENT: i64 = 50;
+const ECHO_PERCENT: i64 = 25;
 
 #[derive(Debug, Clone)]
 struct Reading {
@@ -562,7 +563,7 @@ impl FoundText {
     }
 
     pub fn into_trusted_text(self) -> String {
-        let mut lines = self.believed();
+        let mut lines = without_echoes(self.believed());
         lines.retain(|line| line.iter().any(Word::looks_real));
         if !have_enough_words(&lines) {
             lines.retain(|line| line.iter().any(is_certain_alone));
@@ -578,6 +579,28 @@ impl FoundText {
             .collect::<Vec<_>>()
             .join("\n")
     }
+}
+
+fn without_echoes(mut lines: Vec<Vec<Word>>) -> Vec<Vec<Word>> {
+    let mut kept: Vec<(Area, String)> = Vec::new();
+    for line in &mut lines {
+        line.retain(|word| {
+            let letters = letters_of(&word.text);
+            let is_an_echo = kept.iter().any(|(area, known)| {
+                let shared = area.shared_with(&word.area);
+                let smallest = area.surface().min(word.area.surface());
+                shared.width() > 0
+                    && shared.height() > 0
+                    && shared.surface() * 100 >= smallest * ECHO_PERCENT
+                    && *known == letters
+            });
+            if !is_an_echo {
+                kept.push((word.area, letters));
+            }
+            !is_an_echo
+        });
+    }
+    lines
 }
 
 fn have_enough_words(lines: &[Vec<Word>]) -> bool {
@@ -654,6 +677,26 @@ mod tests {
         let second = vec![line(1, &[(0, "\u{c9}LECTRICIT\u{c9}", 95.0)])];
 
         assert_eq!(text_of(&[first, second]), "\u{c9}LECTRICIT\u{c9}");
+    }
+
+    #[test]
+    fn a_word_hidden_in_a_longer_reading_is_not_repeated() {
+        let mut taller = line(0, &[(0, "ENTERTAINMENT.", 74.0), (142, "ALL", 97.0)]);
+        for seen in &mut taller.words {
+            seen.area.bottom += 30;
+        }
+        let mut text = FoundText::default();
+        text.add(&[taller], 45.0);
+        text.check(
+            0,
+            vec![
+                word(0, (0, "ENTERTAINMENT.", 96.0)),
+                word(0, (128, "ALL", 97.0)),
+                word(0, (170, "RIGHTS", 96.0)),
+            ],
+        );
+
+        assert_eq!(text.into_trusted_text(), "ENTERTAINMENT. ALL RIGHTS");
     }
 
     #[test]
