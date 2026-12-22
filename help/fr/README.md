@@ -290,7 +290,7 @@ Pigoune peut aussi chercher le texte contenu dans vos images. Activez **Préfér
 - Les mots d’au moins quatre lettres sont aussi trouvés à l’intérieur de mots plus longs. Les plus courts ne sont trouvés qu’au début d’un mot, pour que `art` ne trouve pas *partir*.
 - Le texte imprimé est bien lu, même petit, un peu penché ou clair sur fond sombre. L’écriture à la main, les lettres décoratives et le texte très déformé sont souvent manqués.
 - Ne choisissez que les langues utiles : chacune ralentit la lecture. Changer ce choix relit toutes les images.
-- La fonction est désactivée par défaut. Le Flatpak contient tout le nécessaire. Avec les autres paquets, installez Tesseract et ses langues.
+- La fonction est désactivée par défaut. Le Flatpak et l’AppImage contiennent tout le nécessaire. Les paquets DEB et RPM installent normalement Tesseract et ses langues avec Pigoune ; si le réglage est grisé, installez-les depuis votre distribution.
 
 La recherche ne porte pas sur le format. Pour ne garder que les SVG, par exemple, utilisez le bouton **Filtres**.
 

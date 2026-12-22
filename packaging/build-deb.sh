@@ -52,7 +52,7 @@ Architecture: $(dpkg --print-architecture)
 Maintainer: Gor3pig <42821532+Gor3pig@users.noreply.github.com>
 Installed-Size: $installed_size
 Depends: $linked, libgtk-4-1 (>= 4.22), libadwaita-1-0 (>= 1.9), glycin-loaders, bubblewrap, adwaita-icon-theme
-Recommends: ghostscript
+Recommends: ghostscript, tesseract-ocr, tesseract-ocr-deu, tesseract-ocr-eng, tesseract-ocr-fra, tesseract-ocr-ita, tesseract-ocr-nld, tesseract-ocr-pol, tesseract-ocr-por, tesseract-ocr-spa
 Section: graphics
 Priority: optional
 Homepage: https://gor3pig.github.io/Pigoune/

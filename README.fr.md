@@ -155,7 +155,7 @@ Vous pouvez aussi télécharger le paquet de la publication et l’installer ave
 
 Chaque publication contient aussi une `AppImage` qui fonctionne sur la plupart des distributions
 récentes pour PC 64 bits Intel ou AMD, y compris celles trop anciennes pour les paquets ci-dessus
-(elle embarque son propre GTK, sa libadwaita, ses décodeurs d’images et Ghostscript).
+(elle embarque son propre GTK, sa libadwaita, ses décodeurs d’images, Ghostscript et Tesseract).
 Téléchargez-la, rendez-la exécutable et lancez-la :
 
 ```sh
@@ -199,6 +199,10 @@ Le paquet Flatpak contient aussi [Ghostscript](https://ghostscript.com), distrib
 programme séparé pour dessiner les fichiers PDF, EPS et AI. Il est compilé à partir de l'archive
 officielle des sources, dont la somme de contrôle est figée dans
 `build-aux/io.github.gor3pig.Pigoune.json`.
+
+Les paquets Flatpak et AppImage contiennent [Tesseract](https://github.com/tesseract-ocr/tesseract) et
+ses modèles de langues, distribués sous [licence Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0),
+que Pigoune lance comme programme séparé pour lire le texte des images.
 
 La police de BD des bulles vient de [Comic Neue](https://github.com/crozynski/comicneue),
 distribuée sous [licence SIL Open Font](data/fonts/LICENSE-comic-neue).

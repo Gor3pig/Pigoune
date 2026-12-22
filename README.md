@@ -153,7 +153,7 @@ You can also download the package from the release and install it with
 
 Each release also carries an `AppImage` that runs on most recent 64-bit Intel or AMD distributions,
 including the ones too old for the packages above (it carries its own GTK, libadwaita, image
-decoders and Ghostscript). Download it, make it executable and run it:
+decoders, Ghostscript and Tesseract). Download it, make it executable and run it:
 
 ```sh
 chmod +x Pigoune-*-x86_64.AppImage
@@ -194,6 +194,10 @@ The Flatpak package also contains [Ghostscript](https://ghostscript.com), releas
 [GNU AGPL v3](https://www.gnu.org/licenses/agpl-3.0.html), which Pigoune runs as a separate
 program to draw PDF, EPS and AI files. It is compiled from the official source archive, whose
 checksum is pinned in `build-aux/io.github.gor3pig.Pigoune.json`.
+
+The Flatpak and AppImage packages contain [Tesseract](https://github.com/tesseract-ocr/tesseract) and
+its language models, released under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0),
+which Pigoune runs as a separate program to read the text in images.
 
 The cartoon lettering of the speech bubbles is [Comic Neue](https://github.com/crozynski/comicneue),
 released under the [SIL Open Font License](data/fonts/LICENSE-comic-neue).

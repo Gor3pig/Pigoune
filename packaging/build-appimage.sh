@@ -10,6 +10,7 @@ runtime_url=https://github.com/AppImage/type2-runtime/releases/download/20251108
 runtime_sha256=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
 loaders=/usr/libexec/glycin-loaders
 loader_conf=/usr/share/glycin-loaders
+text_languages=(deu eng fra ita nld pol por spa)
 homepage=https://github.com/Gor3pig/Pigoune
 update_information="gh-releases-zsync|Gor3pig|Pigoune|latest|Pigoune-*-$arch.AppImage.zsync"
 excluded='^(libGL|libEGL|libGLX|libGLdispatch|libOpenGL|libgbm|libdrm|libnvidia|libcuda)'
@@ -39,7 +40,15 @@ done
 mkdir -p "$app/usr/share/fonts"
 cp -rL /usr/share/fonts/type1/urw-base35 "$app/usr/share/fonts/urw-base35"
 
-wrapped=("$app/usr/bin/pigoune.real" "$app/usr/bin/gs.real")
+tessdata=$(dirname "$(find /usr/share/tesseract-ocr -name eng.traineddata | head -n 1)")
+cp "$(command -v tesseract)" "$app/usr/bin/tesseract.real"
+mkdir -p "$app/usr/share/tessdata/configs"
+cp -L "$tessdata/configs/tsv" "$app/usr/share/tessdata/configs/"
+for language in "${text_languages[@]}"; do
+    cp -L "$tessdata/$language.traineddata" "$app/usr/share/tessdata/"
+done
+
+wrapped=("$app/usr/bin/pigoune.real" "$app/usr/bin/gs.real" "$app/usr/bin/tesseract.real")
 for loader in "$app/usr/libexec/glycin-loaders/$loader_version"/*; do
     wrapped+=("$loader")
 done
@@ -72,6 +81,8 @@ for binary in "${wrapped[@]}"; do
         extra='gs_root=$(ls -d "$root"/usr/share/ghostscript/*/ | head -n 1)
 export GS_LIB="${gs_root}Resource/Init:${gs_root}Resource/Font:${gs_root}lib:${gs_root}iccprofiles"
 export GS_FONTPATH="$root/usr/share/fonts/urw-base35"'
+    elif [ "$wrapper" = "$app/usr/bin/tesseract" ]; then
+        extra='export TESSDATA_PREFIX="$root/usr/share/tessdata"'
     fi
     cat > "$wrapper" <<WRAPPER
 #!/bin/sh
@@ -81,6 +92,11 @@ $extra
 exec "\$root/usr/lib/ld-linux-x86-64.so.2" --library-path "\$root/usr/lib" "\$here/$real" "\$@"
 WRAPPER
     chmod +x "$wrapper"
+done
+
+readable=$("$app/usr/bin/tesseract" --list-langs)
+for language in "${text_languages[@]}"; do
+    grep -qx "$language" <<< "$readable"
 done
 
 schemas=$app/usr/share/glib-2.0/schemas

@@ -111,7 +111,7 @@ to change it.
   Flatpak, nothing is watched.
 - **AppImage.** `packaging/build-appimage.sh` installs with Meson into an `AppDir` and copies
   into it the libraries of the build system, including the C library and its loader, the image
-  decoders of glycin, Ghostscript, the Adwaita icons, the compiled schemas and the translations
+  decoders of glycin, Ghostscript, Tesseract with its language models, the Adwaita icons, the compiled schemas and the translations
   of GTK. Each bundled program is a small script that starts the real one through the bundled
   loader, and `AppRun` sets `PIGOUNE_APPDIR`, which `config.rs` reads to find the translations and
   the fonts inside the image and to restart through `AppRun` (`this_program`). It also points
