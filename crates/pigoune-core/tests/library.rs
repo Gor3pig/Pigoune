@@ -269,6 +269,22 @@ fn a_library_from_a_newer_pigoune_is_refused_and_left_untouched() {
 }
 
 #[test]
+fn a_library_released_a_moment_later_still_opens() {
+    let workspace = workspace();
+    let library = Library::create(workspace.path(), "Mes logos").expect("library is created");
+    let root = library.root().to_path_buf();
+    let release = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(60));
+        drop(library);
+    });
+
+    let opening = Library::open(&root);
+
+    release.join().expect("the library is released");
+    assert!(opening.is_ok());
+}
+
+#[test]
 fn a_library_cannot_be_opened_twice_at_the_same_time() {
     let workspace = workspace();
     let library = Library::create(workspace.path(), "Mes logos").expect("library is created");

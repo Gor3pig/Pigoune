@@ -56,6 +56,8 @@ mod view;
 
 use std::fs::{self, File, TryLockError};
 use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::Duration;
 
 use rusqlite::{Connection, OpenFlags};
 use uuid::Uuid;
@@ -127,6 +129,9 @@ pub use thumbnail_cache::thumbnail_cache_bytes_in;
 pub use trash::{TRASH_RETENTION, TrashEmptied};
 pub use typed_text_merging::with_typed_texts;
 pub use view::{AssetView, ViewCounts};
+
+const LOCK_RETRIES: u32 = 10;
+const BETWEEN_LOCK_RETRIES: Duration = Duration::from_millis(20);
 
 #[derive(Debug)]
 pub struct Library {
@@ -274,9 +279,12 @@ fn remove_unfinished_imports(root: &Path) {
 
 fn acquire_exclusive_access(root: &Path) -> Result<Option<File>, LibraryError> {
     let root_handle = File::open(root)?;
-    match root_handle.try_lock() {
-        Ok(()) => Ok(Some(root_handle)),
-        Err(TryLockError::WouldBlock) => Err(LibraryError::InUse),
-        Err(TryLockError::Error(_)) => Ok(None),
+    for _ in 0..LOCK_RETRIES {
+        match root_handle.try_lock() {
+            Ok(()) => return Ok(Some(root_handle)),
+            Err(TryLockError::WouldBlock) => thread::sleep(BETWEEN_LOCK_RETRIES),
+            Err(TryLockError::Error(_)) => return Ok(None),
+        }
     }
+    Err(LibraryError::InUse)
 }
