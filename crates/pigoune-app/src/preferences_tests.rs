@@ -1,8 +1,12 @@
+use std::time::{Duration, Instant};
+
 use adw::prelude::*;
 
 use crate::asset_grid::view_tests::settle;
 use crate::preferences_dialog;
 use crate::settings;
+
+const LONGEST_WAIT: Duration = Duration::from_secs(10);
 
 fn combo_titled(root: &gtk::Widget, title: &str) -> Option<adw::ComboRow> {
     if let Some(row) = root.downcast_ref::<adw::ComboRow>()
@@ -20,7 +24,12 @@ fn combo_titled(root: &gtk::Widget, title: &str) -> Option<adw::ComboRow> {
     None
 }
 
-pub fn the_thumbnail_size_rows_show_and_change_the_stored_sizes() {
+pub fn the_preferences_window() {
+    the_thumbnail_size_rows_show_and_change_the_stored_sizes();
+    the_longest_page_names_are_shown_whole();
+}
+
+fn the_thumbnail_size_rows_show_and_change_the_stored_sizes() {
     let _ = adw::init();
     let _ = gtk::gio::resources_register_include!("pigoune.gresource");
     let settings = settings::load_in_memory();
@@ -49,6 +58,59 @@ pub fn the_thumbnail_size_rows_show_and_change_the_stored_sizes() {
     mosaic.set_selected(1);
     assert_eq!(settings.string(settings::LIST_THUMBNAIL_SIZE), "small");
     assert_eq!(settings.string(settings::MOSAIC_SIZE), "medium");
+    dialog.close();
+    window.close();
+}
+
+fn collect<T: IsA<gtk::Widget>>(root: &gtk::Widget, found: &mut Vec<T>) {
+    if let Some(widget) = root.downcast_ref::<T>() {
+        found.push(widget.clone());
+    }
+    let mut child = root.first_child();
+    while let Some(widget) = child {
+        collect(&widget, found);
+        child = widget.next_sibling();
+    }
+}
+
+fn the_longest_page_names_are_shown_whole() {
+    const LONGEST_NAMES: [&str; 4] = [
+        "Allgemein",
+        "Visualizzazione",
+        "Comportamiento",
+        "Tastenkürzel",
+    ];
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let settings = settings::load_in_memory();
+    let window = adw::Window::new();
+    window.set_default_size(1000, 700);
+    window.present();
+    preferences_dialog::present(&window, &settings);
+    settle(300);
+    let dialog = window.visible_dialog().expect("the preferences are open");
+    let root = dialog.upcast_ref::<gtk::Widget>();
+    let mut pages: Vec<adw::PreferencesPage> = Vec::new();
+    collect(root, &mut pages);
+    pages.retain(|page| !page.title().is_empty());
+    assert_eq!(pages.len(), LONGEST_NAMES.len());
+    for (page, name) in pages.iter().zip(LONGEST_NAMES) {
+        page.set_title(name);
+    }
+    let whole_names = || {
+        let mut labels: Vec<gtk::Label> = Vec::new();
+        collect(root, &mut labels);
+        labels
+            .iter()
+            .filter(|label| label.width() > 0 && !label.layout().is_ellipsized())
+            .filter(|label| LONGEST_NAMES.contains(&label.text().as_str()))
+            .count()
+    };
+    let started = Instant::now();
+    while whole_names() < LONGEST_NAMES.len() && started.elapsed() < LONGEST_WAIT {
+        settle(50);
+    }
+    assert_eq!(whole_names(), LONGEST_NAMES.len(), "a page name is cut");
     dialog.close();
     window.close();
 }

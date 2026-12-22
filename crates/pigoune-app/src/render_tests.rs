@@ -1274,7 +1274,7 @@ fn rendering_suite() {
     crate::backup_tests::the_button_waits_for_a_folder_and_the_trash_switch_follows_the_trash();
     crate::backup_tests::the_window_stays_narrow_whatever_the_length_of_the_folder_path();
     crate::export_progress_tests::the_export_dialog_shows_the_count_the_bar_and_a_cancel_request();
-    crate::preferences_tests::the_thumbnail_size_rows_show_and_change_the_stored_sizes();
+    crate::preferences_tests::the_preferences_window();
     crate::asset_grid::list_tests::the_row_density_marks_the_list_and_a_list_built_later_starts_with_it();
     crate::asset_grid::mosaic_tests::the_spacing_setting_changes_the_gap_between_the_thumbnails_at_once();
     crate::backup_tests::a_backup_writes_a_verified_archive_and_says_so();
