@@ -1,5 +1,8 @@
 use std::path::{Path, PathBuf};
 
+use pigoune_core::annotations::{
+    AnnotationDocument, AnnotationObject, Geometry, Options, Point, Shape, TEXT, Value,
+};
 use pigoune_core::{AssetCommand, AssetFilter, AssetId, AssetView, ImportOutcome, Library};
 use tempfile::TempDir;
 
@@ -243,4 +246,69 @@ fn the_analysis_backlog_counts_images_waiting_for_their_text() {
             .expect("backlog with text"),
         (0, 1)
     );
+}
+
+fn note(text: &str) -> AnnotationDocument {
+    let shape = Shape::new(
+        "text",
+        Geometry::Anchor(Point { x: 1.0, y: 1.0 }),
+        Options::defaults(TEXT.options),
+    )
+    .with_option("content", Value::from(text));
+    AnnotationDocument::new(None, vec![AnnotationObject::new(1, shape)])
+}
+
+#[test]
+fn an_image_waits_again_each_time_its_annotations_change() {
+    let mut fixture = Fixture::new();
+    let asset = fixture.import("blue-photo.jpg");
+    fixture.record(asset, "secours");
+
+    for document in [
+        note("lundi"),
+        note("mardi"),
+        AnnotationDocument::new(None, Vec::new()),
+    ] {
+        fixture
+            .library
+            .save_annotations(asset, &document)
+            .expect("the annotations are saved");
+        assert_eq!(fixture.waiting(), vec![asset]);
+        assert!(fixture.found("secours", true).is_empty());
+        fixture.record(asset, "secours");
+        assert!(fixture.waiting().is_empty());
+        assert_eq!(
+            fixture
+                .library
+                .analysis_backlog_with_text(RECIPE)
+                .expect("the backlog"),
+            (1, 1)
+        );
+        assert_eq!(
+            fixture
+                .library
+                .count_awaiting_image_text(RECIPE)
+                .expect("the count"),
+            (0, 1)
+        );
+    }
+}
+
+#[test]
+fn only_the_annotated_images_read_by_an_earlier_version_are_read_again() {
+    let mut fixture = Fixture::new();
+    let annotated = fixture.import("blue-photo.jpg");
+    let plain = fixture.import("red-dot.png");
+    fixture
+        .library
+        .save_annotations(annotated, &note("lundi"))
+        .expect("the annotations are saved");
+    fixture.record(annotated, "secours");
+    fixture.record(plain, "secours");
+    let details = fixture.library.root().join("cache/visual-details.db");
+    rusqlite::Connection::open(details)
+        .and_then(|details| details.execute("UPDATE image_texts SET recipe = ?1", [RECIPE]))
+        .expect("the recipes of the earlier version are back");
+
+    assert_eq!(fixture.waiting(), vec![annotated]);
 }

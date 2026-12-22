@@ -6,13 +6,15 @@ use adw::prelude::*;
 use adw::subclass::prelude::ObjectSubclassIsExt;
 use gtk::{gio, glib};
 use pigoune_core::{
-    AssetFormat, AssetId, AssetView, LONGEST_PAGE_SIDE, Library, OcrEngine, OcrError, OcrSetup,
-    RgbaImage,
+    AnnotationRender, AssetFormat, AssetId, AssetView, LONGEST_PAGE_SIDE, Library, OcrEngine,
+    OcrError, OcrSetup, RgbaImage,
 };
+
+use pigoune_core::annotations::AnnotationDocument;
 
 use crate::library_info_dialog::{AnalysisActions, ImageTextProgress};
 use crate::window::{PigouneWindow, readable_original};
-use crate::{asset_colors, error_messages, image_check, settings, thumbnails};
+use crate::{annotated_files, asset_colors, error_messages, image_check, settings, thumbnails};
 
 const DRAWING_PIXELS: u32 = 1600;
 const BATCH: usize = 10;
@@ -32,6 +34,13 @@ struct WaitingImage {
     id: AssetId,
     file: Option<PathBuf>,
     pixels: u32,
+    annotation: Option<AnnotationRender>,
+}
+
+struct ReadImage {
+    id: AssetId,
+    annotation_key: Option<String>,
+    text: String,
 }
 
 struct Batch {
@@ -83,11 +92,45 @@ pub async fn reader_setup() -> Option<OcrSetup> {
         .filter(|setup| !setup.languages.is_empty())
 }
 
-async fn read_one(image: &WaitingImage, languages: &[&'static str]) -> Reading {
-    let Some(file) = &image.file else {
+impl WaitingImage {
+    fn read_as(&self, text: &str) -> ReadImage {
+        let document = self
+            .annotation
+            .as_ref()
+            .and_then(|render| AnnotationDocument::from_json(&render.document).ok());
+        let typed = document
+            .as_ref()
+            .map(AnnotationDocument::visible_typed_texts)
+            .unwrap_or_default();
+        ReadImage {
+            id: self.id,
+            annotation_key: annotation_key(self.annotation.as_ref()),
+            text: pigoune_core::with_typed_texts(text, &typed),
+        }
+    }
+
+    async fn file_as_shown(&self, window: &glib::WeakRef<PigouneWindow>) -> Option<PathBuf> {
+        let original = self.file.as_ref()?;
+        match &self.annotation {
+            Some(render) => annotated_files::ensure(render, original, &window.upgrade()?).await,
+            None => Some(original.clone()),
+        }
+    }
+}
+
+fn annotation_key(render: Option<&AnnotationRender>) -> Option<String> {
+    render.map(|render| render.key.clone())
+}
+
+async fn read_one(
+    image: &WaitingImage,
+    languages: &[&'static str],
+    window: &glib::WeakRef<PigouneWindow>,
+) -> Reading {
+    let Some(file) = image.file_as_shown(window).await else {
         return Reading::FileAway;
     };
-    let Some(texture) = thumbnails::render(file, image.pixels).await else {
+    let Some(texture) = thumbnails::render(&file, image.pixels).await else {
         return if image_check::decoder_works().await {
             Reading::Text(String::new())
         } else {
@@ -117,7 +160,7 @@ async fn read_waiting_images(window: &glib::WeakRef<PigouneWindow>) -> Option<()
     let mut away: HashSet<AssetId> = HashSet::new();
     loop {
         let batch = window.upgrade()?.next_batch(&away)?;
-        let mut read: Vec<(AssetId, String)> = Vec::with_capacity(BATCH);
+        let mut read: Vec<ReadImage> = Vec::with_capacity(BATCH);
         for image in &batch.images {
             if !activity.is_calm() {
                 window
@@ -128,8 +171,8 @@ async fn read_waiting_images(window: &glib::WeakRef<PigouneWindow>) -> Option<()
             if !window.upgrade()?.still_wants(&batch) {
                 break;
             }
-            match read_one(image, &batch.languages).await {
-                Reading::Text(text) => read.push((image.id, text)),
+            match read_one(image, &batch.languages, window).await {
+                Reading::Text(text) => read.push(image.read_as(&text)),
                 Reading::FileAway => {
                     away.insert(image.id);
                 }
@@ -313,17 +356,26 @@ impl PigouneWindow {
             && self.image_text_recipe().as_deref() == Some(batch.recipe.as_str())
     }
 
-    fn record_image_texts(&self, batch: &Batch, read: &[(AssetId, String)]) -> Option<()> {
+    fn record_image_texts(&self, batch: &Batch, read: &[ReadImage]) -> Option<()> {
         if read.is_empty() || !self.is_library_generation(batch.generation) {
             return Some(());
         }
-        self.imp()
-            .library
-            .borrow_mut()
-            .as_mut()?
-            .record_image_texts(&batch.recipe, read)
+        let mut library = self.imp().library.borrow_mut();
+        let library_now = library.as_mut()?;
+        let current: Vec<(AssetId, String)> = read
+            .iter()
+            .filter(|image| {
+                library_now
+                    .annotation_render(image.id)
+                    .is_ok_and(|render| annotation_key(render.as_ref()) == image.annotation_key)
+            })
+            .map(|image| (image.id, image.text.clone()))
+            .collect();
+        library_now
+            .record_image_texts(&batch.recipe, &current)
             .ok()?;
-        if read.iter().any(|(_, text)| !text.is_empty()) {
+        drop(library);
+        if current.iter().any(|(_, text)| !text.is_empty()) {
             self.refresh_after_reading();
         }
         Some(())
@@ -358,6 +410,7 @@ fn waiting_image(library: &Library, id: AssetId) -> Option<WaitingImage> {
     Some(WaitingImage {
         id,
         file: readable_original(library, &asset),
+        annotation: library.annotation_render(id).ok()?,
         pixels: match asset.format {
             AssetFormat::Svg | AssetFormat::Svgz => DRAWING_PIXELS,
             _ => LONGEST_PAGE_SIDE,

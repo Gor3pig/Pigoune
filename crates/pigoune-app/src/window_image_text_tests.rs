@@ -7,10 +7,15 @@ use std::time::{Duration, Instant};
 use adw::prelude::*;
 use adw::subclass::prelude::*;
 use gtk::{gdk, glib};
-use pigoune_core::{AssetFilter, AssetView, Library};
+use pigoune_core::annotations::{
+    AnnotationDocument, AnnotationObject, BLUR, Crop, Geometry, Options, Point, Rect, Shape, TEXT,
+    Value,
+};
+use pigoune_core::{AssetFilter, AssetId, AssetView, Library};
 
 use super::PigouneWindow;
 use super::opening_tests::{Folder, library_with, rig};
+use crate::editor::EditedCapture;
 use crate::library_info_dialog::ImageTextProgress;
 use crate::settings;
 
@@ -32,6 +37,8 @@ esac
 size=$(wc -c)
 ";
 const WORDS: &str = "printf '5\\t1\\t1\\t1\\t1\\t1\\t0\\t0\\t9\\t9\\t95\\tSortie\\n5\\t1\\t1\\t1\\t1\\t2\\t0\\t0\\t9\\t9\\t95\\tsecours\\n'\n";
+const WORDS_BY_SIZE: &str = "[ \"$size\" -gt 5000 ] && word=entiere || word=recadree
+printf '5\\t1\\t1\\t1\\t1\\t1\\t0\\t0\\t9\\t9\\t95\\t%s\\n' \"$word\"\n";
 const SLOWLY: &str = "sleep 1\n";
 const VERY_SLOWLY: &str = "sleep 8\n";
 const CLOSING_TIME: Duration = Duration::from_secs(3);
@@ -248,6 +255,129 @@ fn reading_again_during_a_reading_misses_no_image() {
     assert_eq!(found(window, "secours"), 2);
 }
 
+fn typed(id: u32, text: &str) -> AnnotationObject {
+    let shape = Shape::new(
+        "text",
+        Geometry::Anchor(Point { x: 2.0, y: 2.0 }),
+        Options::defaults(TEXT.options),
+    )
+    .with_option("content", Value::from(text));
+    AnnotationObject::new(id, shape)
+}
+
+fn first_picture(window: &PigouneWindow) -> AssetId {
+    window
+        .imp()
+        .library
+        .borrow()
+        .as_ref()
+        .expect("a library is open")
+        .find_assets_in(AssetView::All, &AssetFilter::default())
+        .expect("the pictures are listed")[0]
+        .id
+}
+
+fn annotate(
+    window: &PigouneWindow,
+    id: AssetId,
+    crop: Option<Crop>,
+    objects: Vec<AnnotationObject>,
+) {
+    assert!(window.save_item_annotations(
+        id,
+        &EditedCapture {
+            item: Some(id),
+            source_png: Vec::new(),
+            document: AnnotationDocument::new(crop, objects),
+        },
+    ));
+}
+
+fn annotated_text_follows_every_change() {
+    let rig = rig();
+    let window = &rig.window;
+    WidgetExt::realize(window);
+    let folder = Folder::new("image-text-annotated");
+    open(window, &library(&folder, "Texts"));
+    turn(window, true);
+    assert!(all_read(window));
+    assert_eq!(found(window, "entiere"), 2);
+    let id = first_picture(window);
+
+    annotate(window, id, None, vec![typed(1, "livraison")]);
+    assert!(all_read(window), "the first annotation was not read");
+    assert_eq!(found(window, "livraison"), 1);
+    assert_eq!(found(window, "entiere"), 2);
+
+    annotate(
+        window,
+        id,
+        None,
+        vec![typed(1, "facture"), typed(2, "urgent")],
+    );
+    assert!(all_read(window), "the changed annotation was not read");
+    assert_eq!(found(window, "livraison"), 0);
+    assert_eq!(found(window, "facture urgent"), 1);
+
+    let blur = Shape::new(
+        "blur",
+        Geometry::Box(Rect {
+            x: 0.0,
+            y: 0.0,
+            width: 60.0,
+            height: 60.0,
+        }),
+        Options::defaults(BLUR.options),
+    );
+    annotate(
+        window,
+        id,
+        None,
+        vec![typed(1, "facture"), AnnotationObject::new(2, blur)],
+    );
+    assert!(all_read(window));
+    assert_eq!(found(window, "facture"), 0);
+
+    let crop = Crop {
+        x: 0,
+        y: 0,
+        width: 32,
+        height: 32,
+    };
+    annotate(window, id, Some(crop), Vec::new());
+    assert!(all_read(window));
+    assert_eq!(found(window, "recadree"), 1, "the original was read");
+    assert_eq!(found(window, "entiere"), 1);
+
+    annotate(window, id, None, Vec::new());
+    assert!(all_read(window));
+    assert_eq!(found(window, "entiere"), 2);
+    assert_eq!(found(window, "recadree"), 0);
+}
+
+fn annotations_saved_during_a_reading_replace_what_was_being_read() {
+    let rig = rig();
+    let window = &rig.window;
+    WidgetExt::realize(window);
+    let folder = Folder::new("image-text-annotated-early");
+    open(window, &library(&folder, "Texts"));
+    turn(window, true);
+    assert!(pump_until(|| window.image_text_recipe().is_some()));
+    pump_for(Duration::from_millis(1800));
+    assert!(window.imp().reading_image_text.get());
+
+    annotate(
+        window,
+        first_picture(window),
+        None,
+        vec![typed(1, "livraison")],
+    );
+
+    assert!(all_read(window));
+    assert_eq!(found(window, "livraison"), 1);
+    assert_eq!(found(window, "secours"), 2);
+}
+
 fn turning_the_reading_off_and_on_again_goes_on_reading() {
     let rig = rig();
     let window = &rig.window;
@@ -341,7 +471,17 @@ const fn case(name: &'static str, reader: &'static [&'static str], test: fn()) -
     Case { name, reader, test }
 }
 
-const CASES: [Case; 12] = [
+const CASES: [Case; 14] = [
+    case(
+        "annotated",
+        &[SETUP, WORDS_BY_SIZE],
+        annotated_text_follows_every_change,
+    ),
+    case(
+        "annotated-early",
+        &[SETUP, SLOWLY, WORDS],
+        annotations_saved_during_a_reading_replace_what_was_being_read,
+    ),
     case(
         "anew",
         &[SETUP, WORDS],

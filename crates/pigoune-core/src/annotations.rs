@@ -9,6 +9,7 @@ mod shape;
 mod sketch;
 mod snapping;
 mod tools;
+mod typed_text;
 
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};

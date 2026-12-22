@@ -51,6 +51,7 @@ mod tag;
 mod tag_command;
 mod thumbnail_cache;
 mod trash;
+mod typed_text_merging;
 mod view;
 
 use std::fs::{self, File, TryLockError};
@@ -124,6 +125,7 @@ pub use tag::{Tag, same_tag_name};
 pub use tag_command::{LONGEST_TAG_NAME, TagCommand, TagError};
 pub use thumbnail_cache::thumbnail_cache_bytes_in;
 pub use trash::{TRASH_RETENTION, TrashEmptied};
+pub use typed_text_merging::with_typed_texts;
 pub use view::{AssetView, ViewCounts};
 
 #[derive(Debug)]

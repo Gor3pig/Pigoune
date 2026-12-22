@@ -287,6 +287,8 @@ Pigoune searches names, tags, notes, sources, licenses and authors. It ignores c
 
 Pigoune can also search the text inside your images. Turn on **Preferences › Behavior › Search the Text in Images** and, under **Languages to Read**, choose the languages of that text. Pigoune then reads your images quietly, only while you are not using it, and only on your computer: nothing is sent anywhere. The progress is shown in the library information window, and a search in progress completes itself as images are read. When you select an image, the **Text in Image** section of the details shows what was read, so you can see why it was found, select the text and copy it.
 
+Annotated images are read as you see them, with their annotations and their crop. The text you type in an annotation is found too, and Pigoune reads the image again each time you save its annotations. Text that you blurred, pixelated or cropped out is no longer found.
+
 - Words of four letters or more are also found inside longer words. Shorter ones are only found at the start of a word, so that `art` does not find *party*.
 - Printed text is read well, even small, slightly tilted, slightly blurred, in a shadow or light on a dark background. Handwriting, decorative letters and very blurred or strongly distorted text are often missed.
 - An image that only holds one or two letters or digits, such as `A4` or `42`, counts as having no text: lone letters are too often seen by mistake in photos.

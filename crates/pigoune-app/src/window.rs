@@ -6490,7 +6490,7 @@ impl PigouneWindow {
         ));
     }
 
-    fn save_item_annotations(&self, id: AssetId, capture: &EditedCapture) -> bool {
+    pub(crate) fn save_item_annotations(&self, id: AssetId, capture: &EditedCapture) -> bool {
         let stored = self
             .imp()
             .library
@@ -6506,6 +6506,7 @@ impl PigouneWindow {
                 grid.select_asset(id);
                 grid.reveal_asset(id);
                 self.show_toast(&gettext("Annotations saved"));
+                self.read_image_texts();
                 true
             }
             Some(Err(_)) => {

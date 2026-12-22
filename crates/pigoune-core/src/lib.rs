@@ -33,7 +33,7 @@ pub use library::{
     VERY_CLOSE_DISTANCE, ViewCounts, VolumeSpace, cache_entry_label, cache_file, comparable,
     create_cache_folder, free_backup_path, library_display_name, line_with_query,
     oldest_compatible_version, open_plain_file, query_groups, query_text, query_word_count,
-    restore_backup, same_tag_name, storage_entry_label, thumbnail_cache_bytes_in,
+    restore_backup, same_tag_name, storage_entry_label, thumbnail_cache_bytes_in, with_typed_texts,
     write_render_file, write_thumbnail_file,
 };
 pub use media::{

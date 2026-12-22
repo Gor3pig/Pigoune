@@ -8,6 +8,9 @@ use super::{AssetId, Library, LibraryError};
 
 const LONGEST_STORED_TEXT: usize = 20_000;
 const SHORTEST_INNER_PART: usize = 4;
+const EXPECTED_RECIPE: &str = "CASE WHEN EXISTS (
+        SELECT 1 FROM main.asset_annotations n WHERE n.asset_id = a.id
+    ) THEN ?1 || '|typed-text' ELSE ?1 END";
 const LINE_BREAK_HYPHENS: [char; 3] = ['-', '\u{2010}', '\u{ad}'];
 
 pub(super) struct ImageWord(Vec<String>);
@@ -97,13 +100,14 @@ impl Library {
         recipe: &str,
         limit: usize,
     ) -> Result<Vec<AssetId>, LibraryError> {
-        let mut statement = self.connection.prepare(
+        let mut statement = self.connection.prepare(&format!(
             "SELECT a.id FROM main.assets a
              LEFT JOIN details.image_texts t ON t.asset_id = a.id
              WHERE a.trashed_at_unix_ms IS NULL
-               AND (t.asset_id IS NULL OR t.recipe <> ?1 OR t.content_hash <> a.content_hash)
-             ORDER BY a.added_at_unix_ms DESC, a.id DESC LIMIT ?2",
-        )?;
+               AND (t.asset_id IS NULL OR t.recipe <> {EXPECTED_RECIPE}
+                    OR t.content_hash <> a.content_hash)
+             ORDER BY a.added_at_unix_ms DESC, a.id DESC LIMIT ?2"
+        ))?;
         let ids = statement
             .query_map(
                 params![recipe, i64::try_from(limit).unwrap_or(i64::MAX)],
@@ -115,12 +119,14 @@ impl Library {
 
     pub fn count_awaiting_image_text(&self, recipe: &str) -> Result<(u64, u64), LibraryError> {
         Ok(self.connection.query_row(
-            "SELECT COUNT(CASE WHEN t.asset_id IS NULL OR t.recipe <> ?1
+            &format!(
+                "SELECT COUNT(CASE WHEN t.asset_id IS NULL OR t.recipe <> {EXPECTED_RECIPE}
                                  OR t.content_hash <> a.content_hash THEN 1 END),
                     COUNT(*)
              FROM main.assets a
              LEFT JOIN details.image_texts t ON t.asset_id = a.id
-             WHERE a.trashed_at_unix_ms IS NULL",
+             WHERE a.trashed_at_unix_ms IS NULL"
+            ),
             [recipe],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )?)
@@ -128,13 +134,15 @@ impl Library {
 
     pub fn analysis_backlog_with_text(&self, recipe: &str) -> Result<(u64, u64), LibraryError> {
         Ok(self.connection.query_row(
-            "SELECT COUNT(CASE WHEN a.colors IS NULL OR a.visual_hash IS NULL
-                                 OR t.asset_id IS NULL OR t.recipe <> ?1
+            &format!(
+                "SELECT COUNT(CASE WHEN a.colors IS NULL OR a.visual_hash IS NULL
+                                 OR t.asset_id IS NULL OR t.recipe <> {EXPECTED_RECIPE}
                                  OR t.content_hash <> a.content_hash THEN 1 END),
                     COUNT(*)
              FROM main.assets a
              LEFT JOIN details.image_texts t ON t.asset_id = a.id
-             WHERE a.trashed_at_unix_ms IS NULL",
+             WHERE a.trashed_at_unix_ms IS NULL"
+            ),
             [recipe],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )?)
@@ -177,13 +185,14 @@ impl Library {
     ) -> Result<(), LibraryError> {
         let transaction = self.connection.transaction()?;
         {
-            let mut statement = transaction.prepare_cached(
+            let mut statement = transaction.prepare_cached(&format!(
                 "INSERT OR REPLACE INTO details.image_texts
                      (asset_id, recipe, content_hash, text, words)
-                 SELECT id, ?2, content_hash, ?3, ?4 FROM main.assets WHERE id = ?1",
-            )?;
+                 SELECT a.id, {EXPECTED_RECIPE}, a.content_hash, ?3, ?4
+                 FROM main.assets a WHERE a.id = ?2"
+            ))?;
             for (id, text, words) in texts {
-                statement.execute(params![id, recipe, text, words])?;
+                statement.execute(params![recipe, id, text, words])?;
             }
         }
         transaction.commit()?;
