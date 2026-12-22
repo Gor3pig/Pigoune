@@ -11,7 +11,8 @@ const CONTROL_PAGE_BYTES: usize = "P5\n64 64\n255\n".len() + 64 * 64;
 
 fn script(folder: &TempDir, body: &str) -> PathBuf {
     let path = folder.path().join("fake-reader");
-    fs::write(&path, format!("#!/bin/sh\n{body}\n")).expect("script is written");
+    let when_checking = "case \"$*\" in *'--psm 7'*) cat >/dev/null; exit 0 ;; esac";
+    fs::write(&path, format!("#!/bin/sh\n{when_checking}\n{body}\n")).expect("script is written");
     fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("script is executable");
     path
 }
@@ -34,9 +35,9 @@ fn the_confident_words_of_the_reader_are_returned() {
     let program = script(
         &folder,
         "cat >/dev/null\n\
-         printf '5\\t1\\t1\\t1\\t1\\t1\\t0\\t0\\t9\\t9\\t95\\tSortie\\n'\n\
-         printf '5\\t1\\t1\\t1\\t1\\t2\\t0\\t0\\t9\\t9\\t10\\tbruit\\n'\n\
-         printf '5\\t1\\t1\\t1\\t2\\t1\\t0\\t0\\t9\\t9\\t92\\tsecours\\n'",
+         printf '5\\t1\\t1\\t1\\t1\\t1\\t0\\t0\\t90\\t20\\t95\\tSortie\\n'\n\
+         printf '5\\t1\\t1\\t1\\t1\\t2\\t100\\t0\\t90\\t20\\t10\\tbruit\\n'\n\
+         printf '5\\t1\\t1\\t1\\t2\\t1\\t0\\t60\\t90\\t20\\t92\\tsecours\\n'",
     );
 
     let text = read(&OcrEngine::new(program, None)).expect("text is read");
@@ -82,7 +83,7 @@ fn readings(folder: &TempDir) -> usize {
 }
 
 #[test]
-fn a_clear_image_is_read_only_once() {
+fn a_clear_image_gets_a_single_look() {
     let folder = tempfile::tempdir().expect("folder");
     let engine = OcrEngine::new(answering_then(&folder, "FIRST", "SECOND"), None);
 
@@ -149,10 +150,14 @@ fn what_was_read_first_survives_a_failure_of_the_second_look() {
              if [ $size -gt 5000 ]; then\n\
              [ -e {count} ] && exit 1\n\
              touch {count}\n\
+             left=0\n\
              for word in Invoice number paris; do\n\
-             printf '5\\t1\\t1\\t1\\t1\\t1\\t0\\t0\\t9\\t9\\t95\\t%s\\n' $word\ndone\n\
+             printf '5\\t1\\t1\\t1\\t1\\t1\\t%s\\t0\\t60\\t20\\t95\\t%s\\n' $left $word\n\
+             left=$((left + 80))\ndone\n\
+             left=0\n\
              for word in x y z a b c d e; do\n\
-             printf '5\\t1\\t1\\t1\\t2\\t1\\t0\\t0\\t9\\t9\\t20\\t%s\\n' $word\ndone\nfi"
+             printf '5\\t1\\t1\\t1\\t2\\t1\\t%s\\t60\\t9\\t20\\t20\\t%s\\n' $left $word\n\
+             left=$((left + 20))\ndone\nfi"
         ),
     );
 
@@ -195,39 +200,109 @@ fn a_missing_reader_gives_an_error() {
     assert!(matches!(read(&engine), Err(OcrError::Unavailable(_))));
 }
 
-fn gray_panel_with_text() -> RgbaImage {
+#[test]
+fn every_line_is_checked_in_one_more_reading_without_english() {
+    let folder = tempfile::tempdir().expect("folder");
+    let program = folder.path().join("fake-reader");
+    let checks = folder.path().join("checks");
+    let body = format!(
+        "#!/bin/sh\ncat >/dev/null\n\
+         case \"$*\" in\n\
+         *'--psm 7'*) echo \"$*\" >> {}\n\
+         printf '5\\t1\\t1\\t1\\t1\\t1\\t38\\t28\\t200\\t44\\t96\\t\u{c9}COLE\\n'\n\
+         printf '5\\t2\\t1\\t1\\t1\\t1\\t38\\t28\\t200\\t44\\t96\\tmusique\\n' ;;\n\
+         *) printf '5\\t1\\t1\\t1\\t1\\t1\\t40\\t20\\t100\\t22\\t90\\tECOLE\\n'\n\
+         printf '5\\t1\\t1\\t1\\t2\\t1\\t40\\t120\\t100\\t22\\t90\\tmusique\\n' ;;\nesac\n",
+        checks.display()
+    );
+    fs::write(&program, body).expect("script is written");
+    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("it is executable");
+
+    let text = read(&OcrEngine::new(program, None)).expect("text is read");
+
+    assert_eq!(text, "\u{c9}COLE\nmusique");
+    assert_eq!(
+        fs::read_to_string(checks).expect("the checks are counted"),
+        "stdin stdout -l fra --psm 7 tsv\n"
+    );
+}
+
+fn gray_picture(name: &str) -> RgbaImage {
     let file = fs::read(
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/gray-panel-with-text.pgm"),
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures")
+            .join(name),
     )
     .expect("the fixture is read");
-    let shades = &file[file.len() - 480 * 90..];
-    let pixels = shades
+    let mut parts = file.splitn(4, |byte| *byte == b'\n').skip(1);
+    let size = String::from_utf8(parts.next().expect("a size").to_vec()).expect("a size");
+    let (width, height) = size.split_once(' ').expect("a width and a height");
+    let pixels = parts
+        .nth(1)
+        .expect("the pixels")
         .iter()
         .flat_map(|shade| [*shade, *shade, *shade, 255])
         .collect();
-    RgbaImage::new(480, 90, pixels).expect("the image is valid")
+    RgbaImage::new(
+        width.parse().expect("a width"),
+        height.parse().expect("a height"),
+        pixels,
+    )
+    .expect("the image is valid")
+}
+
+fn text_read_by_the_real_reader(picture: &str, languages: &[&str]) -> Option<String> {
+    let engine = OcrEngine::new("tesseract", None);
+    let can_read = engine.setup().is_ok_and(|setup| {
+        languages
+            .iter()
+            .all(|language| setup.languages.iter().any(|known| known == language))
+    });
+    if !can_read {
+        assert!(
+            std::env::var_os(READER_IS_REQUIRED).is_none(),
+            "Tesseract or one of its models is missing: {languages:?}"
+        );
+        return None;
+    }
+    Some(
+        engine
+            .read_text(&gray_picture(picture), languages)
+            .expect("the text is read"),
+    )
 }
 
 #[test]
 fn the_real_reader_finds_the_text_of_a_window_with_a_gray_panel() {
-    let engine = OcrEngine::new("tesseract", None);
-    let can_read_english = engine
-        .setup()
-        .is_ok_and(|setup| setup.languages.iter().any(|language| language == "eng"));
-    if !can_read_english {
-        assert!(
-            std::env::var_os(READER_IS_REQUIRED).is_none(),
-            "Tesseract and its English model are missing"
-        );
+    let Some(text) = text_read_by_the_real_reader("gray-panel-with-text.pgm", &["eng"]) else {
         return;
-    }
-
-    let text = engine
-        .read_text(&gray_panel_with_text(), &["eng"])
-        .expect("the text is read");
+    };
 
     for word in ["Settings", "Pictures", "Emergency", "Museum", "Sunday"] {
         assert!(text.contains(word), "{word} is missing from {text}");
+    }
+}
+
+#[test]
+fn the_real_reader_keeps_the_first_letter_next_to_a_shape() {
+    if let Some(text) = text_read_by_the_real_reader("letter-next-to-a-shape.pgm", &["fra", "eng"])
+    {
+        assert_eq!(text, "\u{c9}DITION");
+    }
+}
+
+#[test]
+fn the_real_reader_gives_each_word_once_with_its_accents() {
+    if let Some(text) = text_read_by_the_real_reader("light-capitals-on-dark.pgm", &["fra", "eng"])
+    {
+        assert_eq!(text, "GAR\u{c7}ON DE CAF\u{c9}");
+    }
+}
+
+#[test]
+fn the_real_reader_keeps_a_word_that_is_really_repeated() {
+    if let Some(text) = text_read_by_the_real_reader("repeated-words.pgm", &["fra", "eng"]) {
+        assert_eq!(text, "Ouvert lundi\nOuvert mardi\nOuvert jeudi");
     }
 }
 

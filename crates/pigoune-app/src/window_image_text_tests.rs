@@ -38,8 +38,9 @@ case \"$1\" in
 --list-langs) printf 'List (3):\\neng\\nfra\\ndeu\\n'; exit 0 ;;
 esac
 size=$(wc -c)
+case \"$*\" in *'--psm 7'*) exit 0 ;; esac
 ";
-const WORDS: &str = "printf '5\\t1\\t1\\t1\\t1\\t1\\t0\\t0\\t9\\t9\\t95\\tSortie\\n5\\t1\\t1\\t1\\t1\\t2\\t0\\t0\\t9\\t9\\t95\\tsecours\\n'\n";
+const WORDS: &str = "printf '5\\t1\\t1\\t1\\t1\\t1\\t0\\t0\\t9\\t9\\t95\\tSortie\\n5\\t1\\t1\\t1\\t1\\t2\\t20\\t0\\t9\\t9\\t95\\tsecours\\n'\n";
 const WORDS_BY_SIZE: &str = "[ \"$size\" -gt 5000 ] && word=entiere || word=recadree
 printf '5\\t1\\t1\\t1\\t1\\t1\\t0\\t0\\t9\\t9\\t95\\t%s\\n' \"$word\"\n";
 const SLOWLY: &str = "sleep 1\n";

@@ -101,14 +101,20 @@ impl Page {
         if target <= longest {
             return self.clone();
         }
-        let width = self.width * target / longest;
-        let height = self.height * target / longest;
-        let ratio = to_fixed(longest) * FIXED_ONE / to_fixed(target);
+        self.scaled_to(
+            self.width * target / longest,
+            self.height * target / longest,
+        )
+    }
+
+    pub fn scaled_to(&self, width: usize, height: usize) -> Self {
+        let across = to_fixed(self.width) * FIXED_ONE / to_fixed(width.max(1));
+        let down = to_fixed(self.height) * FIXED_ONE / to_fixed(height.max(1));
         let mut pixels = Vec::with_capacity(width * height);
         for y in 0..height {
-            let source_y = centered(y, ratio);
+            let source_y = centered(y, down);
             for x in 0..width {
-                pixels.push(self.blended(centered(x, ratio), source_y));
+                pixels.push(self.blended(centered(x, across), source_y));
             }
         }
         Self {
@@ -132,11 +138,15 @@ impl Page {
     }
 
     pub fn sampled(&self) -> Self {
-        let step = self
-            .width
-            .max(self.height)
-            .div_ceil(TILT_SAMPLE_SIDE)
-            .max(1);
+        self.reduced(
+            self.width
+                .max(self.height)
+                .div_ceil(TILT_SAMPLE_SIDE)
+                .max(1),
+        )
+    }
+
+    pub fn reduced(&self, step: usize) -> Self {
         let width = self.width / step;
         let height = self.height / step;
         let mut pixels = Vec::with_capacity(width * height);

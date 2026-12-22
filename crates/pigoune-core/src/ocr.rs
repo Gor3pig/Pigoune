@@ -7,20 +7,25 @@ use std::time::{Duration, Instant};
 
 use thiserror::Error;
 
+use crate::ocr_bands::rows_of_letters;
+use crate::ocr_lines::{LinePicture, to_tiff};
 use crate::ocr_page::{Page, prepare};
-use crate::ocr_words::{FoundText, words_from_tsv};
+use crate::ocr_spots::FoundText;
+use crate::ocr_words::{ReadLine, Word, are_hard_to_read, are_tall, lines_from_tsv};
 use crate::raster::RgbaImage;
 
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 const WAIT_STEP: Duration = Duration::from_millis(10);
 const LONGEST_STOP: Duration = Duration::from_secs(2);
 const LOWEST_PRIORITY: &str = "19";
-const READING_METHOD: u32 = 3;
+const READING_METHOD: u32 = 4;
 const CONFIDENCE: f32 = 70.0;
-const LIGHT_LETTERS_CONFIDENCE: f32 = 80.0;
-const SMOOTH_CONFIDENCE: f32 = 75.0;
-const SECOND_LOOK_CONFIDENCE: f32 = 80.0;
+const POSSIBLE_CONFIDENCE: f32 = 45.0;
+const SECOND_LOOK_CONFIDENCE: f32 = 55.0;
+const CHECK_CONFIDENCE: f32 = 30.0;
 const BLOCKS_OF_TEXT: &str = "3";
+const ONE_LINE: &str = "7";
+const ENGLISH: &str = "eng";
 const CONTROL_PAGE_SIDE: usize = 64;
 const NOT_RUNNABLE: i32 = 126;
 const NOT_FOUND: i32 = 127;
@@ -125,58 +130,106 @@ impl OcrEngine {
         let Some(pages) = prepare(image) else {
             return Ok(String::new());
         };
-        let first_look = words_from_tsv(&self.read_page(&pages.whole, languages)?);
-        let mut text = FoundText::default();
-        text.add(&first_look, CONFIDENCE);
-        if let Some(letters) = &pages.light_letters {
-            self.look_again(letters, languages, &mut text, LIGHT_LETTERS_CONFIDENCE)?;
-        }
-        let is_hard_to_read = first_look.are_hard_to_read(CONFIDENCE);
-        let second_look = if is_hard_to_read && pages.is_grainy {
-            Some((pages.smooth(), SMOOTH_CONFIDENCE))
+        let first_look = self.look_at(&pages.whole, languages)?;
+        let is_hard_to_read = are_hard_to_read(&first_look, CONFIDENCE);
+        let repaired = if is_hard_to_read && pages.is_grainy {
+            Some(pages.smooth())
         } else if is_hard_to_read || pages.is_unevenly_lit {
-            let page = if first_look.are_tall() {
+            Some(if are_tall(&first_look) {
                 pages.sharp()
             } else {
                 pages.evenly_lit()
-            };
-            Some((page, SECOND_LOOK_CONFIDENCE))
+            })
         } else {
             None
         };
-        if let Some((page, confidence)) = second_look {
-            self.look_again(&page, languages, &mut text, confidence)?;
+        let mut text = FoundText::default();
+        text.add(&first_look, POSSIBLE_CONFIDENCE);
+        let mut looks = vec![&pages.whole];
+        for page in pages.light_letters.iter().chain(&repaired) {
+            looks.push(page);
+            if text.has_many_words() {
+                continue;
+            }
+            let seen = self.look_again(page, languages, pages.whole.width)?;
+            text.add(&seen, SECOND_LOOK_CONFIDENCE);
         }
+        text.forget_unlikely_lines();
+        for letters in rows_of_letters(&pages.whole) {
+            text.suspect(letters);
+        }
+        text.join_pieces_of_lines();
+        self.check_lines(&looks, languages, &mut text)?;
         Ok(text.into_trusted_text())
+    }
+
+    fn look_at(&self, page: &Page, languages: &[&str]) -> Result<Vec<ReadLine>, OcrError> {
+        let tsv = self.read_picture(page.to_pgm(), languages, BLOCKS_OF_TEXT)?;
+        Ok(lines_from_tsv(&tsv))
     }
 
     fn look_again(
         &self,
         page: &Page,
         languages: &[&str],
+        width: usize,
+    ) -> Result<Vec<ReadLine>, OcrError> {
+        let mut lines = nothing_when_unreadable(self.look_at(page, languages))?;
+        for word in lines.iter_mut().flat_map(|line| &mut line.words) {
+            word.area = word.area.resized(page.width, width);
+        }
+        Ok(lines)
+    }
+
+    fn check_lines(
+        &self,
+        looks: &[&Page],
+        languages: &[&str],
         text: &mut FoundText,
-        confidence: f32,
     ) -> Result<(), OcrError> {
-        match self.read_page(page, languages) {
-            Ok(tsv) => text.add(&words_from_tsv(&tsv), confidence),
-            Err(OcrError::Unavailable(problem)) => return Err(OcrError::Unavailable(problem)),
-            Err(OcrError::Unreadable(_) | OcrError::TooSlow(_)) => {}
+        let pictures: Vec<(usize, LinePicture)> = text
+            .lines_to_check()
+            .iter()
+            .enumerate()
+            .filter_map(|(index, line)| {
+                let page = looks.get(line.look)?;
+                Some((index, LinePicture::of(page, looks[0].width, line)?))
+            })
+            .collect();
+        if pictures.is_empty() {
+            return Ok(());
+        }
+        let pages: Vec<&Page> = pictures.iter().map(|(_, picture)| &picture.page).collect();
+        let tsv = self.read_picture(to_tiff(&pages), &with_accents(languages), ONE_LINE);
+        let Some(tsv) = nothing_when_unreadable(tsv.map(Some))? else {
+            return Ok(());
+        };
+        let read = lines_from_tsv(&tsv);
+        for (index, (line, picture)) in pictures.iter().enumerate() {
+            let words: Vec<Word> = read
+                .iter()
+                .filter(|line| line.page == index + 1)
+                .flat_map(|line| &line.words)
+                .filter(|word| word.confidence >= CHECK_CONFIDENCE && word.letters() > 0)
+                .map(|word| Word {
+                    area: picture.place_on_the_page(&word.area),
+                    ..word.clone()
+                })
+                .collect();
+            text.check(*line, words);
         }
         Ok(())
     }
 
-    fn read_page(&self, page: &Page, languages: &[&str]) -> Result<String, OcrError> {
+    fn read_picture(
+        &self,
+        picture: Vec<u8>,
+        languages: &[&str],
+        layout: &str,
+    ) -> Result<String, OcrError> {
         let languages = languages.join("+");
-        let arguments = [
-            "stdin",
-            "stdout",
-            "-l",
-            &languages,
-            "--psm",
-            BLOCKS_OF_TEXT,
-            "tsv",
-        ];
-        self.run(&arguments, page.to_pgm()).map_err(|problem| {
+        let arguments = ["stdin", "stdout", "-l", &languages, "--psm", layout, "tsv"];
+        self.run(&arguments, picture).map_err(|problem| {
             let control = Page::blank(CONTROL_PAGE_SIDE, CONTROL_PAGE_SIDE);
             match self.run(&arguments, control.to_pgm()) {
                 Ok(_) => match problem {
@@ -264,6 +317,26 @@ impl OcrEngine {
             command.env("TESSDATA_PREFIX", folder);
         }
         command
+    }
+}
+
+fn nothing_when_unreadable<T: Default>(outcome: Result<T, OcrError>) -> Result<T, OcrError> {
+    match outcome {
+        Err(OcrError::Unreadable(_) | OcrError::TooSlow(_)) => Ok(T::default()),
+        outcome => outcome,
+    }
+}
+
+fn with_accents<'a>(languages: &[&'a str]) -> Vec<&'a str> {
+    let accented: Vec<&str> = languages
+        .iter()
+        .copied()
+        .filter(|language| *language != ENGLISH)
+        .collect();
+    if accented.is_empty() {
+        languages.to_vec()
+    } else {
+        accented
     }
 }
 
