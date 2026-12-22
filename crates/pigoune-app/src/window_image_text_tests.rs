@@ -17,6 +17,7 @@ use super::PigouneWindow;
 use super::opening_tests::{Folder, library_with, rig};
 use crate::editor::EditedCapture;
 use crate::library_info_dialog::ImageTextProgress;
+use crate::search_provider::with_kept_library;
 use crate::settings;
 
 const ISOLATED_CACHE: &str = "XDG_CACHE_HOME";
@@ -468,7 +469,11 @@ fn the_library_window_does_not_call_an_unchecked_reader_missing() {
 
     assert!(pump_until(|| matches!(
         window.image_text_progress(),
-        Some(ImageTextProgress::Read { done: 0, total: 2 })
+        Some(ImageTextProgress::Read {
+            done: 0,
+            total: 2,
+            ..
+        })
     )));
 }
 
@@ -496,7 +501,11 @@ fn an_image_that_cannot_be_reached_does_not_hold_the_analysis() {
     assert_eq!(window.without_texts_out_of_reach((1, 2)), (0, 2));
     assert!(matches!(
         window.image_text_progress(),
-        Some(ImageTextProgress::Read { done: 1, total: 2 })
+        Some(ImageTextProgress::Read {
+            done: 1,
+            total: 2,
+            ..
+        })
     ));
 }
 
@@ -584,6 +593,84 @@ fn a_reading_stopped_halfway_records_nothing_more() {
     assert!(!has_texts(window), "a text was recorded afterwards");
 }
 
+fn the_reading_waits_while_the_computer_saves_power() {
+    let rig = rig();
+    let window = &rig.window;
+    let folder = Folder::new("image-text-power");
+    open(window, &library(&folder, "Texts"));
+    window.save_power(true);
+    window.search("secours");
+
+    turn(window, true);
+    pump_for(NOTHING_HAPPENS);
+
+    assert_eq!(waiting(window), 2);
+    assert!(matches!(
+        window.image_text_progress(),
+        Some(ImageTextProgress::Read {
+            done: 0,
+            is_paused: true,
+            ..
+        })
+    ));
+    let page = window.imp().asset_grid.nothing_page();
+    assert_eq!(page.title(), "Reading Paused");
+
+    window.save_power(false);
+
+    assert_eq!(page.title(), "Reading Your Images…");
+    assert!(all_read(window));
+    assert!(pump_until(|| shown_assets(window) == 2));
+    window.save_power(true);
+    assert!(matches!(
+        window.image_text_progress(),
+        Some(ImageTextProgress::Read {
+            is_paused: false,
+            ..
+        })
+    ));
+}
+
+fn saving_power_during_a_reading_stops_it_and_loses_nothing() {
+    let rig = rig();
+    let window = &rig.window;
+    let folder = Folder::new("image-text-power-early");
+    open(window, &library(&folder, "Texts"));
+    turn(window, true);
+    assert!(pump_until(|| window.imp().reading_image_text.get()));
+    pump_for(Duration::from_millis(1800));
+
+    window.save_power(true);
+
+    assert!(pump_until(|| !window.imp().reading_image_text.get()));
+    assert!(waiting(window) < 2, "the image being read was lost");
+    window.save_power(false);
+    assert!(all_read(window));
+}
+
+fn the_desktop_search_keeps_the_library_only_for_a_moment() {
+    let rig = rig();
+    let folder = Folder::new("image-text-desktop");
+    let root = library(&folder, "Texts");
+    let count = |library: &Library| {
+        library
+            .find_assets_in(AssetView::All, &AssetFilter::text("picture"))
+            .expect("the search works")
+            .len()
+    };
+
+    assert_eq!(with_kept_library(&root, true, count), Some(2));
+    assert!(Library::open(&root).is_err(), "the library was closed");
+    assert_eq!(with_kept_library(&root, true, count), Some(2));
+
+    assert!(pump_until(|| Library::open(&root).is_ok()));
+
+    assert_eq!(with_kept_library(&root, true, count), Some(2));
+    drop(rig);
+    let rig = super::opening_tests::rig();
+    open(&rig.window, &root);
+}
+
 fn nothing_is_read_while_the_setting_is_off() {
     let rig = rig();
     let window = &rig.window;
@@ -664,7 +751,22 @@ const fn case(name: &'static str, reader: &'static [&'static str], test: fn()) -
     Case { name, reader, test }
 }
 
-const CASES: [Case; 21] = [
+const CASES: [Case; 24] = [
+    case(
+        "desktop",
+        &[SETUP, WORDS],
+        the_desktop_search_keeps_the_library_only_for_a_moment,
+    ),
+    case(
+        "power",
+        &[SETUP, WORDS],
+        the_reading_waits_while_the_computer_saves_power,
+    ),
+    case(
+        "power-early",
+        &[SETUP, SLOWLY, WORDS],
+        saving_power_during_a_reading_stops_it_and_loses_nothing,
+    ),
     case(
         "erased",
         &[SETUP, WORDS],

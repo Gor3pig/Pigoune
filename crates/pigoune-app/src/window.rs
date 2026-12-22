@@ -353,6 +353,8 @@ mod imp {
         pub reading_image_text: Cell<bool>,
         pub image_text_requested: Cell<bool>,
         pub image_text_setting_uses: Cell<u32>,
+        pub power_monitor: OnceCell<gio::PowerProfileMonitor>,
+        pub is_saving_power: Cell<bool>,
         pub image_text_setup: RefCell<Option<pigoune_core::OcrSetup>>,
         pub image_text_reader_checked: Cell<bool>,
         pub checking_image_text_reader: Cell<bool>,
@@ -806,6 +808,7 @@ glib::wrapper! {
 
 impl PigouneWindow {
     pub fn new(application: &adw::Application, settings: gio::Settings) -> Self {
+        crate::search_provider::close_kept_library();
         let window: Self = glib::Object::builder()
             .property("application", application)
             .build();
@@ -893,6 +896,7 @@ impl PigouneWindow {
             .expect("settings are set only once, at construction");
         window.follow_recent_libraries_limit(window.settings());
         window.follow_image_text_settings(window.settings());
+        window.follow_power_saver();
         window.refresh_recent_libraries();
         window
     }

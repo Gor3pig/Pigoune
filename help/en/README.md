@@ -300,6 +300,9 @@ Annotated images are read as you see them, with their annotations and their crop
 - Turning the option off erases the text already read in the open library after about ten seconds, once you stop using Pigoune for a moment. Your other libraries are cleared the next time you open them. Your images, annotations and tags are not touched. If you turn the option on again later, every image is read again.
 - The feature is off by default. The Flatpak and the AppImage contain everything it needs. The DEB and RPM packages normally install Tesseract and its languages along with Pigoune; if the setting is greyed out, install them from your distribution.
 - Until you turn it on, the first search without results offers to do it on the spot. After that, a short line reminds you where the option is.
+- Only the first page of a PDF, EPS or Illustrator file is read.
+- The reading pauses while the computer is saving power, and resumes by itself afterwards.
+- A backup does not contain the text that was read: a restored library reads its images again.
 - An image whose file cannot be reached, or that takes too long to read, is left aside and tried again later.
 
 #### Where it looks

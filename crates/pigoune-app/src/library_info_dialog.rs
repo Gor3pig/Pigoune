@@ -39,7 +39,11 @@ type ExportCallback = Box<dyn Fn()>;
 pub enum ImageTextProgress {
     Checking,
     NoReader,
-    Read { done: u64, total: u64 },
+    Read {
+        done: u64,
+        total: u64,
+        is_paused: bool,
+    },
 }
 
 pub struct AnalysisActions {
@@ -304,15 +308,24 @@ impl PigouneLibraryInfoDialog {
             return is_checking;
         }
         let done = total.saturating_sub(waiting);
-        imp.analysis_label.set_label(
-            &ngettext(
+        let is_paused = matches!(
+            self.image_text_progress(),
+            Some(ImageTextProgress::Read {
+                is_paused: true,
+                ..
+            })
+        );
+        imp.analysis_label.set_label(&if is_paused {
+            paused_text()
+        } else {
+            ngettext(
                 "Analysis in progress: {done} of {total} asset. Pigoune works quietly, only while you are not using it.",
                 "Analysis in progress: {done} of {total} assets. Pigoune works quietly, only while you are not using it.",
                 u32::try_from(total).unwrap_or(u32::MAX),
             )
             .replace("{done}", &done.to_string())
-            .replace("{total}", &total.to_string()),
-        );
+            .replace("{total}", &total.to_string())
+        });
         imp.analysis_bar.set_fraction(ratio(done, total));
         true
     }
@@ -709,8 +722,18 @@ impl PigouneLibraryInfoDialog {
         let is_checking = matches!(progress, Some(ImageTextProgress::Checking));
         imp.image_text_row.set_visible(progress.is_some());
         let (subtitle, can_read_again) = match progress {
-            Some(ImageTextProgress::Read { done, total }) => {
-                (read_images_text(done, total), done > 0)
+            Some(ImageTextProgress::Read {
+                done,
+                total,
+                is_paused,
+            }) => {
+                let read = read_images_text(done, total);
+                let subtitle = if is_paused {
+                    format!("{read}\n{}", paused_text())
+                } else {
+                    read
+                };
+                (subtitle, done > 0)
             }
             Some(ImageTextProgress::Checking) => (gettext("Calculating…"), false),
             _ => (gettext("The text reader is not available"), false),
@@ -851,6 +874,10 @@ fn plural_of(count: u64) -> u32 {
 
 fn counted(text: &str, count: u64) -> String {
     text.replace("{count}", &count.to_string())
+}
+
+pub(crate) fn paused_text() -> String {
+    gettext("Paused while the computer is saving power. The reading will resume by itself.")
 }
 
 pub(crate) fn read_images_text(done: u64, total: u64) -> String {

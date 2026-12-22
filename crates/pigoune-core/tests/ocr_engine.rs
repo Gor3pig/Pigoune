@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use pigoune_core::{OcrEngine, OcrError, RgbaImage};
 use tempfile::TempDir;
 
+const READER_IS_REQUIRED: &str = "PIGOUNE_REQUIRE_TEXT_READER";
 const CONTROL_PAGE_BYTES: usize = "P5\n64 64\n255\n".len() + 64 * 64;
 
 fn script(folder: &TempDir, body: &str) -> PathBuf {
@@ -210,10 +211,14 @@ fn gray_panel_with_text() -> RgbaImage {
 #[test]
 fn the_real_reader_finds_the_text_of_a_window_with_a_gray_panel() {
     let engine = OcrEngine::new("tesseract", None);
-    let Ok(setup) = engine.setup() else {
-        return;
-    };
-    if !setup.languages.iter().any(|language| language == "eng") {
+    let can_read_english = engine
+        .setup()
+        .is_ok_and(|setup| setup.languages.iter().any(|language| language == "eng"));
+    if !can_read_english {
+        assert!(
+            std::env::var_os(READER_IS_REQUIRED).is_none(),
+            "Tesseract and its English model are missing"
+        );
         return;
     }
 

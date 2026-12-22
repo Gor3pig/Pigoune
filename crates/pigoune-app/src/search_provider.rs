@@ -1,5 +1,7 @@
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use adw::prelude::*;
 use gtk::{gdk, gio, glib};
@@ -14,6 +16,7 @@ const BUS_NAME_SUFFIX: &str = "SearchProvider";
 const INTERFACE_NAME: &str = "org.gnome.Shell.SearchProvider2";
 const RESULT_LIMIT: usize = 20;
 const INACTIVITY_TIMEOUT_MS: u32 = 30_000;
+const KEPT_BETWEEN_REQUESTS: Duration = Duration::from_secs(5);
 const RESULT_ICON_PIXELS: u32 = 96;
 const BITS_PER_SAMPLE: i32 = 8;
 const RGBA_CHANNELS: i32 = 4;
@@ -93,6 +96,7 @@ fn answer(
     parameters: &glib::Variant,
     invocation: gio::DBusMethodInvocation,
 ) {
+    let _postpones_the_inactivity_timeout = application.hold();
     match method {
         "GetInitialResultSet" => {
             let (terms,) = parameters.get::<(Vec<String>,)>().unwrap_or_default();
@@ -260,7 +264,55 @@ fn with_library<T>(work: impl FnOnce(&Library) -> T) -> Option<T> {
     if path.is_empty() {
         return None;
     }
-    let mut library = Library::open(&PathBuf::from(path.as_str())).ok()?;
-    library.set_image_text_search(settings.boolean(settings::READ_IMAGE_TEXT));
-    Some(work(&library))
+    with_kept_library(
+        Path::new(path.as_str()),
+        settings.boolean(settings::READ_IMAGE_TEXT),
+        work,
+    )
+}
+
+struct KeptLibrary {
+    path: PathBuf,
+    library: Library,
+}
+
+thread_local! {
+    static KEPT_LIBRARY: RefCell<Option<KeptLibrary>> = const { RefCell::new(None) };
+    static REQUESTS: Cell<u32> = const { Cell::new(0) };
+}
+
+pub fn close_kept_library() {
+    KEPT_LIBRARY.take();
+}
+
+pub(crate) fn with_kept_library<T>(
+    path: &Path,
+    searches_image_text: bool,
+    work: impl FnOnce(&Library) -> T,
+) -> Option<T> {
+    let kept = KEPT_LIBRARY
+        .take()
+        .filter(|kept| kept.path == path && path.is_dir());
+    let mut library = match kept {
+        Some(kept) => kept.library,
+        None => Library::open(path).ok()?,
+    };
+    library.set_image_text_search(searches_image_text);
+    let outcome = work(&library);
+    KEPT_LIBRARY.set(Some(KeptLibrary {
+        path: path.to_path_buf(),
+        library,
+    }));
+    close_when_requests_stop();
+    Some(outcome)
+}
+
+fn close_when_requests_stop() {
+    let request = REQUESTS.get().wrapping_add(1);
+    REQUESTS.set(request);
+    glib::timeout_add_local_once(KEPT_BETWEEN_REQUESTS, move || {
+        if REQUESTS.get() == request {
+            close_kept_library();
+        }
+    });
 }

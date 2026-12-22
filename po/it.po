@@ -22,7 +22,7 @@ msgid "Organize, find and reuse your graphic assets"
 msgstr ""
 
 #: data/io.github.gor3pig.Pigoune.desktop.in:11
-msgid "icons;logos;illustrations;svg;assets;library;graphics;"
+msgid "icons;logos;illustrations;svg;assets;library;graphics;text;ocr;"
 msgstr ""
 
 #: data/io.github.gor3pig.Pigoune.desktop.in:16
@@ -10533,6 +10533,14 @@ msgstr "_Escludi"
 #: crates/pigoune-app/src/collection_skipping.rs:141
 msgid "_Include"
 msgstr "_Includi"
+
+#: crates/pigoune-app/src/image_text_invitation.rs:231
+msgid "Reading Paused"
+msgstr "Lettura in pausa"
+
+#: crates/pigoune-app/src/library_info_dialog.rs:880
+msgid "Paused while the computer is saving power. The reading will resume by itself."
+msgstr "In pausa mentre il computer risparmia energia. La lettura riprenderà da sola."
 
 #~ msgid ""
 #~ "Each language makes the reading slower, and changing the choice reads "

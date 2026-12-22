@@ -21,5 +21,5 @@ su builder --command '
         | sh -s -- -y --profile minimal --default-toolchain none
     source "$CARGO_HOME/env"
     cd /work
-    ./check.sh
+    PIGOUNE_REQUIRE_TEXT_READER=1 ./check.sh
 '

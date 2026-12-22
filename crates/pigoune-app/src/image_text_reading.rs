@@ -243,6 +243,27 @@ impl PigouneWindow {
         );
     }
 
+    pub(crate) fn follow_power_saver(&self) {
+        let monitor = gio::PowerProfileMonitor::get_default();
+        self.save_power(monitor.is_power_saver_enabled());
+        monitor.connect_power_saver_enabled_notify(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |monitor| window.save_power(monitor.is_power_saver_enabled())
+        ));
+        let _ = self.imp().power_monitor.set(monitor);
+    }
+
+    pub(crate) fn save_power(&self, is_saving: bool) {
+        if self.imp().is_saving_power.replace(is_saving) == is_saving {
+            return;
+        }
+        if !is_saving {
+            self.read_image_texts();
+        }
+        self.refresh_a_search_without_results();
+    }
+
     fn text_settings(&self) -> Option<&gio::Settings> {
         self.imp().settings.get()
     }
@@ -443,6 +464,7 @@ impl PigouneWindow {
         Some(ImageTextProgress::Read {
             done: total.saturating_sub(waiting),
             total,
+            is_paused: waiting > 0 && self.imp().is_saving_power.get(),
         })
     }
 
@@ -458,7 +480,7 @@ impl PigouneWindow {
     }
 
     fn next_batch(&self, away: &HashSet<AssetId>) -> Option<Batch> {
-        if !self.image_text_is_wanted() {
+        if !self.image_text_is_wanted() || self.imp().is_saving_power.get() {
             return None;
         }
         let (languages, recipe) = self.languages_now()?;
@@ -481,6 +503,7 @@ impl PigouneWindow {
 
     fn still_wants(&self, batch: &Batch) -> bool {
         self.is_library_generation(batch.generation)
+            && !self.imp().is_saving_power.get()
             && self.image_text_recipe().as_deref() == Some(batch.recipe.as_str())
     }
 

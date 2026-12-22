@@ -4,7 +4,7 @@ use gettextrs::gettext;
 use gtk::gio;
 use pigoune_core::{AssetFilter, AssetView};
 
-use crate::library_info_dialog::{ImageTextProgress, read_images_text};
+use crate::library_info_dialog::{ImageTextProgress, paused_text, read_images_text};
 use crate::settings;
 use crate::window::PigouneWindow;
 
@@ -155,7 +155,7 @@ impl PigouneWindow {
     fn search_situation(&self) -> SearchSituation {
         let imp = self.imp();
         let progress = match self.image_text_progress() {
-            Some(ImageTextProgress::Read { done, total }) => Some((
+            Some(ImageTextProgress::Read { done, total, .. }) => Some((
                 done.saturating_add(imp.image_texts_out_of_reach.get()),
                 total,
             )),
@@ -207,12 +207,19 @@ impl PigouneWindow {
         });
         widgets.show(notice);
         if let Notice::Reading { done, total } = notice {
-            page.set_title(&gettext("Reading Your Images…"));
+            let (title, outlook) = if imp.is_saving_power.get() {
+                (gettext("Reading Paused"), paused_text())
+            } else {
+                (
+                    gettext("Reading Your Images…"),
+                    gettext("The images that contain “{query}” will appear here.")
+                        .replace("{query}", filter.text.trim()),
+                )
+            };
+            page.set_title(&title);
             page.set_description(Some(&format!(
-                "{}\n{}",
-                read_images_text(done, total),
-                gettext("The images that contain “{query}” will appear here.")
-                    .replace("{query}", filter.text.trim()),
+                "{}\n{outlook}",
+                read_images_text(done, total)
             )));
         }
     }

@@ -300,6 +300,9 @@ Les images annotées sont lues telles que vous les voyez, avec leurs annotations
 - Désactiver l’option efface le texte déjà lu dans la bibliothèque ouverte après une dizaine de secondes, dès que vous laissez Pigoune tranquille un instant. Vos autres bibliothèques sont vidées à leur prochaine ouverture. Vos images, annotations et tags ne sont pas touchés. Si vous réactivez l’option plus tard, toutes les images sont relues.
 - La fonction est désactivée par défaut. Le Flatpak et l’AppImage contiennent tout le nécessaire. Les paquets DEB et RPM installent normalement Tesseract et ses langues avec Pigoune ; si le réglage est grisé, installez-les depuis votre distribution.
 - Tant qu’elle est coupée, la première recherche sans résultat propose de l’activer sur place. Ensuite, une courte ligne rappelle où se trouve l’option.
+- Seule la première page d’un fichier PDF, EPS ou Illustrator est lue.
+- La lecture se met en pause quand l’ordinateur économise l’énergie, puis reprend d’elle-même.
+- Une sauvegarde ne contient pas le texte lu : une bibliothèque restaurée relit ses images.
 - Une image dont le fichier est inaccessible, ou trop longue à lire, est laissée de côté et réessayée plus tard.
 
 #### Où il cherche
