@@ -1,59 +1,121 @@
 use super::{
-    AnnotationDocument, AnnotationObject, CONTENT, Geometry, Point, Rect, Shape,
-    estimated_text_extent, rotated_bounds,
+    AnnotationDocument, AnnotationObject, BUBBLE_FILL, CONTENT, DIMMING, FONT_SIZE, Geometry,
+    OPACITY, Rect, Shape, TEXT_BACKGROUND, WIDTH, estimated_text_extent, rotated_bounds,
 };
 
 const OPAQUE: u8 = 255;
+const FAINTEST_OPACITY: f32 = 0.05;
+const DARKEST_DIMMING: f32 = 0.95;
+const FIRST_WIDE_LETTER: char = '\u{1100}';
+const WIDE_LETTER: f32 = 1.15;
+const CAPITAL_LETTER: f32 = 0.85;
+const SMALL_LETTER: f32 = 0.7;
 
 impl AnnotationDocument {
     #[must_use]
-    pub fn visible_typed_texts(&self) -> Vec<&str> {
+    pub fn visible_typed_texts(&self, picture_width: u32, picture_height: u32) -> Vec<&str> {
+        let picture = Rect {
+            x: 0.0,
+            y: 0.0,
+            width: length(picture_width),
+            height: length(picture_height),
+        };
         self.objects
             .iter()
             .enumerate()
             .filter(|(_, object)| object.is_rendered())
             .filter_map(|(index, object)| Some((index, object.shape()?)))
-            .filter(|(index, shape)| self.shows(shape, &self.objects[index + 1..]))
+            .filter(|(_, shape)| shape.number(OPACITY.id) > FAINTEST_OPACITY)
+            .filter(|(index, shape)| self.shows(shape, &self.objects[index + 1..], picture))
             .map(|(_, shape)| shape.text(CONTENT.id).trim())
             .filter(|text| !text.is_empty())
             .collect()
     }
 
-    fn shows(&self, shape: &Shape, above: &[AnnotationObject]) -> bool {
-        let Some(area) = bounds_of(shape) else {
+    fn shows(&self, shape: &Shape, above: &[AnnotationObject], picture: Rect) -> bool {
+        let Some(area) = bounds_of(shape, roomy_extent(shape)) else {
             return false;
         };
-        let is_inside_the_crop = self.crop.is_none_or(|crop| {
-            let center = Point {
-                x: area.x + area.width / 2.0,
-                y: area.y + area.height / 2.0,
-            };
-            contains(crop.x, crop.width, center.x) && contains(crop.y, crop.height, center.y)
-        });
-        is_inside_the_crop
+        let is_in_the_picture = match self.crop {
+            Some(crop) => is_inside(
+                area,
+                Rect {
+                    x: length(crop.x),
+                    y: length(crop.y),
+                    width: length(crop.width),
+                    height: length(crop.height),
+                },
+            ),
+            None => bounds_of(shape, estimated_text_extent(shape))
+                .is_some_and(|area| overlap(area, picture)),
+        };
+        is_in_the_picture
             && !above
                 .iter()
                 .filter(|object| object.is_rendered())
                 .filter_map(AnnotationObject::shape)
-                .filter(|cover| covers_what_is_below(cover))
-                .filter_map(bounds_of)
-                .any(|cover| overlap(area, cover))
+                .any(|cover| hides(cover, shape, area))
     }
 }
 
-fn bounds_of(shape: &Shape) -> Option<Rect> {
-    let extent =
-        matches!(shape.geometry, Geometry::Anchor(_)).then(|| estimated_text_extent(shape));
-    rotated_bounds(shape, extent)
+fn length(pixels: u32) -> f32 {
+    f32::from(u16::try_from(pixels).unwrap_or(u16::MAX))
 }
 
-fn covers_what_is_below(shape: &Shape) -> bool {
-    shape.hides_content() || shape.fill_color().is_some_and(|fill| fill.a == OPAQUE)
+fn roomy_extent(shape: &Shape) -> (f32, f32) {
+    let (_, height) = estimated_text_extent(shape);
+    let widest = shape
+        .text(CONTENT.id)
+        .lines()
+        .map(|line| line.chars().map(width_of_letter).sum::<f32>())
+        .fold(0.0, f32::max);
+    (widest * shape.number(FONT_SIZE.id), height * 1.2)
 }
 
-fn contains(start: u32, length: u32, position: f32) -> bool {
-    let start = f64::from(start);
-    (start..start + f64::from(length)).contains(&f64::from(position))
+fn width_of_letter(letter: char) -> f32 {
+    if letter >= FIRST_WIDE_LETTER {
+        WIDE_LETTER
+    } else if letter.is_uppercase() {
+        CAPITAL_LETTER
+    } else {
+        SMALL_LETTER
+    }
+}
+
+fn bounds_of(shape: &Shape, extent: (f32, f32)) -> Option<Rect> {
+    rotated_bounds(
+        shape,
+        matches!(shape.geometry, Geometry::Anchor(_)).then_some(extent),
+    )
+}
+
+fn hides(cover: &Shape, text: &Shape, area: Rect) -> bool {
+    let Some(covered) = bounds_of(cover, roomy_extent(cover)) else {
+        return false;
+    };
+    if cover.kind == "spotlight" {
+        return cover.number(DIMMING.id) >= DARKEST_DIMMING && !is_inside(area, covered);
+    }
+    is_opaque(cover, text) && overlap(area, covered)
+}
+
+fn is_opaque(cover: &Shape, text: &Shape) -> bool {
+    match cover.kind.as_str() {
+        "bubble" => cover.paint(BUBBLE_FILL.id).a == OPAQUE,
+        "text" => cover.choice(TEXT_BACKGROUND.id) == "bubble" && cover.stroke_color().a == OPAQUE,
+        "pen" | "highlighter" | "line" => {
+            cover.stroke_color().a == OPAQUE
+                && cover.number(WIDTH.id) * 2.0 >= text.number(FONT_SIZE.id)
+        }
+        _ => cover.hides_content() || cover.fill_color().is_some_and(|fill| fill.a == OPAQUE),
+    }
+}
+
+fn is_inside(inner: Rect, outer: Rect) -> bool {
+    inner.x >= outer.x
+        && inner.y >= outer.y
+        && inner.x + inner.width <= outer.x + outer.width
+        && inner.y + inner.height <= outer.y + outer.height
 }
 
 fn overlap(first: Rect, second: Rect) -> bool {

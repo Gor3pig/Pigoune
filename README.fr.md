@@ -45,7 +45,7 @@ rangée et agréable à parcourir. Vos fichiers d’origine ne sont jamais touch
 </td>
 <td width="33%" valign="top">
 
-**Retrouver**<br>Recherche et filtres instantanés, même parmi des milliers, y compris depuis la recherche de GNOME, et, si vous l’activez, le texte contenu dans vos images, lu uniquement sur votre ordinateur.
+**Retrouver**<br>Recherche et filtres instantanés, même parmi des milliers, y compris depuis la recherche de GNOME, et même par le texte contenu dans vos images.
 
 </td>
 </tr>
@@ -67,6 +67,13 @@ rangée et agréable à parcourir. Vos fichiers d’origine ne sont jamais touch
 </td>
 </tr>
 </table>
+
+### Retrouvez le texte de vos images
+
+Tapez *facture* : Pigoune trouve la capture, le document scanné ou l’affiche où ce mot est écrit,
+y compris le texte de vos annotations. Vos images sont lues uniquement sur votre ordinateur, rien
+n’est envoyé nulle part. L’option reste coupée tant que vous ne l’activez pas, dans **Préférences ›
+Comportement › Rechercher le texte des images**. [En savoir plus](help/fr/README.md#le-texte-des-images)
 
 <p align="center"><b><a href="help/fr/README.md">Lire le guide d’utilisation →</a></b><br>Tout ce que Pigoune sait faire, pas à pas.</p>
 

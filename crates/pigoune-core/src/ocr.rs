@@ -35,6 +35,21 @@ pub enum OcrError {
     Unavailable(String),
     #[error("the text reader could not read this image: {0}")]
     Unreadable(String),
+    #[error("the text reader took too long: {0}")]
+    TooSlow(String),
+}
+
+enum RunProblem {
+    TooSlow(String),
+    Failed(String),
+}
+
+impl RunProblem {
+    fn into_message(self) -> String {
+        match self {
+            Self::TooSlow(message) | Self::Failed(message) => message,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -92,10 +107,10 @@ impl OcrEngine {
     pub fn setup(&self) -> Result<OcrSetup, OcrError> {
         let version = self
             .run(&["--version"], Vec::new())
-            .map_err(OcrError::Unavailable)?;
+            .map_err(|problem| OcrError::Unavailable(problem.into_message()))?;
         let languages = self
             .run(&["--list-langs"], Vec::new())
-            .map_err(OcrError::Unavailable)?;
+            .map_err(|problem| OcrError::Unavailable(problem.into_message()))?;
         Ok(OcrSetup {
             version: version
                 .split_whitespace()
@@ -114,8 +129,7 @@ impl OcrEngine {
         let mut text = FoundText::default();
         text.add(&first_look, CONFIDENCE);
         if let Some(letters) = &pages.light_letters {
-            let words = words_from_tsv(&self.read_page(letters, languages)?);
-            text.add(&words, LIGHT_LETTERS_CONFIDENCE);
+            self.look_again(letters, languages, &mut text, LIGHT_LETTERS_CONFIDENCE)?;
         }
         let is_hard_to_read = first_look.are_hard_to_read(CONFIDENCE);
         let second_look = if is_hard_to_read && pages.is_grainy {
@@ -131,10 +145,24 @@ impl OcrEngine {
             None
         };
         if let Some((page, confidence)) = second_look {
-            let words = words_from_tsv(&self.read_page(&page, languages)?);
-            text.add(&words, confidence);
+            self.look_again(&page, languages, &mut text, confidence)?;
         }
         Ok(text.into_trusted_text())
+    }
+
+    fn look_again(
+        &self,
+        page: &Page,
+        languages: &[&str],
+        text: &mut FoundText,
+        confidence: f32,
+    ) -> Result<(), OcrError> {
+        match self.read_page(page, languages) {
+            Ok(tsv) => text.add(&words_from_tsv(&tsv), confidence),
+            Err(OcrError::Unavailable(problem)) => return Err(OcrError::Unavailable(problem)),
+            Err(OcrError::Unreadable(_) | OcrError::TooSlow(_)) => {}
+        }
+        Ok(())
     }
 
     fn read_page(&self, page: &Page, languages: &[&str]) -> Result<String, OcrError> {
@@ -151,21 +179,24 @@ impl OcrEngine {
         self.run(&arguments, page.to_pgm()).map_err(|problem| {
             let control = Page::blank(CONTROL_PAGE_SIDE, CONTROL_PAGE_SIDE);
             match self.run(&arguments, control.to_pgm()) {
-                Ok(_) => OcrError::Unreadable(problem),
-                Err(problem) => OcrError::Unavailable(problem),
+                Ok(_) => match problem {
+                    RunProblem::TooSlow(message) => OcrError::TooSlow(message),
+                    RunProblem::Failed(message) => OcrError::Unreadable(message),
+                },
+                Err(problem) => OcrError::Unavailable(problem.into_message()),
             }
         })
     }
 
-    fn run(&self, arguments: &[&str], input: Vec<u8>) -> Result<String, String> {
+    fn run(&self, arguments: &[&str], input: Vec<u8>) -> Result<String, RunProblem> {
         if STOPPING.load(Ordering::SeqCst) {
-            return Err("Pigoune is closing".to_owned());
+            return Err(RunProblem::Failed("Pigoune is closing".to_owned()));
         }
         let _running = Running::start();
         let mut child = self
             .command(arguments)
             .spawn()
-            .map_err(|error| error.to_string())?;
+            .map_err(|error| RunProblem::Failed(error.to_string()))?;
         let stdin = child.stdin.take();
         let writer = thread::spawn(move || {
             if let Some(mut stdin) = stdin {
@@ -190,25 +221,30 @@ impl OcrEngine {
         ended.map(|()| output)
     }
 
-    fn wait_for(&self, child: &mut Child) -> Result<(), String> {
+    fn wait_for(&self, child: &mut Child) -> Result<(), RunProblem> {
         let started = Instant::now();
         loop {
             match child.try_wait() {
                 Ok(Some(status)) => {
                     return match status.code() {
                         Some(0) => Ok(()),
-                        Some(NOT_RUNNABLE | NOT_FOUND) => Err("it is not installed".to_owned()),
-                        _ => Err(status.to_string()),
+                        Some(NOT_RUNNABLE | NOT_FOUND) => {
+                            Err(RunProblem::Failed("it is not installed".to_owned()))
+                        }
+                        _ => Err(RunProblem::Failed(status.to_string())),
                     };
                 }
                 Ok(None) if STOPPING.load(Ordering::SeqCst) => {
-                    return Err("Pigoune is closing".to_owned());
+                    return Err(RunProblem::Failed("Pigoune is closing".to_owned()));
                 }
                 Ok(None) if started.elapsed() >= self.timeout => {
-                    return Err(format!("it took longer than {:?}", self.timeout));
+                    return Err(RunProblem::TooSlow(format!(
+                        "it took longer than {:?}",
+                        self.timeout
+                    )));
                 }
                 Ok(None) => thread::sleep(WAIT_STEP),
-                Err(error) => return Err(error.to_string()),
+                Err(error) => return Err(RunProblem::Failed(error.to_string())),
             }
         }
     }

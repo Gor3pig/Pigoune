@@ -45,7 +45,7 @@ Your original files are never touched.
 </td>
 <td width="33%" valign="top">
 
-**Find**<br>Instant search and filters, even among thousands, also from the GNOME search, and, if you turn it on, the text inside your images, read on your computer only.
+**Find**<br>Instant search and filters, even among thousands, also from the GNOME search, and even by the text inside your images.
 
 </td>
 </tr>
@@ -67,6 +67,13 @@ Your original files are never touched.
 </td>
 </tr>
 </table>
+
+### Find the text in your images
+
+Type *invoice*, and Pigoune finds the screenshot, the scan or the poster where it is written,
+including the text you typed in your annotations. Your images are read on your computer only,
+nothing is sent anywhere. The option is off until you turn it on, in **Preferences › Behavior ›
+Search the Text in Images**. [Learn more](help/en/README.md#text-in-images)
 
 <p align="center"><b><a href="help/en/README.md">Read the user guide →</a></b><br>Everything Pigoune can do, step by step.</p>
 

@@ -3,10 +3,13 @@ use gettextrs::gettext;
 use gtk::{gio, glib};
 
 use crate::config::{APP_ID, VERSION};
+use crate::image_text_reading;
 use crate::settings;
 
 const DIALOG_WIDTH: i32 = 560;
 const APP_ICON_PIXELS: i32 = 96;
+const POSTER_HEIGHT: i32 = 180;
+const VERSION_OF_THE_TEXT_IN_IMAGES: &str = "4.1.0";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Decision {
@@ -57,7 +60,7 @@ pub fn show_after_update(parent: &impl IsA<gtk::Widget>, settings: &gio::Setting
     }
     settings::store_string(settings, settings::LAST_SEEN_VERSION, VERSION);
     if decision == Decision::Show {
-        present(parent, &points);
+        present(parent, &points, settings);
     }
 }
 
@@ -163,6 +166,28 @@ fn points_of_version_3_2() -> Vec<Point> {
             text: gettext(
                 "After Clear in Manage Library, Pigoune makes the thumbnails again in the background, while you are not using it.",
             ),
+        },
+    ]
+}
+
+fn points_of_version_4_1() -> Vec<Point> {
+    vec![
+        Point {
+            icon: "document-edit-symbolic",
+            title: gettext("Text of Your Annotations"),
+            text: gettext(
+                "The text you type on an image is found too, and Pigoune reads the image again when you change it.",
+            ),
+        },
+        Point {
+            icon: "view-refresh-symbolic",
+            title: gettext("Read the Images Again"),
+            text: gettext("A button in Manage Library reads the text of all your images again."),
+        },
+        Point {
+            icon: "sidebar-show-symbolic",
+            title: gettext("A Tidier Header"),
+            text: gettext("The buttons at the top stay visible at every window width."),
         },
     ]
 }
@@ -325,6 +350,7 @@ fn points_of_version_2_12() -> Vec<Point> {
 
 fn points_of(version: &str) -> Vec<Point> {
     match version {
+        VERSION_OF_THE_TEXT_IN_IMAGES => points_of_version_4_1(),
         "4.0.0" => points_of_version_4(),
         "3.6.0" => points_of_version_3_6(),
         "3.5.0" => points_of_version_3_5(),
@@ -416,14 +442,157 @@ fn points_of(version: &str) -> Vec<Point> {
     }
 }
 
-fn present(parent: &impl IsA<gtk::Widget>, points: &[Point]) {
-    let heading =
-        gettext("What’s New in Pigoune {version}").replace("{version}", &short_version(VERSION));
-    let icon = gtk::Image::builder()
+fn app_icon() -> gtk::Image {
+    gtk::Image::builder()
         .icon_name(APP_ID)
         .pixel_size(APP_ICON_PIXELS)
         .halign(gtk::Align::Center)
+        .build()
+}
+
+fn paint_poster(_: &gtk::DrawingArea, context: &gtk::cairo::Context, width: i32, height: i32) {
+    let (width, height) = (f64::from(width), f64::from(height));
+    context.set_source_rgb(0.96, 0.85, 0.66);
+    let _ = context.paint();
+    context.set_source_rgb(0.91, 0.40, 0.29);
+    context.arc(
+        width * 0.8,
+        height * 0.34,
+        height * 0.36,
+        0.0,
+        std::f64::consts::TAU,
+    );
+    let _ = context.fill();
+    context.set_source_rgb(0.17, 0.37, 0.44);
+    context.move_to(0.0, height);
+    context.line_to(0.0, height * 0.78);
+    context.curve_to(
+        width * 0.3,
+        height * 0.55,
+        width * 0.6,
+        height * 0.98,
+        width,
+        height * 0.68,
+    );
+    context.line_to(width, height);
+    let _ = context.fill();
+}
+
+fn poster() -> gtk::Overlay {
+    let drawing = gtk::DrawingArea::builder()
+        .content_height(POSTER_HEIGHT)
+        .hexpand(true)
+        .accessible_role(gtk::AccessibleRole::Presentation)
         .build();
+    drawing.set_draw_func(paint_poster);
+    let place = gtk::Label::builder()
+        .label(gettext("Corner Garage"))
+        .css_classes(["title-3"])
+        .halign(gtk::Align::Start)
+        .build();
+    let word = gtk::Label::builder()
+        .label(gettext("Invoice"))
+        .css_classes(["title-1", "found-word"])
+        .halign(gtk::Align::Start)
+        .build();
+    let writing = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .spacing(6)
+        .halign(gtk::Align::Start)
+        .valign(gtk::Align::Start)
+        .margin_top(24)
+        .margin_start(24)
+        .build();
+    writing.append(&place);
+    writing.append(&word);
+    let poster = gtk::Overlay::builder()
+        .child(&drawing)
+        .css_classes(["text-poster"])
+        .overflow(gtk::Overflow::Hidden)
+        .build();
+    poster.add_overlay(&writing);
+    poster
+}
+
+fn text_in_images_switch(settings: &gio::Settings) -> adw::SwitchRow {
+    let switch = adw::SwitchRow::builder()
+        .title(gettext("Search the Text in Images"))
+        .build();
+    switch.connect_active_notify(describe_switch);
+    describe_switch(&switch);
+    settings
+        .bind(settings::READ_IMAGE_TEXT, &switch, "active")
+        .build();
+    glib::spawn_future_local(glib::clone!(
+        #[weak]
+        switch,
+        async move {
+            if image_text_reading::reader_setup().await.is_none() {
+                switch.set_sensitive(switch.is_active());
+                switch.set_subtitle(&gettext(
+                    "Install Tesseract and its languages to use this option",
+                ));
+            }
+        }
+    ));
+    switch
+}
+
+fn describe_switch(switch: &adw::SwitchRow) {
+    switch.set_subtitle(&if switch.is_active() {
+        gettext("Turned on: your images are read quietly in the background")
+    } else {
+        gettext("You can change this at any time in Preferences")
+    });
+}
+
+fn text_in_images_card(settings: &gio::Settings) -> gtk::ListBox {
+    let title = gtk::Label::builder()
+        .label(gettext("Find the Text in Your Images"))
+        .css_classes(["title-3"])
+        .xalign(0.0)
+        .wrap(true)
+        .build();
+    let text = gtk::Label::builder()
+        .label(gettext(
+            "Type a word, and Pigoune finds the images where it is written. Everything is read on this computer only.",
+        ))
+        .xalign(0.0)
+        .wrap(true)
+        .build();
+    let presentation = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .spacing(12)
+        .margin_top(12)
+        .margin_bottom(12)
+        .margin_start(12)
+        .margin_end(12)
+        .build();
+    presentation.append(&poster());
+    presentation.append(&title);
+    presentation.append(&text);
+    let presentation_row = gtk::ListBoxRow::builder()
+        .child(&presentation)
+        .activatable(false)
+        .focusable(false)
+        .build();
+    let card = gtk::ListBox::builder()
+        .selection_mode(gtk::SelectionMode::None)
+        .css_classes(["boxed-list"])
+        .build();
+    card.append(&presentation_row);
+    card.append(&text_in_images_switch(settings));
+    card
+}
+
+fn present(parent: &impl IsA<gtk::Widget>, points: &[Point], settings: &gio::Settings) {
+    let picture = if VERSION == VERSION_OF_THE_TEXT_IN_IMAGES {
+        text_in_images_card(settings).upcast::<gtk::Widget>()
+    } else {
+        app_icon().upcast()
+    };
+    let heading =
+        gettext("What’s New in Pigoune {version}").replace("{version}", &short_version(VERSION));
     let title = gtk::Label::builder()
         .label(heading)
         .css_classes(["title-1"])
@@ -461,8 +630,8 @@ fn present(parent: &impl IsA<gtk::Widget>, points: &[Point]) {
         .margin_end(24)
         .build();
     for child in [
-        icon.upcast_ref::<gtk::Widget>(),
-        title.upcast_ref(),
+        title.upcast_ref::<gtk::Widget>(),
+        &picture,
         list.upcast_ref(),
         button.upcast_ref(),
     ] {
@@ -504,6 +673,15 @@ mod tests {
     fn the_news_of_version_four_are_between_three_and_five_complete_points() {
         let points = points_of("4.0.0");
         assert!((3..=5).contains(&points.len()), "{} points", points.len());
+        for point in &points {
+            assert!(!point.icon.is_empty() && !point.title.is_empty() && !point.text.is_empty());
+        }
+    }
+
+    #[test]
+    fn the_news_of_the_text_in_images_are_complete() {
+        let points = points_of(super::VERSION_OF_THE_TEXT_IN_IMAGES);
+        assert_eq!(points.len(), 3);
         for point in &points {
             assert!(!point.icon.is_empty() && !point.title.is_empty() && !point.text.is_empty());
         }

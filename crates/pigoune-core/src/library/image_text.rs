@@ -8,9 +8,17 @@ use super::{AssetId, Library, LibraryError};
 
 const LONGEST_STORED_TEXT: usize = 20_000;
 const SHORTEST_INNER_PART: usize = 4;
-const EXPECTED_RECIPE: &str = "CASE WHEN EXISTS (
-        SELECT 1 FROM main.asset_annotations n WHERE n.asset_id = a.id
-    ) THEN ?1 || '|typed-text' ELSE ?1 END";
+const EXPECTED_RECIPE: &str = "(?1 || COALESCE((
+        SELECT '|typed-text@' || n.updated_at_unix_ms
+        FROM main.asset_annotations n WHERE n.asset_id = a.id
+    ), ''))";
+const ANNOTATIONS_OF_THE_READING: &str = "CASE WHEN instr(recipe, '|typed-text@') > 0
+    THEN substr(recipe, instr(recipe, '|typed-text@')) ELSE '' END";
+const READ_WITH_THESE_ANNOTATIONS: &str = "(CASE WHEN instr(t.recipe, '|typed-text@') > 0
+        THEN substr(t.recipe, instr(t.recipe, '|typed-text@')) ELSE '' END) = COALESCE((
+        SELECT '|typed-text@' || n.updated_at_unix_ms
+        FROM main.asset_annotations n WHERE n.asset_id = a.id
+    ), '')";
 const LINE_BREAK_HYPHENS: [char; 3] = ['-', '\u{2010}', '\u{ad}'];
 
 pub(super) struct ImageWord(Vec<String>);
@@ -171,9 +179,10 @@ impl Library {
 
     pub fn read_image_texts_again(&mut self) -> Result<(), LibraryError> {
         self.keeping_queries_cached(|library| {
-            library
-                .connection
-                .execute("UPDATE details.image_texts SET recipe = ''", [])
+            library.connection.execute(
+                &format!("UPDATE details.image_texts SET recipe = {ANNOTATIONS_OF_THE_READING}"),
+                [],
+            )
         })?;
         Ok(())
     }
@@ -203,9 +212,11 @@ impl Library {
         Ok(self
             .connection
             .query_row(
-                "SELECT t.text FROM details.image_texts t
-                 JOIN main.assets a ON a.id = t.asset_id AND a.content_hash = t.content_hash
-                 WHERE t.asset_id = ?1 AND t.text <> ''",
+                &format!(
+                    "SELECT t.text FROM details.image_texts t
+                     JOIN main.assets a ON a.id = t.asset_id AND a.content_hash = t.content_hash
+                     WHERE t.asset_id = ?1 AND t.text <> '' AND {READ_WITH_THESE_ANNOTATIONS}"
+                ),
                 [id],
                 |row| row.get(0),
             )
@@ -226,11 +237,11 @@ impl Library {
     }
 
     fn read_image_texts(&self) -> Result<HashMap<AssetId, String>, LibraryError> {
-        let mut statement = self.connection.prepare(
+        let mut statement = self.connection.prepare(&format!(
             "SELECT t.asset_id, t.words FROM details.image_texts t
              JOIN main.assets a ON a.id = t.asset_id AND a.content_hash = t.content_hash
-             WHERE t.text <> ''",
-        )?;
+             WHERE t.text <> '' AND {READ_WITH_THESE_ANNOTATIONS}"
+        ))?;
         let texts = statement
             .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
             .collect::<Result<_, _>>()?;

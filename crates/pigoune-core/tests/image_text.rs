@@ -312,3 +312,44 @@ fn only_the_annotated_images_read_by_an_earlier_version_are_read_again() {
 
     assert_eq!(fixture.waiting(), vec![annotated]);
 }
+
+#[test]
+fn a_text_read_from_other_annotations_is_never_found() {
+    let mut fixture = Fixture::new();
+    let asset = fixture.import("blue-photo.jpg");
+    fixture
+        .library
+        .save_annotations(asset, &note("lundi"))
+        .expect("the annotations are saved");
+    fixture.record(asset, "secret");
+    assert_eq!(fixture.found("secret", true), vec![asset]);
+    fixture
+        .library
+        .read_image_texts_again()
+        .expect("the texts wait again");
+    assert_eq!(fixture.found("secret", true), vec![asset]);
+
+    let root = fixture.library.root().to_path_buf();
+    let Fixture {
+        _workspace: workspace,
+        library,
+    } = fixture;
+    drop(library);
+    rusqlite::Connection::open(root.join("library.db"))
+        .and_then(|library| {
+            library.execute(
+                "UPDATE asset_annotations SET updated_at_unix_ms = updated_at_unix_ms + 5",
+                [],
+            )
+        })
+        .expect("another version saves the annotations");
+    let library = Library::open(&root).expect("the library opens");
+    let mut fixture = Fixture {
+        _workspace: workspace,
+        library,
+    };
+
+    assert!(fixture.found("secret", true).is_empty());
+    assert_eq!(fixture.library.image_text(asset).expect("the text"), None);
+    assert_eq!(fixture.waiting(), vec![asset]);
+}

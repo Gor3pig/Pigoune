@@ -125,6 +125,43 @@ fn a_reader_that_never_ends_is_stopped_at_the_timeout() {
 }
 
 #[test]
+fn an_image_that_takes_too_long_is_not_called_unreadable() {
+    let folder = tempfile::tempdir().expect("folder");
+    let program = script(
+        &folder,
+        &failing_except_on_the_control_page("exec sleep 30"),
+    );
+    let engine = OcrEngine::new(program, None).with_timeout(Duration::from_millis(500));
+
+    assert!(matches!(read(&engine), Err(OcrError::TooSlow(_))));
+}
+
+#[test]
+fn what_was_read_first_survives_a_failure_of_the_second_look() {
+    let folder = tempfile::tempdir().expect("folder");
+    let count = folder.path().join("looks");
+    let count = count.display();
+    let program = script(
+        &folder,
+        &format!(
+            "size=$(wc -c)\n\
+             if [ $size -gt 5000 ]; then\n\
+             [ -e {count} ] && exit 1\n\
+             touch {count}\n\
+             for word in Invoice number paris; do\n\
+             printf '5\\t1\\t1\\t1\\t1\\t1\\t0\\t0\\t9\\t9\\t95\\t%s\\n' $word\ndone\n\
+             for word in x y z a b c d e; do\n\
+             printf '5\\t1\\t1\\t1\\t2\\t1\\t0\\t0\\t9\\t9\\t20\\t%s\\n' $word\ndone\nfi"
+        ),
+    );
+
+    let text = read(&OcrEngine::new(program, None)).expect("the first look is kept");
+
+    assert_eq!(text, "Invoice number paris");
+    assert!(folder.path().join("looks").exists());
+}
+
+#[test]
 fn a_crash_on_one_image_is_blamed_on_the_image() {
     let folder = tempfile::tempdir().expect("folder");
     let program = script(

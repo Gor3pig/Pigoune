@@ -49,6 +49,7 @@ pub const DOUBLE_CLICK_OPENS: &str = "double-click-opens";
 pub const SEARCH_EVERYWHERE: &str = "search-everywhere";
 pub const READ_IMAGE_TEXT: &str = "read-image-text";
 pub const IMAGE_TEXT_LANGUAGES: &str = "image-text-languages";
+pub const IMAGE_TEXT_SUGGESTED: &str = "image-text-suggested";
 pub const SHOW_COUNTS: &str = "show-counts";
 pub const SHOW_NAMES: &str = "show-names";
 pub const NAMES_CLICKABLE: &str = "names-clickable";

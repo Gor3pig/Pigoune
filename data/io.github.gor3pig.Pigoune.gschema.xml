@@ -290,6 +290,11 @@
       <summary>Search the text in images</summary>
       <description>Whether Pigoune reads the text of images, on this computer only, so that searches find it.</description>
     </key>
+    <key name="image-text-suggested" type="b">
+      <default>false</default>
+      <summary>Text in images already suggested</summary>
+      <description>Whether a search without results has already offered to search the text in images.</description>
+    </key>
     <key name="image-text-languages" type="as">
       <default>[]</default>
       <summary>Languages of the text in images</summary>

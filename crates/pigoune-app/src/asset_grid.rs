@@ -497,6 +497,11 @@ impl PigouneAssetGrid {
     }
 
     pub fn select_assets(&self, ids: &[AssetId]) {
+        self.select_assets_in_place(ids);
+        self.follow_selection_later();
+    }
+
+    pub fn select_assets_in_place(&self, ids: &[AssetId]) {
         let Some(selection) = self.selection() else {
             return;
         };
@@ -513,7 +518,6 @@ impl PigouneAssetGrid {
         }
         let everything = gtk::Bitset::new_range(0, selection.n_items());
         selection.set_selection(&chosen, &everything);
-        self.follow_selection_later();
     }
 
     pub fn thumbnail_bounds(

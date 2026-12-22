@@ -165,6 +165,58 @@ fn a_search_in_progress_shows_the_images_as_they_are_read() {
     assert!(pump_until(|| shown_assets(window) == 2));
 }
 
+fn notice_of(window: &PigouneWindow) -> [bool; 3] {
+    let page = window.imp().asset_grid.nothing_page();
+    let shown = |kind: glib::Type| {
+        let mut part = page.child().and_then(|notice| notice.first_child());
+        while let Some(widget) = part {
+            if widget.type_().is_a(kind) && widget.get_visible() {
+                return true;
+            }
+            part = widget.next_sibling();
+        }
+        false
+    };
+    let is_shown = page.child().is_some_and(|notice| notice.get_visible());
+    [
+        is_shown && shown(adw::Clamp::static_type()),
+        is_shown && !shown(adw::Clamp::static_type()) && !shown(gtk::ProgressBar::static_type()),
+        is_shown && shown(gtk::ProgressBar::static_type()),
+    ]
+}
+
+fn the_first_search_without_results_offers_to_read_the_images() {
+    const INVITATION: [bool; 3] = [true, false, false];
+    const REMINDER: [bool; 3] = [false, true, false];
+    const READING: [bool; 3] = [false, false, true];
+    const NOTHING: [bool; 3] = [false; 3];
+    let rig = rig();
+    let window = &rig.window;
+    let folder = Folder::new("image-text-invitation");
+    open(window, &library(&folder, "Texts"));
+    let suggested = || window.settings().boolean(settings::IMAGE_TEXT_SUGGESTED);
+    window.search("alpha");
+    assert!(!suggested(), "a search with results offered the option");
+
+    window.search("secou");
+    assert!(pump_until(|| notice_of(window) == INVITATION));
+    assert!(suggested());
+    window.search("secours");
+    pump_for(Duration::from_millis(300));
+    assert_eq!(notice_of(window), INVITATION);
+
+    window.search("");
+    window.search("autre");
+    assert!(pump_until(|| notice_of(window) == REMINDER));
+
+    turn(window, true);
+    assert!(pump_until(|| notice_of(window) == READING));
+    assert!(all_read(window), "the images were not all read");
+    assert!(pump_until(|| notice_of(window) == NOTHING));
+    window.search("secours");
+    assert_eq!(shown_assets(window), 2);
+}
+
 fn changing_the_languages_reads_every_image_again() {
     let rig = rig();
     let window = &rig.window;
@@ -172,22 +224,25 @@ fn changing_the_languages_reads_every_image_again() {
     open(window, &library(&folder, "Texts"));
     let settings = window.settings().clone();
     let row = adw::ExpanderRow::new();
-    let choices = crate::preferences_dialog::follow_image_text_languages(&row, &settings);
+    let checks: Vec<gtk::CheckButton> =
+        crate::preferences_dialog::follow_image_text_languages(&row, &settings)
+            .into_iter()
+            .map(|choice| choice.check)
+            .collect();
     turn(window, true);
     assert!(all_read(window));
     let first_recipe = window.image_text_recipe();
 
-    choices[GERMAN].check.set_active(true);
+    checks[GERMAN].set_active(true);
 
     assert_ne!(window.image_text_recipe(), first_recipe);
     assert_eq!(waiting(window), 2);
     assert!(all_read(window), "the images were not read again");
     assert!(row.subtitle().contains("Deutsch"));
-    for choice in choices.iter() {
-        choice.check.set_active(false);
+    for check in &checks {
+        check.set_active(false);
     }
-    let kept = choices.iter().filter(|choice| choice.check.is_active());
-    assert_eq!(kept.count(), 1);
+    assert_eq!(checks.iter().filter(|check| check.is_active()).count(), 1);
     assert_eq!(settings.strv(settings::IMAGE_TEXT_LANGUAGES).len(), 1);
 }
 
@@ -378,6 +433,71 @@ fn annotations_saved_during_a_reading_replace_what_was_being_read() {
     assert_eq!(found(window, "secours"), 2);
 }
 
+fn an_image_restored_from_the_trash_is_read() {
+    let rig = rig();
+    let window = &rig.window;
+    let folder = Folder::new("image-text-restored");
+    open(window, &library(&folder, "Texts"));
+    let id = first_picture(window);
+    assert!(window.set_trashed(&[id], true));
+    turn(window, true);
+    assert!(all_read(window));
+    assert_eq!(found(window, "secours"), 1);
+
+    assert!(window.set_trashed(&[id], false));
+
+    assert!(all_read(window), "the restored image was not read");
+    assert_eq!(found(window, "secours"), 2);
+}
+
+fn the_library_window_does_not_call_an_unchecked_reader_missing() {
+    let rig = rig();
+    let window = &rig.window;
+    let folder = Folder::new("image-text-unchecked");
+    open(window, &library(&folder, "Texts"));
+    window.imp().reading_image_text.set(true);
+    turn(window, true);
+    assert!(matches!(
+        window.image_text_progress(),
+        Some(ImageTextProgress::Checking)
+    ));
+
+    let _actions = window.analysis_actions();
+
+    assert!(pump_until(|| matches!(
+        window.image_text_progress(),
+        Some(ImageTextProgress::Read { done: 0, total: 2 })
+    )));
+}
+
+fn an_image_that_cannot_be_reached_does_not_hold_the_analysis() {
+    let rig = rig();
+    let window = &rig.window;
+    let folder = Folder::new("image-text-away");
+    let root = library(&folder, "Texts");
+    open(window, &root);
+    let id = first_picture(window);
+    let original = window
+        .with_open_library(|library| {
+            let asset = library.asset(id).expect("readable").expect("known");
+            root.join(asset.stored_path)
+        })
+        .expect("a library is open");
+    std::fs::remove_file(original).expect("the original goes away");
+
+    turn(window, true);
+
+    assert!(pump_until(
+        || found(window, "secours") == 1 && !window.imp().reading_image_text.get()
+    ));
+    assert_eq!(waiting(window), 1, "a missing file was marked as read");
+    assert_eq!(window.without_texts_out_of_reach((1, 2)), (0, 2));
+    assert!(matches!(
+        window.image_text_progress(),
+        Some(ImageTextProgress::Read { done: 1, total: 2 })
+    ));
+}
+
 fn turning_the_reading_off_and_on_again_goes_on_reading() {
     let rig = rig();
     let window = &rig.window;
@@ -471,7 +591,22 @@ const fn case(name: &'static str, reader: &'static [&'static str], test: fn()) -
     Case { name, reader, test }
 }
 
-const CASES: [Case; 14] = [
+const CASES: [Case; 18] = [
+    case(
+        "restored",
+        &[SETUP, WORDS],
+        an_image_restored_from_the_trash_is_read,
+    ),
+    case(
+        "unchecked",
+        &[SETUP, WORDS],
+        the_library_window_does_not_call_an_unchecked_reader_missing,
+    ),
+    case(
+        "away",
+        &[SETUP, WORDS],
+        an_image_that_cannot_be_reached_does_not_hold_the_analysis,
+    ),
     case(
         "annotated",
         &[SETUP, WORDS_BY_SIZE],
@@ -496,6 +631,11 @@ const CASES: [Case; 14] = [
         "fills",
         &[SETUP, WORDS],
         reading_fills_the_search_and_turning_it_off_empties_it,
+    ),
+    case(
+        "invitation",
+        &[SETUP, SLOWLY, WORDS],
+        the_first_search_without_results_offers_to_read_the_images,
     ),
     case(
         "live",

@@ -37,6 +37,7 @@ type ShowCallback = Box<dyn Fn(AssetId)>;
 type ClearCallback = Box<dyn Fn() -> Result<(), String>>;
 type ExportCallback = Box<dyn Fn()>;
 pub enum ImageTextProgress {
+    Checking,
     NoReader,
     Read { done: u64, total: u64 },
 }
@@ -291,7 +292,7 @@ impl PigouneLibraryInfoDialog {
     }
 
     fn show_analysis(&self) -> bool {
-        self.show_image_text_progress();
+        let is_checking = self.show_image_text_progress();
         let imp = self.imp();
         let (waiting, total) = imp
             .analysis
@@ -300,7 +301,7 @@ impl PigouneLibraryInfoDialog {
             .map_or((0, 0), |actions| (actions.backlog)());
         imp.analysis_box.set_visible(waiting > 0);
         if waiting == 0 {
-            return false;
+            return is_checking;
         }
         let done = total.saturating_sub(waiting);
         imp.analysis_label.set_label(
@@ -702,18 +703,21 @@ impl PigouneLibraryInfoDialog {
         (actions.as_ref()?.image_text)()
     }
 
-    fn show_image_text_progress(&self) {
+    fn show_image_text_progress(&self) -> bool {
         let imp = self.imp();
         let progress = self.image_text_progress();
+        let is_checking = matches!(progress, Some(ImageTextProgress::Checking));
         imp.image_text_row.set_visible(progress.is_some());
         let (subtitle, can_read_again) = match progress {
             Some(ImageTextProgress::Read { done, total }) => {
                 (read_images_text(done, total), done > 0)
             }
+            Some(ImageTextProgress::Checking) => (gettext("Calculating…"), false),
             _ => (gettext("The text reader is not available"), false),
         };
         imp.image_text_row.set_subtitle(&subtitle);
         imp.image_text_button.set_sensitive(can_read_again);
+        is_checking
     }
 
     #[template_callback]
@@ -849,7 +853,7 @@ fn counted(text: &str, count: u64) -> String {
     text.replace("{count}", &count.to_string())
 }
 
-fn read_images_text(done: u64, total: u64) -> String {
+pub(crate) fn read_images_text(done: u64, total: u64) -> String {
     ngettext(
         "{done} of {total} image read",
         "{done} of {total} images read",

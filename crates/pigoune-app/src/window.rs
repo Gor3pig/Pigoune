@@ -255,6 +255,12 @@ enum ReopeningChoice {
     Dismiss,
 }
 
+#[derive(Clone, Copy)]
+enum FollowSelection {
+    Yes,
+    No,
+}
+
 mod imp {
     use std::cell::{Cell, OnceCell, RefCell};
 
@@ -347,6 +353,12 @@ mod imp {
         pub reading_image_text: Cell<bool>,
         pub image_text_requested: Cell<bool>,
         pub image_text_setup: RefCell<Option<pigoune_core::OcrSetup>>,
+        pub image_text_reader_checked: Cell<bool>,
+        pub checking_image_text_reader: Cell<bool>,
+        pub is_invited_to_read_images: Cell<bool>,
+        pub search_notice: OnceCell<crate::image_text_invitation::NoticeWidgets>,
+        pub image_texts_out_of_reach: Cell<u64>,
+        pub slow_image_texts: RefCell<std::collections::HashSet<pigoune_core::AssetId>>,
         pub rebuilding_thumbnails: Cell<Option<u32>>,
         pub activity: crate::analysis_pace::Activity,
         pub library_generation: Cell<u32>,
@@ -1263,6 +1275,9 @@ impl PigouneWindow {
             return;
         }
         imp.search_query.replace(query.to_owned());
+        if query.trim().is_empty() {
+            self.forget_the_invitation();
+        }
         imp.view_chosen_by_click.set(false);
         imp.query_pills.show_query(query);
         let before = self.selected_ids();
@@ -2355,7 +2370,7 @@ impl PigouneWindow {
         preferences_dialog::present(self, self.settings());
     }
 
-    fn settings(&self) -> &gio::Settings {
+    pub(crate) fn settings(&self) -> &gio::Settings {
         self.imp()
             .settings
             .get()
@@ -2422,6 +2437,7 @@ impl PigouneWindow {
         self.apply_image_text_setting();
         imp.library_generation
             .set(imp.library_generation.get().wrapping_add(1));
+        self.forget_unread_images();
         self.store_recent_libraries(&recent_libraries::with_opened(
             &self.recent_library_paths(),
             &path,
@@ -2689,7 +2705,10 @@ impl PigouneWindow {
             .borrow()
             .as_ref()
             .and_then(|library| match self.image_text_recipe() {
-                Some(recipe) => library.analysis_backlog_with_text(&recipe).ok(),
+                Some(recipe) => library
+                    .analysis_backlog_with_text(&recipe)
+                    .ok()
+                    .map(|backlog| self.without_texts_out_of_reach(backlog)),
                 None => library.analysis_backlog().ok(),
             })
             .unwrap_or_default()
@@ -2982,6 +3001,7 @@ impl PigouneWindow {
         imp.library.replace(None);
         imp.library_generation
             .set(imp.library_generation.get().wrapping_add(1));
+        self.forget_unread_images();
         imp.asset_grid.show_assets(&[]);
         imp.asset_grid.forget_thumbnails();
         settings::store_string(self.settings(), settings::LAST_LIBRARY_PATH, "");
@@ -3573,7 +3593,7 @@ impl PigouneWindow {
         }
     }
 
-    fn set_trashed(&self, assets: &[AssetId], trashed: bool) -> bool {
+    pub(crate) fn set_trashed(&self, assets: &[AssetId], trashed: bool) -> bool {
         if assets.is_empty()
             || !self.apply_asset_command(&AssetCommand::SetTrashed {
                 assets: assets.to_vec(),
@@ -3584,6 +3604,9 @@ impl PigouneWindow {
         }
         self.schedule_counts_refresh();
         self.drop_assets_leaving_view(assets);
+        if !trashed {
+            self.read_image_texts();
+        }
         let count = assets.len();
         let message = if trashed {
             ngettext(
@@ -3897,6 +3920,7 @@ impl PigouneWindow {
                 self.refresh_sidebar();
                 self.refresh_grid();
                 self.refresh_open_library_info();
+                self.read_image_texts();
                 self.show_undoable_toast(&message);
             }
             Some(Ok(None)) if tell_when_nothing => self.show_toast(&gettext("Nothing to redo")),
@@ -3937,6 +3961,7 @@ impl PigouneWindow {
                 self.refresh_sidebar();
                 self.refresh_grid();
                 self.refresh_open_library_info();
+                self.read_image_texts();
                 self.show_redoable_toast(&message);
             }
             Some(Ok(None)) if tell_when_nothing => self.show_toast(&gettext("Nothing to undo")),
@@ -7468,6 +7493,14 @@ impl PigouneWindow {
     }
 
     pub(crate) fn refresh_grid(&self) {
+        self.refresh_grid_following(FollowSelection::Yes);
+    }
+
+    pub(crate) fn refresh_grid_in_place(&self) {
+        self.refresh_grid_following(FollowSelection::No);
+    }
+
+    fn refresh_grid_following(&self, follow: FollowSelection) {
         self.refresh_import_availability();
         let imp = self.imp();
         let filter = self.current_filter();
@@ -7500,7 +7533,14 @@ impl PigouneWindow {
                 self.announce_search_place();
                 imp.asset_grid.show_assets(&assets);
                 if !previously_selected.is_empty() {
-                    imp.asset_grid.select_assets(&previously_selected);
+                    match follow {
+                        FollowSelection::Yes => {
+                            imp.asset_grid.select_assets(&previously_selected);
+                        }
+                        FollowSelection::No => {
+                            imp.asset_grid.select_assets_in_place(&previously_selected);
+                        }
+                    }
                 }
                 imp.library_stack.set_visible_child_name(page);
                 imp.grid_header.details_button().set_visible(true);
@@ -7602,9 +7642,11 @@ impl PigouneWindow {
             page.set_title(&gettext("No Results for “{query}”").replace("{query}", query));
         }
         page.set_description(Some(&description));
+        self.show_search_notice(view, filter);
     }
 
     fn describe_empty_view(&self, view: AssetView, view_name: &str) {
+        self.hide_search_notice();
         let page = self.imp().asset_grid.nothing_page();
         page.set_icon_name(Some(if view == AssetView::Trash {
             "user-trash-symbolic"
@@ -7851,6 +7893,7 @@ impl PigouneWindow {
             && library.root() == guard.token.root;
         if unchanged {
             imp.library.replace(Some(library));
+            self.apply_image_text_setting();
         }
         unchanged
     }

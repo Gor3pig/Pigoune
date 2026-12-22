@@ -1,5 +1,3 @@
-use std::rc::Rc;
-
 use adw::prelude::*;
 use gettextrs::gettext;
 use gtk::{gio, glib};
@@ -140,49 +138,57 @@ fn language_choice(code: &'static str, engine_code: &'static str, chosen: bool) 
     }
 }
 
-fn checked(choices: &[LanguageChoice]) -> impl Iterator<Item = &LanguageChoice> {
-    choices.iter().filter(|choice| choice.check.is_active())
+fn summarize_languages<'a>(row: &adw::ExpanderRow, codes: impl Iterator<Item = &'a str>) {
+    let names: Vec<String> = codes.map(languages::native_name).collect();
+    row.set_subtitle(&names.join(", "));
 }
 
-fn summarize_languages(row: &adw::ExpanderRow, choices: &[LanguageChoice]) {
-    let names: Vec<String> = checked(choices)
-        .map(|choice| languages::native_name(choice.code))
-        .collect();
-    row.set_subtitle(&names.join(", "));
+fn codes_with(settings: &gio::Settings, changed: &str, is_chosen: bool) -> Vec<&'static str> {
+    let read = image_text_reading::chosen_languages(settings);
+    IMAGE_TEXT_LANGUAGES
+        .iter()
+        .filter(|(code, engine_code)| {
+            if *code == changed {
+                is_chosen
+            } else {
+                read.contains(engine_code)
+            }
+        })
+        .map(|(code, _)| *code)
+        .collect()
 }
 
 pub(crate) fn follow_image_text_languages(
     row: &adw::ExpanderRow,
     settings: &gio::Settings,
-) -> Rc<Vec<LanguageChoice>> {
+) -> Vec<LanguageChoice> {
     let read = image_text_reading::chosen_languages(settings);
-    let choices: Rc<Vec<LanguageChoice>> = Rc::new(
-        IMAGE_TEXT_LANGUAGES
+    let choices: Vec<LanguageChoice> = IMAGE_TEXT_LANGUAGES
+        .iter()
+        .map(|(code, engine_code)| language_choice(code, engine_code, read.contains(engine_code)))
+        .collect();
+    summarize_languages(
+        row,
+        choices
             .iter()
-            .map(|(code, engine_code)| {
-                language_choice(code, engine_code, read.contains(engine_code))
-            })
-            .collect(),
+            .filter(|choice| choice.check.is_active())
+            .map(|choice| choice.code),
     );
-    summarize_languages(row, &choices);
-    for choice in choices.iter() {
+    for choice in &choices {
         row.add_row(&choice.row);
-        let everyone = Rc::downgrade(&choices);
+        let code = choice.code;
         choice.check.connect_toggled(glib::clone!(
             #[strong]
             settings,
             #[weak]
             row,
             move |check| {
-                let Some(choices) = everyone.upgrade() else {
-                    return;
-                };
-                let codes: Vec<&str> = checked(&choices).map(|choice| choice.code).collect();
+                let codes = codes_with(&settings, code, check.is_active());
                 if codes.is_empty() {
                     check.set_active(true);
                     return;
                 }
-                summarize_languages(&row, &choices);
+                summarize_languages(&row, codes.iter().copied());
                 let _ = settings.set_strv(settings::IMAGE_TEXT_LANGUAGES, codes);
             }
         ));

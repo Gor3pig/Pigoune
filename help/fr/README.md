@@ -285,17 +285,21 @@ Cliquez dans le champ de recherche, appuyez sur <kbd>Ctrl</kbd>+<kbd>F</kbd>, ou
 
 Pigoune cherche dans les noms, les tags, les notes, les sources, les licences et les auteurs. Il ignore les majuscules, les accents et les ligatures (*coeur* trouve *cœur*), et un fragment de mot suffit : `chat` trouve aussi *château*.
 
+La recherche ne porte pas sur le format. Pour ne garder que les SVG, par exemple, utilisez le bouton **Filtres**.
+
+#### Le texte des images
+
 Pigoune peut aussi chercher le texte contenu dans vos images. Activez **Préférences › Comportement › Rechercher le texte des images** et, dans **Langues à lire**, choisissez les langues de ce texte. Pigoune lit alors vos images discrètement, seulement quand vous ne l’utilisez pas, et uniquement sur votre ordinateur : rien n’est envoyé nulle part. La progression apparaît dans la fenêtre d’informations de la bibliothèque, et une recherche affichée se complète d’elle-même au fil de la lecture. Quand vous sélectionnez une image, la section **Texte dans l’image** des détails montre ce qui a été lu : vous voyez pourquoi elle a été trouvée, et vous pouvez sélectionner le texte et le copier.
 
-Les images annotées sont lues telles que vous les voyez, avec leurs annotations et leur recadrage. Le texte que vous écrivez dans une annotation est trouvé lui aussi, et Pigoune relit l’image chaque fois que vous enregistrez ses annotations. Le texte flouté, pixelisé ou coupé par le recadrage n’est plus trouvé.
+Les images annotées sont lues telles que vous les voyez, avec leurs annotations et leur recadrage. Le texte que vous écrivez dans une annotation est trouvé lui aussi, et Pigoune relit l’image chaque fois que vous enregistrez ses annotations. Le texte flouté, pixelisé, recouvert ou coupé par le recadrage n’est plus trouvé.
 
 - Les mots d’au moins quatre lettres sont aussi trouvés à l’intérieur de mots plus longs. Les plus courts ne sont trouvés qu’au début d’un mot, pour que `art` ne trouve pas *partir*.
 - Le texte imprimé est bien lu, même petit, un peu penché, un peu flou, dans l’ombre ou clair sur fond sombre. L’écriture à la main, les lettres décoratives et le texte très flou ou très déformé sont souvent manqués.
 - Une image qui ne contient qu’une ou deux lettres ou chiffres, comme `A4` ou `42`, est considérée comme sans texte : des lettres isolées sont trop souvent vues par erreur dans les photos.
 - Ne choisissez que les langues utiles : chacune ralentit la lecture. Changer ce choix relit toutes les images.
 - La fonction est désactivée par défaut. Le Flatpak et l’AppImage contiennent tout le nécessaire. Les paquets DEB et RPM installent normalement Tesseract et ses langues avec Pigoune ; si le réglage est grisé, installez-les depuis votre distribution.
-
-La recherche ne porte pas sur le format. Pour ne garder que les SVG, par exemple, utilisez le bouton **Filtres**.
+- Tant qu’elle est coupée, la première recherche sans résultat propose de l’activer sur place. Ensuite, une courte ligne rappelle où se trouve l’option.
+- Une image dont le fichier est inaccessible, ou trop longue à lire, est laissée de côté et réessayée plus tard.
 
 #### Où il cherche
 
@@ -909,16 +913,16 @@ Choisissez **Gérer la bibliothèque** dans le menu principal pour voir ce que c
 
 | Onglet | À quoi il sert |
 |---|---|
-| **Vue d’ensemble** | Voir les chiffres et les records de la bibliothèque |
+| **Résumé** | Voir les chiffres et les records de la bibliothèque |
 | **Contenu** | Voir la répartition des formats et des couleurs |
 | **Stockage** | Voir la place que la bibliothèque prend sur votre disque |
 | **Santé** | Comparer les fichiers à la base de données |
 | **Doublons** | Trouver les éléments qui se ressemblent |
 | **Export** | Copier tous les éléments dans des dossiers |
 
-<img src="../../data/screenshots/05.png" alt="L’onglet Vue d’ensemble de Gérer la bibliothèque, en style sombre, avec le nombre d’éléments, de collections, de tags et de favoris, et le palmarès" width="720">
+<img src="../../data/screenshots/05.png" alt="L’onglet Résumé de Gérer la bibliothèque, en style sombre, avec le nombre d’éléments, de collections, de tags et de favoris, et le palmarès" width="720">
 
-#### Vue d’ensemble
+#### Résumé
 
 Le nom et l’emplacement de la bibliothèque, le nombre d’éléments, de collections, de tags et de favoris, et le **Palmarès** : l’élément le plus lourd, le plus grand, le plus récent et le plus ancien. Cliquez sur l’un d’eux pour le voir dans la grille.
 
@@ -961,7 +965,7 @@ La vérification se fait en arrière-plan et peut être annulée. Elle ne modifi
 
 L’onglet **Doublons** regroupe les éléments qui se ressemblent, comme le même logo en PNG et en SVG, ou en deux tailles.
 
-Pigoune analyse discrètement l’image de chaque élément en arrière-plan, seulement quand vous ne l’utilisez pas. L’onglet Vue d’ensemble montre où il en est, et l’onglet Doublons indique combien d’éléments attendent encore.
+Pigoune analyse discrètement l’image de chaque élément en arrière-plan, seulement quand vous ne l’utilisez pas. L’onglet Résumé montre où il en est, et l’onglet Doublons indique combien d’éléments attendent encore.
 
 #### Lancer la recherche
 

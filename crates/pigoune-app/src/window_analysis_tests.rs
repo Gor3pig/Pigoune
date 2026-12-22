@@ -16,6 +16,8 @@ const ISOLATED_CACHE: &str = "XDG_CACHE_HOME";
 const CHILD_FLAG: &str = "PIGOUNE_ANALYSIS_TESTS_CHILD";
 const PROOF: &str = "ANALYSIS TEST RAN:";
 const WAIT_IN_THUMBNAIL: Duration = Duration::from_millis(300);
+const LOAD_SLOTS: usize = 4;
+const LONGEST_WAIT_FOR_SLOTS: Duration = Duration::from_secs(20);
 const TWO_FILES: [&str; 2] = ["red-dot.png", "blue-photo.jpg"];
 const ONE_FILE: [&str; 1] = ["blue-photo.jpg"];
 
@@ -151,6 +153,17 @@ fn open_in(window: &PigouneWindow, root: &Path) {
     window.imp().analysing_colors.set(true);
 }
 
+fn hold_every_load_slot() -> Vec<crate::load_slots::Slot> {
+    let mut held = Vec::new();
+    let deadline = Instant::now() + LONGEST_WAIT_FOR_SLOTS;
+    while held.len() < LOAD_SLOTS && Instant::now() < deadline {
+        held.extend(crate::thumbnails::hold_every_load_slot());
+        pump(Duration::from_millis(20));
+    }
+    assert_eq!(held.len(), LOAD_SLOTS, "a thumbnail never finished loading");
+    held
+}
+
 fn start(window: &PigouneWindow, analysis: Analysis) -> glib::JoinHandle<bool> {
     let analysing = window.clone();
     glib::spawn_future_local(async move {
@@ -173,8 +186,7 @@ fn stale_results_never_reach_another_library(
     let known = colors_of(window, &libraries.second_root);
     open_in(window, &libraries.first_root);
     wait_until_calm(window);
-    let held = crate::thumbnails::hold_every_load_slot();
-    assert_eq!(held.len(), 4);
+    let held = hold_every_load_slot();
     let task = start(window, analysis);
     pump(WAIT_IN_THUMBNAIL);
     if results_waiting {

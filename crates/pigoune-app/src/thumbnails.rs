@@ -356,6 +356,16 @@ async fn page_file_of(file: &Path) -> Option<PageFile> {
         .flatten()
 }
 
+pub async fn pages_are_out_of_reach(file: &Path) -> bool {
+    let Some(page) = page_file_of(file).await else {
+        return false;
+    };
+    matches!(
+        pages_texture(file, page, THUMBNAIL_PIXELS).await,
+        Err(PageProblem::Unavailable)
+    )
+}
+
 async fn pages_texture(
     file: &Path,
     page: PageFile,

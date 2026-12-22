@@ -27,6 +27,7 @@ const FALLBACK_LANGUAGE: &str = "eng";
 enum Reading {
     Text(String),
     FileAway,
+    TooSlow,
     ReaderBroken,
 }
 
@@ -35,6 +36,7 @@ struct WaitingImage {
     file: Option<PathBuf>,
     pixels: u32,
     annotation: Option<AnnotationRender>,
+    size: (u32, u32),
 }
 
 struct ReadImage {
@@ -93,19 +95,29 @@ pub async fn reader_setup() -> Option<OcrSetup> {
 }
 
 impl WaitingImage {
-    fn read_as(&self, text: &str) -> ReadImage {
-        let document = self
+    async fn read_as(&self, text: String) -> ReadImage {
+        let annotations = self
             .annotation
             .as_ref()
-            .and_then(|render| AnnotationDocument::from_json(&render.document).ok());
-        let typed = document
-            .as_ref()
-            .map(AnnotationDocument::visible_typed_texts)
-            .unwrap_or_default();
+            .map(|render| render.document.clone());
+        let (width, height) = self.size;
+        let text = gio::spawn_blocking(move || {
+            let document = annotations
+                .and_then(|annotations| AnnotationDocument::from_json(&annotations).ok());
+            match &document {
+                Some(document) => pigoune_core::with_typed_texts(
+                    &text,
+                    &document.visible_typed_texts(width, height),
+                ),
+                None => text,
+            }
+        })
+        .await
+        .unwrap_or_default();
         ReadImage {
             id: self.id,
             annotation_key: annotation_key(self.annotation.as_ref()),
-            text: pigoune_core::with_typed_texts(text, &typed),
+            text,
         }
     }
 
@@ -131,7 +143,9 @@ async fn read_one(
         return Reading::FileAway;
     };
     let Some(texture) = thumbnails::render(&file, image.pixels).await else {
-        return if image_check::decoder_works().await {
+        return if !file.is_file() || thumbnails::pages_are_out_of_reach(&file).await {
+            Reading::FileAway
+        } else if image_check::decoder_works().await {
             Reading::Text(String::new())
         } else {
             Reading::ReaderBroken
@@ -147,6 +161,7 @@ async fn read_one(
     .await;
     match outcome {
         Ok(Some(Ok(text))) => Reading::Text(text),
+        Ok(Some(Err(OcrError::TooSlow(_)))) => Reading::TooSlow,
         Ok(Some(Err(OcrError::Unavailable(problem)))) => {
             glib::g_warning!("pigoune", "The text of images is not read: {problem}");
             Reading::ReaderBroken
@@ -157,7 +172,8 @@ async fn read_one(
 
 async fn read_waiting_images(window: &glib::WeakRef<PigouneWindow>) -> Option<()> {
     let activity = window.upgrade()?.imp().activity.clone();
-    let mut away: HashSet<AssetId> = HashSet::new();
+    let mut away: HashSet<AssetId> = window.upgrade()?.imp().slow_image_texts.borrow().clone();
+    window.upgrade()?.count_out_of_reach(away.len());
     loop {
         let batch = window.upgrade()?.next_batch(&away)?;
         let mut read: Vec<ReadImage> = Vec::with_capacity(BATCH);
@@ -172,9 +188,14 @@ async fn read_waiting_images(window: &glib::WeakRef<PigouneWindow>) -> Option<()
                 break;
             }
             match read_one(image, &batch.languages, window).await {
-                Reading::Text(text) => read.push(image.read_as(&text)),
-                Reading::FileAway => {
+                Reading::Text(text) => read.push(image.read_as(text).await),
+                reading @ (Reading::FileAway | Reading::TooSlow) => {
+                    if matches!(reading, Reading::TooSlow) {
+                        let window = window.upgrade()?;
+                        window.imp().slow_image_texts.borrow_mut().insert(image.id);
+                    }
                     away.insert(image.id);
+                    window.upgrade()?.count_out_of_reach(away.len());
                 }
                 Reading::ReaderBroken => {
                     let window = window.upgrade()?;
@@ -212,7 +233,10 @@ impl PigouneWindow {
             glib::clone!(
                 #[weak(rename_to = window)]
                 self,
-                move |_, _| window.read_image_texts()
+                move |_, _| {
+                    window.forget_unread_images();
+                    window.read_image_texts();
+                }
             ),
         );
     }
@@ -250,12 +274,13 @@ impl PigouneWindow {
             {
                 let setup = reader_setup().await;
                 if let Some(window) = window.upgrade() {
-                    window.imp().image_text_setup.replace(setup);
+                    window.remember_reader(setup);
                 }
                 read_waiting_images(&window).await;
             }
             if let Some(window) = window.upgrade() {
                 window.imp().reading_image_text.set(false);
+                window.refresh_a_search_without_results();
             }
         });
     }
@@ -279,7 +304,61 @@ impl PigouneWindow {
             .map(|(_, recipe)| recipe)
     }
 
+    fn remember_reader(&self, setup: Option<OcrSetup>) {
+        self.imp().image_text_setup.replace(setup);
+        self.imp().image_text_reader_checked.set(true);
+    }
+
+    fn check_reader(&self) {
+        if self.image_text_is_wanted() {
+            self.check_reader_for_search();
+        }
+    }
+
+    pub(crate) fn check_reader_for_search(&self) {
+        let imp = self.imp();
+        if imp.image_text_reader_checked.get() || imp.checking_image_text_reader.replace(true) {
+            return;
+        }
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            async move {
+                let setup = reader_setup().await;
+                window.imp().checking_image_text_reader.set(false);
+                if !window.imp().image_text_reader_checked.get() {
+                    window.remember_reader(setup);
+                    window.refresh_a_search_without_results();
+                }
+            }
+        ));
+    }
+
+    fn refresh_a_search_without_results(&self) {
+        let imp = self.imp();
+        if imp.asset_grid.is_empty() && !imp.search_query.borrow().trim().is_empty() {
+            self.refresh_grid_in_place();
+        }
+    }
+
+    pub(crate) fn forget_unread_images(&self) {
+        self.imp().slow_image_texts.borrow_mut().clear();
+        self.count_out_of_reach(0);
+    }
+
+    fn count_out_of_reach(&self, count: usize) {
+        self.imp()
+            .image_texts_out_of_reach
+            .set(u64::try_from(count).unwrap_or(u64::MAX));
+    }
+
+    pub(crate) fn without_texts_out_of_reach(&self, (waiting, total): (u64, u64)) -> (u64, u64) {
+        let out_of_reach = self.imp().image_texts_out_of_reach.get();
+        (waiting.saturating_sub(out_of_reach), total)
+    }
+
     pub(crate) fn analysis_actions(&self) -> AnalysisActions {
+        self.check_reader();
         AnalysisActions {
             backlog: Box::new(glib::clone!(
                 #[weak(rename_to = window)]
@@ -309,7 +388,11 @@ impl PigouneWindow {
             return None;
         }
         let Some(recipe) = self.image_text_recipe() else {
-            return Some(ImageTextProgress::NoReader);
+            return Some(if self.imp().image_text_reader_checked.get() {
+                ImageTextProgress::NoReader
+            } else {
+                ImageTextProgress::Checking
+            });
         };
         let library = self.imp().library.borrow();
         let (waiting, total) = library.as_ref()?.count_awaiting_image_text(&recipe).ok()?;
@@ -320,6 +403,7 @@ impl PigouneWindow {
     }
 
     pub(crate) fn read_every_image_text_again(&self) -> Result<(), String> {
+        self.forget_unread_images();
         if let Some(library) = self.imp().library.borrow_mut().as_mut() {
             library
                 .read_image_texts_again()
@@ -377,6 +461,8 @@ impl PigouneWindow {
         drop(library);
         if current.iter().any(|(_, text)| !text.is_empty()) {
             self.refresh_after_reading();
+        } else {
+            self.refresh_a_search_without_results();
         }
         Some(())
     }
@@ -398,10 +484,18 @@ impl PigouneWindow {
             self.refresh_sidebar();
         }
         if searching || matches!(imp.current_view.get(), AssetView::Smart(_)) {
-            self.refresh_grid();
-        } else {
-            self.show_text_of_selection();
+            self.refresh_grid_in_place();
         }
+        self.show_text_of_selection();
+    }
+}
+
+fn known_size(asset: &pigoune_core::Asset) -> (u32, u32) {
+    match asset.format {
+        AssetFormat::Svg | AssetFormat::Svgz => (u32::MAX, u32::MAX),
+        _ => asset
+            .dimensions
+            .map_or((u32::MAX, u32::MAX), |size| (size.width(), size.height())),
     }
 }
 
@@ -411,6 +505,7 @@ fn waiting_image(library: &Library, id: AssetId) -> Option<WaitingImage> {
         id,
         file: readable_original(library, &asset),
         annotation: library.annotation_render(id).ok()?,
+        size: known_size(&asset),
         pixels: match asset.format {
             AssetFormat::Svg | AssetFormat::Svgz => DRAWING_PIXELS,
             _ => LONGEST_PAGE_SIDE,

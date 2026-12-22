@@ -3,30 +3,48 @@ use super::comparable;
 const LETTERS_PER_READING_ERROR: usize = 6;
 const MOST_LINES_OF_A_PASSAGE: usize = 8;
 const LETTERS_LOST_PER_ERROR: usize = 2;
+const MOST_TYPED_LETTERS: usize = 8_000;
+const MOST_LETTERS_OF_A_LINE: usize = 400;
+const IMPOSSIBLE: usize = usize::MAX / 4;
 
-type Word = Vec<char>;
+type Letters = Vec<char>;
+
+struct TypedText {
+    letters: Letters,
+    starts_a_word: Vec<bool>,
+}
 
 #[must_use]
 pub fn with_typed_texts(read: &str, typed: &[&str]) -> String {
-    let typed_words: Vec<Vec<Word>> = typed.iter().map(|text| words_in(text)).collect();
+    let texts: Vec<TypedText> = typed.iter().map(|text| TypedText::new(text)).collect();
+    let is_comparable =
+        texts.iter().map(|text| text.letters.len()).sum::<usize>() <= MOST_TYPED_LETTERS;
     let typed_lines = typed
         .iter()
         .flat_map(|text| text.lines())
         .map(str::trim)
         .filter(|line| !line.is_empty());
     typed_lines
-        .chain(lines_without(read, &typed_words))
+        .chain(if is_comparable {
+            lines_without(read, &texts)
+        } else {
+            read.lines().collect()
+        })
         .collect::<Vec<_>>()
         .join("\n")
 }
 
-fn lines_without<'a>(read: &'a str, typed: &[Vec<Word>]) -> Vec<&'a str> {
+fn lines_without<'a>(read: &'a str, typed: &[TypedText]) -> Vec<&'a str> {
     let lines: Vec<&str> = read.lines().collect();
-    let letters: Vec<Word> = lines.iter().map(|line| words_in(line).concat()).collect();
+    let letters: Vec<Letters> = lines.iter().map(|line| words_in(line).concat()).collect();
     let mut kept = Vec::new();
     let mut position = 0;
     while position < lines.len() {
-        let typed_lines = lines_of_typed_text(&letters[position..], typed);
+        let typed_lines = typed
+            .iter()
+            .map(|text| text.passage_at(&letters[position..]))
+            .max()
+            .map_or(0, |(_, count)| count);
         if typed_lines == 0 {
             kept.push(lines[position]);
         }
@@ -35,33 +53,7 @@ fn lines_without<'a>(read: &'a str, typed: &[Vec<Word>]) -> Vec<&'a str> {
     kept
 }
 
-fn lines_of_typed_text(letters: &[Word], typed: &[Vec<Word>]) -> usize {
-    if letters[0].is_empty() {
-        return 0;
-    }
-    let mut passage = Word::new();
-    let mut best_score = 0;
-    let mut best_count = 0;
-    for (index, line) in letters.iter().take(MOST_LINES_OF_A_PASSAGE).enumerate() {
-        passage.extend(line);
-        let errors = typed
-            .iter()
-            .filter_map(|words| reading_errors(&passage, words))
-            .min();
-        let score = errors.map_or(0, |errors| {
-            passage
-                .len()
-                .saturating_sub(errors * LETTERS_LOST_PER_ERROR)
-        });
-        if score > best_score {
-            best_score = score;
-            best_count = index + 1;
-        }
-    }
-    best_count
-}
-
-fn words_in(text: &str) -> Vec<Word> {
+fn words_in(text: &str) -> Vec<Letters> {
     comparable(text)
         .split_whitespace()
         .map(|word| {
@@ -69,51 +61,105 @@ fn words_in(text: &str) -> Vec<Word> {
                 .filter(|letter| letter.is_alphanumeric())
                 .collect()
         })
-        .filter(|word: &Word| !word.is_empty())
+        .filter(|word: &Letters| !word.is_empty())
         .collect()
 }
 
-fn reading_errors(read: &[char], words: &[Word]) -> Option<usize> {
-    let allowed = read.len() / LETTERS_PER_READING_ERROR;
-    let mut fewest = None;
-    for start in 0..words.len() {
-        let mut typed = Word::new();
-        for word in &words[start..] {
-            typed.extend(word);
-            if typed.len() > read.len() + allowed {
+fn cost_of_missing(letter: char) -> usize {
+    if letter.is_numeric() { IMPOSSIBLE } else { 1 }
+}
+
+fn cost_of_replacing(read: char, typed: char) -> usize {
+    match (read == typed, read.is_numeric() || typed.is_numeric()) {
+        (true, _) => 0,
+        (false, true) => IMPOSSIBLE,
+        (false, false) => 1,
+    }
+}
+
+impl TypedText {
+    fn new(text: &str) -> Self {
+        let mut letters = Letters::new();
+        let mut starts_a_word = Vec::new();
+        for word in words_in(text) {
+            starts_a_word.extend((0..word.len()).map(|index| index == 0));
+            letters.extend(word);
+        }
+        starts_a_word.push(true);
+        Self {
+            letters,
+            starts_a_word,
+        }
+    }
+
+    fn passage_at(&self, lines: &[Letters]) -> (usize, usize) {
+        let mut best = (0, 0);
+        if lines[0].is_empty() || self.letters.is_empty() {
+            return best;
+        }
+        let longest: usize = lines
+            .iter()
+            .take(MOST_LINES_OF_A_PASSAGE)
+            .map(Vec::len)
+            .sum();
+        let mut errors = self.before_the_first_letter();
+        let mut read = 0;
+        for (index, line) in lines.iter().take(MOST_LINES_OF_A_PASSAGE).enumerate() {
+            if line.len() > MOST_LETTERS_OF_A_LINE {
                 break;
             }
-            if typed.len() + allowed >= read.len() && digits_of(read) == digits_of(&typed) {
-                fewest = differences(read, &typed, allowed)
-                    .into_iter()
-                    .chain(fewest)
-                    .min();
+            for letter in line {
+                errors = self.after_letter(*letter, &errors);
+            }
+            read += line.len();
+            let fewest = self.fewest_errors(&errors);
+            if fewest <= read / LETTERS_PER_READING_ERROR {
+                let score = read.saturating_sub(fewest * LETTERS_LOST_PER_ERROR);
+                if score > best.0 {
+                    best = (score, index + 1);
+                }
+            }
+            let is_hopeless = errors
+                .iter()
+                .all(|errors| *errors > longest / LETTERS_PER_READING_ERROR);
+            if is_hopeless {
+                break;
             }
         }
+        best
     }
-    fewest
-}
 
-fn digits_of(text: &[char]) -> Word {
-    text.iter()
-        .copied()
-        .filter(|letter| letter.is_numeric())
-        .collect()
-}
-
-fn differences(first: &[char], second: &[char], allowed: usize) -> Option<usize> {
-    let mut above: Vec<usize> = (0..=second.len()).collect();
-    for (row, letter) in first.iter().enumerate() {
-        let mut current = vec![row + 1];
-        for (column, other) in second.iter().enumerate() {
-            let replaced = above[column] + usize::from(letter != other);
-            let added_or_missing = above[column + 1].min(current[column]) + 1;
-            current.push(replaced.min(added_or_missing));
+    fn before_the_first_letter(&self) -> Vec<usize> {
+        let mut errors = Vec::with_capacity(self.starts_a_word.len());
+        for (position, starts_a_word) in self.starts_a_word.iter().enumerate() {
+            errors.push(if *starts_a_word {
+                0
+            } else {
+                IMPOSSIBLE.min(errors[position - 1] + cost_of_missing(self.letters[position - 1]))
+            });
         }
-        if current.iter().all(|errors| *errors > allowed) {
-            return None;
-        }
-        above = current;
+        errors
     }
-    Some(above[second.len()]).filter(|errors| *errors <= allowed)
+
+    fn after_letter(&self, read: char, before: &[usize]) -> Vec<usize> {
+        let mut errors = Vec::with_capacity(before.len());
+        errors.push(IMPOSSIBLE.min(before[0] + cost_of_missing(read)));
+        for (position, typed) in self.letters.iter().enumerate() {
+            let replaced = before[position] + cost_of_replacing(read, *typed);
+            let added = before[position + 1] + cost_of_missing(read);
+            let missed = errors[position] + cost_of_missing(*typed);
+            errors.push(IMPOSSIBLE.min(replaced.min(added).min(missed)));
+        }
+        errors
+    }
+
+    fn fewest_errors(&self, errors: &[usize]) -> usize {
+        errors
+            .iter()
+            .zip(&self.starts_a_word)
+            .filter(|(_, ends_a_word)| **ends_a_word)
+            .map(|(errors, _)| *errors)
+            .min()
+            .unwrap_or(IMPOSSIBLE)
+    }
 }
