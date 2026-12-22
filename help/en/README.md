@@ -932,6 +932,8 @@ Below are the location of the library (with buttons to copy it or open its folde
 
 **Clear** next to the thumbnails frees their space. Pigoune makes them again quietly in the background, while you are not using it.
 
+**Read Again…** next to **Text in Images** reads the text of every image from scratch. You rarely need it, because Pigoune already reads your images again when you change the languages. It is useful if the text of some images seems wrong or missing. Your files, tags and notes are not touched, and the text already found can still be searched while the reading goes on. This line only appears when **Search the Text in Images** is turned on.
+
 ### Check the health of your library
 
 The **Health** tab compares the files on the disk with the library's database.

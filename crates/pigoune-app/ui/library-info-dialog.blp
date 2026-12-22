@@ -375,6 +375,19 @@ template $PigouneLibraryInfoDialog: Adw.Dialog {
                     }
                   }
 
+                  Adw.ActionRow image_text_row {
+                    title: _("Text in Images");
+                    visible: false;
+
+                    [suffix]
+                    Button image_text_button {
+                      label: _("_Read Again…");
+                      use-underline: true;
+                      valign: center;
+                      clicked => $on_read_text_again_clicked() swapped;
+                    }
+                  }
+
                   Adw.ActionRow created_row {
                     title: _("Created");
                   }

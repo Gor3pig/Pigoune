@@ -2331,12 +2331,7 @@ impl PigouneWindow {
                             });
                         }
                     ),
-                    glib::clone!(
-                        #[weak(rename_to = window)]
-                        self,
-                        #[upgrade_or_default]
-                        move || window.analysis_backlog()
-                    ),
+                    self.analysis_actions(),
                     self.health_actions(),
                     self.duplicate_actions(),
                 )
@@ -2688,7 +2683,7 @@ impl PigouneWindow {
         })
     }
 
-    fn analysis_backlog(&self) -> (u64, u64) {
+    pub(crate) fn analysis_backlog(&self) -> (u64, u64) {
         self.imp()
             .library
             .borrow()

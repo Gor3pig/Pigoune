@@ -932,6 +932,8 @@ En dessous figurent l’emplacement de la bibliothèque (avec des boutons pour l
 
 **Vider**, à côté des vignettes, libère leur place. Pigoune les recrée ensuite discrètement en arrière-plan, quand vous ne l’utilisez pas.
 
+**Relire…**, à côté de **Texte des images**, relit entièrement le texte de toutes les images. C’est rarement nécessaire, car Pigoune relit déjà vos images quand vous changez les langues. C’est utile si le texte de certaines images semble faux ou absent. Vos fichiers, vos tags et vos notes ne sont pas touchés, et le texte déjà trouvé reste accessible à la recherche pendant la lecture. Cette ligne n’apparaît que si **Rechercher le texte des images** est activé.
+
 ### Vérifier la santé de la bibliothèque
 
 L’onglet **Santé** compare les fichiers du disque avec la base de données de la bibliothèque.

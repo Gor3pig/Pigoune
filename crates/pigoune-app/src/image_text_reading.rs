@@ -10,8 +10,9 @@ use pigoune_core::{
     RgbaImage,
 };
 
+use crate::library_info_dialog::{AnalysisActions, ImageTextProgress};
 use crate::window::{PigouneWindow, readable_original};
-use crate::{asset_colors, image_check, settings, thumbnails};
+use crate::{asset_colors, error_messages, image_check, settings, thumbnails};
 
 const DRAWING_PIXELS: u32 = 1600;
 const BATCH: usize = 10;
@@ -233,6 +234,56 @@ impl PigouneWindow {
             .then(|| self.languages_now())
             .flatten()
             .map(|(_, recipe)| recipe)
+    }
+
+    pub(crate) fn analysis_actions(&self) -> AnalysisActions {
+        AnalysisActions {
+            backlog: Box::new(glib::clone!(
+                #[weak(rename_to = window)]
+                self,
+                #[upgrade_or_default]
+                move || window.analysis_backlog()
+            )),
+            image_text: Box::new(glib::clone!(
+                #[weak(rename_to = window)]
+                self,
+                #[upgrade_or]
+                None,
+                move || window.image_text_progress()
+            )),
+            read_text_again: Box::new(glib::clone!(
+                #[weak(rename_to = window)]
+                self,
+                #[upgrade_or]
+                Ok(()),
+                move || window.read_every_image_text_again()
+            )),
+        }
+    }
+
+    pub(crate) fn image_text_progress(&self) -> Option<ImageTextProgress> {
+        if !self.image_text_is_wanted() {
+            return None;
+        }
+        let Some(recipe) = self.image_text_recipe() else {
+            return Some(ImageTextProgress::NoReader);
+        };
+        let library = self.imp().library.borrow();
+        let (waiting, total) = library.as_ref()?.count_awaiting_image_text(&recipe).ok()?;
+        Some(ImageTextProgress::Read {
+            done: total.saturating_sub(waiting),
+            total,
+        })
+    }
+
+    pub(crate) fn read_every_image_text_again(&self) -> Result<(), String> {
+        if let Some(library) = self.imp().library.borrow_mut().as_mut() {
+            library
+                .read_image_texts_again()
+                .map_err(|error| error_messages::describe(&error))?;
+        }
+        self.read_image_texts();
+        Ok(())
     }
 
     fn next_batch(&self, away: &HashSet<AssetId>) -> Option<Batch> {

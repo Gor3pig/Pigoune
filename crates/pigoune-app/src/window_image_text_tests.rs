@@ -11,6 +11,7 @@ use pigoune_core::{AssetFilter, AssetView, Library};
 
 use super::PigouneWindow;
 use super::opening_tests::{Folder, library_with, rig};
+use crate::library_info_dialog::ImageTextProgress;
 use crate::settings;
 
 const ISOLATED_CACHE: &str = "XDG_CACHE_HOME";
@@ -201,6 +202,52 @@ fn another_library_is_read_when_it_is_opened_during_a_reading() {
     assert_eq!(found(window, "secours"), 2);
 }
 
+fn images_read_so_far(window: &PigouneWindow) -> u64 {
+    match window.image_text_progress() {
+        Some(ImageTextProgress::Read { done, .. }) => done,
+        _ => 0,
+    }
+}
+
+fn reading_again_reads_every_image_and_keeps_the_search_meanwhile() {
+    let rig = rig();
+    let window = &rig.window;
+    let folder = Folder::new("image-text-anew");
+    open(window, &library(&folder, "Texts"));
+    assert!(window.image_text_progress().is_none());
+    turn(window, true);
+    assert!(all_read(window));
+    assert_eq!(images_read_so_far(window), 2);
+
+    window
+        .read_every_image_text_again()
+        .expect("the reading starts again");
+
+    assert_eq!(waiting(window), 2);
+    assert_eq!(images_read_so_far(window), 0);
+    assert_eq!(found(window, "secours"), 2);
+    assert!(all_read(window), "the images were not read again");
+    assert_eq!(found(window, "secours"), 2);
+}
+
+fn reading_again_during_a_reading_misses_no_image() {
+    let rig = rig();
+    let window = &rig.window;
+    let folder = Folder::new("image-text-anew-early");
+    open(window, &library(&folder, "Texts"));
+    turn(window, true);
+    assert!(pump_until(|| window.image_text_recipe().is_some()));
+    pump_for(Duration::from_millis(1800));
+    assert!(window.imp().reading_image_text.get());
+
+    window
+        .read_every_image_text_again()
+        .expect("the reading goes on");
+
+    assert!(all_read(window));
+    assert_eq!(found(window, "secours"), 2);
+}
+
 fn turning_the_reading_off_and_on_again_goes_on_reading() {
     let rig = rig();
     let window = &rig.window;
@@ -237,6 +284,10 @@ fn a_reader_that_does_not_work_marks_no_image_as_read() {
 
     assert!(!window.imp().reading_image_text.get());
     assert!(window.image_text_recipe().is_none());
+    assert!(matches!(
+        window.image_text_progress(),
+        Some(ImageTextProgress::NoReader)
+    ));
     assert_eq!(waiting(window), 2);
     assert!(pump_until(|| window.analysis_backlog() == (0, 2)));
 }
@@ -290,7 +341,17 @@ const fn case(name: &'static str, reader: &'static [&'static str], test: fn()) -
     Case { name, reader, test }
 }
 
-const CASES: [Case; 10] = [
+const CASES: [Case; 12] = [
+    case(
+        "anew",
+        &[SETUP, WORDS],
+        reading_again_reads_every_image_and_keeps_the_search_meanwhile,
+    ),
+    case(
+        "anew-early",
+        &[SETUP, SLOWLY, WORDS],
+        reading_again_during_a_reading_misses_no_image,
+    ),
     case(
         "fills",
         &[SETUP, WORDS],

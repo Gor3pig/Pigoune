@@ -161,6 +161,15 @@ impl Library {
         Ok(())
     }
 
+    pub fn read_image_texts_again(&mut self) -> Result<(), LibraryError> {
+        self.keeping_queries_cached(|library| {
+            library
+                .connection
+                .execute("UPDATE details.image_texts SET recipe = ''", [])
+        })?;
+        Ok(())
+    }
+
     fn store_image_texts(
         &mut self,
         recipe: &str,

@@ -36,8 +36,19 @@ const RECORD_THUMBNAIL_SIDE: i32 = 40;
 type ShowCallback = Box<dyn Fn(AssetId)>;
 type ClearCallback = Box<dyn Fn() -> Result<(), String>>;
 type ExportCallback = Box<dyn Fn()>;
-pub type AnalysisCallback = Box<dyn Fn() -> (u64, u64)>;
+pub enum ImageTextProgress {
+    NoReader,
+    Read { done: u64, total: u64 },
+}
 
+pub struct AnalysisActions {
+    pub backlog: Box<dyn Fn() -> (u64, u64)>,
+    pub image_text: Box<dyn Fn() -> Option<ImageTextProgress>>,
+    pub read_text_again: Box<dyn Fn() -> Result<(), String>>,
+}
+
+const CANCEL_RESPONSE: &str = "cancel";
+const READ_AGAIN_RESPONSE: &str = "read-again";
 const ANALYSIS_REFRESH_SECONDS: u32 = 2;
 
 pub struct LibraryReport {
@@ -53,7 +64,7 @@ pub struct LibraryReport {
 }
 
 mod imp {
-    use std::cell::RefCell;
+    use std::cell::{Cell, RefCell};
     use std::path::PathBuf;
 
     use adw::subclass::prelude::*;
@@ -81,7 +92,8 @@ mod imp {
         pub analysis_label: TemplateChild<gtk::Label>,
         #[template_child]
         pub analysis_bar: TemplateChild<gtk::ProgressBar>,
-        pub analysis: RefCell<Option<super::AnalysisCallback>>,
+        pub analysis: RefCell<Option<super::AnalysisActions>>,
+        pub analysis_is_followed: Cell<bool>,
         #[template_child]
         pub figures_list: TemplateChild<gtk::ListBox>,
         #[template_child]
@@ -122,6 +134,10 @@ mod imp {
         pub thumbnails_row: TemplateChild<adw::ActionRow>,
         #[template_child]
         pub thumbnails_button: TemplateChild<gtk::Button>,
+        #[template_child]
+        pub image_text_row: TemplateChild<adw::ActionRow>,
+        #[template_child]
+        pub image_text_button: TemplateChild<gtk::Button>,
         #[template_child]
         pub toolbar: TemplateChild<adw::ToolbarView>,
         #[template_child]
@@ -187,7 +203,7 @@ impl PigouneLibraryInfoDialog {
         on_show: impl Fn(AssetId) + 'static,
         clear_thumbnails: impl Fn() -> Result<(), String> + 'static,
         export_library: impl Fn() + 'static,
-        analysis: impl Fn() -> (u64, u64) + 'static,
+        analysis: AnalysisActions,
         health: HealthActions,
         duplicates: DuplicateActions,
     ) -> Self {
@@ -209,10 +225,8 @@ impl PigouneLibraryInfoDialog {
         imp.clear_thumbnails
             .replace(Some(Box::new(clear_thumbnails)));
         imp.export_library.replace(Some(Box::new(export_library)));
-        imp.analysis.replace(Some(Box::new(analysis)));
-        if dialog.show_analysis() {
-            dialog.keep_analysis_current();
-        }
+        imp.analysis.replace(Some(analysis));
+        dialog.follow_analysis();
         imp.export_button.set_sensitive(overview.resources > 0);
         dialog.show_export_outline(&export_outline);
         imp.health_page.connect_actions(health);
@@ -249,6 +263,13 @@ impl PigouneLibraryInfoDialog {
         dialog
     }
 
+    fn follow_analysis(&self) {
+        let is_followed = &self.imp().analysis_is_followed;
+        if self.show_analysis() && !is_followed.replace(true) {
+            self.keep_analysis_current();
+        }
+    }
+
     fn keep_analysis_current(&self) {
         glib::timeout_add_seconds_local(
             ANALYSIS_REFRESH_SECONDS,
@@ -261,6 +282,7 @@ impl PigouneLibraryInfoDialog {
                     if dialog.show_analysis() {
                         glib::ControlFlow::Continue
                     } else {
+                        dialog.imp().analysis_is_followed.set(false);
                         glib::ControlFlow::Break
                     }
                 }
@@ -269,12 +291,13 @@ impl PigouneLibraryInfoDialog {
     }
 
     fn show_analysis(&self) -> bool {
+        self.show_image_text_progress();
         let imp = self.imp();
         let (waiting, total) = imp
             .analysis
             .borrow()
             .as_ref()
-            .map_or((0, 0), |backlog| backlog());
+            .map_or((0, 0), |actions| (actions.backlog)());
         imp.analysis_box.set_visible(waiting > 0);
         if waiting == 0 {
             return false;
@@ -674,6 +697,82 @@ impl PigouneLibraryInfoDialog {
         toasts::announce(&imp.toast_overlay, &adw::Toast::new(&message));
     }
 
+    fn image_text_progress(&self) -> Option<ImageTextProgress> {
+        let actions = self.imp().analysis.borrow();
+        (actions.as_ref()?.image_text)()
+    }
+
+    fn show_image_text_progress(&self) {
+        let imp = self.imp();
+        let progress = self.image_text_progress();
+        imp.image_text_row.set_visible(progress.is_some());
+        let (subtitle, can_read_again) = match progress {
+            Some(ImageTextProgress::Read { done, total }) => {
+                (read_images_text(done, total), done > 0)
+            }
+            _ => (gettext("The text reader is not available"), false),
+        };
+        imp.image_text_row.set_subtitle(&subtitle);
+        imp.image_text_button.set_sensitive(can_read_again);
+    }
+
+    #[template_callback]
+    fn on_read_text_again_clicked(&self) {
+        let Some(ImageTextProgress::Read { done, .. }) = self.image_text_progress() else {
+            return;
+        };
+        let alert = adw::AlertDialog::new(
+            Some(&counted(
+                &ngettext(
+                    "Read the Text of {count} Image Again?",
+                    "Read the Text of {count} Images Again?",
+                    plural_of(done),
+                ),
+                done,
+            )),
+            Some(&gettext(
+                "Pigoune reads quietly, only while you are not using it, so this can take a while. The text already found can still be searched in the meantime.",
+            )),
+        );
+        alert.add_response(CANCEL_RESPONSE, &gettext("_Cancel"));
+        alert.add_response(READ_AGAIN_RESPONSE, &gettext("_Read Again"));
+        alert.set_response_appearance(READ_AGAIN_RESPONSE, adw::ResponseAppearance::Suggested);
+        alert.set_default_response(Some(CANCEL_RESPONSE));
+        alert.set_close_response(CANCEL_RESPONSE);
+        alert.connect_response(
+            Some(READ_AGAIN_RESPONSE),
+            glib::clone!(
+                #[weak(rename_to = dialog)]
+                self,
+                move |_, _| dialog.read_text_again(done)
+            ),
+        );
+        alert.present(Some(self));
+    }
+
+    fn read_text_again(&self, images: u64) {
+        let outcome = self
+            .imp()
+            .analysis
+            .borrow()
+            .as_ref()
+            .map_or(Ok(()), |actions| (actions.read_text_again)());
+        let message = match outcome {
+            Ok(()) => counted(
+                &ngettext(
+                    "The text of {count} image will be read again",
+                    "The text of {count} images will be read again",
+                    plural_of(images),
+                ),
+                images,
+            ),
+            Err(reason) => gettext("The text of the images cannot be read again: {reason}")
+                .replace("{reason}", &reason),
+        };
+        self.follow_analysis();
+        toasts::announce(&self.imp().toast_overlay, &adw::Toast::new(&message));
+    }
+
     fn show_export_outline(&self, outline: &ExportOutline) {
         let tree = &self.imp().export_tree;
         tree.append(&tree_line(0, &outline.root, None));
@@ -740,6 +839,24 @@ fn tree_line(depth: usize, name: &str, files: Option<usize>) -> gtk::Widget {
         line.append(&count);
     }
     line.upcast()
+}
+
+fn plural_of(count: u64) -> u32 {
+    u32::try_from(count).unwrap_or(u32::MAX)
+}
+
+fn counted(text: &str, count: u64) -> String {
+    text.replace("{count}", &count.to_string())
+}
+
+fn read_images_text(done: u64, total: u64) -> String {
+    ngettext(
+        "{done} of {total} image read",
+        "{done} of {total} images read",
+        plural_of(total),
+    )
+    .replace("{done}", &done.to_string())
+    .replace("{total}", &total.to_string())
 }
 
 fn more_folders_line(count: usize) -> gtk::Widget {

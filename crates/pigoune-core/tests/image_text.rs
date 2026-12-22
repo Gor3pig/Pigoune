@@ -124,6 +124,32 @@ fn a_changed_recipe_makes_every_image_wait_again() {
 }
 
 #[test]
+fn texts_to_read_again_stay_searchable_until_they_are_replaced() {
+    let mut fixture = Fixture::new();
+    let asset = fixture.import("blue-photo.jpg");
+    fixture.record(asset, "secours");
+    assert_eq!(fixture.found("secours", true), vec![asset]);
+
+    fixture
+        .library
+        .read_image_texts_again()
+        .expect("the texts are marked");
+
+    assert_eq!(fixture.waiting(), vec![asset]);
+    assert_eq!(fixture.found("secours", true), vec![asset]);
+    assert_eq!(
+        fixture.library.image_text(asset).expect("the text"),
+        Some("secours".to_owned())
+    );
+
+    fixture.record(asset, "sortie");
+
+    assert!(fixture.waiting().is_empty());
+    assert!(fixture.found("secours", true).is_empty());
+    assert_eq!(fixture.found("sortie", true), vec![asset]);
+}
+
+#[test]
 fn trashed_images_are_not_waiting_and_deleted_ones_lose_their_text() {
     let mut fixture = Fixture::new();
     let asset = fixture.import("blue-photo.jpg");
