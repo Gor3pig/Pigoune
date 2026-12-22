@@ -49,6 +49,14 @@ const ALWAYS_FAILING: &str = "exit 1\n";
 const FAILING_ON_IMAGES: &str = "[ \"$size\" -lt 4200 ] || exit 1\n";
 const MISSING: &str = "#!/bin/sh\nexit 127\n";
 
+fn power_monitor(window: &PigouneWindow) -> &gtk::gio::PowerProfileMonitor {
+    window
+        .imp()
+        .power_monitor
+        .get()
+        .expect("the power profile is followed")
+}
+
 fn waiting(window: &PigouneWindow) -> usize {
     let recipe = window
         .image_text_recipe()
@@ -596,6 +604,7 @@ fn a_reading_stopped_halfway_records_nothing_more() {
 fn the_reading_waits_while_the_computer_saves_power() {
     let rig = rig();
     let window = &rig.window;
+    let _unaware_of_this_computer = power_monitor(window).freeze_notify();
     let folder = Folder::new("image-text-power");
     open(window, &library(&folder, "Texts"));
     window.save_power(true);
@@ -634,6 +643,7 @@ fn the_reading_waits_while_the_computer_saves_power() {
 fn saving_power_during_a_reading_stops_it_and_loses_nothing() {
     let rig = rig();
     let window = &rig.window;
+    let _unaware_of_this_computer = power_monitor(window).freeze_notify();
     let folder = Folder::new("image-text-power-early");
     open(window, &library(&folder, "Texts"));
     turn(window, true);
