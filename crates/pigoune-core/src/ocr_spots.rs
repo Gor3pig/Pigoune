@@ -19,6 +19,8 @@ const SAME_PLACE_PERCENT: i64 = 40;
 const SAME_HEIGHT_PERCENT: i64 = 50;
 const SAME_LINE_PERCENT: i64 = 60;
 const LETTERS_THAT_ALLOW_A_DOUBT: usize = 5;
+const UNTOUCHED_LOOK: usize = 0;
+const AS_CLEAR: f32 = 0.8;
 const MANY_WORDS: usize = 400;
 const NARROWEST_SPACE_PERCENT: i64 = 16;
 const MOST_DOUBT_ABOUT_SPACES: f32 = 25.0;
@@ -139,6 +141,16 @@ impl Reading {
             .sum()
     }
 
+    fn is_cut_short_from(&self, whole: &Self) -> bool {
+        let (seen, all) = (self.letters(), whole.letters());
+        let (seen_area, whole_area) = (self.area(), whole.area());
+        let letter = whole_area.width() / i64::try_from(all.chars().count().max(1)).unwrap_or(1);
+        whole.confidence() >= DISPUTED_CONFIDENCE
+            && are_almost_the_same(&seen, &all)
+            && seen.len() < all.len()
+            && (whole_area.width() - seen_area.width()) * 2 > letter
+    }
+
     fn is_well_spaced(&self) -> bool {
         self.words.windows(2).all(|pair| {
             let gap = pair[1].area.left - pair[0].area.right;
@@ -251,7 +263,16 @@ impl Spot {
                 .iter()
                 .filter(move |other| other.letters() == letters)
         };
-        let support = |reading: &Reading| agreeing(reading).map(Reading::weight).sum::<f32>();
+        let support = |reading: &Reading| {
+            let cut_short = self
+                .readings
+                .iter()
+                .filter(|other| other.is_cut_short_from(reading));
+            agreeing(reading)
+                .chain(cut_short)
+                .map(Reading::weight)
+                .sum::<f32>()
+        };
         let best = self
             .readings
             .iter()
@@ -335,10 +356,22 @@ impl FoundLine {
                     .max_by(|first, second| first.weight().total_cmp(&second.weight()))
             })
             .collect();
-        let look = best
+        let clearest = best
             .iter()
-            .max_by(|first, second| first.weight().total_cmp(&second.weight()))
-            .map_or(0, |reading| reading.look);
+            .max_by(|first, second| first.weight().total_cmp(&second.weight()));
+        let look = clearest.map_or(0, |clearest| {
+            let is_as_clear_without_repair = self
+                .spots
+                .iter()
+                .flat_map(|spot| &spot.readings)
+                .filter(|reading| reading.look == UNTOUCHED_LOOK)
+                .any(|reading| reading.weight() >= clearest.weight() * AS_CLEAR);
+            if is_as_clear_without_repair {
+                UNTOUCHED_LOOK
+            } else {
+                clearest.look
+            }
+        });
         let words = best.iter().map(|reading| reading.area());
         (look, words.chain(self.suspected.iter().copied()).collect())
     }
@@ -677,6 +710,35 @@ mod tests {
         let second = vec![line(1, &[(0, "\u{c9}LECTRICIT\u{c9}", 95.0)])];
 
         assert_eq!(text_of(&[first, second]), "\u{c9}LECTRICIT\u{c9}");
+    }
+
+    #[test]
+    fn two_readings_cut_short_do_not_win_against_a_whole_one() {
+        let cut = |confidence| vec![line(0, &[(10, "LECTRICIT\u{c9}", confidence)])];
+        let whole = vec![line(0, &[(0, "\u{c9}LECTRICIT\u{c9}", 95.0)])];
+        let doubtful = vec![line(0, &[(0, "\u{c9}LECTRICIT\u{c9}", 60.0)])];
+
+        assert_eq!(
+            text_of(&[cut(89.0), cut(91.0), whole]),
+            "\u{c9}LECTRICIT\u{c9}"
+        );
+        assert_eq!(
+            text_of(&[cut(89.0), cut(91.0), doubtful]),
+            "LECTRICIT\u{c9}"
+        );
+    }
+
+    #[test]
+    fn a_line_is_checked_on_the_untouched_page_when_it_is_as_clear() {
+        let look_of = |untouched, repaired| {
+            let mut text = FoundText::default();
+            text.add(&[line(0, &[(0, "maison", untouched)])], 45.0);
+            text.add(&[line(0, &[(0, "maison", repaired)])], 45.0);
+            text.lines_to_check()[0].look
+        };
+
+        assert_eq!(look_of(90.0, 93.0), 0);
+        assert_eq!(look_of(60.0, 93.0), 1);
     }
 
     #[test]
