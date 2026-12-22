@@ -289,7 +289,7 @@ The search does not look at the format. To keep only SVG files, for example, use
 
 #### Text in images
 
-Pigoune can also search the text inside your images. Turn on **Preferences › Behavior › Search the Text in Images** and, under **Languages to Read**, choose the languages of that text. Pigoune then reads your images quietly, only while you are not using it, and only on your computer: nothing is sent anywhere. The progress is shown in the library information window, and a search in progress completes itself as images are read. When you select an image, the **Text in Image** section of the details shows what was read, so you can see why it was found, select the text and copy it.
+Pigoune can also search the text inside your images. Turn on **Preferences › Behavior › Search the Text in Images** and, under **Languages to Read**, choose the languages of that text. Pigoune then reads your images quietly, only while you are not using it, and only on your computer: nothing is sent anywhere. The progress is shown in **Manage Library**, under **Overview**, where **Read Again…** reads every image again, and a search in progress completes itself as images are read. When you select an image, the **Text in Image** section of the details shows what was read, so you can see why it was found, select the text and copy it.
 
 Annotated images are read as you see them, with their annotations and their crop. The text you type in an annotation is found too, and Pigoune reads the image again each time you save its annotations. Text that you blurred, pixelated, covered or cropped out is no longer found.
 
@@ -435,7 +435,7 @@ The mosaic shows every thumbnail with its real proportions, packed in rows that 
 
 The list shows one asset per row, with its thumbnail and its details in columns.
 
-<img src="../../data/screenshots/15.png" alt="The list with the Name, Type, Dimensions, Size, Modified and Tags columns, the tags shown as small pills" width="720">
+<img src="../../data/screenshots/15.png" alt="The list with the Name, Type, Dimensions, Size, Modified, Tags and Favorite columns, the tags shown as small pills" width="720">
 
 - **Columns**: Thumbnail, Name, Type, Dimensions, Size, Date Added and Favorite are shown at first. Right-click a column title to show or hide columns, including **Tags**, **Collections**, **Created** and **Modified**, or to reset them. Drag the edge of a title to resize a column. The width and the choice of columns are remembered.
 - **Tags**: they appear as small pills. As many as fit are shown, followed by a count such as **+2**; hover over it to see them all.
@@ -1026,7 +1026,7 @@ The **Export** tab copies every asset into a folder you choose.
 - A window shows how many files are done and has a **Cancel** button. If you cancel, the files already copied stay in the folder.
 
 > [!NOTE]
-> Tags, notes and favorites stay in Pigoune, so this is not a full backup. For that, copy the library folder.
+> Tags, notes and favorites stay in Pigoune, so this is not a full backup. For that, use **Back Up Library…** (see [Back up and restore](#back-up-and-restore)).
 
 *See also: [Preferences](#preferences), [Reusing assets](#reusing-assets).* · [Back to contents](#contents)
 

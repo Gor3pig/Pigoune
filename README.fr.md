@@ -203,7 +203,7 @@ sous [licence MIT](crates/pigoune-app/icons/LICENSE-phosphor).
 
 Le paquet Flatpak contient aussi [Ghostscript](https://ghostscript.com), distribué sous
 [licence GNU AGPL v3](https://www.gnu.org/licenses/agpl-3.0.fr.html), que Pigoune lance comme
-programme séparé pour dessiner les fichiers PDF, EPS et AI. Il est compilé à partir de l'archive
+programme séparé pour dessiner les fichiers PDF, EPS et AI. Il est compilé à partir de l’archive
 officielle des sources, dont la somme de contrôle est figée dans
 `build-aux/io.github.gor3pig.Pigoune.json`.
 
