@@ -19,6 +19,7 @@ const CHIP_START: i32 = 30;
 const TEXT_GAP: i32 = 6;
 const FULL_SCOPE_CHARS: i32 = 14;
 const SHORT_SCOPE_CHARS: i32 = 7;
+const SHORT_SCOPE_CHARS_WITHOUT_MENU: i32 = 12;
 
 mod imp {
     use std::cell::{Cell, RefCell};
@@ -234,10 +235,12 @@ impl PigouneGridHeader {
     fn fit_scope_chip(&self) {
         let imp = self.imp();
         let own_row = self.tight();
-        let shown_chars = if self.compact() && !own_row {
+        let shown_chars = if own_row || !self.compact() {
+            FULL_SCOPE_CHARS
+        } else if imp.scope_choosable.get() {
             SHORT_SCOPE_CHARS
         } else {
-            FULL_SCOPE_CHARS
+            SHORT_SCOPE_CHARS_WITHOUT_MENU
         };
         let label_shown = own_row || !self.snug();
         imp.scope_label.set_max_width_chars(shown_chars);

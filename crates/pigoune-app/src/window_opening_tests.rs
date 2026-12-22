@@ -535,11 +535,15 @@ pub fn the_header_fits_beside_the_panels_at_every_window_width() {
         } else {
             "icon:minimize,maximize,close"
         }));
-        for label in ["Everywhere", "Affiches de cinéma"] {
+        for (label, choosable) in [
+            ("Everywhere", false),
+            ("En todas partes", false),
+            ("Affiches de cinéma", true),
+        ] {
             header.show_search_scope(&crate::grid_header::SearchScope {
                 label: label.to_owned(),
                 wide: false,
-                menu_name: Some(label.to_owned()),
+                menu_name: choosable.then(|| label.to_owned()),
                 detail: None,
             });
             for filters in [0, 12] {
@@ -595,7 +599,33 @@ pub fn the_search_text_never_starts_under_the_scope_chip() {
     assert_eq!(text_start(), full, "a row of its own shows the full chip");
 }
 
-const OPENING_TESTS: [(&str, fn()); 9] = [
+pub fn searching_everywhere_is_written_in_full_in_a_medium_window() {
+    let rig = rig();
+    let header = &rig.window.imp().grid_header;
+    let show = |menu_name: Option<String>| {
+        header.show_search_scope(&crate::grid_header::SearchScope {
+            label: "Everywhere".to_owned(),
+            wide: true,
+            menu_name,
+            detail: None,
+        });
+    };
+    let label = &header.imp().scope_label;
+    let natural_width = || label.measure(gtk::Orientation::Horizontal, -1).1;
+    show(None);
+    label.set_max_width_chars(-1);
+    let full = natural_width();
+    header.set_compact(true);
+    assert_eq!(natural_width(), full, "the label is not cut");
+    show(Some("Alpha".to_owned()));
+    assert!(natural_width() < full, "the menu arrow takes its place");
+}
+
+const OPENING_TESTS: [(&str, fn()); 10] = [
+    (
+        "searching_everywhere_is_written_in_full_in_a_medium_window",
+        searching_everywhere_is_written_in_full_in_a_medium_window,
+    ),
     (
         "the_header_fits_beside_the_panels_at_every_window_width",
         the_header_fits_beside_the_panels_at_every_window_width,
