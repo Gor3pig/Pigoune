@@ -352,6 +352,7 @@ mod imp {
         pub analysing_colors: Cell<bool>,
         pub reading_image_text: Cell<bool>,
         pub image_text_requested: Cell<bool>,
+        pub image_text_setting_uses: Cell<u32>,
         pub image_text_setup: RefCell<Option<pigoune_core::OcrSetup>>,
         pub image_text_reader_checked: Cell<bool>,
         pub checking_image_text_reader: Cell<bool>,

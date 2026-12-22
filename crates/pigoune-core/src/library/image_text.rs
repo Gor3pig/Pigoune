@@ -187,6 +187,25 @@ impl Library {
         Ok(())
     }
 
+    pub fn has_image_texts(&self) -> Result<bool, LibraryError> {
+        Ok(self.connection.query_row(
+            "SELECT EXISTS (SELECT 1 FROM details.image_texts)",
+            [],
+            |row| row.get(0),
+        )?)
+    }
+
+    pub fn erase_image_texts(&mut self) -> Result<(), LibraryError> {
+        self.keeping_queries_cached(|library| {
+            library
+                .connection
+                .execute("DELETE FROM details.image_texts", [])
+        })?;
+        self.query_cache.forget_image_texts();
+        let _ = self.connection.execute_batch("VACUUM details");
+        Ok(())
+    }
+
     fn store_image_texts(
         &mut self,
         recipe: &str,

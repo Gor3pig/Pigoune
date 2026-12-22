@@ -297,6 +297,7 @@ Annotated images are read as you see them, with their annotations and their crop
 - Printed text is read well, even small, slightly tilted, slightly blurred, in a shadow or light on a dark background. Handwriting, decorative letters and very blurred or strongly distorted text are often missed.
 - An image that only holds one or two letters or digits, such as `A4` or `42`, counts as having no text: lone letters are too often seen by mistake in photos.
 - Choose only the languages you need: each one makes the reading slower. Changing the choice reads every image again.
+- Turning the option off erases the text already read in the open library after about ten seconds, once you stop using Pigoune for a moment. Your other libraries are cleared the next time you open them. Your images, annotations and tags are not touched. If you turn the option on again later, every image is read again.
 - The feature is off by default. The Flatpak and the AppImage contain everything it needs. The DEB and RPM packages normally install Tesseract and its languages along with Pigoune; if the setting is greyed out, install them from your distribution.
 - Until you turn it on, the first search without results offers to do it on the spot. After that, a short line reminds you where the option is.
 - An image whose file cannot be reached, or that takes too long to read, is left aside and tried again later.

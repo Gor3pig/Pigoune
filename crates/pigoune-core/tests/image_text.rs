@@ -3,7 +3,9 @@ use std::path::{Path, PathBuf};
 use pigoune_core::annotations::{
     AnnotationDocument, AnnotationObject, Geometry, Options, Point, Shape, TEXT, Value,
 };
-use pigoune_core::{AssetCommand, AssetFilter, AssetId, AssetView, ImportOutcome, Library};
+use pigoune_core::{
+    AssetCommand, AssetFilter, AssetId, AssetView, ImportOutcome, Library, RgbaImage, visual_detail,
+};
 use tempfile::TempDir;
 
 const RECIPE: &str = "tesseract|fra+eng|1";
@@ -149,6 +151,50 @@ fn texts_to_read_again_stay_searchable_until_they_are_replaced() {
 
     assert!(fixture.waiting().is_empty());
     assert!(fixture.found("secours", true).is_empty());
+    assert_eq!(fixture.found("sortie", true), vec![asset]);
+}
+
+fn details_file(library: &Library) -> Vec<u8> {
+    std::fs::read(library.root().join("cache/visual-details.db")).expect("the file of the details")
+}
+
+fn holds(file: &[u8], text: &str) -> bool {
+    file.windows(text.len()).any(|part| part == text.as_bytes())
+}
+
+#[test]
+fn erased_texts_leave_no_trace_and_the_images_wait_again() {
+    let mut fixture = Fixture::new();
+    let asset = fixture.import("blue-photo.jpg");
+    let detail = RgbaImage::new(16, 16, vec![120; 16 * 16 * 4])
+        .and_then(|image| visual_detail(&image))
+        .expect("a detail");
+    fixture
+        .library
+        .record_visual_details_batch(&[(asset, Some(detail))])
+        .expect("the detail is recorded");
+    let long_text = format!("confidentiel {}", "secours ".repeat(2_000));
+    fixture.record(asset, &long_text);
+    assert_eq!(fixture.found("confidentiel", true), vec![asset]);
+    assert!(fixture.library.has_image_texts().expect("the texts"));
+    let before = details_file(&fixture.library);
+    assert!(holds(&before, "confidentiel"));
+
+    fixture
+        .library
+        .erase_image_texts()
+        .expect("the texts are erased");
+
+    let after = details_file(&fixture.library);
+    assert!(!holds(&after, "confidentiel") && !holds(&after, "secours"));
+    assert!(after.len() < before.len());
+    assert!(!fixture.library.has_image_texts().expect("the texts"));
+    assert!(fixture.found("confidentiel", true).is_empty());
+    assert_eq!(fixture.waiting(), vec![asset]);
+    assert_eq!(fixture.library.image_text(asset).expect("no text"), None);
+    assert!(holds(&after, &asset.to_string()), "the detail was lost");
+
+    fixture.record(asset, "sortie");
     assert_eq!(fixture.found("sortie", true), vec![asset]);
 }
 

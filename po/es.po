@@ -7360,8 +7360,8 @@ msgid "Except in the trash and smart collections"
 msgstr "Excepto en la papelera y en las colecciones inteligentes"
 
 #: crates/pigoune-app/ui/preferences-dialog.blp:223
-msgid "Pigoune reads it quietly, on this computer only"
-msgstr "Pigoune lo lee discretamente y solo en este equipo"
+msgid "Pigoune reads it quietly, on this computer only. Turning this off erases the text already read"
+msgstr "Pigoune lo lee discretamente y solo en este equipo. Al desactivar esta opción se borra el texto ya leído"
 
 #: crates/pigoune-app/ui/preferences-dialog.blp:228
 msgid "Languages to Read"

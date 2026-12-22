@@ -7187,7 +7187,7 @@ msgid "Except in the trash and smart collections"
 msgstr ""
 
 #: crates/pigoune-app/ui/preferences-dialog.blp:223
-msgid "Pigoune reads it quietly, on this computer only"
+msgid "Pigoune reads it quietly, on this computer only. Turning this off erases the text already read"
 msgstr ""
 
 #: crates/pigoune-app/ui/preferences-dialog.blp:228

@@ -202,6 +202,11 @@ impl SharedQueryCache {
         }
     }
 
+    pub fn forget_image_texts(&self) {
+        let mut cache = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        cache.image_texts = None;
+    }
+
     pub fn lock(&self, stamp: u64) -> MutexGuard<'_, QueryCache> {
         let mut cache = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         cache.follow(stamp);

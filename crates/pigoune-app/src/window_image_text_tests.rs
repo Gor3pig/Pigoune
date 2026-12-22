@@ -27,6 +27,8 @@ const SHADES: [u8; 2] = [90, 180];
 const SIDE: i32 = 64;
 const LONGEST_WAIT: Duration = Duration::from_secs(60);
 const NOTHING_HAPPENS: Duration = Duration::from_secs(4);
+const BEFORE_ERASING: Duration = Duration::from_secs(5);
+const AFTER_ERASING: Duration = Duration::from_secs(14);
 const GERMAN: usize = 2;
 
 const SETUP: &str = "#!/bin/sh
@@ -511,6 +513,77 @@ fn turning_the_reading_off_and_on_again_goes_on_reading() {
     assert!(all_read(window));
 }
 
+fn has_texts(window: &PigouneWindow) -> bool {
+    window
+        .imp()
+        .library
+        .borrow()
+        .as_ref()
+        .expect("a library is open")
+        .has_image_texts()
+        .expect("the texts are counted")
+}
+
+fn turning_the_reading_off_erases_the_texts_of_every_library_opened() {
+    let rig = rig();
+    let window = &rig.window;
+    let folder = Folder::new("image-text-erased");
+    let (first, second) = (library(&folder, "First"), library(&folder, "Second"));
+    open(window, &second);
+    turn(window, true);
+    assert!(all_read(window));
+    open(window, &first);
+    assert!(all_read(window));
+
+    turn(window, false);
+    pump_for(BEFORE_ERASING);
+    assert!(has_texts(window), "the texts were erased at once");
+    assert!(pump_until(|| !has_texts(window)), "the texts were kept");
+
+    open(window, &second);
+    assert!(has_texts(window));
+    assert!(pump_until(|| !has_texts(window)), "the texts were kept");
+
+    turn(window, true);
+    assert!(all_read(window));
+    assert_eq!(found(window, "secours"), 2);
+}
+
+fn turning_the_reading_on_again_in_time_keeps_the_texts() {
+    let rig = rig();
+    let window = &rig.window;
+    let folder = Folder::new("image-text-kept");
+    open(window, &library(&folder, "Texts"));
+    turn(window, true);
+    assert!(all_read(window));
+
+    turn(window, false);
+    pump_for(BEFORE_ERASING);
+    turn(window, true);
+
+    let started = Instant::now();
+    assert!(pump_until(
+        || !has_texts(window) || started.elapsed() > AFTER_ERASING
+    ));
+    assert!(has_texts(window), "the texts were erased");
+    assert_eq!(waiting(window), 0);
+}
+
+fn a_reading_stopped_halfway_records_nothing_more() {
+    let rig = rig();
+    let window = &rig.window;
+    let folder = Folder::new("image-text-halfway");
+    open(window, &library(&folder, "Texts"));
+    turn(window, true);
+    assert!(pump_until(|| window.imp().reading_image_text.get()));
+    pump_for(Duration::from_millis(1800));
+
+    turn(window, false);
+
+    assert!(pump_until(|| !window.imp().reading_image_text.get()));
+    assert!(!has_texts(window), "a text was recorded afterwards");
+}
+
 fn nothing_is_read_while_the_setting_is_off() {
     let rig = rig();
     let window = &rig.window;
@@ -591,7 +664,22 @@ const fn case(name: &'static str, reader: &'static [&'static str], test: fn()) -
     Case { name, reader, test }
 }
 
-const CASES: [Case; 18] = [
+const CASES: [Case; 21] = [
+    case(
+        "erased",
+        &[SETUP, WORDS],
+        turning_the_reading_off_erases_the_texts_of_every_library_opened,
+    ),
+    case(
+        "kept",
+        &[SETUP, WORDS],
+        turning_the_reading_on_again_in_time_keeps_the_texts,
+    ),
+    case(
+        "halfway",
+        &[SETUP, SLOWLY, WORDS],
+        a_reading_stopped_halfway_records_nothing_more,
+    ),
     case(
         "restored",
         &[SETUP, WORDS],

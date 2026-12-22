@@ -20,7 +20,8 @@ CREATE TABLE IF NOT EXISTS details.image_texts (
 );";
 const DETAILS_CACHE_KIB: i64 = 65_536;
 const FILE_SETTINGS: &str = "PRAGMA details.journal_mode = DELETE;
-    PRAGMA details.synchronous = NORMAL;";
+    PRAGMA details.synchronous = NORMAL;
+    PRAGMA details.secure_delete = ON;";
 
 pub fn attach(connection: &Connection, root: &Path) -> Result<(), LibraryError> {
     let path = layout::details_path(root);

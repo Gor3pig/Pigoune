@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::mem;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use adw::prelude::*;
 use adw::subclass::prelude::ObjectSubclassIsExt;
@@ -23,6 +24,7 @@ const ENGINE_PROGRAM: &str = "tesseract";
 const FLATPAK_MARKER: &str = "/.flatpak-info";
 const FLATPAK_DATA_FOLDER: &str = "/app/share/tessdata";
 const FALLBACK_LANGUAGE: &str = "eng";
+const TIME_TO_CHANGE_ONES_MIND: Duration = Duration::from_secs(10);
 
 enum Reading {
     Text(String),
@@ -255,6 +257,48 @@ impl PigouneWindow {
         if let Some(library) = self.imp().library.borrow_mut().as_mut() {
             library.set_image_text_search(wanted);
         }
+        self.erase_unwanted_image_texts_later();
+    }
+
+    fn erase_unwanted_image_texts_later(&self) {
+        let imp = self.imp();
+        let uses = imp.image_text_setting_uses.get().wrapping_add(1);
+        imp.image_text_setting_uses.set(uses);
+        if !self.has_unwanted_image_texts() {
+            return;
+        }
+        let activity = imp.activity.clone();
+        let window = self.downgrade();
+        glib::spawn_future_local(async move {
+            glib::timeout_future(TIME_TO_CHANGE_ONES_MIND).await;
+            activity.wait_for_calm().await;
+            if let Some(window) = window.upgrade()
+                && window.imp().image_text_setting_uses.get() == uses
+            {
+                window.erase_unwanted_image_texts();
+            }
+        });
+    }
+
+    fn has_unwanted_image_texts(&self) -> bool {
+        !self.image_text_is_wanted()
+            && self
+                .imp()
+                .library
+                .borrow()
+                .as_ref()
+                .is_some_and(|library| library.has_image_texts().unwrap_or(false))
+    }
+
+    fn erase_unwanted_image_texts(&self) {
+        if !self.has_unwanted_image_texts() {
+            return;
+        }
+        if let Some(library) = self.imp().library.borrow_mut().as_mut()
+            && let Err(error) = library.erase_image_texts()
+        {
+            glib::g_warning!("pigoune", "The text of images is not erased: {error}");
+        }
     }
 
     pub(crate) fn read_image_texts(&self) {
@@ -441,7 +485,10 @@ impl PigouneWindow {
     }
 
     fn record_image_texts(&self, batch: &Batch, read: &[ReadImage]) -> Option<()> {
-        if read.is_empty() || !self.is_library_generation(batch.generation) {
+        if read.is_empty()
+            || !self.image_text_is_wanted()
+            || !self.is_library_generation(batch.generation)
+        {
             return Some(());
         }
         let mut library = self.imp().library.borrow_mut();
