@@ -2204,6 +2204,23 @@ fn scroll_bar(window: &PigouneWindow) -> gtk::Adjustment {
         .expect("a scroll bar")
 }
 
+fn scrolled_to_the_middle(window: &PigouneWindow) -> gtk::Adjustment {
+    for _ in 0..50 {
+        let bar = scroll_bar(window);
+        if bar.page_size() > 0.0 && bar.upper() > 2.0 * bar.page_size() {
+            bar.set_value(bar.upper() / 2.0);
+            pump(LONG);
+            let settled = (bar.value(), bar.upper());
+            pump(LONG);
+            if bar.value() > 0.0 && settled == (bar.value(), bar.upper()) {
+                return bar;
+            }
+        }
+        pump(SHORT);
+    }
+    panic!("the images never became longer than the window");
+}
+
 fn a_favorite_leaves_the_view_where_it_is_when_sorted_by_tags() {
     let folder = Folder::new("still-view");
     let library = library_of_many(&folder);
@@ -2214,9 +2231,7 @@ fn a_favorite_leaves_the_view_where_it_is_when_sorted_by_tags() {
     settings::store_string(window.settings(), settings::VIEW_MODE, "list");
     window.show_library(library);
     pump(LONG);
-    let bar = scroll_bar(window);
-    bar.set_value(bar.upper() / 2.0);
-    pump(LONG);
+    let bar = scrolled_to_the_middle(window);
     let before = bar.value();
     assert!(before > 0.0);
 
@@ -2225,7 +2240,8 @@ fn a_favorite_leaves_the_view_where_it_is_when_sorted_by_tags() {
     pump(LONG);
     pump(LONG);
 
-    assert!((bar.value() - before).abs() < 1.0, "it moved");
+    let after = bar.value();
+    assert!((after - before).abs() < 1.0, "from {before} to {after}");
 }
 
 fn a_search_from_the_desktop_waits_for_the_end_of_the_import() {
@@ -2482,10 +2498,7 @@ fn closing_a_menu_or_the_search_leaves_the_view_where_it_is() {
         let shown = ids(window);
         grid.select_assets(&[shown[0], shown[120]]);
         pump(LONG);
-        let bar = scroll_bar(window);
-        let middle = (bar.upper() - bar.page_size()) / 2.0;
-        bar.set_value(middle);
-        pump(LONG);
+        let bar = scrolled_to_the_middle(window);
         let before = bar.value();
         assert!(before > 0.0, "{mode}");
 
