@@ -552,10 +552,10 @@ fn composite_pixel(
         }
         Composite::ClipToBackdrop => (
             backdrop_alpha,
-            combine(below, 1.0 - layer_alpha, mixed, layer_alpha, 1.0),
+            combine(below, 1.0 - layer_alpha, blended, layer_alpha, 1.0),
         ),
         Composite::ClipToLayer => (layer_alpha, mixed),
-        Composite::Intersection => (layer_alpha * backdrop_alpha, mixed),
+        Composite::Intersection => (layer_alpha * backdrop_alpha, blended),
     };
     if alpha <= 0.0 {
         return [0.0; CHANNELS];
