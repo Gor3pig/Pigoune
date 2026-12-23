@@ -639,3 +639,51 @@ fn a_stale_stamp_redoes_nothing() {
     );
     assert!(fixture.shown(AssetView::Trash).is_empty());
 }
+
+#[test]
+fn moving_a_collection_is_undone_even_after_a_folder_was_imported() {
+    let folder = tempfile::tempdir().expect("temporary directory");
+    let mut library = Library::create(folder.path(), "Undo").expect("library is created");
+    let first = library.create_collection("First", None).expect("created");
+    let second = library.create_collection("Second", None).expect("created");
+    library
+        .apply_collection_command(&CollectionCommand::Move {
+            id: first,
+            parent: Some(second),
+        })
+        .expect("moved");
+    let imported = folder.path().join("Imported");
+    std::fs::create_dir(&imported).expect("folder is created");
+    std::fs::copy(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/red-dot.png"),
+        imported.join("red-dot.png"),
+    )
+    .expect("copied");
+    library
+        .import_paths(
+            &[imported],
+            None,
+            |_| true,
+            |_| pigoune_core::ImportControl::Continue,
+        )
+        .expect("the folder is imported");
+    let newcomer = library
+        .visible_collections()
+        .expect("collections")
+        .into_iter()
+        .find(|collection| collection.name == "Imported")
+        .expect("the folder became a collection")
+        .id;
+
+    assert!(library.undo().expect("the move is undone").is_some());
+
+    assert_eq!(
+        library.sibling_order(None).expect("order"),
+        [first, second, newcomer]
+    );
+    assert!(library.redo().expect("the move is done again").is_some());
+    assert_eq!(
+        library.sibling_order(None).expect("order"),
+        [second, newcomer]
+    );
+}

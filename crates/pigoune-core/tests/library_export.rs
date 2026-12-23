@@ -643,3 +643,43 @@ fn canceling_a_selection_copy_keeps_the_files_already_copied() {
     assert_eq!(report.copies.len(), 1);
     assert_eq!(names_in(setup.destination.path()).len(), 1);
 }
+
+#[test]
+fn a_refused_folder_is_reported_and_the_rest_goes_on() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let mut setup = Setup::new();
+    let pack = setup.collection("Pack", None);
+    let closed = setup.collection("Closed", Some(pack));
+    let deep = setup.collection("Deep", Some(closed));
+    let other = setup.collection("Zebra", None);
+    import(&mut setup.library, "red-dot.png", Some(pack));
+    import(&mut setup.library, "blue-photo.jpg", Some(closed));
+    import(&mut setup.library, "dark-circle.svg", Some(deep));
+    import(&mut setup.library, "still.gif", Some(other));
+    let destination = setup.destination.path().to_path_buf();
+    let pack_folder = destination.join("Essai/Pack");
+    let mut steps = Vec::new();
+
+    let report = setup
+        .plan()
+        .run_with_progress(&destination, &FlatFiles::new(), |progress| {
+            if progress.done == 1 {
+                fs::set_permissions(&pack_folder, fs::Permissions::from_mode(0o555))
+                    .expect("permissions change");
+            }
+            steps.push(progress.done);
+            std::ops::ControlFlow::Continue(())
+        });
+
+    let enforced = fs::write(pack_folder.join("probe"), b"x").is_err();
+    fs::set_permissions(&pack_folder, fs::Permissions::from_mode(0o755))
+        .expect("permissions change");
+    let report = report.expect("the export goes on");
+    if enforced {
+        assert_eq!(report.exported, 2);
+        assert_eq!(report.failures.len(), 2);
+        assert_eq!(names_in(&report.folder.join("Zebra")), ["still.gif"]);
+        assert_eq!(steps, [1, 2, 3, 4]);
+    }
+}

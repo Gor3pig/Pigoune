@@ -1,5 +1,6 @@
 use std::collections::VecDeque;
 
+use super::collection_command::Newcomers;
 use super::{
     AssetCommand, AssetError, AssetId, CollectionCommand, CollectionError, DuplicateCommand,
     DuplicateError, Library, SmartCollectionCommand, SmartCollectionError, TagCommand, TagError,
@@ -163,7 +164,7 @@ impl Library {
         Ok(match change {
             Change::Asset(command) => Change::Asset(self.run_asset_command(command)?),
             Change::Collection(command) => {
-                Change::Collection(self.run_collection_command(command)?)
+                Change::Collection(self.run_collection_command(command, Newcomers::PlacedLast)?)
             }
             Change::Tag(command) => Change::Tag(self.run_tag_command(command)?),
             Change::SmartCollection(command) => {

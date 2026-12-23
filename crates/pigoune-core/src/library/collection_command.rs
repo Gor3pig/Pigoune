@@ -97,6 +97,12 @@ pub struct CollectionRemoval {
     pub trashed_assets: usize,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Newcomers {
+    Refused,
+    PlacedLast,
+}
+
 impl Library {
     pub fn removal_of(&self, id: CollectionId) -> Result<CollectionRemoval, CollectionError> {
         usable(&self.connection, id)?;
@@ -150,7 +156,7 @@ impl Library {
         &mut self,
         command: &CollectionCommand,
     ) -> Result<CollectionCommand, CollectionError> {
-        let inverse = self.run_collection_command(command)?;
+        let inverse = self.run_collection_command(command, Newcomers::Refused)?;
         self.history.record(
             Change::Collection(command.clone()),
             Change::Collection(inverse.clone()),
@@ -161,20 +167,24 @@ impl Library {
     pub(super) fn run_collection_command(
         &mut self,
         command: &CollectionCommand,
+        newcomers: Newcomers,
     ) -> Result<CollectionCommand, CollectionError> {
         if changes_only_memberships(command) {
-            self.keeping_queries_cached(|library| library.write_collection_command(command))
+            self.keeping_queries_cached(|library| {
+                library.write_collection_command(command, newcomers)
+            })
         } else {
-            self.write_collection_command(command)
+            self.write_collection_command(command, newcomers)
         }
     }
 
     fn write_collection_command(
         &mut self,
         command: &CollectionCommand,
+        newcomers: Newcomers,
     ) -> Result<CollectionCommand, CollectionError> {
         let transaction = self.connection.transaction()?;
-        let inverse = apply(&transaction, command)?;
+        let inverse = apply(&transaction, command, newcomers)?;
         transaction.commit()?;
         Ok(inverse)
     }
@@ -190,6 +200,7 @@ impl Library {
 fn apply(
     connection: &Connection,
     command: &CollectionCommand,
+    newcomers: Newcomers,
 ) -> Result<CollectionCommand, CollectionError> {
     match command {
         CollectionCommand::Create { collection } => create(connection, collection),
@@ -198,7 +209,9 @@ fn apply(
         CollectionCommand::Restyle { id, look } => restyle(connection, *id, look),
         CollectionCommand::SkipDuplicates { id, skip } => skip_duplicates(connection, *id, *skip),
         CollectionCommand::Move { id, parent } => move_into(connection, *id, *parent),
-        CollectionCommand::Arrange { parent, order } => arrange(connection, *parent, order),
+        CollectionCommand::Arrange { parent, order } => {
+            arrange(connection, *parent, order, newcomers)
+        }
         CollectionCommand::Trash { id } => trash(connection, *id),
         CollectionCommand::SetTrashed {
             collections,
@@ -217,7 +230,7 @@ fn apply(
         CollectionCommand::Batch(commands) => {
             let mut inverses = commands
                 .iter()
-                .map(|command| apply(connection, command))
+                .map(|command| apply(connection, command, newcomers))
                 .collect::<Result<Vec<_>, _>>()?;
             inverses.reverse();
             Ok(CollectionCommand::Batch(inverses))
@@ -370,8 +383,13 @@ fn arrange(
     connection: &Connection,
     parent: Option<CollectionId>,
     order: &[CollectionId],
+    newcomers: Newcomers,
 ) -> Result<CollectionCommand, CollectionError> {
     let previous = current_order(connection, parent)?;
+    let order = match newcomers {
+        Newcomers::Refused => order.to_vec(),
+        Newcomers::PlacedLast => order_with_newcomers_last(order, &previous),
+    };
     let wanted: HashSet<_> = order.iter().collect();
     let present: HashSet<_> = previous.iter().collect();
     if wanted != present || order.len() != previous.len() {
@@ -387,6 +405,15 @@ fn arrange(
         parent,
         order: previous,
     })
+}
+
+fn order_with_newcomers_last(
+    order: &[CollectionId],
+    present: &[CollectionId],
+) -> Vec<CollectionId> {
+    let still_there = order.iter().filter(|id| present.contains(id));
+    let newcomers = present.iter().filter(|id| !order.contains(id));
+    still_there.chain(newcomers).copied().collect()
 }
 
 fn trash(connection: &Connection, id: CollectionId) -> Result<CollectionCommand, CollectionError> {

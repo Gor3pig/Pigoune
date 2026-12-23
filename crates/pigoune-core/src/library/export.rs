@@ -94,7 +94,7 @@ fn copy_planned(
     let (mut file, copy) =
         match create_free_file(folder, &planned.base, planned.extension.as_deref(), taken) {
             Ok(created) => created,
-            Err(error) if first => return Err(error.into()),
+            Err(error) if first && refuses_any_file(&error) => return Err(error.into()),
             Err(error) => {
                 fail(error);
                 return Ok(());
@@ -109,6 +109,16 @@ fn copy_planned(
         }
     }
     Ok(())
+}
+
+fn refuses_any_file(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        io::ErrorKind::NotFound
+            | io::ErrorKind::PermissionDenied
+            | io::ErrorKind::ReadOnlyFilesystem
+            | io::ErrorKind::StorageFull
+    )
 }
 
 const MAX_NAME_BYTES: usize = 200;
@@ -254,10 +264,8 @@ impl Library {
         cache_guard::create_cache_folder(&folder)?;
         let extension = safe_extension(extension);
         let base = export_base_name(name, Some(&extension)).unwrap_or_else(|| name.to_owned());
-        let (mut file, path) =
-            create_free_file(&folder, &base, Some(&extension), &mut HashSet::new())?;
-        file.write_all(contents)?;
-        Ok(path)
+        let (file, path) = create_free_file(&folder, &base, Some(&extension), &mut HashSet::new())?;
+        Ok(write_whole_file(file, path, contents)?)
     }
 
     pub fn opening_copy(
@@ -341,10 +349,8 @@ impl Library {
             Some(suffix) => format!("{}-{suffix}", base_name_of(asset)),
             None => base_name_of(asset),
         };
-        let (mut file, path) =
-            create_free_file(folder, &base, Some(extension), &mut HashSet::new())?;
-        file.write_all(contents)?;
-        Ok(path)
+        let (file, path) = create_free_file(folder, &base, Some(extension), &mut HashSet::new())?;
+        Ok(write_whole_file(file, path, contents)?)
     }
 
     fn plan_selection(
@@ -433,6 +439,16 @@ pub(super) fn create_free_file(
             Err(error) => return Err(error),
         }
     }
+}
+
+fn write_whole_file(mut file: File, path: PathBuf, contents: &[u8]) -> io::Result<PathBuf> {
+    let written = file.write_all(contents);
+    drop(file);
+    if let Err(error) = written {
+        let _ = fs::remove_file(&path);
+        return Err(error);
+    }
+    Ok(path)
 }
 
 struct ExportItem {

@@ -264,7 +264,7 @@ impl LibraryExportPlan {
             done: 0,
             total: self.total,
         };
-        let flow = write_folder(&self.root_folder, &folder, &mut run)?;
+        let flow = write_folder(&self.root_folder, &folder, &mut run);
         report.canceled = flow.is_break();
         Ok(report)
     }
@@ -299,11 +299,7 @@ impl Run<'_> {
     }
 }
 
-fn write_folder(
-    plan: &FolderPlan,
-    path: &Path,
-    run: &mut Run<'_>,
-) -> Result<ControlFlow<()>, LibraryError> {
+fn write_folder(plan: &FolderPlan, path: &Path, run: &mut Run<'_>) -> ControlFlow<()> {
     let mut taken = HashSet::new();
     for file in &plan.files {
         match copy_file(file, path, run.flats, &mut taken) {
@@ -314,17 +310,34 @@ fn write_folder(
                 error: error.into(),
             }),
         }
-        if run.advance().is_break() {
-            return Ok(ControlFlow::Break(()));
-        }
+        run.advance()?;
     }
     for sub_plan in &plan.folders {
-        let sub_path = create_free_folder(path, &sub_plan.name, &mut taken)?;
-        if write_folder(sub_plan, &sub_path, run)?.is_break() {
-            return Ok(ControlFlow::Break(()));
+        match create_free_folder(path, &sub_plan.name, &mut taken) {
+            Ok(sub_path) => write_folder(sub_plan, &sub_path, run)?,
+            Err(error) => report_unwritten_folder(sub_plan, &error, run)?,
         }
     }
-    Ok(ControlFlow::Continue(()))
+    ControlFlow::Continue(())
+}
+
+fn report_unwritten_folder(
+    plan: &FolderPlan,
+    error: &io::Error,
+    run: &mut Run<'_>,
+) -> ControlFlow<()> {
+    for file in &plan.files {
+        run.report.failures.push(ExportFailure {
+            name: file.display_name.clone(),
+            annotated_copy: file.flat_of.is_some(),
+            error: io::Error::new(error.kind(), error.to_string()).into(),
+        });
+        run.advance()?;
+    }
+    for sub_plan in &plan.folders {
+        report_unwritten_folder(sub_plan, error, run)?;
+    }
+    ControlFlow::Continue(())
 }
 
 fn copy_file(
