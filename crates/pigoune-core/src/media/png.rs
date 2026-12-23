@@ -15,7 +15,7 @@ const IMAGE_END: &[u8; 4] = b"IEND";
 const FRAME_DELAY_OFFSET: usize = 20;
 const FRAME_DELAY_END: usize = 24;
 const DEFAULT_DELAY_DENOMINATOR: u16 = 100;
-const MILLISECONDS_PER_SECOND: u64 = 1000;
+const MICROSECONDS_PER_SECOND: u64 = 1_000_000;
 const FRAMES_OF_AN_ANIMATION: u32 = 2;
 
 enum Chunk {
@@ -116,7 +116,7 @@ fn frame_delay(numerator: u16, denominator: u16) -> Duration {
     } else {
         denominator
     };
-    Duration::from_millis(u64::from(numerator) * MILLISECONDS_PER_SECOND / u64::from(denominator))
+    Duration::from_micros(u64::from(numerator) * MICROSECONDS_PER_SECOND / u64::from(denominator))
 }
 
 #[cfg(test)]
@@ -211,5 +211,11 @@ mod tests {
     fn a_missing_denominator_means_hundredths_of_a_second() {
         assert_eq!(frame_delay(7, 0), Duration::from_millis(70));
         assert_eq!(frame_delay(1, 4), Duration::from_millis(250));
+    }
+
+    #[test]
+    fn a_fast_animation_lasts_as_long_as_its_frames() {
+        let ten_seconds = frame_delay(1, 60) * 600;
+        assert!(ten_seconds.as_secs_f64() > 9.99, "{ten_seconds:?}");
     }
 }
