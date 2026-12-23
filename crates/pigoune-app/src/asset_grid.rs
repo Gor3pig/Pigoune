@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -304,6 +304,26 @@ glib::wrapper! {
         @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
 }
 
+const REFERENCES_WHILE_LISTED: u32 = 1;
+
+fn share_edits_of_replaced(replaced: &[PigouneAssetObject], added: &[PigouneAssetObject]) {
+    let mut held: HashMap<AssetId, &PigouneAssetObject> = replaced
+        .iter()
+        .filter(|asset| asset.ref_count() > REFERENCES_WHILE_LISTED)
+        .map(|asset| (asset.id(), asset))
+        .collect();
+    if held.is_empty() {
+        return;
+    }
+    for newer in added {
+        if let Some(older) = held.remove(&newer.id())
+            && older != newer
+        {
+            older.share_edits_with(newer);
+        }
+    }
+}
+
 type ExportCopies = Rc<dyn Fn(&[AssetId]) -> Vec<PathBuf>>;
 type SelectionCallback = Rc<dyn Fn(Vec<PigouneAssetObject>)>;
 type PreviewCallback = Rc<dyn Fn(Option<u32>)>;
@@ -385,6 +405,7 @@ impl PigouneAssetGrid {
                 u32::try_from(removed).unwrap_or(u32::MAX),
                 added,
             );
+            share_edits_of_replaced(&shown[start..shown.len() - end], added);
         }
         let mut renamed = false;
         let mut starred = false;

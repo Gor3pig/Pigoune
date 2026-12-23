@@ -25,6 +25,15 @@ pub struct AssetEntry {
     pub annotation: Option<AnnotationRender>,
 }
 
+const EDITED_PROPERTIES: [&str; 6] = [
+    "favorite",
+    "display-name",
+    "note",
+    "source-url",
+    "license",
+    "author",
+];
+
 mod imp {
     use std::cell::{Cell, OnceCell, RefCell};
     use std::rc::Rc;
@@ -256,6 +265,15 @@ impl PigouneAssetObject {
             self.set_display_name(newer.display_name());
         }
         renamed
+    }
+
+    pub fn share_edits_with(&self, newer: &Self) {
+        self.adopt_edits_of(newer);
+        for property in EDITED_PROPERTIES {
+            self.bind_property(property, newer, property)
+                .bidirectional()
+                .build();
+        }
     }
 
     pub fn source_file(&self) -> Option<&Path> {

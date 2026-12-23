@@ -2289,7 +2289,47 @@ fn nothing_leaves_while_the_masks_cannot_be_checked() {
     window.imp().library.replace(library);
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 76] = [
+fn an_edit_in_the_preview_reaches_the_image_listed_since() {
+    let folder = Folder::new("preview-edit");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let shown = ids(window);
+    window.imp().asset_grid.select_asset(shown[1]);
+    window.open_preview(None);
+    pump(SHORT);
+    if let Some(library) = window.imp().library.borrow_mut().as_mut() {
+        library
+            .record_colors_batch(&[(shown[1], pigoune_core::dominant_colors(&[255, 0, 0, 255]))])
+            .expect("recorded");
+    }
+    window.refresh_grid_in_place();
+    pump(SHORT);
+    let preview = &window.imp().asset_preview;
+    let previewed = preview.shown_asset().expect("still previewed");
+    let listed = window
+        .imp()
+        .asset_grid
+        .visible_assets()
+        .into_iter()
+        .find(|asset| asset.id() == shown[1])
+        .expect("still listed");
+    assert!(previewed != listed, "nothing was replaced");
+
+    window.change_asset_text(&previewed, TextField::Note, "bought from Anna");
+    assert_eq!(listed.note(), "bought from Anna");
+
+    window.toggle_favorite();
+    assert!(previewed.favorite() && listed.favorite());
+    window.undo();
+    pump(SHORT);
+    assert!(!previewed.favorite(), "the star stays lit");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 77] = [
+    (
+        "an_edit_in_the_preview_reaches_the_image_listed_since",
+        an_edit_in_the_preview_reaches_the_image_listed_since,
+    ),
     (
         "nothing_leaves_while_the_masks_cannot_be_checked",
         nothing_leaves_while_the_masks_cannot_be_checked,
