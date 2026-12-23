@@ -24,6 +24,19 @@ struct Trap {
 
 impl Trap {
     fn new() -> Self {
+        loop {
+            let trap = Self::with_two_images();
+            if trap.images_in_the_bucket() == 1 {
+                return trap;
+            }
+        }
+    }
+
+    fn images_in_the_bucket(&self) -> usize {
+        fs::read_dir(self.bucket()).expect("bucket").count()
+    }
+
+    fn with_two_images() -> Self {
         let workspace = tempfile::tempdir().expect("workspace");
         let mut library = Library::create(workspace.path(), "Piege").expect("library");
         let sample = |name: &str| {
