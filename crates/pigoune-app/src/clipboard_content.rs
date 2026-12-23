@@ -9,49 +9,51 @@ use crate::thumbnails;
 const PAGE_PICTURE_PIXELS: u32 = 2048;
 const SVG_MIME_TYPE: &str = "image/svg+xml";
 
-pub fn provider(copies: &[PathBuf]) -> gdk::ContentProvider {
+pub async fn picture_for(copies: &[PathBuf]) -> Option<gdk::Texture> {
+    let [single] = copies else {
+        return None;
+    };
+    if !is_svg(single) {
+        let image = thumbnails::load_detailed(single, PAGE_PICTURE_PIXELS).await?;
+        return Some(image.texture);
+    }
+    let drawing = single.clone();
+    gio::spawn_blocking(move || gdk::Texture::from_filename(drawing).ok())
+        .await
+        .ok()
+        .flatten()
+}
+
+pub fn provider(copies: &[PathBuf], picture: Option<&gdk::Texture>) -> gdk::ContentProvider {
     let files: Vec<gio::File> = copies.iter().map(gio::File::for_path).collect();
     let mut providers = vec![gdk::ContentProvider::for_value(
         &gdk::FileList::from_array(&files).to_value(),
     )];
     if let [single] = copies {
-        providers.extend(image_providers(single));
+        providers.extend(image_providers(single, picture));
     }
     gdk::ContentProvider::new_union(&providers)
 }
 
-fn image_providers(copy: &PathBuf) -> Vec<gdk::ContentProvider> {
+fn is_svg(copy: &Path) -> bool {
+    copy.extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("svg"))
+}
+
+fn image_providers(copy: &Path, picture: Option<&gdk::Texture>) -> Vec<gdk::ContentProvider> {
     let mut providers = Vec::new();
-    let is_svg = copy
-        .extension()
-        .is_some_and(|extension| extension.eq_ignore_ascii_case("svg"));
-    if is_svg && let Ok(markup) = fs::read(copy) {
+    if is_svg(copy)
+        && let Ok(markup) = fs::read(copy)
+    {
         providers.push(gdk::ContentProvider::for_bytes(
             SVG_MIME_TYPE,
             &glib::Bytes::from_owned(markup),
         ));
     }
-    if let Some(texture) = picture_of(copy) {
+    if let Some(texture) = picture {
         providers.push(gdk::ContentProvider::for_value(&texture.to_value()));
     }
     providers
-}
-
-fn picture_of(copy: &Path) -> Option<gdk::Texture> {
-    if pigoune_core::is_photoshop_file(copy) {
-        return thumbnails::photoshop_picture(copy, None);
-    }
-    if pigoune_core::page_file(copy).is_some() {
-        return thumbnails::pages_picture(copy, PAGE_PICTURE_PIXELS).ok();
-    }
-    if pigoune_core::is_gimp_file(copy) {
-        return thumbnails::gimp_picture(copy, None).map(|(texture, _)| texture);
-    }
-    if pigoune_core::container_format_of(copy).is_some() {
-        let image = pigoune_core::container_preview(copy)?;
-        return gdk::Texture::from_bytes(&glib::Bytes::from_owned(image)).ok();
-    }
-    gdk::Texture::from_filename(copy).ok()
 }
 
 #[cfg(test)]
@@ -60,7 +62,9 @@ mod tests {
 
     use gtk::prelude::*;
 
-    use super::picture_of;
+    fn picture_of(copy: &Path) -> Option<gtk::gdk::Texture> {
+        gtk::glib::MainContext::new().block_on(super::picture_for(&[copy.to_path_buf()]))
+    }
 
     fn fixture(name: &str) -> std::path::PathBuf {
         let source = Path::new(env!("CARGO_MANIFEST_DIR"))

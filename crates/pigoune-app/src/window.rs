@@ -31,6 +31,7 @@ use crate::background_import::{self, FinishedImport};
 use crate::backup_dialog::PigouneBackupDialog;
 use crate::batch_rename_dialog::PigouneBatchRenameDialog;
 use crate::capture_draft;
+use crate::clipboard_content;
 use crate::clipboard_install;
 use crate::collection_choice;
 use crate::collection_chooser;
@@ -396,6 +397,7 @@ mod imp {
         pub library_actions_enabled: Cell<bool>,
         pub importing: Cell<bool>,
         pub capturing: Cell<bool>,
+        pub copy_requests: Cell<u32>,
         pub draft_question: glib::WeakRef<adw::AlertDialog>,
         pub import_cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
         pub leave_confirmed: Cell<bool>,
@@ -4105,6 +4107,8 @@ impl PigouneWindow {
         if !self.output_is_allowed(&selected, Operation::Copy).await {
             return;
         }
+        let request = self.imp().copy_requests.get().wrapping_add(1);
+        self.imp().copy_requests.set(request);
         let flats = self.flat_files_for(&selected).await;
         let prepared = self.imp().library.borrow().as_ref().map(|library| {
             let first_name = library.asset(selected[0])?.map(|asset| asset.display_name);
@@ -4114,10 +4118,19 @@ impl PigouneWindow {
         });
         match prepared {
             Some(Ok((copies, first_name))) if !copies.is_empty() => {
-                let installed =
-                    self.imp().library.borrow().as_ref().map(|library| {
-                        clipboard_install::install(library, &self.clipboard(), &copies)
-                    });
+                let sink = clipboard_install::PictureClipboard {
+                    clipboard: self.clipboard(),
+                    picture: clipboard_content::picture_for(&copies).await,
+                };
+                if self.imp().copy_requests.get() != request {
+                    return;
+                }
+                let installed = self
+                    .imp()
+                    .library
+                    .borrow()
+                    .as_ref()
+                    .map(|library| clipboard_install::install(library, &sink, &copies));
                 if !matches!(installed, Some(Ok(()))) {
                     self.show_toast(&clipboard_install::failure_text());
                     return;
@@ -4256,7 +4269,7 @@ impl PigouneWindow {
         let texture = match pasted_content::read(&self.clipboard()).await {
             Pasted::Image(texture) => Some(texture),
             Pasted::Files(paths) => match paths.as_slice() {
-                [only] => gdk::Texture::from_filename(only).ok(),
+                [only] => annotated_files::load_source(only).await,
                 _ => None,
             },
             Pasted::Nothing => None,

@@ -1077,7 +1077,59 @@ fn searching_everywhere_can_be_asked_for_again() {
     assert_eq!(shown(), 1, "everywhere is searched again");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 38] = [
+fn turned_photo() -> Vec<u8> {
+    let photo = std::fs::read(fixture("blue-photo.jpg")).expect("the photo is read");
+    let turned = b"\xFF\xE1\x00\x22Exif\0\0II\x2A\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0\x06\0\0\0\0\0\0\0";
+    [&photo[..2], turned, &photo[2..]].concat()
+}
+
+fn a_turned_photo_is_copied_upright_and_the_last_copy_wins() {
+    let folder = Folder::new("copy-photo");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let photo = folder.0.join("phone.jpg");
+    let upright = picture();
+    let seen = (upright.height(), upright.width());
+    assert_ne!(upright.width(), upright.height());
+    std::fs::write(&photo, turned_photo()).expect("written");
+    let turned = {
+        let mut library = window.imp().library.borrow_mut();
+        let library = library.as_mut().expect("open");
+        match library.import_file(&photo, None).expect("imported") {
+            pigoune_core::ImportOutcome::Imported(id) => id,
+            other => panic!("{other:?}"),
+        }
+    };
+    window.refresh_grid();
+    let others = ids(window);
+    let context = gtk::glib::MainContext::default();
+    let copied = || {
+        let clipboard = window.clipboard();
+        let texture = context
+            .block_on(clipboard.read_texture_future())
+            .expect("read")
+            .expect("a picture");
+        (texture.width(), texture.height())
+    };
+    window.imp().asset_grid.select_asset(turned);
+    context.block_on(window.copy_selected());
+    assert_eq!(copied(), seen, "as it is seen, not as it is stored");
+
+    let dot = others
+        .into_iter()
+        .find(|id| *id != turned)
+        .expect("another");
+    window.imp().asset_grid.select_asset(dot);
+    let mut late = Box::pin(window.copy_selected());
+    let mut waker = std::task::Context::from_waker(std::task::Waker::noop());
+    assert!(std::future::Future::poll(late.as_mut(), &mut waker).is_pending());
+    window.imp().asset_grid.select_asset(turned);
+    context.block_on(window.copy_selected());
+    context.block_on(late);
+    assert_eq!(copied(), seen, "the last request is the one kept");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 39] = [
     (
         "the_number_of_results_follows_what_leaves_the_grid",
         the_number_of_results_follows_what_leaves_the_grid,
@@ -1229,6 +1281,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 38] = [
     (
         "searching_everywhere_can_be_asked_for_again",
         searching_everywhere_can_be_asked_for_again,
+    ),
+    (
+        "a_turned_photo_is_copied_upright_and_the_last_copy_wins",
+        a_turned_photo_is_copied_upright_and_the_last_copy_wins,
     ),
 ];
 

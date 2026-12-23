@@ -11,9 +11,18 @@ pub trait ContentSink {
     fn offer(&self, copies: &[PathBuf]) -> Result<(), glib::BoolError>;
 }
 
-impl ContentSink for gdk::Clipboard {
+pub struct PictureClipboard {
+    pub clipboard: gdk::Clipboard,
+    pub picture: Option<gdk::Texture>,
+}
+
+impl ContentSink for PictureClipboard {
     fn offer(&self, copies: &[PathBuf]) -> Result<(), glib::BoolError> {
-        self.set_content(Some(&clipboard_content::provider(copies)))
+        self.clipboard
+            .set_content(Some(&clipboard_content::provider(
+                copies,
+                self.picture.as_ref(),
+            )))
     }
 }
 
