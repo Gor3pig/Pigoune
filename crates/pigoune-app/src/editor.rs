@@ -401,6 +401,7 @@ impl PigouneEditor {
 
     pub fn close(&self) {
         let imp = self.imp();
+        imp.draft_generation.set(imp.draft_generation.get() + 1);
         self.cancel_text();
         self.stop_picking();
         imp.drawing.borrow_mut().crop_editor = None;
@@ -409,6 +410,13 @@ impl PigouneEditor {
 
     #[template_callback]
     fn on_back_clicked(&self) {
+        self.go_back();
+    }
+
+    pub fn go_back(&self) {
+        if self.imp().saving.get() {
+            return;
+        }
         self.commit_text();
         if !self.imp().drawing.borrow().session.is_modified() {
             self.leave();

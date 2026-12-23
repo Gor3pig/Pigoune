@@ -1160,7 +1160,31 @@ fn a_capture_left_without_any_drawing_is_offered_again() {
     assert!(!draft.has_content(), "leaving the editor forgets it");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 41] = [
+fn going_back_while_a_capture_is_being_saved_never_loses_it() {
+    let folder = Folder::new("save-then-back");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let before = ids(window).len();
+    window.annotate_texture(&picture());
+    let editor = window.imp().editor.get();
+    let saving = editor.clone();
+    let mut save = Box::pin(async move { saving.request_save().await });
+    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    assert!(std::future::Future::poll(save.as_mut(), &mut context).is_pending());
+
+    editor.go_back();
+    let saved = gtk::glib::MainContext::default().block_on(save);
+
+    assert!(saved, "the capture is saved");
+    assert_eq!(ids(window).len(), before + 1);
+    assert!(!window.is_editing(), "the editor closes once it is saved");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 42] = [
+    (
+        "going_back_while_a_capture_is_being_saved_never_loses_it",
+        going_back_while_a_capture_is_being_saved_never_loses_it,
+    ),
     (
         "a_capture_left_without_any_drawing_is_offered_again",
         a_capture_left_without_any_drawing_is_offered_again,
