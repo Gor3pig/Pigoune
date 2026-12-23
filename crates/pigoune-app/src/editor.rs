@@ -2202,28 +2202,30 @@ impl PigouneEditor {
     }
 
     fn undo(&self) -> bool {
-        let done = self.imp().drawing.borrow_mut().session.undo();
-        if done {
-            self.after_history_move();
-        }
-        done
+        self.move_in_history(EditSession::undo)
     }
 
     fn redo(&self) -> bool {
-        let done = self.imp().drawing.borrow_mut().session.redo();
-        if done {
-            self.after_history_move();
-        }
-        done
+        self.move_in_history(EditSession::redo)
     }
 
-    fn after_history_move(&self) {
-        if self.imp().drawing.borrow().crop_editor.is_some() {
+    fn move_in_history(&self, step: fn(&mut EditSession) -> bool) -> bool {
+        let (done, crop_changed) = {
+            let mut drawing = self.imp().drawing.borrow_mut();
+            let before = drawing.session.crop();
+            let done = step(&mut drawing.session);
+            (done, drawing.session.crop() != before)
+        };
+        if !done {
+            return false;
+        }
+        if self.is_cropping() {
             self.reload_crop_editor();
-        } else {
+        } else if crop_changed {
             self.show_session_crop();
         }
         self.after_edit();
+        true
     }
 
     fn keep_keyboard_focus(&self) {

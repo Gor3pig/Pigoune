@@ -335,3 +335,16 @@ pub fn a_click_elsewhere_finishes_the_text(editor: &PigouneEditor) {
     assert_eq!(imp.drawing.borrow().session.count(), 1);
     assert!(imp.text_edit.get().is_none(), "an empty text was begun");
 }
+
+pub fn undoing_keeps_the_zoom(editor: &PigouneEditor) {
+    draw_a_rectangle(editor);
+    let zoom_view = editor.imp().zoom_view.get();
+    for _ in 0..3 {
+        zoom_view.zoom_in();
+    }
+    let zoom = zoom_view.zoom();
+
+    assert!(editor.undo());
+
+    assert!((zoom_view.zoom() - zoom).abs() < 0.001);
+}

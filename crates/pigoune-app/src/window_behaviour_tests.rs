@@ -2102,7 +2102,19 @@ fn a_click_elsewhere_finishes_a_text_without_beginning_another() {
     crate::editor::panel_tests::a_click_elsewhere_finishes_the_text(&rig.window.imp().editor.get());
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 67] = [
+fn undoing_in_the_editor_keeps_the_zoom() {
+    let folder = Folder::new("undoing-in-the-edi");
+    let rig = opened(&folder);
+    rig.window.annotate_texture(&stripes());
+    pump(SHORT);
+    crate::editor::panel_tests::undoing_keeps_the_zoom(&rig.window.imp().editor.get());
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 68] = [
+    (
+        "undoing_in_the_editor_keeps_the_zoom",
+        undoing_in_the_editor_keeps_the_zoom,
+    ),
     (
         "a_click_elsewhere_finishes_a_text_without_beginning_another",
         a_click_elsewhere_finishes_a_text_without_beginning_another,
