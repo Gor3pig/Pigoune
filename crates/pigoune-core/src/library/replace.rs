@@ -1,4 +1,4 @@
-use std::fs;
+use std::fs::{self, File};
 use std::path::Path;
 
 use super::content::{self, ContentDigest};
@@ -33,7 +33,9 @@ impl Library {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => return Err(LibraryError::from(error).into()),
         }
-        let copied = content::copy_with_digest(source, &temporary);
+        let copied = File::create_new(&temporary)
+            .map_err(|error| LibraryError::from(error).into())
+            .and_then(|copy| content::copy_with_digest(source, copy));
         let result = match copied {
             Ok(copied) if copied == wanted => publish(&temporary, &destination),
             Ok(_) => Err(ReplaceError::DifferentContent(source.to_path_buf())),

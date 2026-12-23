@@ -1,4 +1,4 @@
-use std::fs;
+use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, OptionalExtension, params};
@@ -7,6 +7,7 @@ use super::asset::EmbeddedSizes;
 use super::content::{self, ContentDigest};
 use super::file_dates::{self, FileDates};
 use super::import_batch::ImportBatch;
+use super::portable_name::with_accepted_name;
 use super::staging::StagingDir;
 use super::{AssetId, CollectionId, ImportError, Library, LibraryError, clock, collection, layout};
 use crate::media::{self, InspectError, MediaInfo};
@@ -30,6 +31,10 @@ pub(super) struct PreparedFile {
 impl PreparedFile {
     pub(super) fn digest(&self) -> &ContentDigest {
         &self.digest
+    }
+
+    pub(super) fn original_file_name(&self) -> &str {
+        &self.original_file_name
     }
 
     pub(super) fn byte_size(&self) -> u64 {
@@ -97,13 +102,19 @@ impl Library {
     ) -> Result<(), ImportError> {
         super::storage_guard::check_files_folder(&self.root)?;
         let staging = StagingDir::create(layout::unfinished_import_dir(&self.root, id))?;
-        let copy_path = staging.path().join(&prepared.original_file_name);
-        if content::copy_with_digest(&prepared.source, &copy_path)? != prepared.digest {
+        let (stored_name, copy) = with_accepted_name(&prepared.original_file_name, |name| {
+            Ok((
+                name.to_owned(),
+                File::create_new(staging.path().join(name))?,
+            ))
+        })
+        .map_err(LibraryError::from)?;
+        if content::copy_with_digest(&prepared.source, copy)? != prepared.digest {
             return Err(ImportError::Unreadable(prepared.source.clone()));
         }
 
         let savepoint = self.connection.savepoint()?;
-        insert_asset(&savepoint, id, prepared)?;
+        insert_asset(&savepoint, id, prepared, &stored_name)?;
         if let Some(collection) = place(&savepoint)? {
             add_to_collection(&savepoint, id, collection)?;
         }
@@ -235,6 +246,7 @@ pub(super) fn insert_asset(
     connection: &Connection,
     id: AssetId,
     asset: &PreparedFile,
+    stored_name: &str,
 ) -> Result<(), ImportError> {
     connection.execute(
         "INSERT INTO assets (id, display_name, original_file_name, stored_path, format,
@@ -246,7 +258,7 @@ pub(super) fn insert_asset(
             id,
             display_name_of(&asset.original_file_name),
             asset.original_file_name,
-            layout::stored_path(id, &asset.original_file_name),
+            layout::stored_path(id, stored_name),
             asset.media.format,
             asset.media.dimensions.map(media::Dimensions::width),
             asset.media.dimensions.map(media::Dimensions::height),

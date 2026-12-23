@@ -10,7 +10,12 @@ impl Library {
         if let Some(known) = self.find_by_content_hash(&prepared.digest().hash)? {
             return Err(AdoptError::AlreadyKnown(file.to_path_buf(), known));
         }
-        insert_asset(&self.connection, id, &prepared)?;
+        insert_asset(
+            &self.connection,
+            id,
+            &prepared,
+            prepared.original_file_name(),
+        )?;
         Ok(id)
     }
 

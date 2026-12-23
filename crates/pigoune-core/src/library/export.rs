@@ -10,6 +10,7 @@ use super::cache_guard;
 use super::export_lifetime::{self, SpaceProbe};
 use super::library_export::ExportProgress;
 use super::live_transfer;
+use super::portable_name::with_accepted_name;
 use super::{Asset, AssetId, Library, LibraryError, OriginalFile, layout};
 
 #[derive(Debug)]
@@ -427,18 +428,20 @@ pub(super) fn create_free_file(
     extension: Option<&str>,
     taken: &mut HashSet<String>,
 ) -> io::Result<(File, PathBuf)> {
-    loop {
-        let path = folder.join(free_name(base, extension, taken));
-        match fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&path)
-        {
-            Ok(file) => return Ok((file, path)),
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
-            Err(error) => return Err(error),
+    with_accepted_name(base, |base| {
+        loop {
+            let path = folder.join(free_name(base, extension, taken));
+            match fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&path)
+            {
+                Ok(file) => return Ok((file, path)),
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+                Err(error) => return Err(error),
+            }
         }
-    }
+    })
 }
 
 fn write_whole_file(mut file: File, path: PathBuf, contents: &[u8]) -> io::Result<PathBuf> {

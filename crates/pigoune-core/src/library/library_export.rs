@@ -10,6 +10,7 @@ use super::export::{
     flat_unavailable, free_name, original_extension,
 };
 use super::layout::library_display_name;
+use super::portable_name::with_accepted_name;
 use super::{Asset, AssetView, Collection, CollectionId, Library, LibraryError, OriginalFile};
 
 const OUTLINE_DEPTH: usize = 2;
@@ -373,14 +374,16 @@ fn create_free_folder(
     base: &str,
     taken: &mut HashSet<String>,
 ) -> io::Result<PathBuf> {
-    loop {
-        let path = parent.join(free_name(base, None, taken));
-        match fs::create_dir(&path) {
-            Ok(()) => return Ok(path),
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
-            Err(error) => return Err(error),
+    with_accepted_name(base, |base| {
+        loop {
+            let path = parent.join(free_name(base, None, taken));
+            match fs::create_dir(&path) {
+                Ok(()) => return Ok(path),
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+                Err(error) => return Err(error),
+            }
         }
-    }
+    })
 }
 
 fn outline_of(

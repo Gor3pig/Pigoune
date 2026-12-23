@@ -35,6 +35,7 @@ mod layout;
 mod library_export;
 mod live_transfer;
 mod overview;
+mod portable_name;
 mod query_cache;
 mod records;
 mod relations;

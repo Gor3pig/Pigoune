@@ -16,8 +16,7 @@ pub fn digest(source: &Path) -> Result<ContentDigest, ImportError> {
     stream(source, |_| Ok(()))
 }
 
-pub fn copy_with_digest(source: &Path, destination: &Path) -> Result<ContentDigest, ImportError> {
-    let mut copy = File::create_new(destination).map_err(LibraryError::from)?;
+pub fn copy_with_digest(source: &Path, mut copy: File) -> Result<ContentDigest, ImportError> {
     let digest = stream(source, |chunk| copy.write_all(chunk))?;
     copy.sync_all().map_err(LibraryError::from)?;
     Ok(digest)
