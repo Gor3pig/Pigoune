@@ -206,6 +206,7 @@ impl DetailedImage {
             return self.texture.clone();
         }
         without_margins(shown, natural)
+            .filter(|part| is_empty_around(&self.texture, *part))
             .and_then(|part| cut_out(&self.texture, part))
             .unwrap_or_else(|| self.texture.clone())
     }
@@ -232,6 +233,21 @@ fn without_margins(shown: (i32, i32), natural: (u32, u32)) -> Option<[usize; 4]>
     let wide = width.min((height * natural.0).div_ceil(natural.1));
     let high = height.min((width * natural.1).div_ceil(natural.0));
     Some([(width - wide) / 2, (height - high) / 2, wide, high])
+}
+
+fn is_empty_around(texture: &gdk::Texture, [left, top, width, height]: [usize; 4]) -> bool {
+    let mut downloader = gdk::TextureDownloader::new(texture);
+    downloader.set_format(gdk::MemoryFormat::R8g8b8a8);
+    let (bytes, stride) = downloader.download_bytes();
+    let row_length = usize::try_from(texture.width()).unwrap_or(0) * RGBA_CHANNELS;
+    let kept_rows = top.saturating_sub(1)..top + height + 1;
+    let kept_columns = left.saturating_sub(1)..left + width + 1;
+    bytes.chunks(stride).enumerate().all(|(y, row)| {
+        let (pixels, _) = row[..row_length].as_chunks::<RGBA_CHANNELS>();
+        pixels.iter().enumerate().all(|(x, pixel)| {
+            pixel[3] == 0 || (kept_rows.contains(&y) && kept_columns.contains(&x))
+        })
+    })
 }
 
 fn cut_out(texture: &gdk::Texture, [left, top, width, height]: [usize; 4]) -> Option<gdk::Texture> {
@@ -581,6 +597,40 @@ mod tests {
         );
         assert_eq!(drawn(r#"width="10mm" height="7mm""#, (38, 26)), (600, 420));
         assert_eq!(drawn(r#"viewBox="0 0 120.4 80""#, (120, 80)), (600, 399));
+        let _ = std::fs::remove_file(&file);
+    }
+
+    #[test]
+    fn a_drawing_that_fills_its_surface_or_a_corner_of_it_is_never_cut() {
+        let file = std::env::temp_dir().join(format!("pigoune-wave-{}.svg", std::process::id()));
+        for size in [
+            r#"width="100%" height="150" preserveAspectRatio="none""#,
+            r#"height="24" preserveAspectRatio="none""#,
+            r#"height="24" preserveAspectRatio="xMinYMin meet""#,
+            r#"width="600" preserveAspectRatio="xMaxYMax meet""#,
+        ] {
+            let content = format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" {size} viewBox="0 0 1200 120"><rect width="1200" height="120" fill="red"/><rect x="60" y="12" width="1080" height="96" fill="yellow"/></svg>"#
+            );
+            std::fs::write(&file, content).expect("written");
+            let detailed = glib::MainContext::new()
+                .block_on(load_detailed(&file, 600))
+                .expect("drawn");
+            let drawing = detailed.drawing(Some((1200, 120)));
+            let mut downloader = gdk::TextureDownloader::new(&drawing);
+            downloader.set_format(gdk::MemoryFormat::R8g8b8a8);
+            let (bytes, _) = downloader.download_bytes();
+            let painted = |is_frame: bool| {
+                let (pixels, _) = bytes.as_chunks::<4>();
+                pixels
+                    .iter()
+                    .filter(|pixel| pixel[3] == 255 && (pixel[1] < 128) == is_frame)
+                    .count()
+            };
+            let (frame, middle) = (painted(true), painted(false));
+            let share = frame * 100 / (frame + middle).max(1);
+            assert!((22..36).contains(&share), "{size}: {share} %");
+        }
         let _ = std::fs::remove_file(&file);
     }
 
