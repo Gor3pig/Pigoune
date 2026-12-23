@@ -197,7 +197,10 @@ pub struct DetailedImage {
 }
 
 impl DetailedImage {
-    pub fn drawing(&self, natural: (u32, u32)) -> gdk::Texture {
+    pub fn drawing(&self, shape: Option<(u32, u32)>) -> gdk::Texture {
+        let Some(natural) = shape else {
+            return self.texture.clone();
+        };
         let shown = (self.texture.width(), self.texture.height());
         if !self.is_vector || has_same_shape((self.width, self.height), natural) {
             return self.texture.clone();
@@ -564,7 +567,7 @@ mod tests {
             let detailed = glib::MainContext::new()
                 .block_on(load_detailed(&file, 600))
                 .expect("drawn");
-            let drawing = detailed.drawing(natural);
+            let drawing = detailed.drawing(Some(natural));
             (drawing.width(), drawing.height())
         };
 

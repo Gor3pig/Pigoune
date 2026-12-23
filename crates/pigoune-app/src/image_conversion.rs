@@ -115,6 +115,7 @@ pub struct Source<'a> {
     pub file: &'a Path,
     pub is_vector: bool,
     pub natural: (u32, u32),
+    pub drawn_shape: Option<(u32, u32)>,
     pub still: Option<gdk::Texture>,
 }
 
@@ -404,7 +405,7 @@ async fn load(source: &Source<'_>, vector_side: u32) -> Result<RgbaImage, Conver
         None => thumbnails::load_detailed(source.file, vector_side)
             .await
             .ok_or(ConversionError::Unreadable)?
-            .drawing(source.natural),
+            .drawing(source.drawn_shape),
     };
     let width = u32::try_from(texture.width()).map_err(|_| ConversionError::Unreadable)?;
     let height = u32::try_from(texture.height()).map_err(|_| ConversionError::Unreadable)?;
@@ -539,6 +540,10 @@ mod tests {
             file: &file,
             is_vector: file.extension().is_some_and(|extension| extension == "svg"),
             natural,
+            drawn_shape: file
+                .extension()
+                .is_some_and(|extension| extension == "svg")
+                .then_some(natural),
             still: None,
         };
         let context = glib::MainContext::new();
@@ -636,6 +641,7 @@ mod tests {
             file: &file,
             is_vector: true,
             natural: (300, 60),
+            drawn_shape: Some((300, 60)),
             still: None,
         };
 
@@ -651,6 +657,43 @@ mod tests {
             .filter(|pixel| pixel[0] > 200 && pixel[3] > 200)
             .count();
         assert!(red > 17_500, "only {red} of 18000 pixels are drawn");
+    }
+
+    #[test]
+    fn a_page_of_unknown_size_is_never_cut() {
+        let file = std::env::temp_dir().join(format!("pigoune-page-{}.pdf", std::process::id()));
+        std::fs::write(
+            &file,
+            "%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n\
+             2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n\
+             3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox 5 0 R /Contents 4 0 R >>\nendobj\n\
+             4 0 obj\n<< /Length 33 >>\nstream\n1 0 0 rg 0 0 60 200 re f\n        \nendstream\nendobj\n\
+             5 0 obj\n[0 0 600 200]\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n",
+        )
+        .expect("written");
+        assert_eq!(
+            pigoune_core::page_file(&file).expect("a page").dimensions,
+            None
+        );
+        let source = Source {
+            file: &file,
+            is_vector: true,
+            natural: (512, 512),
+            drawn_shape: None,
+            still: None,
+        };
+
+        let image = glib::MainContext::new()
+            .block_on(super::sized_image(&source, (512, 512)))
+            .expect("drawn");
+
+        let _ = std::fs::remove_file(&file);
+        let red = image
+            .into_pixels()
+            .chunks(4)
+            .filter(|pixel| pixel[0] > 200 && pixel[1] < 60)
+            .count();
+        assert!(red > 20_000, "the left of the page is missing: {red}");
     }
 
     #[test]
@@ -812,6 +855,7 @@ mod tests {
             file: &file,
             is_vector: false,
             natural: (4, 4),
+            drawn_shape: None,
             still: Some(still.upcast()),
         };
         let context = glib::MainContext::new();

@@ -4769,6 +4769,7 @@ impl PigouneWindow {
             file: &file,
             is_vector,
             natural,
+            drawn_shape: drawn_shape(asset),
             still: paused_frame.map(|(texture, _)| texture),
         };
         let converted = image_conversion::convert(&source, settings)
@@ -4891,6 +4892,7 @@ impl PigouneWindow {
         let source = WallpaperSource {
             file,
             natural,
+            drawn_shape: drawn_shape(asset),
             name: asset.display_name(),
             is_vector,
             colors: asset
@@ -4948,6 +4950,7 @@ impl PigouneWindow {
             file: &file,
             is_vector,
             natural,
+            drawn_shape: drawn_shape(asset),
             still: None,
         };
         let image = choice.framing.image_rect(
@@ -8598,6 +8601,16 @@ fn output_natural_size(asset: &PigouneAssetObject) -> (u32, u32) {
         .annotation()
         .and_then(|render| annotated_files::cropped_size(&render.document))
         .unwrap_or_else(|| natural_size(asset))
+}
+
+fn drawn_shape(asset: &PigouneAssetObject) -> Option<(u32, u32)> {
+    matches!(
+        asset.asset().format,
+        pigoune_core::AssetFormat::Svg | pigoune_core::AssetFormat::Svgz
+    )
+    .then_some(asset.asset().dimensions)
+    .flatten()
+    .map(|size| (size.width(), size.height()))
 }
 
 fn natural_size(asset: &PigouneAssetObject) -> (u32, u32) {

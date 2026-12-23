@@ -51,6 +51,7 @@ pub struct WallpaperChoice {
 pub struct WallpaperSource {
     pub file: PathBuf,
     pub natural: (u32, u32),
+    pub drawn_shape: Option<(u32, u32)>,
     pub name: String,
     pub is_vector: bool,
     pub colors: Vec<(Rgb, String)>,
@@ -228,7 +229,7 @@ impl PigouneWallpaperDialog {
         };
         let screen = self.chosen_screen();
         imp.stage.show(
-            &image.drawing(source.natural),
+            &image.drawing(source.drawn_shape),
             natural,
             size_of(screen.size),
             screen.scale,

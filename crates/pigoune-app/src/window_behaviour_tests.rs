@@ -977,6 +977,7 @@ fn a_wallpaper_follows_the_screen_chosen_while_it_loads() {
     let source = crate::wallpaper_dialog::WallpaperSource {
         file: fixture("blue-photo.jpg"),
         natural: (64, 64),
+        drawn_shape: None,
         name: "photo".to_owned(),
         is_vector: false,
         colors: Vec::new(),
