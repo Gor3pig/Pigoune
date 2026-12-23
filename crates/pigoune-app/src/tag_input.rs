@@ -31,8 +31,8 @@ fn shortened_fragment(fragment: &str) -> String {
 pub fn names_in(text: &str) -> Vec<String> {
     let mut seen = HashSet::new();
     text.split(is_separator)
-        .filter(|name| !name.is_empty())
         .map(shortened)
+        .filter(|name| !name.is_empty())
         .filter(|name| seen.insert(name.to_lowercase()))
         .collect()
 }
@@ -203,6 +203,7 @@ mod tests {
             ["logo", "social", "bleu"]
         );
         assert!(names_in(" , ").is_empty());
+        assert_eq!(names_in("logo / bleu"), ["logo", "bleu"]);
     }
 
     #[test]
