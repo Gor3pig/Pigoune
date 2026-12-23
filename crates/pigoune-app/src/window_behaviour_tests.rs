@@ -1546,17 +1546,20 @@ fn a_second_result_from_the_desktop_waits_for_the_first_failure() {
 }
 
 fn stripes() -> gtk::gdk::Texture {
-    const SIDE: i32 = 256;
-    let stride = usize::try_from(SIDE).expect("a side") * 4;
-    let bytes = (0..SIDE * SIDE)
+    stripes_of(256)
+}
+
+fn stripes_of(side: i32) -> gtk::gdk::Texture {
+    let stride = usize::try_from(side).expect("a side") * 4;
+    let bytes = (0..side * side)
         .flat_map(|index| {
-            let level = if (index % SIDE) / 8 % 2 == 0 { 0 } else { 255 };
+            let level = if (index % side) / 8 % 2 == 0 { 0 } else { 255 };
             [level, level, level, 255]
         })
         .collect::<Vec<u8>>();
     gtk::gdk::MemoryTexture::new(
-        SIDE,
-        SIDE,
+        side,
+        side,
         gtk::gdk::MemoryFormat::R8g8b8a8,
         &gtk::glib::Bytes::from_owned(bytes),
         stride,
@@ -1722,7 +1725,66 @@ fn a_frame_not_applied_yet_still_crops_what_leaves_the_editor() {
     editor.close();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 58] = [
+fn icon_of_stripes() -> Vec<u8> {
+    let images = [64, 256].map(|side| stripes_of(side).save_to_png_bytes());
+    let mut file = vec![0, 0, 1, 0, 2, 0];
+    let mut offset = 38;
+    for (side, image) in [64_u8, 0].into_iter().zip(&images) {
+        let length = u32::try_from(image.len()).expect("a length");
+        file.extend_from_slice(&[side, side, 0, 0, 1, 0, 32, 0]);
+        file.extend_from_slice(&length.to_le_bytes());
+        file.extend_from_slice(&u32::to_le_bytes(offset));
+        offset += length;
+    }
+    for image in images {
+        file.extend_from_slice(&image);
+    }
+    file
+}
+
+fn the_other_sizes_of_a_masked_icon_are_not_offered() {
+    let folder = Folder::new("masked-icon");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let file = folder.0.join("secret.ico");
+    std::fs::write(&file, icon_of_stripes()).expect("written");
+    let id = {
+        let mut library = window.imp().library.borrow_mut();
+        let library = library.as_mut().expect("open");
+        match library.import_file(&file, None).expect("imported") {
+            pigoune_core::ImportOutcome::Imported(id) => id,
+            other => panic!("{other:?}"),
+        }
+    };
+    let offered = || {
+        window.refresh_grid();
+        window.imp().asset_grid.select_asset(id);
+        window.open_preview(None);
+        pump(LONG);
+        let offered = window.imp().asset_preview.imp().icon_sizes.is_visible();
+        window.imp().asset_preview.close();
+        offered
+    };
+    assert!(offered());
+
+    window
+        .imp()
+        .library
+        .borrow_mut()
+        .as_mut()
+        .expect("open")
+        .save_annotations(id, &blurred_everywhere())
+        .expect("saved");
+
+    assert!(!offered(), "each size shows the original");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 59] = [
+    (
+        "the_other_sizes_of_a_masked_icon_are_not_offered",
+        the_other_sizes_of_a_masked_icon_are_not_offered,
+    ),
     (
         "a_frame_not_applied_yet_still_crops_what_leaves_the_editor",
         a_frame_not_applied_yet_still_crops_what_leaves_the_editor,

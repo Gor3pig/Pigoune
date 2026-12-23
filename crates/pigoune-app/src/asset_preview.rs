@@ -545,8 +545,9 @@ impl PigouneAssetPreview {
             sizes_box.remove(&button);
         }
         let sizes = &asset.asset().embedded_sizes;
-        sizes_box.set_visible(sizes.len() > 1);
-        if sizes.len() < 2 {
+        let offered = sizes.len() > 1 && asset.annotation().is_none();
+        sizes_box.set_visible(offered);
+        if !offered {
             return;
         }
         let largest = sizes.last().copied();
