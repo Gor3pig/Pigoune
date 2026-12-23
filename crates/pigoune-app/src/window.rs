@@ -4240,16 +4240,14 @@ impl PigouneWindow {
     }
 
     async fn import_pasted_image(&self, guard: &ImportGuard, texture: &gdk::Texture) {
-        let png = texture.save_to_png_bytes();
-        self.import_image_bytes(
-            guard,
-            ImageOrigin::Pasted,
-            &pasted_content::image_name(),
-            "png",
-            &png,
-            self.target_collection(),
-        )
-        .await;
+        let name = pasted_content::image_name();
+        let collection = self.target_collection();
+        let texture = texture.clone();
+        let Ok(png) = gio::spawn_blocking(move || texture.save_to_png_bytes()).await else {
+            return;
+        };
+        self.import_image_bytes(guard, ImageOrigin::Pasted, &name, "png", &png, collection)
+            .await;
     }
 
     async fn import_image_bytes(

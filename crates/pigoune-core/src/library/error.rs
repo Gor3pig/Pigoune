@@ -302,8 +302,6 @@ mod tests {
 pub enum AnnotatedError {
     #[error("the resource {0} does not exist")]
     AssetNotFound(AssetId),
-    #[error("the resource {0} has no annotations")]
-    NotAnnotated(AssetId),
     #[error("this image is already stored as the resource {0}")]
     AlreadyPresent(AssetId),
     #[error("{0} is not in a supported format")]
