@@ -512,3 +512,44 @@ fn the_working_copy_of_an_interrupted_backup_is_removed_at_the_next_opening() {
     assert_eq!(copies(), 1, "only the working copy is removed");
     drop(workspace);
 }
+
+#[test]
+fn names_that_look_like_windows_paths_survive_a_backup() {
+    let workspace = tempfile::tempdir().expect("temporary directory");
+    let mut library = Library::create(workspace.path(), "R\\D").expect("library");
+    let names = [
+        "A: cover.png",
+        "C:\\Users\\logo.jpg",
+        "folder\\photo.webp",
+        "ending\\",
+    ];
+    let fixtures = [
+        "red-dot.png",
+        "blue-photo.jpg",
+        "green-square.webp",
+        "navy-tile.bmp",
+    ];
+    for (name, fixture) in names.iter().zip(fixtures) {
+        let source = workspace.path().join(name);
+        fs::copy(sample(fixture), &source).expect("copied");
+        library.import_file(&source, None).expect("imported");
+    }
+    let archive = workspace.path().join("names.zip");
+    library
+        .backup_plan(true)
+        .expect("plan")
+        .run(&archive, true, keep_going)
+        .expect("backup succeeds")
+        .expect("not cancelled");
+    let folder = workspace.path().join("restored");
+    fs::create_dir_all(&folder).expect("restore folder");
+
+    let restored = restore(&archive, &folder);
+
+    let report = restored
+        .health_plan()
+        .expect("plan")
+        .run(|_| ControlFlow::Continue(()))
+        .expect("not cancelled");
+    assert_eq!((report.checked, report.problems()), (names.len(), 0));
+}

@@ -1,7 +1,7 @@
 use std::fs::{self, File};
 use std::io;
 use std::ops::ControlFlow;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, OpenFlags};
 use uuid::Uuid;
@@ -61,19 +61,18 @@ fn read_contents(reader: &mut ZipArchive<File>) -> Result<Contents, BackupError>
     let mut items = Vec::new();
     for index in 0..reader.len() {
         let entry = reader.by_index(index)?;
-        if entry.is_dir() {
+        let name = entry.name().map_err(|_| BackupError::NotABackup)?;
+        if name.ends_with('/') {
             continue;
         }
-        let path = entry.enclosed_name().ok_or(BackupError::NotABackup)?;
-        let mut parts = path.components();
-        let Some(Component::Normal(top)) = parts.next() else {
-            return Err(BackupError::NotABackup);
-        };
-        let top = top.to_string_lossy().into_owned();
-        if folder_name.get_or_insert_with(|| top.clone()) != &top {
+        if !name.split('/').all(is_plain_name) {
             return Err(BackupError::NotABackup);
         }
-        let relative: PathBuf = parts.collect();
+        let (top, inside) = name.split_once('/').unwrap_or((&name, ""));
+        if folder_name.get_or_insert_with(|| top.to_owned()) != top {
+            return Err(BackupError::NotABackup);
+        }
+        let relative = PathBuf::from(inside);
         if is_restored(&relative) {
             items.push(Item {
                 index,
@@ -91,6 +90,10 @@ fn read_contents(reader: &mut ZipArchive<File>) -> Result<Contents, BackupError>
     }
     items.sort_by_key(|item| item.relative != Path::new(layout::DATABASE_FILE_NAME));
     Ok(Contents { folder_name, items })
+}
+
+fn is_plain_name(part: &str) -> bool {
+    !matches!(part, "" | "." | "..") && !part.contains('\0')
 }
 
 fn is_restored(relative: &Path) -> bool {
