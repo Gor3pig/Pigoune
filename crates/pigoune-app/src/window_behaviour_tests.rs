@@ -2572,7 +2572,23 @@ fn a_number_still_being_typed_counts_when_the_shortcut_is_used() {
     assert!(names.concat().contains("start: 25"), "{names:?}");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 84] = [
+fn the_filters_can_be_scrolled_on_a_small_screen() {
+    let folder = Folder::new("small-screen");
+    let rig = opened(&folder);
+    let popover = rig.window.imp().grid_header.filter_popover();
+    let content = popover.child().expect("content");
+
+    let (least, natural, _, _) = content.measure(gtk::Orientation::Vertical, -1);
+
+    assert!(least < 400, "never less than {least} pixels high");
+    assert!(natural > least, "{natural} pixels wanted");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 85] = [
+    (
+        "the_filters_can_be_scrolled_on_a_small_screen",
+        the_filters_can_be_scrolled_on_a_small_screen,
+    ),
     (
         "a_number_still_being_typed_counts_when_the_shortcut_is_used",
         a_number_still_being_typed_counts_when_the_shortcut_is_used,
