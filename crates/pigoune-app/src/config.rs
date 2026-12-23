@@ -19,7 +19,12 @@ pub const DEVELOPMENT_SCHEMAS_DIR: &str = concat!(env!("OUT_DIR"), "/schemas");
 
 #[must_use]
 pub fn locale_dir() -> PathBuf {
-    bundled("share/locale").unwrap_or_else(|| PathBuf::from(LOCALEDIR))
+    bundled_locale_dir().unwrap_or_else(|| PathBuf::from(LOCALEDIR))
+}
+
+#[must_use]
+pub fn bundled_locale_dir() -> Option<PathBuf> {
+    bundled("share/locale")
 }
 
 #[must_use]

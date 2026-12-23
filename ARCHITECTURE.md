@@ -112,10 +112,12 @@ to change it.
 - **AppImage.** `packaging/build-appimage.sh` installs with Meson into an `AppDir` and copies
   into it the libraries of the build system, including the C library and its loader, the image
   decoders of glycin, Ghostscript, Tesseract with its language models, the Adwaita icons, the compiled schemas and the translations
-  of GTK. Each bundled program is a small script that starts the real one through the bundled
+  of GTK (taken from the language packs of Ubuntu, bound by `translate_bundled_toolkit` in
+  `application.rs`), and the libheif modules that read and write AVIF, found through `LIBHEIF_PLUGIN_PATH`. Each bundled program is a small script that starts the real one through the bundled
   loader, and `AppRun` sets `PIGOUNE_APPDIR`, which `config.rs` reads to find the translations and
   the fonts inside the image and to restart through `AppRun` (`this_program`). It also points
-  glycin at rewritten decoder settings and sets `GLYCIN_DISABLE_SANDBOX`, because the decoders
+  glycin at decoder settings rewritten for this launch, in a folder named after its process so that a
+  second launch leaves the first one alone, and sets `GLYCIN_DISABLE_SANDBOX`, because the decoders
   could not find their libraries inside the `bwrap` sandbox: images are decoded without it. `AppRun` also sets `GSK_RENDERER=ngl` unless the user chose another renderer, because GTK's default Vulkan renderer draws a black window when only a software Vulkan driver exists, as in virtual machines and on the AppImage catalog's test system. The copy of the desktop entry at the root of the `AppDir` gets the
   `X-AppImage-*` keys, with the version read from `meson.build`; the update information
   (`gh-releases-zsync`, latest release of the repository) is written into the `.upd_info` section of

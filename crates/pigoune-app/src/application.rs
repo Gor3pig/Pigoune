@@ -1,10 +1,10 @@
 use std::ops::ControlFlow;
 
 use adw::prelude::*;
-use gettextrs::gettext;
+use gettextrs::{bindtextdomain, gettext};
 use gtk::{gio, glib};
 
-use crate::config::{APP_ID, RESOURCE_BASE_PATH, VERSION};
+use crate::config::{self, APP_ID, RESOURCE_BASE_PATH, VERSION};
 use crate::first_launch;
 use crate::fonts;
 use crate::help_url;
@@ -21,6 +21,7 @@ use crate::window::PigouneWindow;
 
 const CAPTURE_OPTION: &str = "capture";
 const CAPTURE_ACTION: &str = "capture";
+const TOOLKIT_TEXT_DOMAINS: [&str; 3] = ["gtk40", "libadwaita", "glib20"];
 
 thread_local! {
     static CAPTURE_REQUESTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -43,6 +44,7 @@ pub fn build() -> adw::Application {
         None,
     );
     application.connect_handle_local_options(forward_capture_request);
+    application.connect_startup(|_| translate_bundled_toolkit());
     application.connect_startup(|_| icon_theme::keep_gnome_icons());
     application.connect_startup(|_| fonts::register());
     application.connect_startup(|_| wallpaper_cache::forget_old_files());
@@ -59,6 +61,20 @@ pub fn build() -> adw::Application {
     });
     application.connect_open(|application, files, _| open_files(application, files));
     application
+}
+
+fn translate_bundled_toolkit() {
+    let Some(directory) = config::bundled_locale_dir() else {
+        return;
+    };
+    for domain in TOOLKIT_TEXT_DOMAINS {
+        if let Err(error) = bindtextdomain(domain, &directory) {
+            glib::g_warning!(
+                "pigoune",
+                "Translations of {domain} are unavailable: {error}"
+            );
+        }
+    }
 }
 
 fn open_files(application: &adw::Application, files: &[gio::File]) {
@@ -210,8 +226,10 @@ fn show_release_notes_in_french_or_english(dialog: &adw::AboutDialog) {
 mod tests {
     use pigoune_core::AssetFormat;
 
-    fn mime_type(format: AssetFormat) -> Option<&'static str> {
-        Some(match format {
+    const PDF_TYPE: &str = "application/pdf";
+
+    fn mime_type(format: AssetFormat) -> &'static str {
+        match format {
             AssetFormat::Svg => "image/svg+xml",
             AssetFormat::Png => "image/png",
             AssetFormat::Jpeg => "image/jpeg",
@@ -226,7 +244,7 @@ mod tests {
             AssetFormat::Psd => "image/vnd.adobe.photoshop",
             AssetFormat::Kra => "application/x-krita",
             AssetFormat::Ora => "image/openraster",
-            AssetFormat::Icns => "image/icns",
+            AssetFormat::Icns => "image/x-icns",
             AssetFormat::Svgz => "image/svg+xml-compressed",
             AssetFormat::Tga => "image/x-tga",
             AssetFormat::Dds => "image/vnd.ms-dds",
@@ -234,10 +252,20 @@ mod tests {
             AssetFormat::Exr => "image/x-exr",
             AssetFormat::Hdr => "image/vnd.radiance",
             AssetFormat::Xcf => "image/x-xcf",
-            AssetFormat::Pdf => return None,
+            AssetFormat::Pdf => PDF_TYPE,
             AssetFormat::Eps => "image/x-eps",
             AssetFormat::Ai => "application/illustrator",
-        })
+        }
+    }
+
+    #[test]
+    fn the_import_dialog_shows_every_format_the_library_accepts() {
+        for format in AssetFormat::ALL {
+            assert!(
+                crate::window::IMAGE_MIME_TYPES.contains(&mime_type(format)),
+                "{format:?}"
+            );
+        }
     }
 
     #[test]
@@ -251,11 +279,9 @@ mod tests {
         let offered: Vec<&str> = line.split(';').filter(|kind| !kind.is_empty()).collect();
 
         for format in AssetFormat::ALL {
-            if let Some(kind) = mime_type(format) {
-                assert!(offered.contains(&kind), "{format:?}");
-            }
+            let kind = mime_type(format);
+            assert_eq!(offered.contains(&kind), kind != PDF_TYPE, "{format:?}");
         }
-        assert!(!offered.contains(&"application/pdf"));
         assert_eq!(offered.len(), AssetFormat::ALL.len() - 1);
     }
 

@@ -247,7 +247,7 @@ const LIBRARY_CHOICE_ACTIONS: [&str; 3] = [
     OPEN_RECENT_LIBRARY_ACTION,
 ];
 
-const IMAGE_MIME_TYPES: [&str; 13] = [
+pub(crate) const IMAGE_MIME_TYPES: [&str; 27] = [
     "image/svg+xml",
     "image/png",
     "image/jpeg",
@@ -261,6 +261,20 @@ const IMAGE_MIME_TYPES: [&str; 13] = [
     "image/bmp",
     "image/vnd.microsoft.icon",
     "image/x-icon",
+    "image/vnd.adobe.photoshop",
+    "application/x-krita",
+    "image/openraster",
+    "image/x-icns",
+    "image/svg+xml-compressed",
+    "image/x-tga",
+    "image/vnd.ms-dds",
+    "image/qoi",
+    "image/x-exr",
+    "image/vnd.radiance",
+    "image/x-xcf",
+    "application/pdf",
+    "image/x-eps",
+    "application/illustrator",
 ];
 
 const CLOSE_RESPONSE: &str = "close";

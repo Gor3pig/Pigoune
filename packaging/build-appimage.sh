@@ -13,6 +13,8 @@ loader_conf=/usr/share/glycin-loaders
 text_languages=(deu eng fra ita nld pol por spa)
 bundled_packages=(ghostscript fonts-urw-base35 tesseract-ocr libleptonica6)
 homepage=https://github.com/Gor3pig/Pigoune
+heif_plugins=/usr/lib/$arch-linux-gnu/libheif/plugins
+heif_plugin_names=(libheif-aomdec.so libheif-aomenc.so)
 update_information="gh-releases-zsync|Gor3pig|Pigoune|latest|Pigoune-*-$arch.AppImage.zsync"
 excluded='^(libGL|libEGL|libGLX|libGLdispatch|libOpenGL|libgbm|libdrm|libnvidia|libcuda)'
 
@@ -73,8 +75,13 @@ for loader in "$app/usr/libexec/glycin-loaders/$loader_version"/*; do
     wrapped+=("$loader")
 done
 
-mkdir -p "$app/usr/lib"
-for binary in "${wrapped[@]}"; do
+mkdir -p "$app/usr/lib/libheif/plugins"
+plugins=()
+for name in "${heif_plugin_names[@]}"; do
+    cp -L "$heif_plugins/$name" "$app/usr/lib/libheif/plugins/"
+    plugins+=("$app/usr/lib/libheif/plugins/$name")
+done
+for binary in "${wrapped[@]}" "${plugins[@]}"; do
     ldd "$binary" | sed -n 's/^[^=]*=> \(\/[^ ]*\) .*/\1/p;s/^[[:space:]]*\(\/[^ ]*\) (.*/\1/p' | while read -r library; do
         name=$(basename "$library")
         if ! [[ $name =~ $excluded ]]; then
@@ -103,6 +110,8 @@ export GS_LIB="${gs_root}Resource/Init:${gs_root}Resource/Font:${gs_root}lib:${g
 export GS_FONTPATH="$root/usr/share/fonts/urw-base35"'
     elif [ "$wrapper" = "$app/usr/bin/tesseract" ]; then
         extra='export TESSDATA_PREFIX="$root/usr/share/tessdata"'
+    elif [ "$(basename "$wrapper")" = glycin-heif ]; then
+        extra='export LIBHEIF_PLUGIN_PATH="$root/usr/lib/libheif/plugins"'
     fi
     cat > "$wrapper" <<WRAPPER
 #!/bin/sh
@@ -128,11 +137,17 @@ mkdir -p "$app/usr/share/icons" "$app/usr/share/mime"
 cp -r /usr/share/icons/Adwaita "$app/usr/share/icons/"
 cp -r /usr/share/mime/. "$app/usr/share/mime/"
 for domain in gtk40 libadwaita glib20; do
-    for catalog in /usr/share/locale/*/LC_MESSAGES/$domain.mo; do
+    for catalog in /usr/share/locale{,-langpack}/*/LC_MESSAGES/$domain.mo; do
         [ -e "$catalog" ] || continue
         target=$app/usr/share/locale/$(basename "$(dirname "$(dirname "$catalog")")")/LC_MESSAGES
         mkdir -p "$target"
         cp "$catalog" "$target/"
+    done
+done
+
+for language in de es fr it nl pl pt_BR; do
+    for domain in gtk40 libadwaita glib20; do
+        test -s "$app/usr/share/locale/$language/LC_MESSAGES/$domain.mo"
     done
 done
 
@@ -145,7 +160,11 @@ export GSETTINGS_SCHEMA_DIR="$here/usr/share/glib-2.0/schemas"
 export GCONV_PATH="$here/usr/lib/gconv"
 export GLYCIN_DISABLE_SANDBOX=i-know-the-risks
 export GSK_RENDERER=${GSK_RENDERER:-ngl}
-runtime=${XDG_RUNTIME_DIR:-/tmp}/pigoune-appimage-$(id -u)
+runtimes=${XDG_RUNTIME_DIR:-/tmp}/pigoune-appimage-$(id -u)
+for left in "$runtimes"/*; do
+    [ -d "/proc/${left##*/}" ] || rm -rf "$left"
+done
+runtime=$runtimes/$$
 rm -rf "$runtime"
 for conf in "$here"/usr/share/glycin-loaders/*/conf.d; do
     version=$(basename "$(dirname "$conf")")
