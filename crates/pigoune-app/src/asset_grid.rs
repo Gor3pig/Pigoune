@@ -1138,11 +1138,18 @@ impl PigouneAssetGrid {
                     move || {
                         if grid.is_mapped() && !grid.is_focus_wanted_elsewhere() {
                             grid.focus_active_view();
-                            grid.follow_selection();
                         }
                     }
                 ));
             }
+        ));
+    }
+
+    pub fn focus_later(&self) {
+        glib::idle_add_local_once(glib::clone!(
+            #[weak(rename_to = grid)]
+            self,
+            move || grid.focus_active_view()
         ));
     }
 

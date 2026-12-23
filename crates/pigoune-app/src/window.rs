@@ -1173,7 +1173,7 @@ impl PigouneWindow {
             move |entry| {
                 entry.set_text("");
                 window.search("");
-                window.imp().asset_grid.focus_selected_later();
+                window.imp().asset_grid.focus_later();
             }
         ));
     }

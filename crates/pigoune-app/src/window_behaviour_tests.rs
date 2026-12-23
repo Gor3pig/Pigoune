@@ -2171,8 +2171,7 @@ fn an_undone_favorite_goes_back_to_its_place() {
     assert_eq!(grid_names(window), before);
 }
 
-fn a_favorite_leaves_the_view_where_it_is_when_sorted_by_tags() {
-    let folder = Folder::new("still-view");
+fn library_of_many(folder: &Folder) -> Library {
     let source = folder.0.join("source");
     std::fs::create_dir_all(&source).expect("folder");
     for number in 0..240_u8 {
@@ -2190,6 +2189,23 @@ fn a_favorite_leaves_the_view_where_it_is_when_sorted_by_tags() {
             |_| pigoune_core::ImportControl::Continue,
         )
         .expect("imported");
+    library
+}
+
+fn scroll_bar(window: &PigouneWindow) -> gtk::Adjustment {
+    let mut scrollers = Vec::<gtk::ScrolledWindow>::new();
+    every(window.imp().asset_grid.upcast_ref(), &mut scrollers);
+    scrollers
+        .iter()
+        .filter(|scroller| scroller.is_mapped())
+        .map(gtk::ScrolledWindow::vadjustment)
+        .max_by(|one, other| one.upper().total_cmp(&other.upper()))
+        .expect("a scroll bar")
+}
+
+fn a_favorite_leaves_the_view_where_it_is_when_sorted_by_tags() {
+    let folder = Folder::new("still-view");
+    let library = library_of_many(&folder);
     let rig = rig();
     let window = &rig.window;
     window.present();
@@ -2197,14 +2213,7 @@ fn a_favorite_leaves_the_view_where_it_is_when_sorted_by_tags() {
     settings::store_string(window.settings(), settings::VIEW_MODE, "list");
     window.show_library(library);
     pump(LONG);
-    let mut scrollers = Vec::<gtk::ScrolledWindow>::new();
-    every(window.imp().asset_grid.upcast_ref(), &mut scrollers);
-    let bar = scrollers
-        .iter()
-        .filter(|scroller| scroller.is_mapped())
-        .map(gtk::ScrolledWindow::vadjustment)
-        .max_by(|one, other| one.upper().total_cmp(&other.upper()))
-        .expect("a scroll bar");
+    let bar = scroll_bar(window);
     bar.set_value(bar.upper() / 2.0);
     pump(LONG);
     let before = bar.value();
@@ -2458,7 +2467,50 @@ fn an_edit_in_the_preview_survives_any_number_of_refreshes() {
     assert_eq!(listed().note(), "from Paul");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 81] = [
+fn closing_a_menu_or_the_search_leaves_the_view_where_it_is() {
+    let folder = Folder::new("still-menu");
+    let library = library_of_many(&folder);
+    let rig = rig();
+    let window = &rig.window;
+    window.present();
+    window.show_library(library);
+    let grid = window.imp().asset_grid.get();
+    for mode in ["grid", "mosaic", "list"] {
+        settings::store_string(window.settings(), settings::VIEW_MODE, mode);
+        pump(LONG);
+        let shown = ids(window);
+        grid.select_assets(&[shown[0], shown[120]]);
+        pump(LONG);
+        let bar = scroll_bar(window);
+        let middle = (bar.upper() - bar.page_size()) / 2.0;
+        bar.set_value(middle);
+        pump(LONG);
+        let before = bar.value();
+        assert!(before > 0.0, "{mode}");
+
+        let menu = grid.imp().context_menu.get();
+        menu.popup();
+        pump(SHORT);
+        menu.popdown();
+        pump(LONG);
+        assert!((bar.value() - before).abs() < 1.0, "{mode}: after a menu");
+
+        let entry = window.imp().grid_header.search_entry();
+        entry.grab_focus();
+        entry.emit_by_name::<()>("stop-search", &[]);
+        pump(LONG);
+        assert!(
+            (bar.value() - before).abs() < 1.0,
+            "{mode}: after the search"
+        );
+    }
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 82] = [
+    (
+        "closing_a_menu_or_the_search_leaves_the_view_where_it_is",
+        closing_a_menu_or_the_search_leaves_the_view_where_it_is,
+    ),
     (
         "an_edit_in_the_preview_survives_any_number_of_refreshes",
         an_edit_in_the_preview_survives_any_number_of_refreshes,
