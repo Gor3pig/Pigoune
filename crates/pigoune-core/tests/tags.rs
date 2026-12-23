@@ -418,3 +418,27 @@ fn composed_and_decomposed_accents_name_the_same_tag() {
     assert_eq!(fixture.all_names().len(), 1);
     assert_eq!(fixture.count(composed), 2);
 }
+
+#[test]
+fn the_renaming_of_a_tag_made_before_the_rule_can_be_undone() {
+    let mut fixture = Fixture::new();
+    let asset = fixture.import("red-dot.png");
+    let tag = fixture.tag(&[asset], "noir");
+    let database = fixture.library.root().join("library.db");
+    rusqlite::Connection::open(database)
+        .expect("database")
+        .execute(
+            "UPDATE tags SET name = 'Noir et blanc', normalized_name = 'noir et blanc'",
+            [],
+        )
+        .expect("an old name");
+    let before = fixture.snapshot();
+    fixture.apply(&TagCommand::Rename {
+        tag,
+        name: "Monochrome".to_owned(),
+    });
+
+    fixture.library.undo().expect("undone");
+
+    assert_eq!(fixture.snapshot(), before);
+}

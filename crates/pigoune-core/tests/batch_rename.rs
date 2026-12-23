@@ -8,7 +8,7 @@ use tempfile::TempDir;
 const FIXTURES: [&str; 3] = ["dark-circle.svg", "blinking.png", "blue-photo.jpg"];
 
 struct Fixture {
-    _workspace: TempDir,
+    workspace: TempDir,
     library: Library,
     assets: Vec<AssetId>,
 }
@@ -30,7 +30,7 @@ impl Fixture {
             assets.push(asset);
         }
         Self {
-            _workspace: workspace,
+            workspace,
             library,
             assets,
         }
@@ -157,4 +157,32 @@ fn duplicate_names_are_allowed() {
         .expect("applies");
 
     assert_eq!(fixture.names()[0], fixture.names()[1]);
+}
+
+#[test]
+fn a_batch_that_renames_a_nameless_file_can_be_undone() {
+    let mut fixture = Fixture::new();
+    let nameless = fixture.workspace.path().join(" .png");
+    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/red-dot.png");
+    std::fs::copy(sample, &nameless).expect("copied");
+    let ImportOutcome::Imported(asset) = fixture
+        .library
+        .import_file(&nameless, None)
+        .expect("import succeeds")
+    else {
+        panic!("the file is new");
+    };
+    fixture.assets.push(asset);
+    let before = fixture.names();
+    let command = batch_command(&numbering(), &fixture.pairs())
+        .expect("valid")
+        .expect("something changes");
+    fixture
+        .library
+        .apply_asset_command(&command)
+        .expect("renamed");
+
+    fixture.library.undo().expect("undone");
+
+    assert_eq!(fixture.names(), before);
 }

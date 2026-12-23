@@ -75,6 +75,9 @@ impl From<rusqlite::Error> for TagError {
 
 impl Library {
     pub fn apply_tag_command(&mut self, command: &TagCommand) -> Result<TagCommand, TagError> {
+        if let TagCommand::Rename { name, .. } = command {
+            ensure_is_a_short_word(valid_name(name)?)?;
+        }
         let inverse = self.run_tag_command(command)?;
         self.history
             .record(Change::Tag(command.clone()), Change::Tag(inverse.clone()));
@@ -181,7 +184,6 @@ fn unlink(connection: &Connection, tag: TagId, assets: &[AssetId]) -> Result<Tag
 fn rename(connection: &Connection, tag: TagId, name: &str) -> Result<TagCommand, TagError> {
     let old_name = name_of(connection, tag)?;
     let name = valid_name(name)?;
-    ensure_is_a_short_word(name)?;
     ensure_name_is_free(connection, parent_of(connection, tag)?, name, tag)?;
     connection.execute(
         "UPDATE tags SET name = ?2, normalized_name = ?3 WHERE id = ?1",

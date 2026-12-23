@@ -64,6 +64,7 @@ impl Library {
         &mut self,
         command: &AssetCommand,
     ) -> Result<AssetCommand, AssetError> {
+        ensure_new_names_are_visible(command)?;
         let inverse = self.run_asset_command(command)?;
         self.history.record(
             Change::Asset(command.clone()),
@@ -127,11 +128,19 @@ fn set_favorite(
     })
 }
 
-fn rename(connection: &Connection, asset: AssetId, name: &str) -> Result<AssetCommand, AssetError> {
-    let name = name.trim();
-    if name.is_empty() {
-        return Err(AssetError::InvalidName);
+fn ensure_new_names_are_visible(command: &AssetCommand) -> Result<(), AssetError> {
+    match command {
+        AssetCommand::Rename { name, .. } if name.trim().is_empty() => Err(AssetError::InvalidName),
+        AssetCommand::Batch(commands) => commands.iter().try_for_each(ensure_new_names_are_visible),
+        _ => Ok(()),
     }
+}
+
+fn rename(connection: &Connection, asset: AssetId, name: &str) -> Result<AssetCommand, AssetError> {
+    let name = match name.trim() {
+        "" => name,
+        visible => visible,
+    };
     let old_name: String = visible_value(connection, asset, "display_name")?;
     connection.execute(
         "UPDATE assets SET display_name = ?2 WHERE id = ?1",
