@@ -580,7 +580,7 @@ impl PigouneSidebar {
             #[upgrade_or]
             glib::Propagation::Proceed,
             move |_, key, _, modifiers| {
-                if !modifiers.is_empty() || !sidebar.focus_is_on_an_entry() {
+                if !modifiers.is_empty() || !sidebar.focus_is_on_the_selected_entry() {
                     return glib::Propagation::Proceed;
                 }
                 let (action, id) = match (key, sidebar.selected_view()) {
@@ -679,15 +679,27 @@ impl PigouneSidebar {
             .is_some_and(|focus| focus.is_ancestor(&*self.imp().list_view))
     }
 
+    fn entry_in_focus(&self) -> Option<gtk::TreeExpander> {
+        let focus = self.root()?.focus()?;
+        let imp = self.imp();
+        if !focus.is_ancestor(&*imp.list_view) && !focus.is_ancestor(&*imp.trash_view) {
+            return None;
+        }
+        focus
+            .clone()
+            .downcast()
+            .ok()
+            .or_else(|| focus.first_child().and_downcast())
+    }
+
     fn focus_is_on_an_entry(&self) -> bool {
-        self.root()
-            .and_then(|root| root.focus())
-            .is_some_and(|focus| {
-                focus.is_ancestor(&*self.imp().list_view)
-                    && focus
-                        .first_child()
-                        .is_some_and(|child| child.is::<gtk::TreeExpander>())
-            })
+        self.entry_in_focus()
+            .is_some_and(|entry| entry.is_ancestor(&*self.imp().list_view))
+    }
+
+    fn focus_is_on_the_selected_entry(&self) -> bool {
+        self.focus_is_on_an_entry()
+            && self.focused_position() == self.selected_tree_row().map(|row| row.position())
     }
 
     fn move_to_next_entry(&self, step: i64) {
@@ -745,7 +757,8 @@ impl PigouneSidebar {
     }
 
     fn expand_selected(&self) {
-        if let Some(row) = self.selected_tree_row()
+        if self.focus_is_on_the_selected_entry()
+            && let Some(row) = self.selected_tree_row()
             && row.is_expandable()
         {
             row.set_expanded(true);
@@ -753,6 +766,9 @@ impl PigouneSidebar {
     }
 
     fn collapse_selected(&self) {
+        if !self.focus_is_on_the_selected_entry() {
+            return;
+        }
         let Some(row) = self.selected_tree_row() else {
             return;
         };
@@ -768,16 +784,7 @@ impl PigouneSidebar {
     }
 
     fn focused_row(&self) -> Option<PigouneSidebarRow> {
-        let focus = self.root()?.focus()?;
-        let imp = self.imp();
-        if !focus.is_ancestor(&*imp.list_view) && !focus.is_ancestor(&*imp.trash_view) {
-            return None;
-        }
-        focus
-            .first_child()
-            .and_downcast::<gtk::TreeExpander>()?
-            .child()
-            .and_downcast::<PigouneSidebarRow>()
+        self.entry_in_focus()?.child().and_downcast()
     }
 
     fn selected_view(&self) -> Option<AssetView> {
@@ -1076,4 +1083,30 @@ fn tag_cloud_item(
         cloud_place: Some(place.clone()),
         children: None,
     })
+}
+
+#[cfg(test)]
+impl PigouneSidebar {
+    pub(crate) fn main_list(&self) -> gtk::ListView {
+        self.imp().list_view.get()
+    }
+
+    pub(crate) fn focus_selected(&self) -> u32 {
+        let position = self
+            .selected_tree_row()
+            .expect("an entry is selected")
+            .position();
+        self.focus_position(position);
+        position
+    }
+
+    pub(crate) fn focus_position(&self, position: u32) {
+        self.imp()
+            .list_view
+            .scroll_to(position, gtk::ListScrollFlags::FOCUS, None);
+    }
+
+    pub(crate) fn has_focus_at(&self, position: u32) -> bool {
+        self.focus_is_on_an_entry() && self.focused_position() == Some(position)
+    }
 }

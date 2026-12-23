@@ -261,3 +261,27 @@ pub fn removing_scattered_assets_leaves_a_mosaic_that_matches_what_is_left() {
     }
     window.close();
 }
+
+pub fn a_range_still_starts_from_the_same_image_once_the_order_has_changed() {
+    let (window, grid) = shown_grid();
+    show_mosaic(&grid);
+    let view = grid.mosaic_view().expect("the mosaic is shown");
+    let marked = |position: Option<u32>| position.and_then(|place| view.asset_at(place));
+    view.move_cursor(3);
+    view.set_anchor(Some(3));
+    let chosen = marked(view.anchor()).expect("an image").id();
+
+    grid.set_sort_reversed(!grid.sort_reversed());
+    settle(100);
+
+    assert_ne!(view.anchor(), Some(3), "the image has moved");
+    for place in [view.anchor(), view.cursor()] {
+        assert_eq!(marked(place).expect("an image").id(), chosen);
+    }
+
+    let place = view.cursor().expect("a cursor");
+    grid.remove_assets(&[chosen]);
+    settle(100);
+    assert_eq!(view.cursor(), Some(place.min(view.count() - 1)));
+    window.close();
+}

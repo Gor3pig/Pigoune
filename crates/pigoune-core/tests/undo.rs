@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use pigoune_core::{
     AssetCommand, AssetId, AssetView, Change, CollectionCommand, CollectionError, CollectionId,
-    HISTORY_LIMIT, ImportOutcome, Library, TagCommand, TextField, UndoError,
+    HISTORY_LIMIT, ImportControl, ImportOutcome, Library, TagCommand, TextField, UndoError,
 };
 use tempfile::TempDir;
 
@@ -686,4 +686,64 @@ fn moving_a_collection_is_undone_even_after_a_folder_was_imported() {
         library.sibling_order(None).expect("order"),
         [second, newcomer]
     );
+}
+
+#[test]
+fn deleting_a_collection_again_leaves_an_image_filed_elsewhere_since() {
+    let mut fixture = Fixture::new();
+    let logos = fixture.collection("Logos");
+    let kept = fixture.collection("Kept");
+    let dot = fixture.import("red-dot.png", Some(logos));
+    fixture
+        .library
+        .apply_collection_command(&CollectionCommand::Trash { id: logos })
+        .expect("collection is deleted");
+    let outcome = fixture
+        .library
+        .import_file(&self::fixture("red-dot.png"), Some(kept))
+        .expect("import succeeds");
+    assert_eq!(outcome, ImportOutcome::RestoredFromTrash(dot));
+
+    fixture.undo();
+    fixture.redo();
+
+    assert_eq!(fixture.shown(AssetView::Collection(kept)), vec![dot]);
+    assert!(fixture.shown(AssetView::Trash).is_empty());
+}
+
+#[test]
+fn deleting_a_collection_again_takes_what_it_received_since() {
+    let mut fixture = Fixture::new();
+    let logos = fixture.collection("Logos");
+    fixture
+        .library
+        .apply_collection_command(&CollectionCommand::Trash { id: logos })
+        .expect("collection is deleted");
+    fixture.undo();
+    let folder = tempfile::tempdir().expect("temporary directory");
+    let inside = folder.path().join("Inside");
+    std::fs::create_dir(&inside).expect("folder is created");
+    std::fs::copy(self::fixture("red-dot.png"), inside.join("red-dot.png")).expect("copied");
+    fixture
+        .library
+        .import_paths(
+            &[inside],
+            Some(logos),
+            |_| true,
+            |_| ImportControl::Continue,
+        )
+        .expect("import succeeds");
+    let dot = fixture.shown(AssetView::All)[0];
+
+    fixture.redo();
+    let visible = fixture.library.visible_collections().expect("read");
+    assert!(visible.is_empty(), "no collection stays without its parent");
+    assert_eq!(fixture.shown(AssetView::Trash), vec![dot]);
+
+    fixture.undo();
+    assert_eq!(
+        fixture.library.visible_collections().expect("read").len(),
+        2
+    );
+    assert_eq!(fixture.shown(AssetView::All), vec![dot]);
 }

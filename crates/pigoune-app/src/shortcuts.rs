@@ -194,12 +194,14 @@ pub const CUSTOMIZABLE: [Customizable; 35] = [
 
 const CLOSE_WINDOW_ACTION: &str = "win.close-window";
 const CLOSE_WINDOW_ACCELERATOR: &str = "<Control>w";
+const LIST_SHORTCUTS_ACTION: &str = "app.shortcuts";
+const LIST_SHORTCUTS_ACCELERATOR: &str = "<Control>question";
 const RESERVED: [&str; 23] = [
     "F2",
     "F10",
     "F11",
     "<Shift>F10",
-    "<Control>question",
+    LIST_SHORTCUTS_ACCELERATOR,
     "<Control>w",
     "<Control>x",
     "<Control>BackSpace",
@@ -263,6 +265,7 @@ pub fn apply(application: &impl IsA<gtk::Application>, overrides: &Overrides) {
         application.set_accels_for_action(customizable.action, &accelerators);
     }
     application.set_accels_for_action(CLOSE_WINDOW_ACTION, &[CLOSE_WINDOW_ACCELERATOR]);
+    application.set_accels_for_action(LIST_SHORTCUTS_ACTION, &[LIST_SHORTCUTS_ACCELERATOR]);
 }
 
 pub fn suspend(application: &impl IsA<gtk::Application>) {
@@ -270,6 +273,7 @@ pub fn suspend(application: &impl IsA<gtk::Application>) {
         application.set_accels_for_action(customizable.action, &[]);
     }
     application.set_accels_for_action(CLOSE_WINDOW_ACTION, &[]);
+    application.set_accels_for_action(LIST_SHORTCUTS_ACTION, &[]);
 }
 
 pub fn current(action: &str) -> Option<String> {

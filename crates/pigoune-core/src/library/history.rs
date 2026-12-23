@@ -148,7 +148,11 @@ impl Library {
         let Some(entry) = self.history.redoable.pop() else {
             return Ok(None);
         };
-        let inverse = self.run_change(&entry.inverse)?;
+        let again = match &entry.done {
+            Change::Collection(CollectionCommand::Trash { .. }) => &entry.done,
+            _ => &entry.inverse,
+        };
+        let inverse = self.run_change(again)?;
         if self.history.entries.len() == HISTORY_LIMIT {
             self.history.entries.pop_front();
         }

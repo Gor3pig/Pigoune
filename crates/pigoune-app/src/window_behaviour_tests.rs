@@ -762,7 +762,236 @@ fn quitting_during_an_export_asks_first() {
     assert_eq!(left.get(), Some(true));
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 28] = [
+fn first_of<T: IsA<gtk::Widget>>(inside: &impl IsA<gtk::Widget>) -> Option<T> {
+    let mut child = inside.as_ref().first_child();
+    while let Some(widget) = child {
+        if let Some(found) = widget.downcast_ref::<T>() {
+            return Some(found.clone());
+        }
+        if let Some(found) = first_of::<T>(&widget) {
+            return Some(found);
+        }
+        child = widget.next_sibling();
+    }
+    None
+}
+
+fn a_name_typed_quickly_chooses_the_place_it_names() {
+    let folder = Folder::new("quick-choice");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let (_, logos) = {
+        let mut library = window.imp().library.borrow_mut();
+        let library = library.as_mut().expect("open");
+        (
+            library.create_collection("Abbeys", None).expect("created"),
+            library.create_collection("Logos", None).expect("created"),
+        )
+    };
+    window.present();
+    let first = ids(window)[0];
+    window.imp().asset_grid.select_asset(first);
+    window.ask_collection_for_selected();
+    pump(SHORT);
+    let dialog = window.visible_dialog().expect("the places are offered");
+    let search = first_of::<gtk::SearchEntry>(&dialog).expect("a search");
+    search.set_text("logos");
+    search.emit_activate();
+    pump(LONG);
+    let held = {
+        let library = window.imp().library.borrow();
+        let library = library.as_ref().expect("open");
+        library.collections_of(first).expect("read")
+    };
+    assert!(held.contains(&logos), "the image goes where the name says");
+
+    for name in ["alpha", "omega"] {
+        window.add_tags_to_selected(vec![name.to_owned()]);
+    }
+    let chosen = Rc::new(std::cell::RefCell::new(None));
+    let all = {
+        let library = window.imp().library.borrow();
+        library.as_ref().expect("open").tags().expect("tags")
+    };
+    let omega = all
+        .iter()
+        .find(|tag| tag.name == "omega")
+        .expect("omega")
+        .id;
+    let choices = all
+        .iter()
+        .map(|tag| crate::tag_chooser::TagChoice {
+            id: Some(tag.id),
+            label: tag.name.clone(),
+        })
+        .collect();
+    let answer = chosen.clone();
+    crate::tag_chooser::present(window, "Tags", choices, move |tag| {
+        answer.replace(tag);
+    });
+    pump(SHORT);
+    let dialog = window.visible_dialog().expect("the tags are offered");
+    let search = first_of::<gtk::SearchEntry>(&dialog).expect("a search");
+    search.set_text("omega");
+    search.emit_activate();
+    assert_eq!(*chosen.borrow(), Some(omega));
+}
+
+fn an_undo_in_another_library_leaves_the_view_alone() {
+    let folder = Folder::new("view-one");
+    let other_folder = Folder::new("view-two");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.imp().asset_grid.select_assets(&ids(window)[..1]);
+    window.add_tags_to_selected(vec!["passing".to_owned()]);
+    let tag = {
+        let library = window.imp().library.borrow();
+        library.as_ref().expect("open").tags().expect("tags")[0].id
+    };
+    window.go_to_view(AssetView::Tag(tag), Vec::new());
+    window.delete_tag(tag, false);
+    assert_ne!(window.imp().current_view.get(), AssetView::Tag(tag));
+
+    window.show_library(library_with(&other_folder, "Two", "Beta", &PICTURES));
+    window.go_to_view(AssetView::Favorites, Vec::new());
+    window.imp().asset_grid.select_assets(&[]);
+    let first = ids(window)[0];
+    for name in ["one", "two"] {
+        window.change_library(|library| {
+            library.apply_tag_command(&TagCommand::Add {
+                assets: vec![first],
+                name: name.to_owned(),
+            })
+        });
+    }
+    window.undo();
+
+    assert_eq!(window.imp().current_view.get(), AssetView::Favorites);
+}
+
+fn restoring_from_the_preview_restores_the_image_that_is_shown() {
+    let folder = Folder::new("restore-shown");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let assets = ids(window);
+    window.set_trashed(&assets, true);
+    window.go_to_view(AssetView::Trash, Vec::new());
+    window.imp().asset_grid.select_assets(&assets);
+    window.open_preview(None);
+    let shown = window
+        .imp()
+        .asset_preview
+        .shown_asset()
+        .expect("shown")
+        .id();
+
+    window.restore_selected();
+
+    assert_eq!(ids(window), [shown], "only the image in sight comes back");
+    window.imp().asset_preview.close();
+}
+
+fn the_keys_of_the_sidebar_ignore_an_entry_that_has_no_focus() {
+    let folder = Folder::new("sidebar-keys");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.set_default_size(1500, 900);
+    window.present();
+    pump(SHORT);
+    let logos = {
+        let mut library = window.imp().library.borrow_mut();
+        let library = library.as_mut().expect("open");
+        library.create_collection("Logos", None).expect("created")
+    };
+    window.go_to_view(AssetView::Collection(logos), Vec::new());
+    window.refresh_sidebar();
+    pump(SHORT);
+    let sidebar = window.imp().sidebar.get();
+    let press = |key: gtk::gdk::Key| {
+        let list = sidebar.main_list();
+        for controller in list.observe_controllers().iter::<gtk::glib::Object>() {
+            if let Ok(keys) = controller
+                .expect("controllers stay")
+                .downcast::<gtk::EventControllerKey>()
+            {
+                keys.emit_by_name::<bool>(
+                    "key-pressed",
+                    &[
+                        &gtk::glib::translate::IntoGlib::into_glib(key),
+                        &0_u32,
+                        &gtk::gdk::ModifierType::empty(),
+                    ],
+                );
+            }
+        }
+        pump(SHORT);
+    };
+    let focus = |position: u32| {
+        for _ in 0..50 {
+            sidebar.main_list().grab_focus();
+            sidebar.focus_position(position);
+            pump(SHORT);
+            if sidebar.has_focus_at(position) {
+                return;
+            }
+        }
+        panic!("the entry {position} never gets the focus");
+    };
+    let selected = sidebar.focus_selected();
+    focus(selected - 1);
+    press(gtk::gdk::Key::Delete);
+    assert!(window.visible_dialog().is_none(), "a title deletes nothing");
+
+    focus(selected);
+    press(gtk::gdk::Key::Delete);
+    assert!(
+        window.visible_dialog().is_some(),
+        "the entry in focus answers"
+    );
+}
+
+fn no_shortcut_answers_while_another_one_is_recorded() {
+    let _rig = rig();
+    let application = gtk::gio::Application::default()
+        .and_downcast::<gtk::Application>()
+        .expect("the application runs");
+    let list = || application.accels_for_action("app.shortcuts").len();
+    application.set_accels_for_action("app.shortcuts", &["<Control>question"]);
+
+    crate::shortcuts::suspend(&application);
+    assert_eq!(list(), 0);
+
+    crate::shortcuts::apply(&application, &crate::shortcuts::Overrides::default());
+    assert_eq!(list(), 1);
+}
+
+fn a_wallpaper_follows_the_screen_chosen_while_it_loads() {
+    let folder = Folder::new("wallpaper-screen");
+    let rig = opened(&folder);
+    let screen = |name: &str, width: u32, height: u32| crate::screen_size::ScreenChoice {
+        name: name.to_owned(),
+        size: pigoune_core::Dimensions::new(width, height).expect("a size"),
+        scale: 1.0,
+    };
+    let source = crate::wallpaper_dialog::WallpaperSource {
+        file: fixture("blue-photo.jpg"),
+        natural: (64, 64),
+        name: "photo".to_owned(),
+        is_vector: false,
+        colors: Vec::new(),
+    };
+    let screens = vec![screen("wide", 1920, 1080), screen("tall", 1080, 1920)];
+    let dialog = crate::wallpaper_dialog::PigouneWallpaperDialog::new(source, (screens, 0), |_| {});
+    dialog.present(Some(&rig.window));
+    dialog.choose_screen(1);
+    pump(LONG);
+
+    let shown = dialog.framed_screen();
+    assert!(shown.height > shown.width, "framed for the screen chosen");
+    dialog.force_close();
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 34] = [
     (
         "the_number_of_results_follows_what_leaves_the_grid",
         the_number_of_results_follows_what_leaves_the_grid,
@@ -874,6 +1103,30 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 28] = [
     (
         "quitting_during_an_export_asks_first",
         quitting_during_an_export_asks_first,
+    ),
+    (
+        "a_name_typed_quickly_chooses_the_place_it_names",
+        a_name_typed_quickly_chooses_the_place_it_names,
+    ),
+    (
+        "an_undo_in_another_library_leaves_the_view_alone",
+        an_undo_in_another_library_leaves_the_view_alone,
+    ),
+    (
+        "restoring_from_the_preview_restores_the_image_that_is_shown",
+        restoring_from_the_preview_restores_the_image_that_is_shown,
+    ),
+    (
+        "the_keys_of_the_sidebar_ignore_an_entry_that_has_no_focus",
+        the_keys_of_the_sidebar_ignore_an_entry_that_has_no_focus,
+    ),
+    (
+        "no_shortcut_answers_while_another_one_is_recorded",
+        no_shortcut_answers_while_another_one_is_recorded,
+    ),
+    (
+        "a_wallpaper_follows_the_screen_chosen_while_it_loads",
+        a_wallpaper_follows_the_screen_chosen_while_it_loads,
     ),
 ];
 

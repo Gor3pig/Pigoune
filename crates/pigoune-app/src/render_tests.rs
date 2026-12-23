@@ -1252,6 +1252,7 @@ fn the_png_export_carries_pixels_and_nothing_else(rig: &Rig) {
 fn mosaic_lists() {
     crate::asset_grid::mosaic_tests::the_header_hides_the_zoom_controls_in_mosaic_mode();
     crate::asset_grid::mosaic_tests::removing_scattered_assets_leaves_a_mosaic_that_matches_what_is_left();
+    crate::asset_grid::mosaic_tests::a_range_still_starts_from_the_same_image_once_the_order_has_changed();
 }
 
 fn editor_panels() {

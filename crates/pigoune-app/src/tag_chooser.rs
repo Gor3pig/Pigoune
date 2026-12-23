@@ -136,6 +136,7 @@ fn connect(chooser: &Rc<Chooser>) {
         weak,
         move |_| {
             if let Some(chooser) = weak.upgrade() {
+                chooser.refresh();
                 chooser.choose(0);
             }
         }

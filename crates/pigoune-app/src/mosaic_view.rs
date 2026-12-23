@@ -1,10 +1,11 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use gettextrs::gettext;
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
 use gtk::{gdk, glib};
+use pigoune_core::AssetId;
 
 use crate::asset_facts;
 use crate::asset_object::PigouneAssetObject;
@@ -22,6 +23,49 @@ const ROWS_KEPT_OFF_SCREEN: i32 = 1;
 const LASSO_SCROLL_EDGE: i32 = 24;
 const LASSO_SCROLL_STEP: i32 = 40;
 
+#[derive(Default)]
+pub struct Mark {
+    position: Cell<Option<u32>>,
+    asset: Cell<Option<AssetId>>,
+}
+
+impl Mark {
+    fn position(&self) -> Option<u32> {
+        self.position.get()
+    }
+
+    fn place(&self, position: Option<u32>, view: &PigouneMosaicView) {
+        self.position.set(position);
+        self.asset.set(
+            position
+                .and_then(|position| view.asset_at(position))
+                .map(|asset| asset.id()),
+        );
+    }
+
+    fn clear(&self) {
+        self.position.set(None);
+        self.asset.set(None);
+    }
+
+    fn follow_its_asset(&self, view: &PigouneMosaicView, count: u32) {
+        let Some(asset) = self.asset.get() else {
+            return;
+        };
+        let is_at = |position: u32| {
+            view.asset_at(position)
+                .is_some_and(|shown| shown.id() == asset)
+        };
+        if self.position().is_some_and(is_at) {
+            return;
+        }
+        match (0..count).find(|position| is_at(*position)) {
+            Some(position) => self.position.set(Some(position)),
+            None => self.place(self.position().filter(|position| *position < count), view),
+        }
+    }
+}
+
 mod imp {
     use std::cell::{Cell, RefCell};
     use std::collections::HashMap;
@@ -31,7 +75,7 @@ mod imp {
     use gtk::prelude::*;
     use gtk::subclass::prelude::*;
 
-    use super::{DEFAULT_ROW_HEIGHT, MosaicTile};
+    use super::{DEFAULT_ROW_HEIGHT, Mark, MosaicTile};
     use crate::list_look::ListLook;
     use crate::mosaic_layout::MosaicLayout;
     use crate::thumbnails::ThumbnailCache;
@@ -58,8 +102,8 @@ mod imp {
         pub look: RefCell<Rc<ListLook>>,
         pub row_height: Cell<i32>,
         pub gap: Cell<i32>,
-        pub cursor: Cell<Option<u32>>,
-        pub anchor: Cell<Option<u32>>,
+        pub cursor: Mark,
+        pub anchor: Mark,
         pub deferred_collapse: Cell<Option<u32>>,
         pub lasso: gtk::Box,
         pub lasso_origin: Cell<Option<(i32, i32)>>,
@@ -88,8 +132,8 @@ mod imp {
                 look: RefCell::default(),
                 row_height: Cell::new(DEFAULT_ROW_HEIGHT),
                 gap: Cell::new(super::GAP),
-                cursor: Cell::new(None),
-                anchor: Cell::new(None),
+                cursor: Mark::default(),
+                anchor: Mark::default(),
                 deferred_collapse: Cell::new(None),
                 lasso: gtk::Box::default(),
                 lasso_origin: Cell::new(None),
@@ -266,8 +310,8 @@ impl PigouneMosaicView {
             }
         }
         self.release_tiles();
-        imp.cursor.set(None);
-        imp.anchor.set(None);
+        imp.cursor.clear();
+        imp.anchor.clear();
         let Some(model) = model else {
             imp.ratios.take();
             imp.layout.take();
@@ -327,7 +371,7 @@ impl PigouneMosaicView {
     }
 
     pub fn cursor(&self) -> Option<u32> {
-        self.imp().cursor.get()
+        self.imp().cursor.position()
     }
 
     pub fn layout(&self) -> MosaicLayout {
@@ -366,7 +410,7 @@ impl PigouneMosaicView {
 
     pub fn move_cursor(&self, position: u32) {
         let imp = self.imp();
-        imp.cursor.set(Some(position));
+        imp.cursor.place(Some(position), self);
         self.scroll_to_position(position);
         self.refresh_tile_states();
         self.describe_cursor();
@@ -377,7 +421,7 @@ impl PigouneMosaicView {
         if !imp.focused.get() {
             return;
         }
-        let (Some(position), Some(selection)) = (imp.cursor.get(), self.selection()) else {
+        let (Some(position), Some(selection)) = (imp.cursor.position(), self.selection()) else {
             return;
         };
         let Some(asset) = self.asset_at(position) else {
@@ -397,11 +441,11 @@ impl PigouneMosaicView {
     }
 
     pub fn set_anchor(&self, position: Option<u32>) {
-        self.imp().anchor.set(position);
+        self.imp().anchor.place(position, self);
     }
 
     pub fn anchor(&self) -> Option<u32> {
-        self.imp().anchor.get()
+        self.imp().anchor.position()
     }
 
     pub fn neighbour(&self, position: u32, direction: Direction) -> Option<u32> {
@@ -515,11 +559,8 @@ impl PigouneMosaicView {
         });
         let count = u32::try_from(ratios.len()).unwrap_or(u32::MAX);
         imp.ratios.replace(ratios);
-        if imp.cursor.get().is_some_and(|cursor| cursor >= count) {
-            imp.cursor.set(None);
-        }
-        if imp.anchor.get().is_some_and(|anchor| anchor >= count) {
-            imp.anchor.set(None);
+        for mark in [&imp.cursor, &imp.anchor] {
+            mark.follow_its_asset(self, count);
         }
         self.release_tiles();
         self.relayout();
@@ -659,7 +700,7 @@ impl PigouneMosaicView {
         } else {
             tile.remove_css_class("selected");
         }
-        if imp.focused.get() && imp.cursor.get() == Some(position) {
+        if imp.focused.get() && imp.cursor.position() == Some(position) {
             tile.add_css_class("cursor");
         } else {
             tile.remove_css_class("cursor");
@@ -845,14 +886,14 @@ impl PigouneMosaicView {
 
     fn focus_entered(&self) {
         let imp = self.imp();
-        if imp.cursor.get().is_none() {
+        if imp.cursor.position().is_none() {
             let first_selected = self.selection().and_then(|selection| {
                 (0..selection.n_items()).find(|position| selection.is_selected(*position))
             });
             let start = first_selected.or_else(|| (self.count() > 0).then_some(0));
-            imp.cursor.set(start);
-            if imp.anchor.get().is_none() {
-                imp.anchor.set(start);
+            imp.cursor.place(start, self);
+            if imp.anchor.position().is_none() {
+                imp.anchor.place(start, self);
             }
         }
         self.set_focus_shown(true);
@@ -882,7 +923,7 @@ impl PigouneMosaicView {
             return;
         }
         if extends {
-            let anchor = imp.anchor.get().unwrap_or(position);
+            let anchor = imp.anchor.position().unwrap_or(position);
             self.select_between(anchor, position, !toggles);
         } else if toggles {
             if selection.is_selected(position) {
@@ -890,15 +931,15 @@ impl PigouneMosaicView {
             } else {
                 selection.select_item(position, false);
             }
-            imp.anchor.set(Some(position));
+            imp.anchor.place(Some(position), self);
         } else if selection.is_selected(position) {
             imp.deferred_collapse.set(Some(position));
-            imp.anchor.set(Some(position));
+            imp.anchor.place(Some(position), self);
         } else {
             selection.select_item(position, true);
-            imp.anchor.set(Some(position));
+            imp.anchor.place(Some(position), self);
         }
-        imp.cursor.set(Some(position));
+        imp.cursor.place(Some(position), self);
         self.refresh_tile_states();
     }
 
@@ -935,7 +976,7 @@ impl PigouneMosaicView {
         if count == 0 {
             return glib::Propagation::Proceed;
         }
-        let current = imp.cursor.get().unwrap_or(0).min(count - 1);
+        let current = imp.cursor.position().unwrap_or(0).min(count - 1);
         let extends = modifiers.contains(gdk::ModifierType::SHIFT_MASK);
         let keeps = modifiers.contains(gdk::ModifierType::CONTROL_MASK);
         let alt = modifiers.contains(gdk::ModifierType::ALT_MASK);
@@ -966,7 +1007,7 @@ impl PigouneMosaicView {
                 } else {
                     selection.select_item(current, false);
                 }
-                imp.anchor.set(Some(current));
+                imp.anchor.place(Some(current), self);
                 return glib::Propagation::Stop;
             }
             _ => return glib::Propagation::Proceed,
@@ -975,11 +1016,11 @@ impl PigouneMosaicView {
             return glib::Propagation::Stop;
         };
         if extends {
-            let anchor = imp.anchor.get().unwrap_or(current);
+            let anchor = imp.anchor.position().unwrap_or(current);
             self.select_between(anchor, target, !keeps);
         } else if !keeps {
             selection.select_item(target, true);
-            imp.anchor.set(Some(target));
+            imp.anchor.place(Some(target), self);
         }
         self.move_cursor(target);
         glib::Propagation::Stop

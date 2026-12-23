@@ -2479,6 +2479,7 @@ impl PigouneWindow {
         settings::store_string(self.settings(), settings::LAST_LIBRARY_PATH, &path);
         imp.asset_grid.forget_thumbnails();
         self.forget_undo_toast();
+        imp.view_to_restore.set(None);
         self.clear_search();
         let mut library = library;
         library.set_screen(imp.screen.get());
@@ -3672,8 +3673,16 @@ impl PigouneWindow {
     }
 
     fn restore_selected(&self) {
-        if self.is_showing_trash() {
+        if !self.is_showing_trash() {
+            return;
+        }
+        let preview = &self.imp().asset_preview;
+        if !self.is_previewing() {
             self.set_trashed(&self.selected_ids(), false);
+        } else if let Some(shown) = preview.shown_asset()
+            && self.set_trashed(&[shown.id()], false)
+        {
+            preview.drop_shown();
         }
     }
 

@@ -180,11 +180,6 @@ impl PigouneWallpaperDialog {
         imp.hint_label.set_label(&gettext(
             "Drag the image to move it, use the mouse wheel to zoom and the arrow keys to adjust it",
         ));
-        let shown = screens
-            .get(current)
-            .or_else(|| screens.first())
-            .cloned()
-            .expect("at least one screen is offered");
         dialog.offer_screens(&screens, current);
         imp.screens.replace(screens);
         imp.actual_button.set_label(&percent_text(1.0));
@@ -213,13 +208,13 @@ impl PigouneWallpaperDialog {
             #[weak]
             dialog,
             async move {
-                dialog.load(&source, &shown).await;
+                dialog.load(&source).await;
             }
         ));
         dialog
     }
 
-    async fn load(&self, source: &WallpaperSource, screen: &ScreenChoice) {
+    async fn load(&self, source: &WallpaperSource) {
         let Some(image) = thumbnails::load_detailed(&source.file, SHOWN_VECTOR_PIXELS).await else {
             self.show_legend(Some(gettext(
                 "This image could not be loaded: its file may be missing or damaged",
@@ -231,6 +226,7 @@ impl PigouneWallpaperDialog {
             width: f64::from(source.natural.0.max(1)),
             height: f64::from(source.natural.1.max(1)),
         };
+        let screen = self.chosen_screen();
         imp.stage
             .show(&image.texture, natural, size_of(screen.size), screen.scale);
         imp.set_button.set_sensitive(true);
@@ -459,7 +455,7 @@ impl PigouneWallpaperDialog {
             .expect("at least one screen is offered")
     }
 
-    fn choose_screen(&self, position: usize) {
+    pub(crate) fn choose_screen(&self, position: usize) {
         let imp = self.imp();
         imp.chosen_screen.set(position);
         let screen = self.chosen_screen();
@@ -697,4 +693,11 @@ fn screen_text(screen: Dimensions) -> String {
     gettext("{width} × {height} pixels, the screen where Pigoune is shown")
         .replace("{width}", &screen.width().to_string())
         .replace("{height}", &screen.height().to_string())
+}
+
+#[cfg(test)]
+impl PigouneWallpaperDialog {
+    pub(crate) fn framed_screen(&self) -> Size {
+        self.imp().stage.imp().screen.get()
+    }
 }
