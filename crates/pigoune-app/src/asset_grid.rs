@@ -492,6 +492,7 @@ impl PigouneAssetGrid {
         let leaving: HashSet<AssetId> = ids.iter().copied().collect();
         let store = &imp.assets;
         let mut runs: Vec<(u32, u32)> = Vec::new();
+        let mut removed: Vec<PigouneAssetObject> = Vec::new();
         for position in 0..store.n_items() {
             let Some(asset) = store.item(position).and_downcast::<PigouneAssetObject>() else {
                 continue;
@@ -503,6 +504,7 @@ impl PigouneAssetGrid {
                 Some((start, length)) if *start + *length == position => *length += 1,
                 _ => runs.push((position, 1)),
             }
+            removed.push(asset);
         }
         if runs.is_empty() {
             return;
@@ -517,6 +519,7 @@ impl PigouneAssetGrid {
             Some(mosaic) => mosaic.lay_out_once_after(remove_runs),
             None => remove_runs(),
         }
+        self.share_edits_of_replaced(&removed, &[]);
         imp.removing.set(false);
         let callback = imp.selection_callback.borrow().clone();
         if let Some(callback) = callback {

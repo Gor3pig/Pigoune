@@ -2616,7 +2616,37 @@ fn duplicating_nothing_never_reaches_the_inspector_of_gtk() {
     window.leave_editor();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 86] = [
+fn an_edit_in_the_preview_reaches_an_image_that_left_the_list_and_came_back() {
+    let folder = Folder::new("left-and-back");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let id = ids(window)[1];
+    window.imp().asset_grid.select_asset(id);
+    window.open_preview(None);
+    pump(SHORT);
+    let previewed = window.imp().asset_preview.shown_asset().expect("previewed");
+
+    window.imp().asset_grid.remove_assets(&[id]);
+    window.refresh_grid_in_place();
+    pump(SHORT);
+    window.change_asset_text(&previewed, TextField::Note, "from Anna");
+
+    let listed = window
+        .imp()
+        .asset_grid
+        .visible_assets()
+        .into_iter()
+        .find(|asset| asset.id() == id)
+        .expect("back in the list");
+    assert!(listed != previewed, "nothing was replaced");
+    assert_eq!(listed.note(), "from Anna");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 87] = [
+    (
+        "an_edit_in_the_preview_reaches_an_image_that_left_the_list_and_came_back",
+        an_edit_in_the_preview_reaches_an_image_that_left_the_list_and_came_back,
+    ),
     (
         "duplicating_nothing_never_reaches_the_inspector_of_gtk",
         duplicating_nothing_never_reaches_the_inspector_of_gtk,
