@@ -10,7 +10,7 @@ use super::cache_guard;
 use super::export_lifetime::{self, SpaceProbe};
 use super::library_export::ExportProgress;
 use super::live_transfer;
-use super::portable_name::with_accepted_name;
+use super::portable_name::with_accepted_parts;
 use super::{Asset, AssetId, Library, LibraryError, OriginalFile, layout};
 
 #[derive(Debug)]
@@ -428,7 +428,7 @@ pub(super) fn create_free_file(
     extension: Option<&str>,
     taken: &mut HashSet<String>,
 ) -> io::Result<(File, PathBuf)> {
-    with_accepted_name(base, |base| {
+    with_accepted_parts(base, extension, |base, extension| {
         loop {
             let path = folder.join(free_name(base, extension, taken));
             match fs::OpenOptions::new()

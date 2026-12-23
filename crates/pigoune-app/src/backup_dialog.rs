@@ -294,6 +294,7 @@ impl PigouneBackupDialog {
 
     pub(crate) fn show_done(&self, report: &BackupReport) {
         let imp = self.imp();
+        imp.archive.replace(Some(report.archive.clone()));
         let mut lines = vec![
             file_name_of(&report.archive),
             ngettext(

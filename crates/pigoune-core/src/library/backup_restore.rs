@@ -9,6 +9,7 @@ use zip::ZipArchive;
 
 use super::backup::BackupError;
 use super::backup_io::{BackupPhase, BackupProgress, Meter};
+use super::portable_name::with_accepted_name;
 use super::staging::StagingDir;
 use super::{LibraryError, layout, schema};
 
@@ -34,22 +35,31 @@ pub fn restore_backup(
     let mut reader = ZipArchive::new(File::open(archive)?)?;
     let contents = read_contents(&mut reader)?;
     let total = contents.items.iter().map(|item| item.size).sum();
-    let destination = free_destination(parent, &contents.folder_name);
-    let shortened: String = contents.folder_name.chars().take(80).collect();
-    let staging =
-        StagingDir::create(parent.join(format!(".{shortened}.{}.partial", Uuid::now_v7())))?;
+    let (folder_name, staging) = with_accepted_name(&contents.folder_name, |name| {
+        let shortened: String = name.chars().take(80).collect();
+        let path = parent.join(format!(".{shortened}.{}.partial", Uuid::now_v7()));
+        StagingDir::create(path).map(|staging| (name.to_owned(), staging))
+    })?;
+    let destination = free_destination(parent, &folder_name);
+    let mut renamed = Vec::new();
     let mut meter = Meter::new(BackupPhase::Restoring, total, progress);
     for item in &contents.items {
-        let target = staging.path().join(&item.relative);
-        if let Some(folder) = target.parent() {
+        if let Some(folder) = staging.path().join(&item.relative).parent() {
             fs::create_dir_all(folder)?;
         }
-        if extract_item(&mut reader, item, &target, &mut meter)?.is_break() {
+        let (relative, file) = create_accepted_file(staging.path(), &item.relative)?;
+        if extract_item(&mut reader, item, file, &mut meter)?.is_break() {
             return Ok(None);
         }
         if item.relative == Path::new(layout::DATABASE_FILE_NAME) {
-            check_database(&target)?;
+            check_database(&staging.path().join(&relative))?;
         }
+        if relative != item.relative {
+            renamed.push((item.relative.clone(), relative));
+        }
+    }
+    if !renamed.is_empty() {
+        record_new_names(&staging.path().join(layout::DATABASE_FILE_NAME), &renamed)?;
     }
     fs::create_dir_all(layout::files_dir(staging.path()))?;
     staging.promote_to(&destination)?;
@@ -101,14 +111,34 @@ fn is_restored(relative: &Path) -> bool {
         || relative.starts_with(layout::FILES_DIR_NAME) && relative.components().count() > 1
 }
 
+fn create_accepted_file(root: &Path, relative: &Path) -> io::Result<(PathBuf, File)> {
+    let name = relative.file_name().unwrap_or_default().to_string_lossy();
+    with_accepted_name(&name, |name| {
+        let relative = relative.with_file_name(name);
+        File::create_new(root.join(&relative)).map(|file| (relative, file))
+    })
+}
+
+fn record_new_names(database: &Path, renamed: &[(PathBuf, PathBuf)]) -> Result<(), BackupError> {
+    let mut connection = Connection::open(database)?;
+    let transaction = connection.transaction()?;
+    for (archived, restored) in renamed {
+        transaction.execute(
+            "UPDATE assets SET stored_path = ?2 WHERE stored_path = ?1",
+            (archived.to_string_lossy(), restored.to_string_lossy()),
+        )?;
+    }
+    transaction.commit()?;
+    Ok(())
+}
+
 fn extract_item<F: FnMut(BackupProgress) -> ControlFlow<()>>(
     reader: &mut ZipArchive<File>,
     item: &Item,
-    target: &Path,
+    mut file: File,
     meter: &mut Meter<F>,
 ) -> Result<ControlFlow<()>, BackupError> {
     let mut entry = reader.by_index(item.index)?;
-    let mut file = File::create_new(target)?;
     match meter.copy(&mut entry, &mut file) {
         Ok(ControlFlow::Continue(_)) => Ok(ControlFlow::Continue(())),
         Ok(ControlFlow::Break(())) => Ok(ControlFlow::Break(())),
@@ -147,4 +177,44 @@ fn free_destination(parent: &Path, folder_name: &str) -> PathBuf {
         .map(|number| parent.join(format!("{base} ({number}).{}", layout::LIBRARY_EXTENSION)))
         .find(|candidate| candidate.symlink_metadata().is_err())
         .unwrap_or(first)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::ops::ControlFlow;
+    use std::path::PathBuf;
+
+    use super::{layout, record_new_names};
+    use crate::{AssetView, Library};
+
+    #[test]
+    fn a_file_restored_under_an_accepted_name_is_still_found() {
+        let workspace = tempfile::tempdir().expect("temporary directory");
+        let source = workspace.path().join("shot 12:30.png");
+        let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/red-dot.png");
+        fs::copy(fixture, &source).expect("copied");
+        let mut library = Library::create(workspace.path(), "Essai").expect("library");
+        library.import_file(&source, None).expect("imported");
+        let assets = library.visible_assets_in(AssetView::All).expect("assets");
+        let archived = PathBuf::from(&assets[0].stored_path);
+        let restored = archived.with_file_name("shot 12-30.png");
+        let root = library.root().to_path_buf();
+        drop(library);
+        fs::rename(root.join(&archived), root.join(&restored)).expect("renamed");
+
+        record_new_names(
+            &root.join(layout::DATABASE_FILE_NAME),
+            &[(archived, restored)],
+        )
+        .expect("recorded");
+
+        let report = Library::open(&root)
+            .expect("the library opens")
+            .health_plan()
+            .expect("plan")
+            .run(|_| ControlFlow::Continue(()))
+            .expect("not cancelled");
+        assert_eq!((report.checked, report.problems()), (1, 0));
+    }
 }

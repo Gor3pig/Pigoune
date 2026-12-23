@@ -9,6 +9,7 @@ use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 use super::backup_io::{BackupPhase, BackupProgress, Meter};
+use super::portable_name::with_accepted_name;
 use super::{AssetId, Library, LibraryError, cache_guard, ignored_duplicates, layout, schema};
 
 pub const BACKUP_EXTENSION: &str = "zip";
@@ -211,9 +212,9 @@ impl BackupPlan {
     ) -> Result<Option<BackupReport>, BackupError> {
         let inventory = self.inventory()?;
         let total = inventory.entries.iter().map(|entry| entry.size).sum();
-        let partial = partial_path(archive)?;
+        let (archive, partial, file) = create_partial_archive(archive)?;
         let mut meter = Meter::new(BackupPhase::Writing, total, progress);
-        let outcome = Self::write_archive(&partial, &inventory, &mut meter);
+        let outcome = Self::write_archive(file, &inventory, &mut meter);
         let (written, skipped) = match outcome {
             Ok(Some(done)) => done,
             Ok(None) => {
@@ -239,11 +240,11 @@ impl BackupPlan {
                 }
             }
         }
-        fs::rename(&partial, archive).inspect_err(|_| {
+        fs::rename(&partial, &archive).inspect_err(|_| {
             let _ = fs::remove_file(&partial);
         })?;
         Ok(Some(BackupReport {
-            archive: archive.to_path_buf(),
+            archive,
             files: written.len(),
             bytes: total,
             unavailable: inventory.unavailable + skipped,
@@ -310,11 +311,10 @@ impl BackupPlan {
     }
 
     fn write_archive<F: FnMut(BackupProgress) -> ControlFlow<()>>(
-        partial: &Path,
+        file: File,
         inventory: &Inventory,
         meter: &mut Meter<F>,
     ) -> Result<Option<WrittenFiles>, BackupError> {
-        let file = File::create_new(partial)?;
         let mut writer = ZipWriter::new(file);
         let mut written = Vec::with_capacity(inventory.entries.len());
         let mut skipped = 0;
@@ -380,16 +380,27 @@ impl BackupPlan {
     }
 }
 
-fn partial_path(archive: &Path) -> Result<PathBuf, BackupError> {
-    let name = archive
-        .file_name()
-        .ok_or_else(|| LibraryError::NotFound(archive.to_path_buf()))?;
+fn create_partial_archive(archive: &Path) -> Result<(PathBuf, PathBuf, File), BackupError> {
+    let stem = archive
+        .file_stem()
+        .ok_or_else(|| LibraryError::NotFound(archive.to_path_buf()))?
+        .to_string_lossy();
     let parent = archive.parent().unwrap_or_else(|| Path::new("."));
     if !parent.is_dir() {
         return Err(LibraryError::NotFound(parent.to_path_buf()).into());
     }
-    let shortened: String = name.to_string_lossy().chars().take(80).collect();
-    Ok(parent.join(format!(".{shortened}.{}.partial", Uuid::now_v7())))
+    let created = with_accepted_name(&stem, |name| {
+        let shortened: String = name.chars().take(80).collect();
+        let partial = parent.join(format!(".{shortened}.{}.partial", Uuid::now_v7()));
+        let file = File::create_new(&partial)?;
+        let archive = if name == stem {
+            archive.to_path_buf()
+        } else {
+            free_backup_path(parent, name)
+        };
+        Ok((archive, partial, file))
+    })?;
+    Ok(created)
 }
 
 #[must_use]
