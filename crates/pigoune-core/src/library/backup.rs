@@ -81,7 +81,14 @@ pub struct BackupPlan {
     assets: Vec<AssetId>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum EntryKind {
+    Database,
+    AssetFile,
+}
+
 struct Entry {
+    kind: EntryKind,
     name: String,
     source: PathBuf,
     size: u64,
@@ -225,6 +232,7 @@ impl BackupPlan {
     fn inventory(&self) -> Result<Inventory, BackupError> {
         let database_size = fs::metadata(&self.snapshot.path)?.len();
         let mut entries = vec![Entry {
+            kind: EntryKind::Database,
             name: format!("{}/{}", self.folder_name, layout::DATABASE_FILE_NAME),
             source: self.snapshot.path.clone(),
             size: database_size,
@@ -264,6 +272,7 @@ impl BackupPlan {
                 continue;
             }
             entries.push(Entry {
+                kind: EntryKind::AssetFile,
                 name: format!(
                     "{}/{}/{}/{}/{}",
                     self.folder_name,
@@ -288,9 +297,13 @@ impl BackupPlan {
         let mut written = Vec::with_capacity(inventory.entries.len());
         let mut skipped = 0;
         for entry in &inventory.entries {
-            let Ok(mut source) = File::open(&entry.source) else {
-                skipped += 1;
-                continue;
+            let mut source = match File::open(&entry.source) {
+                Ok(file) => file,
+                Err(_) if entry.kind == EntryKind::AssetFile => {
+                    skipped += 1;
+                    continue;
+                }
+                Err(error) => return Err(error.into()),
             };
             let options = SimpleFileOptions::default()
                 .compression_method(CompressionMethod::Stored)

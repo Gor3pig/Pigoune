@@ -1,6 +1,7 @@
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::ops::ControlFlow;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use pigoune_core::{
@@ -552,4 +553,23 @@ fn names_that_look_like_windows_paths_survive_a_backup() {
         .run(|_| ControlFlow::Continue(()))
         .expect("not cancelled");
     assert_eq!((report.checked, report.problems()), (names.len(), 0));
+}
+
+#[test]
+fn a_backup_without_its_database_is_never_announced_as_done() {
+    let mut setup = Setup::new();
+    import(&mut setup.library, "red-dot.png");
+    let plan = setup.library.backup_plan(true).expect("plan");
+    let cache = setup.library.root().join("cache");
+    let working_copy = fs::read_dir(&cache)
+        .expect("cache")
+        .map(|entry| entry.expect("entry").path())
+        .find(|path| path.extension().is_some_and(|extension| extension == "db"))
+        .expect("working copy");
+    fs::set_permissions(&working_copy, fs::Permissions::from_mode(0o000)).expect("locked");
+
+    let outcome = plan.run(&setup.archive_path(), false, keep_going);
+
+    assert!(outcome.is_err(), "got {outcome:?}");
+    assert!(!setup.archive_path().exists());
 }
