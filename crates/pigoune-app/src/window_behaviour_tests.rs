@@ -1875,7 +1875,34 @@ fn a_favorite_given_back_in_the_preview_returns_to_the_favorites() {
     assert_eq!(window.imp().asset_grid.count(), 2);
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 62] = [
+fn grid_names(window: &PigouneWindow) -> Vec<String> {
+    let shown = window.imp().asset_grid.visible_assets();
+    shown
+        .iter()
+        .map(crate::asset_object::PigouneAssetObject::display_name)
+        .collect()
+}
+
+fn a_collection_created_during_a_wide_search_shows_its_own_content() {
+    let folder = Folder::new("created-in-search");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    settings::store_bool(window.settings(), settings::SEARCH_EVERYWHERE, true);
+    window.imp().grid_header.search_entry().set_text("a");
+    pump(LONG);
+    assert!(!grid_names(window).is_empty());
+
+    window.create_collection("Fresh", None).expect("created");
+    pump(SHORT);
+
+    assert_eq!(grid_names(window), Vec::<String>::new());
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 63] = [
+    (
+        "a_collection_created_during_a_wide_search_shows_its_own_content",
+        a_collection_created_during_a_wide_search_shows_its_own_content,
+    ),
     (
         "a_favorite_given_back_in_the_preview_returns_to_the_favorites",
         a_favorite_given_back_in_the_preview_returns_to_the_favorites,

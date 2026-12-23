@@ -7380,6 +7380,7 @@ impl PigouneWindow {
         });
         match created {
             Some(Ok((id, ancestors))) => {
+                self.note_view_chosen_by_click();
                 self.imp().current_view.set(AssetView::Collection(id));
                 self.remember_view(AssetView::Collection(id));
                 self.imp().asset_preview.close();
