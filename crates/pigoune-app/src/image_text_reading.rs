@@ -409,7 +409,7 @@ impl PigouneWindow {
     fn refresh_a_search_without_results(&self) {
         let imp = self.imp();
         if imp.asset_grid.is_empty() && !imp.search_query.borrow().trim().is_empty() {
-            self.refresh_grid_in_place();
+            self.refresh_grid_after_analysis();
         }
     }
 
@@ -561,7 +561,7 @@ impl PigouneWindow {
             self.refresh_sidebar();
         }
         if searching || matches!(imp.current_view.get(), AssetView::Smart(_)) {
-            self.refresh_grid_in_place();
+            self.refresh_grid_after_analysis();
         }
         self.show_text_of_selection();
     }

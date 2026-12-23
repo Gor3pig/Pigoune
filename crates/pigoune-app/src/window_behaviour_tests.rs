@@ -2235,7 +2235,49 @@ fn a_search_from_the_desktop_waits_for_the_end_of_the_import() {
     assert!(window.imp().pending_reveal.borrow().is_none());
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 74] = [
+fn an_analysis_never_interrupts_a_name_being_typed() {
+    let folder = Folder::new("typed-name");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let shown = ids(window);
+    window.imp().asset_grid.select_asset(shown[1]);
+    pump(LONG);
+    window.start_renaming_selected();
+    pump(SHORT);
+    let mut names = Vec::<gtk::EditableLabel>::new();
+    every(window.imp().asset_details.upcast_ref(), &mut names);
+    let name = names
+        .into_iter()
+        .find(gtk::EditableLabel::is_editing)
+        .expect("a name being typed");
+    name.set_text("sun");
+    if let Some(library) = window.imp().library.borrow_mut().as_mut() {
+        library
+            .apply_asset_command(&pigoune_core::AssetCommand::SetTrashed {
+                assets: vec![shown[0], shown[2]],
+                trashed: true,
+            })
+            .expect("trashed");
+    }
+
+    window.refresh_grid_after_analysis();
+    pump(LONG);
+
+    assert_eq!(name.text(), "sun", "the older name came back");
+
+    name.stop_editing(true);
+    window.imp().asset_grid.focus_selected_later();
+    pump(LONG);
+    pump(LONG);
+    assert_eq!(grid_names(window), ["sun"]);
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 75] = [
+    (
+        "an_analysis_never_interrupts_a_name_being_typed",
+        an_analysis_never_interrupts_a_name_being_typed,
+    ),
     (
         "a_search_from_the_desktop_waits_for_the_end_of_the_import",
         a_search_from_the_desktop_waits_for_the_end_of_the_import,

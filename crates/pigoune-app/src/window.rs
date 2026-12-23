@@ -176,6 +176,7 @@ const COPY_SELECTED_ACTION: &str = "win.copy-selected";
 const PASTE_ACTION: &str = "win.paste";
 const PASTE_AND_ANNOTATE_ACTION: &str = "win.paste-and-annotate";
 const CAPTURE_ACTION: &str = "win.capture";
+const TYPING_CHECK_DELAY: std::time::Duration = std::time::Duration::from_millis(400);
 const CAPTURE_SETTLE: std::time::Duration = std::time::Duration::from_millis(350);
 const LONGEST_WALLPAPER_NAME: usize = 200;
 const LARGEST_CAPTURE_SIDE: i32 = 8000;
@@ -397,6 +398,7 @@ mod imp {
         pub pending_import: RefCell<Vec<std::path::PathBuf>>,
         pub analysing_colors: Cell<bool>,
         pub reading_image_text: Cell<bool>,
+        pub refreshes_after_typing: Cell<bool>,
         pub image_text_requested: Cell<bool>,
         pub image_text_setting_uses: Cell<u32>,
         pub power_monitor: OnceCell<gio::PowerProfileMonitor>,
@@ -2876,7 +2878,7 @@ impl PigouneWindow {
             self.refresh_sidebar();
         }
         if colors_shown {
-            self.refresh_grid_in_place();
+            self.refresh_grid_after_analysis();
         }
     }
 
@@ -7832,6 +7834,27 @@ impl PigouneWindow {
 
     pub(crate) fn refresh_grid_in_place(&self) {
         self.refresh_grid_following(FollowSelection::No);
+    }
+
+    pub(crate) fn refresh_grid_after_analysis(&self) {
+        if !self.imp().asset_details.is_being_typed_in() {
+            self.refresh_grid_in_place();
+            return;
+        }
+        if self.imp().refreshes_after_typing.replace(true) {
+            return;
+        }
+        glib::timeout_add_local_once(
+            TYPING_CHECK_DELAY,
+            glib::clone!(
+                #[weak(rename_to = window)]
+                self,
+                move || {
+                    window.imp().refreshes_after_typing.set(false);
+                    window.refresh_grid_after_analysis();
+                }
+            ),
+        );
     }
 
     fn refresh_grid_following(&self, follow: FollowSelection) {

@@ -290,6 +290,15 @@ impl PigouneAssetDetails {
         }
     }
 
+    pub(crate) fn is_being_typed_in(&self) -> bool {
+        self.root()
+            .and_then(|root| root.focus())
+            .is_some_and(|widget| {
+                widget.is_ancestor(self)
+                    && (widget.is::<gtk::Text>() || widget.is::<gtk::TextView>())
+            })
+    }
+
     pub(crate) fn save_edits(&self) {
         self.finish_renaming();
         self.save_texts();
