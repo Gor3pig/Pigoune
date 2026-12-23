@@ -7909,6 +7909,9 @@ impl PigouneWindow {
                 } else {
                     self.refresh_selected_favorites();
                     self.drop_assets_leaving_view(&changed);
+                    if showing_favorites && !changed.is_empty() {
+                        self.refresh_grid_in_place();
+                    }
                 }
                 if !changed.is_empty() {
                     self.show_favorite_toast(favorite, &changed);

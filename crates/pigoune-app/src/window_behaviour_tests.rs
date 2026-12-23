@@ -1852,7 +1852,34 @@ fn a_converted_image_takes_the_name_given_just_before() {
     assert!(name.starts_with("Second name"), "{name}");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 61] = [
+fn a_favorite_given_back_in_the_preview_returns_to_the_favorites() {
+    let folder = Folder::new("favorite-again");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    window.imp().asset_grid.select_assets(&ids(window)[..2]);
+    window.toggle_favorite();
+    window.show_view(AssetView::Favorites);
+    pump(SHORT);
+    let one = window.imp().asset_grid.visible_assets()[0].id();
+    window.imp().asset_grid.select_asset(one);
+    window.open_preview(None);
+    pump(SHORT);
+
+    window.toggle_favorite();
+    pump(SHORT);
+    assert_eq!(window.imp().asset_grid.count(), 1);
+    window.toggle_favorite();
+    pump(SHORT);
+
+    assert_eq!(window.imp().asset_grid.count(), 2);
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 62] = [
+    (
+        "a_favorite_given_back_in_the_preview_returns_to_the_favorites",
+        a_favorite_given_back_in_the_preview_returns_to_the_favorites,
+    ),
     (
         "a_converted_image_takes_the_name_given_just_before",
         a_converted_image_takes_the_name_given_just_before,
