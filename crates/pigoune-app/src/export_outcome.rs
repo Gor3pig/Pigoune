@@ -1,4 +1,4 @@
-use gettextrs::gettext;
+use gettextrs::{gettext, ngettext};
 use pigoune_core::LibraryExportReport;
 
 use crate::conversion_report::Failure;
@@ -44,8 +44,10 @@ pub fn partial_body(exported: usize, folder: &str, missing: &[Failure]) -> Strin
         .iter()
         .map(|failure| format!("{}: {}", failure.name, failure.reason))
         .collect();
-    gettext(
+    ngettext(
+        "The export is incomplete. {exported} file was exported to “{folder}”, but {count} could not be created:\n\n{list}",
         "The export is incomplete. {exported} files were exported to “{folder}”, but {count} could not be created:\n\n{list}",
+        u32::try_from(exported).unwrap_or(u32::MAX),
     )
     .replace("{exported}", &exported.to_string())
     .replace("{folder}", folder)
@@ -95,6 +97,7 @@ mod tests {
         assert!(missing[0].reason.contains("annotated version"));
         let body = partial_body(exported, "Library", &missing);
         assert!(body.contains("incomplete") && body.contains("Holiday") && body.contains('4'));
+        assert!(partial_body(1, "Library", &missing).contains("1 file was exported"));
     }
 
     #[test]

@@ -2819,16 +2819,10 @@ msgstr "Exportação incompleta"
 
 #: crates/pigoune-app/src/export_outcome.rs:48
 #, rust-format
-msgid ""
-"The export is incomplete. {exported} files were exported to “{folder}”, but "
-"{count} could not be created:\n"
-"\n"
-"{list}"
-msgstr ""
-"A exportação está incompleta. {exported} arquivos foram exportados para "
-"“{folder}”, mas {count} não puderam ser criados:\n"
-"\n"
-"{list}"
+msgid "The export is incomplete. {exported} file was exported to “{folder}”, but {count} could not be created:\n\n{list}"
+msgid_plural "The export is incomplete. {exported} files were exported to “{folder}”, but {count} could not be created:\n\n{list}"
+msgstr[0] "A exportação está incompleta. {exported} arquivo foi exportado para “{folder}”, mas {count} não puderam ser criados:\n\n{list}"
+msgstr[1] "A exportação está incompleta. {exported} arquivos foram exportados para “{folder}”, mas {count} não puderam ser criados:\n\n{list}"
 
 #: crates/pigoune-app/src/layers_panel.rs:97
 #: crates/pigoune-app/src/asset_details.rs:220

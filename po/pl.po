@@ -2778,12 +2778,8 @@ msgstr ""
 
 #: crates/pigoune-app/src/drag_export.rs:46
 #, rust-format
-msgid ""
-"To drag {count} images out of Pigoune, first show their hidden blur or "
-"pixelation effects."
-msgstr ""
-"Aby przeciągnąć {count} obrazów poza Pigoune, najpierw pokaż ich ukryte "
-"efekty rozmycia lub pikselizacji."
+msgid "To drag {count} images out of Pigoune, first show their hidden blur or pixelation effects."
+msgstr "Aby przeciągnąć obrazy poza Pigoune ({count}), najpierw pokaż ich ukryte efekty rozmycia lub pikselizacji."
 
 #: crates/pigoune-app/src/drag_export.rs:51
 msgid ""
@@ -2819,16 +2815,11 @@ msgstr "Eksport niepełny"
 
 #: crates/pigoune-app/src/export_outcome.rs:48
 #, rust-format
-msgid ""
-"The export is incomplete. {exported} files were exported to “{folder}”, but "
-"{count} could not be created:\n"
-"\n"
-"{list}"
-msgstr ""
-"Eksport jest niepełny. Wyeksportowano {exported} plików do „{folder}”, ale "
-"nie udało się utworzyć {count}:\n"
-"\n"
-"{list}"
+msgid "The export is incomplete. {exported} file was exported to “{folder}”, but {count} could not be created:\n\n{list}"
+msgid_plural "The export is incomplete. {exported} files were exported to “{folder}”, but {count} could not be created:\n\n{list}"
+msgstr[0] "Eksport jest niepełny. Wyeksportowano {exported} plik do „{folder}”, ale nie udało się utworzyć {count}:\n\n{list}"
+msgstr[1] "Eksport jest niepełny. Wyeksportowano {exported} pliki do „{folder}”, ale nie udało się utworzyć {count}:\n\n{list}"
+msgstr[2] "Eksport jest niepełny. Wyeksportowano {exported} plików do „{folder}”, ale nie udało się utworzyć {count}:\n\n{list}"
 
 #: crates/pigoune-app/src/layers_panel.rs:97
 #: crates/pigoune-app/src/asset_details.rs:220
