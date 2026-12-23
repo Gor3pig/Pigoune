@@ -39,7 +39,8 @@ type TileKey = ([u32; 5], u64);
 
 #[derive(Default)]
 pub struct PixelCache {
-    tiles: RefCell<HashMap<TileKey, gdk::Texture>>,
+    tiles: RefCell<HashMap<TileKey, (gdk::Texture, u64)>>,
+    frame: Cell<u64>,
     is_translucent: Cell<Option<bool>>,
 }
 
@@ -49,22 +50,36 @@ impl PixelCache {
         self.is_translucent.set(None);
     }
 
+    pub fn start_a_frame(&self) {
+        let drawn = self.frame.get();
+        self.tiles
+            .borrow_mut()
+            .retain(|_, (_, last_used)| *last_used == drawn);
+        self.frame.set(drawn + 1);
+    }
+
+    #[cfg(test)]
+    pub fn count(&self) -> usize {
+        self.tiles.borrow().len()
+    }
+
     fn tile(
         &self,
         key: TileKey,
         most: usize,
         render: impl FnOnce() -> Option<gdk::Texture>,
     ) -> Option<gdk::Texture> {
-        let known = self.tiles.borrow().get(&key).cloned();
-        if known.is_some() {
-            return known;
+        let frame = self.frame.get();
+        if let Some((tile, last_used)) = self.tiles.borrow_mut().get_mut(&key) {
+            *last_used = frame;
+            return Some(tile.clone());
         }
         let tile = render()?;
         let mut tiles = self.tiles.borrow_mut();
         if tiles.len() >= most {
             tiles.clear();
         }
-        tiles.insert(key, tile.clone());
+        tiles.insert(key, (tile.clone(), frame));
         Some(tile)
     }
 

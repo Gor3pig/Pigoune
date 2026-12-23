@@ -1346,7 +1346,33 @@ fn a_pixelation_hides_everything_up_to_the_edges_of_the_image(rig: &Rig) {
     }
 }
 
+fn a_blur_being_moved_keeps_no_trace_of_its_former_places(rig: &Rig) {
+    let rig = Rig {
+        renderer: rig.renderer.clone(),
+        context: rig.context.clone(),
+        texture: rig.texture.clone(),
+        cache: PixelCache::default(),
+    };
+    for left in 0_u8..30 {
+        rig.cache.start_a_frame();
+        let moved = document(vec![
+            boxed("blur", 5.0, 5.0, 20.0, 20.0, &[]),
+            boxed(
+                "blur",
+                f32::from(left) + 40.0,
+                40.0,
+                60.0,
+                30.0,
+                &[("radius", Value::from(2))],
+            ),
+        ]);
+        annotation_export::final_texture(&rig.backdrop(), &moved, &rig.context).expect("drawn");
+        assert!(rig.cache.count() <= 2, "{} at {left}", rig.cache.count());
+    }
+}
+
 fn masks_are_opaque_and_cheap(rig: &Rig) {
+    a_blur_being_moved_keeps_no_trace_of_its_former_places(rig);
     a_pixelation_hides_everything_up_to_the_edges_of_the_image(rig);
     a_mask_hides_the_strokes_of_a_transparent_image(rig);
     each_new_blur_costs_as_much_as_the_previous_one(rig);

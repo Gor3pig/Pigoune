@@ -407,6 +407,7 @@ impl PigouneEditor {
         self.stop_picking();
         imp.drawing.borrow_mut().crop_editor = None;
         imp.zoom_view.show_image(None, 1, 1, false);
+        imp.pixel_cache.clear();
     }
 
     #[template_callback]
@@ -1101,6 +1102,7 @@ impl PigouneEditor {
         zoom: f64,
     ) {
         let imp = self.imp();
+        imp.pixel_cache.start_a_frame();
         let drawing = imp.drawing.borrow();
         let scale = point_to_f32(zoom);
         let editing = imp.text_edit.get();
