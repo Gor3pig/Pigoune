@@ -5411,6 +5411,10 @@ impl PigouneWindow {
     }
 
     pub fn reveal(&self, reveal: Reveal) {
+        if self.is_editing() {
+            self.show_toast(&gettext("Close the editor to see this result"));
+            return;
+        }
         if self.imp().library.borrow().is_some() {
             self.apply_reveal(reveal);
         } else {

@@ -3820,6 +3820,10 @@ msgstr ""
 msgid "Open or create a library, and the images will be imported"
 msgstr "Otwórz lub utwórz bibliotekę, a obrazy zostaną zaimportowane"
 
+#: crates/pigoune-app/src/window.rs:5415
+msgid "Close the editor to see this result"
+msgstr "Zamknij edytor, aby zobaczyć ten wynik"
+
 #: crates/pigoune-app/src/window.rs:5214 crates/pigoune-app/src/window.rs:7786
 msgid "Close the editor to import"
 msgstr "Zamknij edytor, aby zaimportować"

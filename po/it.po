@@ -3825,6 +3825,10 @@ msgstr "Un’importazione è già in corso. Attendi che finisca, poi riprova."
 msgid "Open or create a library, and the images will be imported"
 msgstr "Apri o crea una libreria e le immagini verranno importate"
 
+#: crates/pigoune-app/src/window.rs:5415
+msgid "Close the editor to see this result"
+msgstr "Chiudi l’editor per vedere questo risultato"
+
 #: crates/pigoune-app/src/window.rs:5214 crates/pigoune-app/src/window.rs:7786
 msgid "Close the editor to import"
 msgstr "Chiudi l’editor per importare"

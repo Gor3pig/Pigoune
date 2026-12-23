@@ -1470,7 +1470,25 @@ fn the_plain_keys_still_work_with_caps_lock() {
     }
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 51] = [
+fn a_search_from_the_desktop_is_refused_aloud_while_annotating() {
+    let folder = Folder::new("reveal-editing");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.annotate_texture(&picture());
+
+    window.reveal(super::Reveal::Search("red".to_owned()));
+    pump(LONG);
+
+    assert!(window.is_editing());
+    assert_eq!(window.imp().search_query.borrow().as_str(), "");
+    window.leave_editor();
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 52] = [
+    (
+        "a_search_from_the_desktop_is_refused_aloud_while_annotating",
+        a_search_from_the_desktop_is_refused_aloud_while_annotating,
+    ),
     (
         "the_plain_keys_still_work_with_caps_lock",
         the_plain_keys_still_work_with_caps_lock,
