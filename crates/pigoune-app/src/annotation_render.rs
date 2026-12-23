@@ -1124,10 +1124,17 @@ fn lets_light_through(texture: &gdk::Texture) -> bool {
     })
 }
 
-fn hide_what_shows_through(snapshot: &gtk::Snapshot, scene: &Scene) {
-    let texture = scene.backdrop.texture;
-    if scene.backdrop.cache.is_translucent(texture) {
-        snapshot.append_color(&gdk::RGBA::WHITE, &whole_texture(texture));
+fn hide_what_shows_through(snapshot: &gtk::Snapshot, scene: &Scene, area: Rect, margin: f32) {
+    if scene.backdrop.cache.is_translucent(scene.backdrop.texture) {
+        snapshot.append_color(
+            &gdk::RGBA::WHITE,
+            &graphene::Rect::new(
+                area.x - margin,
+                area.y - margin,
+                area.width + margin * 2.0,
+                area.height + margin * 2.0,
+            ),
+        );
     }
 }
 
@@ -1198,8 +1205,8 @@ fn draw_blur(snapshot: &gtk::Snapshot, shape: &Shape, draw: &Draw) {
     let reach = radius * BLUR_REACH_PER_RADIUS;
     let covered = rotated_bounds(shape, None).unwrap_or(region);
     push_region_clip(snapshot, shape, region);
-    hide_what_shows_through(snapshot, scene);
     snapshot.push_blur(f64::from(radius));
+    hide_what_shows_through(snapshot, scene, covered, reach);
     if blur_reaches_outside(covered, reach, scene.backdrop.texture) {
         append_edge_extension(snapshot, scene.backdrop.texture, reach.ceil());
     }
@@ -1245,6 +1252,7 @@ fn pixel_tile(
     let tile = gtk::Snapshot::new();
     tile.scale(1.0 / cell, 1.0 / cell);
     tile.translate(&graphene::Point::new(-region.x, -region.y));
+    hide_what_shows_through(&tile, scene, region, cell * 2.0);
     fill_the_cells_that_stick_out(&tile, scene, region, cell);
     draw_below(&tile, scene, gsk::ScalingFilter::Trilinear, context);
     let node = tile.to_node()?;
@@ -1284,8 +1292,13 @@ fn draw_pixelate(snapshot: &gtk::Snapshot, shape: &Shape, draw: &Draw) {
         pixels(tile.height()) * cell,
     );
     push_region_clip(snapshot, shape, region);
-    hide_what_shows_through(snapshot, scene);
-    snapshot.append_scaled_texture(&tile, gsk::ScalingFilter::Nearest, &covered);
+    if scene.backdrop.cache.is_translucent(scene.backdrop.texture) {
+        snapshot.push_clip(&whole_texture(scene.backdrop.texture));
+        snapshot.append_scaled_texture(&tile, gsk::ScalingFilter::Nearest, &covered);
+        snapshot.pop();
+    } else {
+        snapshot.append_scaled_texture(&tile, gsk::ScalingFilter::Nearest, &covered);
+    }
     snapshot.pop();
 }
 

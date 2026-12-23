@@ -1261,11 +1261,14 @@ fn editor_panels() {
 }
 
 fn strokes_on_nothing(rig: &Rig) -> Rig {
+    ink_where(rig, |x, y| (20..100).contains(&y) && (x / 6) % 5 == 0)
+}
+
+fn ink_where(rig: &Rig, is_ink: impl Fn(i32, i32) -> bool) -> Rig {
     let mut bytes = Vec::new();
     for y in 0..HEIGHT {
         for x in 0..WIDTH {
-            let ink = (20..100).contains(&y) && (x / 6) % 5 == 0;
-            bytes.extend_from_slice(&[0, 0, 0, if ink { 255 } else { 0 }]);
+            bytes.extend_from_slice(&[0, 0, 0, if is_ink(x, y) { 255 } else { 0 }]);
         }
     }
     Rig {
@@ -1371,7 +1374,52 @@ fn a_blur_being_moved_keeps_no_trace_of_its_former_places(rig: &Rig) {
     }
 }
 
+fn a_mask_draws_no_light_outline_on_a_dark_area(rig: &Rig) {
+    let rig = ink_where(rig, |x, y| (x, y) != (WIDTH - 1, HEIGHT - 1));
+    let blur = boxed(
+        "blur",
+        20.5,
+        20.5,
+        60.0,
+        50.0,
+        &[("radius", Value::from(6))],
+    );
+    let cells = boxed(
+        "pixelate",
+        50.5,
+        30.5,
+        60.0,
+        50.0,
+        &[("cell", Value::from(10))],
+    );
+    let shown = rig.export(&document(vec![blur, cells]));
+    for y in 0..HEIGHT - 1 {
+        for x in 0..WIDTH {
+            let [red, _, _, alpha] = shown.at(x, y);
+            assert!(red < 8 && alpha == 255, "{x},{y}: {red} {alpha}");
+        }
+    }
+}
+
+fn a_blur_takes_no_white_from_cells_outside_the_image(rig: &Rig) {
+    let rig = ink_where(rig, |x, y| (x, y) != (WIDTH - 1, HEIGHT - 1));
+    let cells = boxed(
+        "pixelate",
+        40.0,
+        -20.0,
+        60.0,
+        60.0,
+        &[("cell", Value::from(10))],
+    );
+    let blur = boxed("blur", 30.0, 0.0, 90.0, 60.0, &[("radius", Value::from(9))]);
+    let shown = rig.export(&document(vec![cells, blur]));
+    let lightest = (40..100).map(|x| shown.at(x, 0)[0]).max();
+    assert!(lightest < Some(8), "{lightest:?}");
+}
+
 fn masks_are_opaque_and_cheap(rig: &Rig) {
+    a_blur_takes_no_white_from_cells_outside_the_image(rig);
+    a_mask_draws_no_light_outline_on_a_dark_area(rig);
     a_blur_being_moved_keeps_no_trace_of_its_former_places(rig);
     a_pixelation_hides_everything_up_to_the_edges_of_the_image(rig);
     a_mask_hides_the_strokes_of_a_transparent_image(rig);
