@@ -195,6 +195,25 @@ pub fn a_long_name_gets_a_tooltip_and_a_short_one_does_not() {
     window.close();
 }
 
+pub fn the_cells_of_the_list_are_freed_when_another_view_is_shown() {
+    let (window, grid, _assets) = grid_in_a_window(900);
+    grid.set_view_mode("list");
+    settle(400);
+    let left_behind: Vec<glib::WeakRef<gtk::Widget>> =
+        cells(&grid).iter().map(ObjectExt::downgrade).collect();
+    assert!(left_behind.len() >= 8);
+
+    grid.set_view_mode("grid");
+    settle(400);
+
+    let still_alive = left_behind
+        .iter()
+        .filter(|cell| cell.upgrade().is_some())
+        .count();
+    assert_eq!(still_alive, 0, "out of {} cells", left_behind.len());
+    window.close();
+}
+
 fn thumbnails_of(grid: &PigouneAssetGrid) -> Vec<PigouneListThumbnail> {
     cells(grid)
         .iter()

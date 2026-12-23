@@ -240,7 +240,7 @@ fn name_column(behaviour: &RowBehaviour) -> gtk::ColumnViewColumn {
                 .xalign(0.0)
                 .ellipsize(gtk::pango::EllipsizeMode::End)
                 .build();
-            cell.property_expression("item")
+            cell.property_expression_weak("item")
                 .chain_property::<PigouneAssetObject>("display-name")
                 .bind(&label, "label", gtk::Widget::NONE);
             label.set_has_tooltip(true);
@@ -329,7 +329,7 @@ fn relations_column(
             };
             if as_pills {
                 let pills = PigouneListPills::default();
-                cell.property_expression("item")
+                cell.property_expression_weak("item")
                     .chain_property::<PigouneAssetObject>("tag-labels")
                     .bind(&pills, "labels", gtk::Widget::NONE);
                 let wrapper = PigouneListCell::holding(&pills);
@@ -341,7 +341,7 @@ fn relations_column(
                 .xalign(0.0)
                 .ellipsize(gtk::pango::EllipsizeMode::End)
                 .build();
-            cell.property_expression("item")
+            cell.property_expression_weak("item")
                 .chain_property::<PigouneAssetObject>(property)
                 .bind(&label, "label", gtk::Widget::NONE);
             label.set_has_tooltip(true);
@@ -405,7 +405,7 @@ fn favorite_column(favorite_toggled: &FavoriteToggled) -> gtk::ColumnViewColumn 
                 .valign(gtk::Align::Center)
                 .css_classes(["flat", "circular"])
                 .build();
-            cell.property_expression("item")
+            cell.property_expression_weak("item")
                 .chain_property::<PigouneAssetObject>("favorite")
                 .chain_closure::<String>(glib::closure!(
                     |_: Option<glib::Object>, favorite: bool| {
@@ -417,7 +417,7 @@ fn favorite_column(favorite_toggled: &FavoriteToggled) -> gtk::ColumnViewColumn 
                     }
                 ))
                 .bind(&button, "icon-name", gtk::Widget::NONE);
-            cell.property_expression("item")
+            cell.property_expression_weak("item")
                 .chain_property::<PigouneAssetObject>("favorite")
                 .chain_closure::<String>(glib::closure!(
                     |_: Option<glib::Object>, favorite: bool| {

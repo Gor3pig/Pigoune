@@ -1343,6 +1343,7 @@ fn rendering_suite() {
     crate::asset_grid::list_tests::the_enlarge_and_shrink_actions_step_the_list_size_and_leave_the_grid_alone();
     crate::asset_grid::list_tests::a_list_built_after_the_size_was_chosen_starts_with_it();
     crate::asset_grid::list_tests::every_visible_row_watches_the_pointer_once();
+    crate::asset_grid::list_tests::the_cells_of_the_list_are_freed_when_another_view_is_shown();
     crate::asset_grid::list_tests::a_stored_layout_is_applied_when_the_list_is_built_and_when_it_changes();
     crate::asset_grid::list_tests::the_header_menu_actions_hide_columns_reset_them_and_report_once_settled();
     crate::asset_grid::list_tests::a_right_click_is_recognised_on_the_header_and_not_on_the_rows();
