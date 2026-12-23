@@ -358,3 +358,13 @@ pub fn the_crop_tool_works_on_the_next_image(editor: &PigouneEditor) {
 
     assert!(editor.is_cropping(), "the tool shows no frame");
 }
+
+pub fn a_text_being_typed_needs_saving(editor: &PigouneEditor) {
+    let asset = AssetId::parse("00000000-0000-7000-8000-000000000001").expect("id");
+    editor.open_item(asset, &texture(), AnnotationDocument::default());
+    assert!(!editor.needs_saving());
+
+    type_a_text(editor);
+
+    assert!(editor.needs_saving(), "the text would be lost");
+}

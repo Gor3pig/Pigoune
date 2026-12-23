@@ -2120,7 +2120,19 @@ fn the_crop_tool_left_on_works_on_the_next_image() {
     );
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 69] = [
+fn a_text_being_typed_is_not_lost_to_a_capture() {
+    let folder = Folder::new("a-text-being-typed");
+    let rig = opened(&folder);
+    rig.window.annotate_texture(&stripes());
+    pump(SHORT);
+    crate::editor::panel_tests::a_text_being_typed_needs_saving(&rig.window.imp().editor.get());
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 70] = [
+    (
+        "a_text_being_typed_is_not_lost_to_a_capture",
+        a_text_being_typed_is_not_lost_to_a_capture,
+    ),
     (
         "the_crop_tool_left_on_works_on_the_next_image",
         the_crop_tool_left_on_works_on_the_next_image,

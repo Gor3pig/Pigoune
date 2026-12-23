@@ -2023,6 +2023,7 @@ impl PigouneEditor {
     }
 
     pub fn needs_saving(&self) -> bool {
+        self.commit_text();
         let imp = self.imp();
         imp.zoom_view.texture().is_some()
             && (imp.replaced_asset.get().is_none()
