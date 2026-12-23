@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
@@ -40,11 +40,13 @@ type TileKey = ([u32; 5], u64);
 #[derive(Default)]
 pub struct PixelCache {
     tiles: RefCell<HashMap<TileKey, gdk::Texture>>,
+    is_translucent: Cell<Option<bool>>,
 }
 
 impl PixelCache {
     pub fn clear(&self) {
         self.tiles.borrow_mut().clear();
+        self.is_translucent.set(None);
     }
 
     fn tile(
@@ -64,6 +66,13 @@ impl PixelCache {
         }
         tiles.insert(key, tile.clone());
         Some(tile)
+    }
+
+    fn is_translucent(&self, texture: &gdk::Texture) -> bool {
+        let known = self.is_translucent.get();
+        let translucent = known.unwrap_or_else(|| lets_light_through(texture));
+        self.is_translucent.set(Some(translucent));
+        translucent
     }
 }
 
@@ -1089,6 +1098,24 @@ fn push_region_clip(snapshot: &gtk::Snapshot, shape: &Shape, region: Rect) {
     }
 }
 
+fn lets_light_through(texture: &gdk::Texture) -> bool {
+    let mut downloader = gdk::TextureDownloader::new(texture);
+    downloader.set_format(gdk::MemoryFormat::R8g8b8a8);
+    let (bytes, stride) = downloader.download_bytes();
+    let row_length = usize::try_from(texture.width()).unwrap_or(0) * 4;
+    bytes.chunks(stride).any(|row| {
+        let (pixels, _) = row[..row_length].as_chunks::<4>();
+        pixels.iter().any(|pixel| pixel[3] < u8::MAX)
+    })
+}
+
+fn hide_what_shows_through(snapshot: &gtk::Snapshot, scene: &Scene) {
+    let texture = scene.backdrop.texture;
+    if scene.backdrop.cache.is_translucent(texture) {
+        snapshot.append_color(&gdk::RGBA::WHITE, &whole_texture(texture));
+    }
+}
+
 fn tile_key(area: Rect, cell: f32, scene: &Scene) -> TileKey {
     (
         [area.x, area.y, area.width, area.height, cell].map(f32::to_bits),
@@ -1156,6 +1183,7 @@ fn draw_blur(snapshot: &gtk::Snapshot, shape: &Shape, draw: &Draw) {
     let reach = radius * BLUR_REACH_PER_RADIUS;
     let covered = rotated_bounds(shape, None).unwrap_or(region);
     push_region_clip(snapshot, shape, region);
+    hide_what_shows_through(snapshot, scene);
     snapshot.push_blur(f64::from(radius));
     if blur_reaches_outside(covered, reach, scene.backdrop.texture) {
         append_edge_extension(snapshot, scene.backdrop.texture, reach.ceil());
@@ -1224,6 +1252,7 @@ fn draw_pixelate(snapshot: &gtk::Snapshot, shape: &Shape, draw: &Draw) {
         pixels(tile.height()) * cell,
     );
     push_region_clip(snapshot, shape, region);
+    hide_what_shows_through(snapshot, scene);
     snapshot.append_scaled_texture(&tile, gsk::ScalingFilter::Nearest, &covered);
     snapshot.pop();
 }

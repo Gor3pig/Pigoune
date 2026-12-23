@@ -1260,6 +1260,42 @@ fn editor_panels() {
     crate::editor::panel_tests::the_tools_the_options_and_the_layers_are_all_in_view_in_a_wide_window();
 }
 
+fn strokes_on_nothing(rig: &Rig) -> Rig {
+    let mut bytes = Vec::new();
+    for y in 0..HEIGHT {
+        for x in 0..WIDTH {
+            let ink = (20..100).contains(&y) && (x / 6) % 5 == 0;
+            bytes.extend_from_slice(&[0, 0, 0, if ink { 255 } else { 0 }]);
+        }
+    }
+    Rig {
+        renderer: rig.renderer.clone(),
+        context: rig.context.clone(),
+        texture: gdk::MemoryTexture::new(
+            WIDTH,
+            HEIGHT,
+            gdk::MemoryFormat::R8g8b8a8,
+            &glib::Bytes::from_owned(bytes),
+            usize::try_from(WIDTH * 4).expect("stride"),
+        )
+        .upcast(),
+        cache: PixelCache::default(),
+    }
+}
+
+fn a_mask_hides_the_strokes_of_a_transparent_image(rig: &Rig) {
+    let rig = strokes_on_nothing(rig);
+    for (kind, option) in [("blur", "radius"), ("pixelate", "cell")] {
+        let mask = boxed(kind, 0.0, 0.0, 200.0, 120.0, &[(option, Value::from(40))]);
+        let shown = rig.export(&document(vec![mask]));
+        let row: Vec<[u8; 4]> = (82..118).map(|x| shown.at(x, 60)).collect();
+        assert!(row.iter().all(|pixel| pixel[3] == 255), "{kind}: {row:?}");
+        let lightest = row.iter().map(|pixel| pixel[0]).max().expect("a pixel");
+        let darkest = row.iter().map(|pixel| pixel[0]).min().expect("a pixel");
+        assert!(lightest - darkest < 40, "{kind}: {darkest} to {lightest}");
+    }
+}
+
 fn each_new_blur_costs_as_much_as_the_previous_one(rig: &Rig) {
     let drawn = |count: u8| {
         let blurs = (0..count)
@@ -1280,13 +1316,18 @@ fn each_new_blur_costs_as_much_as_the_previous_one(rig: &Rig) {
     assert!(drawn(12) < drawn(6) * 4);
 }
 
+fn masks_are_opaque_and_cheap(rig: &Rig) {
+    a_mask_hides_the_strokes_of_a_transparent_image(rig);
+    each_new_blur_costs_as_much_as_the_previous_one(rig);
+}
+
 #[test]
 fn rendering_suite() {
     let Some(rig) = rig() else {
         return;
     };
     untouched_image_is_reproduced_exactly(&rig);
-    each_new_blur_costs_as_much_as_the_previous_one(&rig);
+    masks_are_opaque_and_cheap(&rig);
     outlines_and_lines_are_drawn_where_they_belong(&rig);
     arrows_follow_their_curve(&rig);
     translucent_arrows_are_one_homogeneous_shape(&rig);
