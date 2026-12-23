@@ -573,3 +573,32 @@ fn a_backup_without_its_database_is_never_announced_as_done() {
     assert!(outcome.is_err(), "got {outcome:?}");
     assert!(!setup.archive_path().exists());
 }
+
+#[test]
+fn a_file_that_stops_answering_is_counted_and_does_not_stop_the_backup() {
+    let mut setup = Setup::new();
+    let failing = import(&mut setup.library, "red-dot.png");
+    import(&mut setup.library, "blue-photo.jpg");
+    let asset = setup.library.asset(failing).expect("read").expect("asset");
+    let stored = setup.library.root().join(&asset.stored_path);
+    let mut replaced = false;
+
+    let report = setup
+        .library
+        .backup_plan(true)
+        .expect("plan")
+        .run(&setup.archive_path(), true, |_| {
+            if !replaced {
+                fs::remove_file(&stored).expect("removed");
+                fs::create_dir(&stored).expect("a folder fails to be read");
+                replaced = true;
+            }
+            ControlFlow::Continue(())
+        })
+        .expect("backup succeeds")
+        .expect("not cancelled");
+
+    assert_eq!((report.files, report.unavailable), (2, 1));
+    let restored = restore(&setup.archive_path(), &setup.restore_folder());
+    assert_eq!(names_of(&restored, AssetView::All).len(), 2);
+}

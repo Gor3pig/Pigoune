@@ -1,5 +1,5 @@
 use std::fs::{self, File};
-use std::io;
+use std::io::{self, Read};
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 
@@ -92,6 +92,28 @@ struct Entry {
     name: String,
     source: PathBuf,
     size: u64,
+}
+
+struct WatchedSource {
+    file: File,
+    has_failed: bool,
+}
+
+impl WatchedSource {
+    fn new(file: File) -> Self {
+        Self {
+            file,
+            has_failed: false,
+        }
+    }
+}
+
+impl Read for WatchedSource {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        self.file
+            .read(buffer)
+            .inspect_err(|_| self.has_failed = true)
+    }
 }
 
 type WrittenFiles = (Vec<(String, u64)>, usize);
@@ -298,7 +320,7 @@ impl BackupPlan {
         let mut skipped = 0;
         for entry in &inventory.entries {
             let mut source = match File::open(&entry.source) {
-                Ok(file) => file,
+                Ok(file) => WatchedSource::new(file),
                 Err(_) if entry.kind == EntryKind::AssetFile => {
                     skipped += 1;
                     continue;
@@ -310,9 +332,14 @@ impl BackupPlan {
                 .unix_permissions(FILE_MODE)
                 .large_file(entry.size >= ZIP_LIMIT);
             writer.start_file(entry.name.clone(), options)?;
-            match meter.copy(&mut source, &mut writer)? {
-                ControlFlow::Continue(size) => written.push((entry.name.clone(), size)),
-                ControlFlow::Break(()) => return Ok(None),
+            match meter.copy(&mut source, &mut writer) {
+                Ok(ControlFlow::Continue(size)) => written.push((entry.name.clone(), size)),
+                Ok(ControlFlow::Break(())) => return Ok(None),
+                Err(_) if source.has_failed && entry.kind == EntryKind::AssetFile => {
+                    writer.abort_file()?;
+                    skipped += 1;
+                }
+                Err(error) => return Err(error.into()),
             }
         }
         writer.finish()?.sync_all()?;
