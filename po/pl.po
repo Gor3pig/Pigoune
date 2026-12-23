@@ -2096,7 +2096,7 @@ msgstr "Nie wybrano katalogu"
 
 #: crates/pigoune-app/ui/new-library-dialog.blp:64
 #: crates/pigoune-app/ui/backup-dialog.blp:81
-msgid "_Choose…"
+msgid "C_hoose…"
 msgstr "_Wybierz…"
 
 #: crates/pigoune-app/src/application.rs:179
@@ -2911,7 +2911,7 @@ msgid "The opened images could reveal information you meant to hide."
 msgstr "Otwarte obrazy mogą ujawnić informacje, które miały pozostać ukryte."
 
 #: crates/pigoune-app/src/mask_alert.rs:81
-msgid "_Copy Anyway"
+msgid "Cop_y Anyway"
 msgstr "Mimo to _skopiuj"
 
 #: crates/pigoune-app/src/mask_alert.rs:82
@@ -3519,8 +3519,8 @@ msgstr ""
 "wersji Pigoune."
 
 #: crates/pigoune-app/src/window.rs:3563
-msgid "The original could not be shown in Files."
-msgstr "Nie udało się pokazać oryginału w Plikach."
+msgid "The original could not be shown in Files"
+msgstr "Nie udało się pokazać oryginału w Plikach"
 
 #: crates/pigoune-app/src/window.rs:3578
 msgid "These assets are already in the trash. Restore them or empty the trash."
@@ -3747,8 +3747,8 @@ msgid "Convert and Export"
 msgstr "Konwertuj i eksportuj"
 
 #: crates/pigoune-app/src/window.rs:4597 crates/pigoune-app/src/window.rs:4618
-msgid "The file could not be shown in Files."
-msgstr "Nie udało się pokazać pliku w Plikach."
+msgid "The file could not be shown in Files"
+msgstr "Nie udało się pokazać pliku w Plikach"
 
 #: crates/pigoune-app/src/window.rs:4778
 #, rust-format
@@ -4085,28 +4085,27 @@ msgstr "_Usuń z podetykietami"
 
 #: crates/pigoune-app/src/window.rs:6286
 #, rust-format
-msgid "The tag “{name}” was deleted and its sub-tags moved up."
-msgstr ""
-"Etykieta „{name}” została usunięta, a jej podetykiety przeniesiono wyżej."
+msgid "The tag “{name}” was deleted and its sub-tags moved up"
+msgstr "Etykieta „{name}” została usunięta, a jej podetykiety przeniesiono wyżej"
 
 #: crates/pigoune-app/src/window.rs:6287
 #, rust-format
-msgid "The tag “{name}” and its sub-tags were deleted."
-msgstr "Etykieta „{name}” i jej podetykiety zostały usunięte."
+msgid "The tag “{name}” and its sub-tags were deleted"
+msgstr "Etykieta „{name}” i jej podetykiety zostały usunięte"
 
 #: crates/pigoune-app/src/window.rs:6288
 #, rust-format
-msgid "The tag “{name}” was deleted."
-msgstr "Etykieta „{name}” została usunięta."
+msgid "The tag “{name}” was deleted"
+msgstr "Etykieta „{name}” została usunięta"
 
 #: crates/pigoune-app/src/window.rs:6295
 #, rust-format
-msgid "Showing “{name}”."
-msgstr "Wyświetlanie „{name}”."
+msgid "Showing “{name}”"
+msgstr "Wyświetlanie „{name}”"
 
 #: crates/pigoune-app/src/window.rs:6298
-msgid "Showing the whole library."
-msgstr "Wyświetlanie całej biblioteki."
+msgid "Showing the whole library"
+msgstr "Wyświetlanie całej biblioteki"
 
 #: crates/pigoune-app/src/window.rs:6324
 msgid "New Sub-tag"
@@ -4128,13 +4127,13 @@ msgstr "Scal etykietę „{name}” z"
 
 #: crates/pigoune-app/src/window.rs:6448
 #, rust-format
-msgid "The tag “{name}” was moved into “{parent}”."
-msgstr "Etykieta „{name}” została przeniesiona do „{parent}”."
+msgid "The tag “{name}” was moved into “{parent}”"
+msgstr "Etykieta „{name}” została przeniesiona do „{parent}”"
 
 #: crates/pigoune-app/src/window.rs:6452
 #, rust-format
-msgid "The tag “{name}” was moved to the top level."
-msgstr "Etykieta „{name}” została przeniesiona na najwyższy poziom."
+msgid "The tag “{name}” was moved to the top level"
+msgstr "Etykieta „{name}” została przeniesiona na najwyższy poziom"
 
 #: crates/pigoune-app/src/window.rs:6477
 #, rust-format
@@ -4271,13 +4270,13 @@ msgstr "Przenieś kolekcję „{name}”"
 
 #: crates/pigoune-app/src/window.rs:7225
 #, rust-format
-msgid "The collection “{name}” was moved into “{parent}”."
-msgstr "Kolekcja „{name}” została przeniesiona do „{parent}”."
+msgid "The collection “{name}” was moved into “{parent}”"
+msgstr "Kolekcja „{name}” została przeniesiona do „{parent}”"
 
 #: crates/pigoune-app/src/window.rs:7228
 #, rust-format
-msgid "The collection “{name}” was moved to the top level."
-msgstr "Kolekcja „{name}” została przeniesiona na najwyższy poziom."
+msgid "The collection “{name}” was moved to the top level"
+msgstr "Kolekcja „{name}” została przeniesiona na najwyższy poziom"
 
 #: crates/pigoune-app/src/window.rs:7246
 msgid "Rename Collection"
@@ -5434,7 +5433,7 @@ msgid ""
 "and tags. Pigoune can restore it into a new library, and any file manager "
 "can open it."
 msgstr ""
-"Kopia zapasowa to jedno archiwum ZIP z elementami, kolekcjami i tagami "
+"Kopia zapasowa to jedno archiwum ZIP z elementami, kolekcjami i etykietami "
 "biblioteki. Pigoune może ją przywrócić do nowej biblioteki, a otworzy ją "
 "każdy menedżer plików."
 
@@ -5502,7 +5501,7 @@ msgstr "Nie wybrano pliku"
 
 #: crates/pigoune-app/ui/restore-dialog.blp:81
 msgid "Choose _File…"
-msgstr "Wybierz _plik…"
+msgstr "Wybierz pl_ik…"
 
 #: crates/pigoune-app/ui/restore-dialog.blp:89
 msgid "Restore In"
@@ -8293,7 +8292,7 @@ msgstr "Przeniesienie etykiety „{name}” cofnięte"
 #: crates/pigoune-app/src/undo_message.rs:535
 #, rust-format
 msgid "Moving the tag “{name}” redone"
-msgstr "Przeniesienie etykiety „{name}” cofnięte"
+msgstr "Ponowiono przeniesienie etykiety „{name}”"
 
 #: crates/pigoune-app/src/undo_message.rs:554
 #, rust-format
@@ -8770,7 +8769,7 @@ msgstr "Wróć do _wyników"
 
 #: crates/pigoune-app/ui/duplicates-page.blp:147
 msgid "Show _All Again…"
-msgstr "Pokaż _wszystko ponownie…"
+msgstr "_Pokaż wszystko ponownie…"
 
 #
 #: crates/pigoune-app/ui/duplicates-page.blp:154
@@ -9677,7 +9676,7 @@ msgid "Similar Assets"
 msgstr "Podobne elementy"
 
 #: crates/pigoune-app/src/similar_dialog.rs:90
-msgid "Still Analysing"
+msgid "Still Analyzing"
 msgstr "Trwa analiza"
 
 #: crates/pigoune-app/src/similar_dialog.rs:91
@@ -10262,7 +10261,7 @@ msgid ""
 "Sort by any column, see tags as small pills, show when each file was created "
 "and modified, and choose the size and spacing of the views in Preferences."
 msgstr ""
-"Sortuj według dowolnej kolumny, zobacz tagi jako małe plakietki, pokaż, "
+"Sortuj według dowolnej kolumny, zobacz etykiety jako małe plakietki, pokaż, "
 "kiedy każdy plik został utworzony i zmodyfikowany, i wybierz rozmiar oraz "
 "odstępy widoków w Preferencjach."
 

@@ -194,7 +194,7 @@ Pigoune is free software and help is welcome: bug reports, ideas, translations a
 
 Pigoune is free software released under the [GNU GPL v3 or later](COPYING).
 
-The collection icons are from [Phosphor Icons](https://phosphoricons.com), released under the
+The icons of collections and annotation tools are from [Phosphor Icons](https://phosphoricons.com), released under the
 [MIT license](crates/pigoune-app/icons/LICENSE-phosphor).
 
 The Flatpak package also contains [Ghostscript](https://ghostscript.com), released under the

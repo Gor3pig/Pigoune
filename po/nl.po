@@ -2069,7 +2069,7 @@ msgstr "_Annuleren"
 #: crates/pigoune-app/ui/new-library-dialog.blp:24
 #: crates/pigoune-app/src/window.rs:7059
 msgid "C_reate"
-msgstr "_Aanmaken"
+msgstr "Aan_maken"
 
 #: crates/pigoune-app/ui/new-library-dialog.blp:51
 #: crates/pigoune-app/src/list_columns.rs:260
@@ -2099,7 +2099,7 @@ msgstr "Geen map gekozen"
 
 #: crates/pigoune-app/ui/new-library-dialog.blp:64
 #: crates/pigoune-app/ui/backup-dialog.blp:81
-msgid "_Choose…"
+msgid "C_hoose…"
 msgstr "_Kiezen…"
 
 #: crates/pigoune-app/src/application.rs:179
@@ -2918,7 +2918,7 @@ msgstr ""
 "De geopende afbeeldingen kunnen informatie onthullen die u wilde verbergen."
 
 #: crates/pigoune-app/src/mask_alert.rs:81
-msgid "_Copy Anyway"
+msgid "Cop_y Anyway"
 msgstr "Toch _kopiëren"
 
 #: crates/pigoune-app/src/mask_alert.rs:82
@@ -3530,8 +3530,8 @@ msgstr ""
 "mogelijk van een nieuwere versie van Pigoune."
 
 #: crates/pigoune-app/src/window.rs:3563
-msgid "The original could not be shown in Files."
-msgstr "Het origineel kon niet worden getoond in Bestanden."
+msgid "The original could not be shown in Files"
+msgstr "Het origineel kon niet worden getoond in Bestanden"
 
 #: crates/pigoune-app/src/window.rs:3578
 msgid "These assets are already in the trash. Restore them or empty the trash."
@@ -3753,8 +3753,8 @@ msgid "Convert and Export"
 msgstr "Converteren en exporteren"
 
 #: crates/pigoune-app/src/window.rs:4597 crates/pigoune-app/src/window.rs:4618
-msgid "The file could not be shown in Files."
-msgstr "Het bestand kon niet worden getoond in Bestanden."
+msgid "The file could not be shown in Files"
+msgstr "Het bestand kon niet worden getoond in Bestanden"
 
 #: crates/pigoune-app/src/window.rs:4778
 #, rust-format
@@ -4074,28 +4074,27 @@ msgstr "_Verwijderen met sublabels"
 
 #: crates/pigoune-app/src/window.rs:6286
 #, rust-format
-msgid "The tag “{name}” was deleted and its sub-tags moved up."
-msgstr ""
-"Het label „{name}” is verwijderd en de sublabels zijn omhoog verplaatst."
+msgid "The tag “{name}” was deleted and its sub-tags moved up"
+msgstr "Het label „{name}” is verwijderd en de sublabels zijn omhoog verplaatst"
 
 #: crates/pigoune-app/src/window.rs:6287
 #, rust-format
-msgid "The tag “{name}” and its sub-tags were deleted."
-msgstr "Het label „{name}” en de sublabels zijn verwijderd."
+msgid "The tag “{name}” and its sub-tags were deleted"
+msgstr "Het label „{name}” en de sublabels zijn verwijderd"
 
 #: crates/pigoune-app/src/window.rs:6288
 #, rust-format
-msgid "The tag “{name}” was deleted."
-msgstr "Het label „{name}” is verwijderd."
+msgid "The tag “{name}” was deleted"
+msgstr "Het label „{name}” is verwijderd"
 
 #: crates/pigoune-app/src/window.rs:6295
 #, rust-format
-msgid "Showing “{name}”."
-msgstr "‘{name}’ wordt getoond."
+msgid "Showing “{name}”"
+msgstr "‘{name}’ wordt getoond"
 
 #: crates/pigoune-app/src/window.rs:6298
-msgid "Showing the whole library."
-msgstr "De hele bibliotheek wordt getoond."
+msgid "Showing the whole library"
+msgstr "De hele bibliotheek wordt getoond"
 
 #: crates/pigoune-app/src/window.rs:6324
 msgid "New Sub-tag"
@@ -4117,13 +4116,13 @@ msgstr "Label „{name}” samenvoegen met"
 
 #: crates/pigoune-app/src/window.rs:6448
 #, rust-format
-msgid "The tag “{name}” was moved into “{parent}”."
-msgstr "Het label „{name}” is verplaatst naar „{parent}”."
+msgid "The tag “{name}” was moved into “{parent}”"
+msgstr "Het label „{name}” is verplaatst naar „{parent}”"
 
 #: crates/pigoune-app/src/window.rs:6452
 #, rust-format
-msgid "The tag “{name}” was moved to the top level."
-msgstr "Het label „{name}” is naar het hoogste niveau verplaatst."
+msgid "The tag “{name}” was moved to the top level"
+msgstr "Het label „{name}” is naar het hoogste niveau verplaatst"
 
 #: crates/pigoune-app/src/window.rs:6477
 #, rust-format
@@ -4261,13 +4260,13 @@ msgstr "Verzameling „{name}” verplaatsen"
 
 #: crates/pigoune-app/src/window.rs:7225
 #, rust-format
-msgid "The collection “{name}” was moved into “{parent}”."
-msgstr "De verzameling „{name}” is verplaatst naar „{parent}”."
+msgid "The collection “{name}” was moved into “{parent}”"
+msgstr "De verzameling „{name}” is verplaatst naar „{parent}”"
 
 #: crates/pigoune-app/src/window.rs:7228
 #, rust-format
-msgid "The collection “{name}” was moved to the top level."
-msgstr "De verzameling „{name}” is naar het hoogste niveau verplaatst."
+msgid "The collection “{name}” was moved to the top level"
+msgstr "De verzameling „{name}” is naar het hoogste niveau verplaatst"
 
 #: crates/pigoune-app/src/window.rs:7246
 msgid "Rename Collection"
@@ -5401,7 +5400,7 @@ msgid ""
 "and tags. Pigoune can restore it into a new library, and any file manager "
 "can open it."
 msgstr ""
-"De back-up is één ZIP-archief met de items, collecties en tags van de "
+"De back-up is één ZIP-archief met de items, verzamelingen en labels van de "
 "bibliotheek. Pigoune kan het herstellen in een nieuwe bibliotheek en elke "
 "bestandsbeheerder kan het openen."
 
@@ -5570,7 +5569,7 @@ msgstr "Voorbeeld"
 
 #: crates/pigoune-app/ui/collection-look-dialog.blp:71
 msgid "_Default"
-msgstr "_Standaard"
+msgstr "S_tandaard"
 
 #: crates/pigoune-app/ui/collection-look-dialog.blp:74
 msgid "Use the Gray Folder Again"
@@ -9576,7 +9575,7 @@ msgid "Similar Assets"
 msgstr "Vergelijkbare items"
 
 #: crates/pigoune-app/src/similar_dialog.rs:90
-msgid "Still Analysing"
+msgid "Still Analyzing"
 msgstr "Analyse bezig"
 
 #: crates/pigoune-app/src/similar_dialog.rs:91
@@ -10337,7 +10336,7 @@ msgstr ""
 #
 #: crates/pigoune-app/src/whats_new.rs:343
 msgid "A Lighter Duplicates Tab"
-msgstr "Een lichter tabblad Duplicaten"
+msgstr "Een lichter tabblad Dubbelen"
 
 #: crates/pigoune-app/src/whats_new.rs:345
 msgid ""

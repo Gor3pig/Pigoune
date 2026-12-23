@@ -87,7 +87,7 @@ impl PigouneSimilarDialog {
     pub fn show_outcome(&self, name: &str, outcome: SimilarOutcome) {
         match outcome {
             SimilarOutcome::Pending => self.show_message(
-                &gettext("Still Analysing"),
+                &gettext("Still Analyzing"),
                 &gettext("This asset has not been analyzed yet. Try again in a moment."),
             ),
             SimilarOutcome::NoFingerprint => self.show_message(

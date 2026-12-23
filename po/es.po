@@ -2097,7 +2097,7 @@ msgstr "Ninguna carpeta elegida"
 
 #: crates/pigoune-app/ui/new-library-dialog.blp:64
 #: crates/pigoune-app/ui/backup-dialog.blp:81
-msgid "_Choose…"
+msgid "C_hoose…"
 msgstr "_Elegir…"
 
 #: crates/pigoune-app/src/application.rs:179
@@ -2914,8 +2914,8 @@ msgstr ""
 "Las imágenes abiertas podrían revelar información que usted quería ocultar."
 
 #: crates/pigoune-app/src/mask_alert.rs:81
-msgid "_Copy Anyway"
-msgstr "_Copiar de todos modos"
+msgid "Cop_y Anyway"
+msgstr "C_opiar de todos modos"
 
 #: crates/pigoune-app/src/mask_alert.rs:82
 msgid "_Export Anyway"
@@ -3525,8 +3525,8 @@ msgstr ""
 "versión más reciente de Pigoune."
 
 #: crates/pigoune-app/src/window.rs:3563
-msgid "The original could not be shown in Files."
-msgstr "No se pudo mostrar el original en Archivos."
+msgid "The original could not be shown in Files"
+msgstr "No se pudo mostrar el original en Archivos"
 
 #: crates/pigoune-app/src/window.rs:3578
 msgid "These assets are already in the trash. Restore them or empty the trash."
@@ -3750,8 +3750,8 @@ msgid "Convert and Export"
 msgstr "Convertir y exportar"
 
 #: crates/pigoune-app/src/window.rs:4597 crates/pigoune-app/src/window.rs:4618
-msgid "The file could not be shown in Files."
-msgstr "No se pudo mostrar el archivo en Archivos."
+msgid "The file could not be shown in Files"
+msgstr "No se pudo mostrar el archivo en Archivos"
 
 #: crates/pigoune-app/src/window.rs:4778
 #, rust-format
@@ -3977,7 +3977,7 @@ msgstr "La etiqueta “{into}” ya existe. ¿Combinar “{from}” con “{into
 
 #: crates/pigoune-app/src/window.rs:5966
 msgid "_Merge"
-msgstr "_Combinar"
+msgstr "C_ombinar"
 
 #: crates/pigoune-app/src/window.rs:6003
 msgid "Smart Collection"
@@ -4071,27 +4071,27 @@ msgstr "_Eliminar con las subetiquetas"
 
 #: crates/pigoune-app/src/window.rs:6286
 #, rust-format
-msgid "The tag “{name}” was deleted and its sub-tags moved up."
-msgstr "La etiqueta «{name}» se eliminó y sus subetiquetas subieron un nivel."
+msgid "The tag “{name}” was deleted and its sub-tags moved up"
+msgstr "La etiqueta «{name}» se eliminó y sus subetiquetas subieron un nivel"
 
 #: crates/pigoune-app/src/window.rs:6287
 #, rust-format
-msgid "The tag “{name}” and its sub-tags were deleted."
-msgstr "La etiqueta «{name}» y sus subetiquetas se eliminaron."
+msgid "The tag “{name}” and its sub-tags were deleted"
+msgstr "La etiqueta «{name}» y sus subetiquetas se eliminaron"
 
 #: crates/pigoune-app/src/window.rs:6288
 #, rust-format
-msgid "The tag “{name}” was deleted."
-msgstr "La etiqueta «{name}» se eliminó."
+msgid "The tag “{name}” was deleted"
+msgstr "La etiqueta «{name}» se eliminó"
 
 #: crates/pigoune-app/src/window.rs:6295
 #, rust-format
-msgid "Showing “{name}”."
-msgstr "Mostrando “{name}”."
+msgid "Showing “{name}”"
+msgstr "Mostrando “{name}”"
 
 #: crates/pigoune-app/src/window.rs:6298
-msgid "Showing the whole library."
-msgstr "Mostrando toda la biblioteca."
+msgid "Showing the whole library"
+msgstr "Mostrando toda la biblioteca"
 
 #: crates/pigoune-app/src/window.rs:6324
 msgid "New Sub-tag"
@@ -4113,13 +4113,13 @@ msgstr "Combinar la etiqueta «{name}» con"
 
 #: crates/pigoune-app/src/window.rs:6448
 #, rust-format
-msgid "The tag “{name}” was moved into “{parent}”."
-msgstr "La etiqueta «{name}» se movió a «{parent}»."
+msgid "The tag “{name}” was moved into “{parent}”"
+msgstr "La etiqueta «{name}» se movió a «{parent}»"
 
 #: crates/pigoune-app/src/window.rs:6452
 #, rust-format
-msgid "The tag “{name}” was moved to the top level."
-msgstr "La etiqueta «{name}» se movió al primer nivel."
+msgid "The tag “{name}” was moved to the top level"
+msgstr "La etiqueta «{name}» se movió al primer nivel"
 
 #: crates/pigoune-app/src/window.rs:6477
 #, rust-format
@@ -4254,13 +4254,13 @@ msgstr "Mover la colección «{name}»"
 
 #: crates/pigoune-app/src/window.rs:7225
 #, rust-format
-msgid "The collection “{name}” was moved into “{parent}”."
-msgstr "La colección «{name}» se movió a «{parent}»."
+msgid "The collection “{name}” was moved into “{parent}”"
+msgstr "La colección «{name}» se movió a «{parent}»"
 
 #: crates/pigoune-app/src/window.rs:7228
 #, rust-format
-msgid "The collection “{name}” was moved to the top level."
-msgstr "La colección «{name}» se movió al primer nivel."
+msgid "The collection “{name}” was moved to the top level"
+msgstr "La colección «{name}» se movió al primer nivel"
 
 #: crates/pigoune-app/src/window.rs:7246
 msgid "Rename Collection"
@@ -5379,7 +5379,7 @@ msgstr "Hacer una copia de seguridad de la biblioteca"
 
 #: crates/pigoune-app/ui/backup-dialog.blp:25
 msgid "_Back Up"
-msgstr "_Copiar"
+msgstr "C_opiar"
 
 #: crates/pigoune-app/ui/backup-dialog.blp:56
 msgid ""
@@ -5461,7 +5461,7 @@ msgstr "Restaurar en"
 
 #: crates/pigoune-app/ui/restore-dialog.blp:95
 msgid "Choose F_older…"
-msgstr "Elegir _carpeta…"
+msgstr "Elegir car_peta…"
 
 #: crates/pigoune-app/ui/restore-dialog.blp:143
 msgid "Backup Restored"
@@ -8240,7 +8240,7 @@ msgstr "Se deshicieron los cambios de la colección inteligente “{name}”"
 #: crates/pigoune-app/src/undo_message.rs:563
 #, rust-format
 msgid "Changes to the smart collection “{name}” redone"
-msgstr "Se deshicieron los cambios de la colección inteligente “{name}”"
+msgstr "Se rehicieron los cambios de la colección inteligente “{name}”"
 
 #: crates/pigoune-app/src/undo_message.rs:569
 msgid "Reordering the smart collections undone"
@@ -9101,7 +9101,7 @@ msgstr "Texto de las imágenes"
 
 #: crates/pigoune-app/ui/library-info-dialog.blp:384
 msgid "_Read Again…"
-msgstr "_Volver a leer…"
+msgstr "Volver a _leer…"
 
 #: crates/pigoune-app/ui/library-info-dialog.blp:392
 msgid "Created"
@@ -9543,7 +9543,7 @@ msgid "Similar Assets"
 msgstr "Elementos similares"
 
 #: crates/pigoune-app/src/similar_dialog.rs:90
-msgid "Still Analysing"
+msgid "Still Analyzing"
 msgstr "Análisis en curso"
 
 #: crates/pigoune-app/src/similar_dialog.rs:91

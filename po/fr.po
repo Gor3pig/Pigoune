@@ -2664,7 +2664,7 @@ msgstr "Aucun dossier choisi"
 
 #: crates/pigoune-app/ui/new-library-dialog.blp:64
 #: crates/pigoune-app/ui/backup-dialog.blp:81
-msgid "_Choose…"
+msgid "C_hoose…"
 msgstr "_Choisir…"
 
 #: crates/pigoune-app/src/application.rs:179
@@ -2774,7 +2774,7 @@ msgstr ""
 #: crates/pigoune-app/src/editor.rs:420 crates/pigoune-app/src/window.rs:6655
 #: crates/pigoune-app/src/window.rs:6793
 msgid "_Discard"
-msgstr "_Abandonner"
+msgstr "A_bandonner"
 
 #: crates/pigoune-app/src/editor.rs:558
 #: crates/pigoune-app/src/layers_panel.rs:101
@@ -3488,7 +3488,7 @@ msgstr ""
 "cacher."
 
 #: crates/pigoune-app/src/mask_alert.rs:81
-msgid "_Copy Anyway"
+msgid "Cop_y Anyway"
 msgstr "_Copier quand même"
 
 #: crates/pigoune-app/src/mask_alert.rs:82
@@ -3505,7 +3505,7 @@ msgstr "Certaines informations pourraient être visibles"
 
 #: crates/pigoune-app/src/mask_alert.rs:101
 msgid "_Show Hidden Effects"
-msgstr "_Afficher les effets masqués"
+msgstr "A_fficher les effets masqués"
 
 #: crates/pigoune-app/src/error_messages.rs:10
 #, rust-format
@@ -4100,8 +4100,8 @@ msgstr ""
 "d’une version plus récente de Pigoune."
 
 #: crates/pigoune-app/src/window.rs:3563
-msgid "The original could not be shown in Files."
-msgstr "L’original n’a pas pu être affiché dans Fichiers."
+msgid "The original could not be shown in Files"
+msgstr "L’original n’a pas pu être affiché dans Fichiers"
 
 #: crates/pigoune-app/src/window.rs:3578
 msgid "These assets are already in the trash. Restore them or empty the trash."
@@ -4239,7 +4239,7 @@ msgstr ""
 
 #: crates/pigoune-app/src/window.rs:4107
 msgid "_Discard and Capture"
-msgstr "_Abandonner puis capturer"
+msgstr "A_bandonner puis capturer"
 
 #: crates/pigoune-app/src/window.rs:4108
 msgid "_Save and Capture"
@@ -4325,8 +4325,8 @@ msgid "Convert and Export"
 msgstr "Convertir et exporter"
 
 #: crates/pigoune-app/src/window.rs:4597 crates/pigoune-app/src/window.rs:4618
-msgid "The file could not be shown in Files."
-msgstr "Le fichier n’a pas pu être affiché dans Fichiers."
+msgid "The file could not be shown in Files"
+msgstr "Le fichier n’a pas pu être affiché dans Fichiers"
 
 #: crates/pigoune-app/src/window.rs:4778
 #, rust-format
@@ -4649,27 +4649,27 @@ msgstr "_Supprimer avec les sous-tags"
 
 #: crates/pigoune-app/src/window.rs:6286
 #, rust-format
-msgid "The tag “{name}” was deleted and its sub-tags moved up."
-msgstr "Le tag « {name} » a été supprimé et ses sous-tags ont été remontés."
+msgid "The tag “{name}” was deleted and its sub-tags moved up"
+msgstr "Le tag « {name} » a été supprimé et ses sous-tags ont été remontés"
 
 #: crates/pigoune-app/src/window.rs:6287
 #, rust-format
-msgid "The tag “{name}” and its sub-tags were deleted."
-msgstr "Le tag « {name} » et ses sous-tags ont été supprimés."
+msgid "The tag “{name}” and its sub-tags were deleted"
+msgstr "Le tag « {name} » et ses sous-tags ont été supprimés"
 
 #: crates/pigoune-app/src/window.rs:6288
 #, rust-format
-msgid "The tag “{name}” was deleted."
-msgstr "Le tag « {name} » a été supprimé."
+msgid "The tag “{name}” was deleted"
+msgstr "Le tag « {name} » a été supprimé"
 
 #: crates/pigoune-app/src/window.rs:6295
 #, rust-format
-msgid "Showing “{name}”."
-msgstr "Affichage de « {name} »."
+msgid "Showing “{name}”"
+msgstr "Affichage de « {name} »"
 
 #: crates/pigoune-app/src/window.rs:6298
-msgid "Showing the whole library."
-msgstr "Affichage de toute la bibliothèque."
+msgid "Showing the whole library"
+msgstr "Affichage de toute la bibliothèque"
 
 #: crates/pigoune-app/src/window.rs:6324
 msgid "New Sub-tag"
@@ -4691,13 +4691,13 @@ msgstr "Fusionner le tag « {name} » dans"
 
 #: crates/pigoune-app/src/window.rs:6448
 #, rust-format
-msgid "The tag “{name}” was moved into “{parent}”."
-msgstr "Le tag « {name} » a été déplacé dans « {parent} »."
+msgid "The tag “{name}” was moved into “{parent}”"
+msgstr "Le tag « {name} » a été déplacé dans « {parent} »"
 
 #: crates/pigoune-app/src/window.rs:6452
 #, rust-format
-msgid "The tag “{name}” was moved to the top level."
-msgstr "Le tag « {name} » a été déplacé au premier niveau."
+msgid "The tag “{name}” was moved to the top level"
+msgstr "Le tag « {name} » a été déplacé au premier niveau"
 
 #: crates/pigoune-app/src/window.rs:6477
 #, rust-format
@@ -4833,13 +4833,13 @@ msgstr "Déplacer la collection « {name} »"
 
 #: crates/pigoune-app/src/window.rs:7225
 #, rust-format
-msgid "The collection “{name}” was moved into “{parent}”."
-msgstr "La collection « {name} » a été déplacée dans « {parent} »."
+msgid "The collection “{name}” was moved into “{parent}”"
+msgstr "La collection « {name} » a été déplacée dans « {parent} »"
 
 #: crates/pigoune-app/src/window.rs:7228
 #, rust-format
-msgid "The collection “{name}” was moved to the top level."
-msgstr "La collection « {name} » a été déplacée au premier niveau."
+msgid "The collection “{name}” was moved to the top level"
+msgstr "La collection « {name} » a été déplacée au premier niveau"
 
 #: crates/pigoune-app/src/window.rs:7246
 msgid "Rename Collection"
@@ -9281,7 +9281,7 @@ msgstr "Retour aux _résultats"
 
 #: crates/pigoune-app/ui/duplicates-page.blp:147
 msgid "Show _All Again…"
-msgstr "Tout _réafficher…"
+msgstr "Tout ré_afficher…"
 
 #
 #: crates/pigoune-app/ui/duplicates-page.blp:154
@@ -9896,7 +9896,7 @@ msgstr "« {name} » mis à la corbeille"
 #
 #: crates/pigoune-app/src/health_page.rs:694
 msgid "Choose Another _File"
-msgstr "Choisir un autre _fichier"
+msgstr "_Choisir un autre fichier"
 
 #: crates/pigoune-app/src/health_page.rs:757
 #, rust-format
@@ -10142,7 +10142,7 @@ msgid "Similar Assets"
 msgstr "Éléments similaires"
 
 #: crates/pigoune-app/src/similar_dialog.rs:90
-msgid "Still Analysing"
+msgid "Still Analyzing"
 msgstr "Analyse en cours"
 
 #: crates/pigoune-app/src/similar_dialog.rs:91

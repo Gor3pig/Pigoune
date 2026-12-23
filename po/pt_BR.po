@@ -2096,7 +2096,7 @@ msgstr "Nenhuma pasta escolhida"
 
 #: crates/pigoune-app/ui/new-library-dialog.blp:64
 #: crates/pigoune-app/ui/backup-dialog.blp:81
-msgid "_Choose…"
+msgid "C_hoose…"
 msgstr "_Escolher…"
 
 #: crates/pigoune-app/src/application.rs:179
@@ -2909,8 +2909,8 @@ msgid "The opened images could reveal information you meant to hide."
 msgstr "As imagens abertas podem revelar informações que você queria ocultar."
 
 #: crates/pigoune-app/src/mask_alert.rs:81
-msgid "_Copy Anyway"
-msgstr "_Copiar mesmo assim"
+msgid "Cop_y Anyway"
+msgstr "C_opiar mesmo assim"
 
 #: crates/pigoune-app/src/mask_alert.rs:82
 msgid "_Export Anyway"
@@ -3515,8 +3515,8 @@ msgstr ""
 "versão mais recente do Pigoune."
 
 #: crates/pigoune-app/src/window.rs:3563
-msgid "The original could not be shown in Files."
-msgstr "Não foi possível mostrar o original em Arquivos."
+msgid "The original could not be shown in Files"
+msgstr "Não foi possível mostrar o original em Arquivos"
 
 #: crates/pigoune-app/src/window.rs:3578
 msgid "These assets are already in the trash. Restore them or empty the trash."
@@ -3736,8 +3736,8 @@ msgid "Convert and Export"
 msgstr "Converter e exportar"
 
 #: crates/pigoune-app/src/window.rs:4597 crates/pigoune-app/src/window.rs:4618
-msgid "The file could not be shown in Files."
-msgstr "Não foi possível mostrar o arquivo em Arquivos."
+msgid "The file could not be shown in Files"
+msgstr "Não foi possível mostrar o arquivo em Arquivos"
 
 #: crates/pigoune-app/src/window.rs:4778
 #, rust-format
@@ -4053,27 +4053,27 @@ msgstr "_Excluir com as subetiquetas"
 
 #: crates/pigoune-app/src/window.rs:6286
 #, rust-format
-msgid "The tag “{name}” was deleted and its sub-tags moved up."
-msgstr "A etiqueta “{name}” foi excluída e as subetiquetas subiram um nível."
+msgid "The tag “{name}” was deleted and its sub-tags moved up"
+msgstr "A etiqueta “{name}” foi excluída e as subetiquetas subiram um nível"
 
 #: crates/pigoune-app/src/window.rs:6287
 #, rust-format
-msgid "The tag “{name}” and its sub-tags were deleted."
-msgstr "A etiqueta “{name}” e as subetiquetas foram excluídas."
+msgid "The tag “{name}” and its sub-tags were deleted"
+msgstr "A etiqueta “{name}” e as subetiquetas foram excluídas"
 
 #: crates/pigoune-app/src/window.rs:6288
 #, rust-format
-msgid "The tag “{name}” was deleted."
-msgstr "A etiqueta “{name}” foi excluída."
+msgid "The tag “{name}” was deleted"
+msgstr "A etiqueta “{name}” foi excluída"
 
 #: crates/pigoune-app/src/window.rs:6295
 #, rust-format
-msgid "Showing “{name}”."
-msgstr "Mostrando “{name}”."
+msgid "Showing “{name}”"
+msgstr "Mostrando “{name}”"
 
 #: crates/pigoune-app/src/window.rs:6298
-msgid "Showing the whole library."
-msgstr "Mostrando toda a biblioteca."
+msgid "Showing the whole library"
+msgstr "Mostrando toda a biblioteca"
 
 #: crates/pigoune-app/src/window.rs:6324
 msgid "New Sub-tag"
@@ -4095,13 +4095,13 @@ msgstr "Mesclar a etiqueta “{name}” com"
 
 #: crates/pigoune-app/src/window.rs:6448
 #, rust-format
-msgid "The tag “{name}” was moved into “{parent}”."
-msgstr "A etiqueta “{name}” foi movida para “{parent}”."
+msgid "The tag “{name}” was moved into “{parent}”"
+msgstr "A etiqueta “{name}” foi movida para “{parent}”"
 
 #: crates/pigoune-app/src/window.rs:6452
 #, rust-format
-msgid "The tag “{name}” was moved to the top level."
-msgstr "A etiqueta “{name}” foi movida para o primeiro nível."
+msgid "The tag “{name}” was moved to the top level"
+msgstr "A etiqueta “{name}” foi movida para o primeiro nível"
 
 #: crates/pigoune-app/src/window.rs:6477
 #, rust-format
@@ -4235,13 +4235,13 @@ msgstr "Mover a coleção “{name}”"
 
 #: crates/pigoune-app/src/window.rs:7225
 #, rust-format
-msgid "The collection “{name}” was moved into “{parent}”."
-msgstr "A coleção “{name}” foi movida para “{parent}”."
+msgid "The collection “{name}” was moved into “{parent}”"
+msgstr "A coleção “{name}” foi movida para “{parent}”"
 
 #: crates/pigoune-app/src/window.rs:7228
 #, rust-format
-msgid "The collection “{name}” was moved to the top level."
-msgstr "A coleção “{name}” foi movida para o primeiro nível."
+msgid "The collection “{name}” was moved to the top level"
+msgstr "A coleção “{name}” foi movida para o primeiro nível"
 
 #: crates/pigoune-app/src/window.rs:7246
 msgid "Rename Collection"
@@ -4781,13 +4781,13 @@ msgstr "Visualização em grade"
 #: crates/pigoune-app/ui/grid-header.blp:167
 #: crates/pigoune-app/ui/preferences-dialog.blp:165
 msgid "Mosaic View"
-msgstr "Vista em mosaico"
+msgstr "Visualização em mosaico"
 
 #: crates/pigoune-app/ui/grid-header.blp:173
 #: crates/pigoune-app/ui/grid-header.blp:178
 #: crates/pigoune-app/ui/preferences-dialog.blp:113
 msgid "List View"
-msgstr "Vista em lista"
+msgstr "Visualização em lista"
 
 #: crates/pigoune-app/ui/grid-header.blp:197
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:24
@@ -5367,9 +5367,9 @@ msgid ""
 "and tags. Pigoune can restore it into a new library, and any file manager "
 "can open it."
 msgstr ""
-"O backup é um único arquivo ZIP com os itens, coleções e tags da biblioteca. "
-"O Pigoune pode restaurá-lo em uma nova biblioteca, e qualquer gerenciador de "
-"arquivos pode abri-lo."
+"O backup é um único arquivo ZIP com os itens, coleções e etiquetas da "
+"biblioteca. O Pigoune pode restaurá-lo em uma nova biblioteca, e qualquer "
+"gerenciador de arquivos pode abri-lo."
 
 #: crates/pigoune-app/ui/backup-dialog.blp:75
 msgid "Save In"
@@ -9076,7 +9076,7 @@ msgstr "Texto nas imagens"
 
 #: crates/pigoune-app/ui/library-info-dialog.blp:384
 msgid "_Read Again…"
-msgstr "_Ler novamente…"
+msgstr "Ler _novamente…"
 
 #: crates/pigoune-app/ui/library-info-dialog.blp:392
 msgid "Created"
@@ -9520,7 +9520,7 @@ msgid "Similar Assets"
 msgstr "Itens semelhantes"
 
 #: crates/pigoune-app/src/similar_dialog.rs:90
-msgid "Still Analysing"
+msgid "Still Analyzing"
 msgstr "Análise em andamento"
 
 #: crates/pigoune-app/src/similar_dialog.rs:91
@@ -10015,7 +10015,7 @@ msgid ""
 "The Left Out button of the Duplicates tab lists the collections left out of "
 "the search, and Include brings one back. The sidebar no longer shows a mark."
 msgstr ""
-"O botão Excluídas da aba Duplicados lista as coleções excluídas da busca, e "
+"O botão Excluídas da aba Duplicatas lista as coleções excluídas da busca, e "
 "Incluir devolve uma. A barra lateral não mostra mais nenhuma marca."
 
 #: crates/pigoune-app/src/whats_new.rs:165
@@ -10062,7 +10062,7 @@ msgstr "Os botões do topo continuam visíveis em qualquer largura de janela."
 
 #: crates/pigoune-app/src/whats_new.rs:199
 msgid "A Mosaic View"
-msgstr "Uma vista em mosaico"
+msgstr "Uma visualização em mosaico"
 
 #: crates/pigoune-app/src/whats_new.rs:201
 msgid ""
@@ -10272,7 +10272,7 @@ msgstr ""
 #
 #: crates/pigoune-app/src/whats_new.rs:343
 msgid "A Lighter Duplicates Tab"
-msgstr "Uma aba Duplicados mais leve"
+msgstr "Uma aba Duplicatas mais leve"
 
 #: crates/pigoune-app/src/whats_new.rs:345
 msgid ""
@@ -10459,7 +10459,7 @@ msgstr "Abrir com outro aplicativo"
 
 #: crates/pigoune-app/src/shortcuts.rs:328
 msgid "Set as Wallpaper"
-msgstr "Definir como plano de fundo"
+msgstr "Definir como papel de parede"
 
 #: crates/pigoune-app/src/shortcuts.rs:329
 msgid "Restore Assets"

@@ -2097,7 +2097,7 @@ msgstr "Kein Ordner gewählt"
 
 #: crates/pigoune-app/ui/new-library-dialog.blp:64
 #: crates/pigoune-app/ui/backup-dialog.blp:81
-msgid "_Choose…"
+msgid "C_hoose…"
 msgstr "_Wählen …"
 
 #: crates/pigoune-app/src/application.rs:179
@@ -2924,7 +2924,7 @@ msgstr ""
 "wollten."
 
 #: crates/pigoune-app/src/mask_alert.rs:81
-msgid "_Copy Anyway"
+msgid "Cop_y Anyway"
 msgstr "Trotzdem _kopieren"
 
 #: crates/pigoune-app/src/mask_alert.rs:82
@@ -2941,7 +2941,7 @@ msgstr "Einige Informationen könnten sichtbar sein"
 
 #: crates/pigoune-app/src/mask_alert.rs:101
 msgid "_Show Hidden Effects"
-msgstr "Ausgeblendete Effekte _anzeigen"
+msgstr "Aus_geblendete Effekte anzeigen"
 
 #: crates/pigoune-app/src/error_messages.rs:10
 #, rust-format
@@ -3544,8 +3544,8 @@ msgstr ""
 "möglicherweise aus einer neueren Version von Pigoune."
 
 #: crates/pigoune-app/src/window.rs:3563
-msgid "The original could not be shown in Files."
-msgstr "Das Original konnte nicht in Dateien angezeigt werden."
+msgid "The original could not be shown in Files"
+msgstr "Das Original konnte nicht in Dateien angezeigt werden"
 
 #: crates/pigoune-app/src/window.rs:3578
 msgid "These assets are already in the trash. Restore them or empty the trash."
@@ -3623,11 +3623,11 @@ msgstr[1] ""
 
 #: crates/pigoune-app/src/window.rs:3931
 msgid "Nothing to redo"
-msgstr "Nichts wiederherzustellen"
+msgstr "Nichts zu wiederholen"
 
 #: crates/pigoune-app/src/window.rs:3937
 msgid "Unable to Redo"
-msgstr "Wiederherstellen nicht möglich"
+msgstr "Wiederholen nicht möglich"
 
 #: crates/pigoune-app/src/window.rs:3972
 msgid "Nothing to undo"
@@ -3770,8 +3770,8 @@ msgid "Convert and Export"
 msgstr "Konvertieren und exportieren"
 
 #: crates/pigoune-app/src/window.rs:4597 crates/pigoune-app/src/window.rs:4618
-msgid "The file could not be shown in Files."
-msgstr "Die Datei konnte nicht in Dateien angezeigt werden."
+msgid "The file could not be shown in Files"
+msgstr "Die Datei konnte nicht in Dateien angezeigt werden"
 
 #: crates/pigoune-app/src/window.rs:4778
 #, rust-format
@@ -4098,29 +4098,27 @@ msgstr "Mit Unterschlagwörtern _löschen"
 
 #: crates/pigoune-app/src/window.rs:6286
 #, rust-format
-msgid "The tag “{name}” was deleted and its sub-tags moved up."
-msgstr ""
-"Das Schlagwort „{name}“ wurde gelöscht und seine Unterschlagwörter nach oben "
-"verschoben."
+msgid "The tag “{name}” was deleted and its sub-tags moved up"
+msgstr "Das Schlagwort „{name}“ wurde gelöscht und seine Unterschlagwörter nach oben verschoben"
 
 #: crates/pigoune-app/src/window.rs:6287
 #, rust-format
-msgid "The tag “{name}” and its sub-tags were deleted."
-msgstr "Das Schlagwort „{name}“ und seine Unterschlagwörter wurden gelöscht."
+msgid "The tag “{name}” and its sub-tags were deleted"
+msgstr "Das Schlagwort „{name}“ und seine Unterschlagwörter wurden gelöscht"
 
 #: crates/pigoune-app/src/window.rs:6288
 #, rust-format
-msgid "The tag “{name}” was deleted."
-msgstr "Das Schlagwort „{name}“ wurde gelöscht."
+msgid "The tag “{name}” was deleted"
+msgstr "Das Schlagwort „{name}“ wurde gelöscht"
 
 #: crates/pigoune-app/src/window.rs:6295
 #, rust-format
-msgid "Showing “{name}”."
-msgstr "Anzeige von „{name}“."
+msgid "Showing “{name}”"
+msgstr "Anzeige von „{name}“"
 
 #: crates/pigoune-app/src/window.rs:6298
-msgid "Showing the whole library."
-msgstr "Die ganze Bibliothek wird angezeigt."
+msgid "Showing the whole library"
+msgstr "Die ganze Bibliothek wird angezeigt"
 
 #: crates/pigoune-app/src/window.rs:6324
 msgid "New Sub-tag"
@@ -4142,13 +4140,13 @@ msgstr "Schlagwort „{name}“ zusammenführen mit"
 
 #: crates/pigoune-app/src/window.rs:6448
 #, rust-format
-msgid "The tag “{name}” was moved into “{parent}”."
-msgstr "Das Schlagwort „{name}“ wurde nach „{parent}“ verschoben."
+msgid "The tag “{name}” was moved into “{parent}”"
+msgstr "Das Schlagwort „{name}“ wurde nach „{parent}“ verschoben"
 
 #: crates/pigoune-app/src/window.rs:6452
 #, rust-format
-msgid "The tag “{name}” was moved to the top level."
-msgstr "Das Schlagwort „{name}“ wurde auf die oberste Ebene verschoben."
+msgid "The tag “{name}” was moved to the top level"
+msgstr "Das Schlagwort „{name}“ wurde auf die oberste Ebene verschoben"
 
 #: crates/pigoune-app/src/window.rs:6477
 #, rust-format
@@ -4286,13 +4284,13 @@ msgstr "Sammlung „{name}“ verschieben"
 
 #: crates/pigoune-app/src/window.rs:7225
 #, rust-format
-msgid "The collection “{name}” was moved into “{parent}”."
-msgstr "Die Sammlung „{name}“ wurde nach „{parent}“ verschoben."
+msgid "The collection “{name}” was moved into “{parent}”"
+msgstr "Die Sammlung „{name}“ wurde nach „{parent}“ verschoben"
 
 #: crates/pigoune-app/src/window.rs:7228
 #, rust-format
-msgid "The collection “{name}” was moved to the top level."
-msgstr "Die Sammlung „{name}“ wurde auf die oberste Ebene verschoben."
+msgid "The collection “{name}” was moved to the top level"
+msgstr "Die Sammlung „{name}“ wurde auf die oberste Ebene verschoben"
 
 #: crates/pigoune-app/src/window.rs:7246
 msgid "Rename Collection"
@@ -5437,7 +5435,7 @@ msgid ""
 "can open it."
 msgstr ""
 "Die Sicherung ist ein einzelnes ZIP-Archiv mit den Elementen, Sammlungen und "
-"Tags der Bibliothek. Pigoune kann sie in einer neuen Bibliothek "
+"Schlagwörtern der Bibliothek. Pigoune kann sie in einer neuen Bibliothek "
 "wiederherstellen, und jeder Dateimanager kann sie öffnen."
 
 #: crates/pigoune-app/ui/backup-dialog.blp:75
@@ -5605,7 +5603,7 @@ msgstr "Vorschau"
 
 #: crates/pigoune-app/ui/collection-look-dialog.blp:71
 msgid "_Default"
-msgstr "_Standard"
+msgstr "S_tandard"
 
 #: crates/pigoune-app/ui/collection-look-dialog.blp:74
 msgid "Use the Gray Folder Again"
@@ -9611,7 +9609,7 @@ msgid "Similar Assets"
 msgstr "Ähnliche Elemente"
 
 #: crates/pigoune-app/src/similar_dialog.rs:90
-msgid "Still Analysing"
+msgid "Still Analyzing"
 msgstr "Analyse läuft"
 
 #: crates/pigoune-app/src/similar_dialog.rs:91

@@ -64,7 +64,7 @@ Il y a cinq façons de faire entrer des éléments.
 
 | Façon | Comment |
 |---|---|
-| **Menu d’importation** | Cliquez sur **+** en haut de la barre latérale, ou appuyez sur <kbd>Ctrl</kbd>+<kbd>I</kbd>, puis choisissez **Importer des fichiers…** ou **Importer un dossier…**. |
+| **Menu d’importation** | Cliquez sur **+** en haut de la barre latérale, puis choisissez **Importer des fichiers…** ou **Importer un dossier…**. <kbd>Ctrl</kbd>+<kbd>I</kbd> ouvre directement **Importer des fichiers…**. |
 | **Glisser-déposer** | Glissez des fichiers ou des dossiers depuis Fichiers sur la fenêtre, ou sur **Tout**, **Non classés** ou une collection de la barre latérale. |
 | **Copier-coller** | Copiez des fichiers dans Fichiers, ou une image (une capture d’écran, une image d’une page web), puis appuyez sur <kbd>Ctrl</kbd>+<kbd>V</kbd>. |
 | **Depuis une page web** | Glissez une image d’une page web sur la fenêtre, ou sur une collection de la barre latérale. |
@@ -289,7 +289,7 @@ La recherche ne porte pas sur le format. Pour ne garder que les SVG, par exemple
 
 #### Le texte des images
 
-Pigoune peut aussi chercher le texte contenu dans vos images. Activez **Préférences › Comportement › Rechercher le texte des images** et, dans **Langues à lire**, choisissez les langues de ce texte. Pigoune lit alors vos images discrètement, seulement quand vous ne l’utilisez pas, et uniquement sur votre ordinateur : rien n’est envoyé nulle part. La progression apparaît dans **Gérer la bibliothèque**, sous **Résumé**, où **Relire…** relit toutes les images, et une recherche affichée se complète d’elle-même au fil de la lecture. Quand vous sélectionnez une image, la section **Texte dans l’image** des détails montre ce qui a été lu : vous voyez pourquoi elle a été trouvée, et vous pouvez sélectionner le texte et le copier.
+Pigoune peut aussi chercher le texte contenu dans vos images. Activez **Préférences › Comportement › Rechercher le texte des images** et, dans **Langues à lire**, choisissez les langues de ce texte. Pigoune lit alors vos images discrètement, seulement quand vous ne l’utilisez pas, et uniquement sur votre ordinateur : rien n’est envoyé nulle part. La progression apparaît dans **Gérer la bibliothèque**, sous **Résumé**, **Relire…** sous **Stockage** relit toutes les images, et une recherche affichée se complète d’elle-même au fil de la lecture. Quand vous sélectionnez une image, la section **Texte dans l’image** des détails montre ce qui a été lu : vous voyez pourquoi elle a été trouvée, et vous pouvez sélectionner le texte et le copier.
 
 Les images annotées sont lues telles que vous les voyez, avec leurs annotations et leur recadrage. Le texte que vous écrivez dans une annotation est trouvé lui aussi, et Pigoune relit l’image chaque fois que vous enregistrez ses annotations. Le texte flouté, pixelisé, recouvert ou coupé par le recadrage n’est plus trouvé.
 
@@ -435,7 +435,7 @@ La mosaïque montre chaque vignette avec ses vraies proportions, rangées sur de
 
 La liste montre un élément par ligne, avec sa vignette et ses détails en colonnes.
 
-<img src="../../data/screenshots/15.png" alt="La liste avec les colonnes Nom, Type, Dimensions, Taille, Modifié, Tags et Favori, les tags affichés en petites pastilles" width="720">
+<img src="../../data/screenshots/15.png" alt="La liste avec les colonnes Nom, Type, Dimensions, Poids, Modifié, Tags et Favori, les tags affichés en petites pastilles" width="720">
 
 - **Colonnes** : Vignette, Nom, Type, Dimensions, Poids, Date d’ajout et Favori sont affichées au départ. Un clic droit sur un titre de colonne permet d’afficher ou de masquer des colonnes, dont **Tags**, **Collections**, **Créé** et **Modifié**, ou de les réinitialiser. Faites glisser le bord d’un titre pour redimensionner une colonne. Le choix des colonnes et leur largeur sont mémorisés.
 - **Tags** : ils apparaissent en petites pastilles. Celles qui tiennent sont affichées, suivies d’un compte comme **+2** ; survolez-le pour les voir toutes.
@@ -1202,7 +1202,7 @@ Non. Pigoune fonctionne entièrement hors ligne, sans compte et sans télémétr
 
 ### Comment mettre Pigoune à jour ?
 
-L’application Logiciels s’en charge : il propose chaque nouvelle version, et l’installe tout seul si les mises à jour automatiques sont activées. `flatpak update` l’installe aussi.
+L’application Logiciels s’en charge : elle propose chaque nouvelle version, et l’installe toute seule si les mises à jour automatiques sont activées. `flatpak update` l’installe aussi.
 
 Si Pigoune reste ouvert, une bannière en haut de la fenêtre l’annonce aussi dans la demi-heure. Cliquez sur **Mettre à jour**, attendez la fin de l’installation, puis cliquez sur **Redémarrer**.
 

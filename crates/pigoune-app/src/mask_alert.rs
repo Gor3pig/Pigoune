@@ -78,7 +78,7 @@ pub fn body_text(scope: &Scope, operation: Operation) -> String {
 
 fn anyway_label(operation: Operation) -> String {
     match operation {
-        Operation::Copy => gettext("_Copy Anyway"),
+        Operation::Copy => gettext("Cop_y Anyway"),
         Operation::Export => gettext("_Export Anyway"),
         Operation::Open => gettext("_Open Anyway"),
     }

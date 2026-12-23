@@ -2509,7 +2509,6 @@ impl PigouneWindow {
         imp.library_generation
             .set(imp.library_generation.get().wrapping_add(1));
         self.forget_unread_images();
-        self.forget_unread_images();
         self.store_recent_libraries(&recent_libraries::with_opened(
             &self.recent_library_paths(),
             &path,
@@ -3661,7 +3660,7 @@ impl PigouneWindow {
         let Some(asset) = self.annotation_target() else {
             return;
         };
-        let failure = gettext("The original could not be shown in Files.");
+        let failure = gettext("The original could not be shown in Files");
         match asset.readable_source() {
             Some(source) => self.show_in_files(source, &failure).await,
             None => self.show_toast(&failure),
@@ -4731,7 +4730,7 @@ impl PigouneWindow {
         let [asset] = targeted.as_slice() else {
             return;
         };
-        let failure = gettext("The file could not be shown in Files.");
+        let failure = gettext("The file could not be shown in Files");
         let path = if self.is_annotated(asset.id()) {
             self.annotated_copy_to_show(asset.id()).await
         } else {
@@ -4752,7 +4751,7 @@ impl PigouneWindow {
         match prepared {
             Some(Ok(Some(copy))) => Ok(copy),
             Some(Err(error)) => Err(error_messages::describe(&error)),
-            Some(Ok(None)) | None => Err(gettext("The file could not be shown in Files.")),
+            Some(Ok(None)) | None => Err(gettext("The file could not be shown in Files")),
         }
     }
 
@@ -6449,19 +6448,19 @@ impl PigouneWindow {
         self.refresh_assets();
         self.refresh_selected_tags();
         let text = match (dissolve, has_sub_tags) {
-            (true, _) => gettext("The tag “{name}” was deleted and its sub-tags moved up."),
-            (false, true) => gettext("The tag “{name}” and its sub-tags were deleted."),
-            (false, false) => gettext("The tag “{name}” was deleted."),
+            (true, _) => gettext("The tag “{name}” was deleted and its sub-tags moved up"),
+            (false, true) => gettext("The tag “{name}” and its sub-tags were deleted"),
+            (false, false) => gettext("The tag “{name}” was deleted"),
         }
         .replace("{name}", &name);
         let text = match (landing, landing_name) {
             (_, Some(parent)) => {
                 format!(
-                    "{text} {}",
-                    gettext("Showing “{name}”.").replace("{name}", &parent)
+                    "{text}. {}",
+                    gettext("Showing “{name}”").replace("{name}", &parent)
                 )
             }
-            (Some(_), None) => format!("{text} {}", gettext("Showing the whole library.")),
+            (Some(_), None) => format!("{text}. {}", gettext("Showing the whole library")),
             (None, _) => text,
         };
         self.show_undoable_toast(&text);
@@ -6611,11 +6610,11 @@ impl PigouneWindow {
             self.refresh_selected_tags();
             let name = self.tag_name(tag).unwrap_or_default();
             let text = match parent.and_then(|parent| self.tag_name(parent)) {
-                Some(parent_name) => gettext("The tag “{name}” was moved into “{parent}”.")
+                Some(parent_name) => gettext("The tag “{name}” was moved into “{parent}”")
                     .replace("{name}", &name)
                     .replace("{parent}", &parent_name),
                 None => {
-                    gettext("The tag “{name}” was moved to the top level.").replace("{name}", &name)
+                    gettext("The tag “{name}” was moved to the top level").replace("{name}", &name)
                 }
             };
             self.show_undoable_toast(&text);
@@ -7459,10 +7458,10 @@ impl PigouneWindow {
 
     fn show_collection_moved_toast(&self, name: &str, parent_name: Option<&str>) {
         let text = match parent_name {
-            Some(parent_name) => gettext("The collection “{name}” was moved into “{parent}”.")
+            Some(parent_name) => gettext("The collection “{name}” was moved into “{parent}”")
                 .replace("{name}", name)
                 .replace("{parent}", parent_name),
-            None => gettext("The collection “{name}” was moved to the top level.")
+            None => gettext("The collection “{name}” was moved to the top level")
                 .replace("{name}", name),
         };
         self.show_undoable_toast(&text);

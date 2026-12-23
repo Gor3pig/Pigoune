@@ -198,7 +198,7 @@ explique comment compiler Pigoune et proposer une modification,
 
 Pigoune est un logiciel libre distribué sous licence [GNU GPL v3 ou ultérieure](COPYING).
 
-Les icônes des collections viennent de [Phosphor Icons](https://phosphoricons.com), distribuées
+Les icônes des collections et des outils d’annotation viennent de [Phosphor Icons](https://phosphoricons.com), distribuées
 sous [licence MIT](crates/pigoune-app/icons/LICENSE-phosphor).
 
 Le paquet Flatpak contient aussi [Ghostscript](https://ghostscript.com), distribué sous

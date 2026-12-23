@@ -85,11 +85,12 @@ to change it.
 - **Search pills.** `query_pills.rs` shows a query as words joined by "and" or "or", under the
   search field and in the smart collection window. It relies on `query_groups` and
   `query_text` from the core, which also drive the search, so both always agree.
-- Every symbolic icon of the interface comes from the GNOME icon theme, Adwaita, so Pigoune
-  ships no icon of its own apart from the application icon in `data/icons/`. `icon_theme.rs`
+- Almost every symbolic icon of the interface comes from the GNOME icon theme, Adwaita. The
+  exceptions are the icons of collections and of the annotation tools, described below, and the
+  mosaic view button, `view-mosaic-symbolic.svg`, drawn for Pigoune on the same 16 px grid. `icon_theme.rs`
   keeps Adwaita even when the system uses another icon theme, so the icons look the same on
   every distribution and match the screenshots and the user guide.
-- The one exception is the icon choice for collections: its 294 icons are the bold weight of
+- The icon choice for collections and the tools of the annotation editor use the bold weight of
   [Phosphor](https://phosphoricons.com) (MIT, license in `crates/pigoune-app/icons/`), copied
   unmodified into `crates/pigoune-app/icons/scalable/actions/` and embedded through
   `resources.gresource.xml`. `collection_looks.rs` lists them by theme; a test checks that each
