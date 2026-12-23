@@ -387,17 +387,23 @@ impl PigouneAssetGrid {
             );
         }
         let mut renamed = false;
+        let mut starred = false;
         for (old, new) in shown[..start].iter().zip(&assets[..start]) {
+            starred |= old.favorite() != new.favorite();
             renamed |= old.adopt_edits_of(new);
         }
         for (old, new) in shown[shown.len() - end..]
             .iter()
             .zip(&assets[assets.len() - end..])
         {
+            starred |= old.favorite() != new.favorite();
             renamed |= old.adopt_edits_of(new);
         }
         if renamed && let Some(sorter) = imp.sorter.borrow().as_ref() {
             sorter.changed(gtk::SorterChange::Different);
+        }
+        if starred {
+            self.resort_after_favorites_changed();
         }
     }
 

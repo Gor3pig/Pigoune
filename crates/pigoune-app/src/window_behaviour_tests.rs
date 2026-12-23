@@ -2149,7 +2149,33 @@ fn sorting_by_tags_holds_from_one_view_to_another() {
     }
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 71] = [
+fn an_undone_favorite_goes_back_to_its_place() {
+    let folder = Folder::new("undone-favorite");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    settings::store_string(window.settings(), settings::SORT_CRITERION, "favorite");
+    pump(SHORT);
+    let before = grid_names(window);
+    let last = window.imp().asset_grid.visible_assets().pop();
+    window
+        .imp()
+        .asset_grid
+        .select_asset(last.expect("an image").id());
+    window.toggle_favorite();
+    pump(SHORT);
+    assert_ne!(grid_names(window), before);
+
+    window.undo();
+    pump(SHORT);
+
+    assert_eq!(grid_names(window), before);
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 72] = [
+    (
+        "an_undone_favorite_goes_back_to_its_place",
+        an_undone_favorite_goes_back_to_its_place,
+    ),
     (
         "sorting_by_tags_holds_from_one_view_to_another",
         sorting_by_tags_holds_from_one_view_to_another,
