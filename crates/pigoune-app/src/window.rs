@@ -3026,7 +3026,13 @@ impl PigouneWindow {
         toast.connect_button_clicked(glib::clone!(
             #[weak(rename_to = window)]
             self,
-            move |_| window.store_recent_libraries(&before)
+            move |_| {
+                window.store_recent_libraries(&recent_libraries::with_restored(
+                    &window.recent_library_paths(),
+                    &before,
+                    window.recent_libraries_limit(),
+                ));
+            }
         ));
         toasts::announce(&self.imp().toast_overlay, &toast);
     }

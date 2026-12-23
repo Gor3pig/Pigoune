@@ -25,6 +25,18 @@ pub fn without(recent: &[String], removed: &str) -> Vec<String> {
 }
 
 #[must_use]
+pub fn with_restored(recent: &[String], before: &[String], limit: usize) -> Vec<String> {
+    let mut restored = recent.to_vec();
+    let opened_since = recent.iter().filter(|path| !before.contains(path)).count();
+    for (place, path) in (opened_since..).zip(before) {
+        if !restored.contains(path) {
+            restored.insert(place.min(restored.len()), path.clone());
+        }
+    }
+    limited(&restored, limit)
+}
+
+#[must_use]
 pub fn labels(paths: &[String]) -> Vec<String> {
     let names: Vec<String> = paths
         .iter()
@@ -52,12 +64,23 @@ fn parent_folder(path: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{labels, limited, with_opened, without};
+    use super::{labels, limited, with_opened, with_restored, without};
 
     const LIMIT: usize = 5;
 
     fn paths(items: &[&str]) -> Vec<String> {
         items.iter().map(|item| (*item).to_owned()).collect()
+    }
+
+    #[test]
+    fn removed_libraries_come_back_without_losing_the_one_opened_since() {
+        let before = paths(&["/a", "/b", "/c"]);
+        assert_eq!(with_restored(&paths(&["/a", "/c"]), &before, LIMIT), before);
+        assert_eq!(with_restored(&[], &before, LIMIT), before);
+        assert_eq!(
+            with_restored(&paths(&["/new", "/a"]), &before, 3),
+            paths(&["/new", "/a", "/b"])
+        );
     }
 
     #[test]
