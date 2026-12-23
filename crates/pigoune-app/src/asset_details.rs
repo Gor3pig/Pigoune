@@ -475,6 +475,7 @@ impl PigouneAssetDetails {
     }
 
     pub fn focus_tag_entry(&self) {
+        self.finish_renaming();
         let imp = self.imp();
         if self.is_showing_group() {
             imp.group_tag_summary.open_editor();

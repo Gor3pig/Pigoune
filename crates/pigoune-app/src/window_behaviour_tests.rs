@@ -2723,7 +2723,33 @@ fn a_page_of_unknown_size_is_exported_with_its_own_proportions() {
     assert_eq!(exported.2, (512, 171));
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 89] = [
+fn the_tag_shortcut_gives_the_keyboard_to_the_tags_during_a_renaming() {
+    let folder = Folder::new("rename-then-tag");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    pump(LONG);
+    window.imp().asset_grid.select_asset(ids(window)[1]);
+    pump(SHORT);
+    window.start_renaming_selected();
+    pump(SHORT);
+    let details = window.imp().asset_details.get();
+    details.imp().name_label.set_text("holiday");
+
+    details.focus_tag_entry();
+    pump(LONG);
+
+    assert!(!details.imp().name_label.is_editing());
+    let [editor, _] = details.tag_editors();
+    let focus = gtk::prelude::RootExt::focus(window).expect("something has the keyboard");
+    assert!(focus.is_ancestor(&editor), "{focus:?}");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 90] = [
+    (
+        "the_tag_shortcut_gives_the_keyboard_to_the_tags_during_a_renaming",
+        the_tag_shortcut_gives_the_keyboard_to_the_tags_during_a_renaming,
+    ),
     (
         "a_page_of_unknown_size_is_exported_with_its_own_proportions",
         a_page_of_unknown_size_is_exported_with_its_own_proportions,
