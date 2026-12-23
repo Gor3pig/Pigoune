@@ -1411,7 +1411,31 @@ fn images_opened_after_a_failed_reopening_are_announced() {
     assert!(!window.last_library_is_coming(), "the user must be told");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 49] = [
+fn a_capture_is_offered_again_when_another_library_opens() {
+    let folder = Folder::new("capture-switch");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let draft = crate::capture_draft::Draft::standard();
+    window.annotate_texture(&picture());
+    draw_a_rectangle(&window.imp().editor);
+
+    window.show_library(library_with(&folder, "Other", "Beta", &PICTURES));
+
+    assert!(draft.load().is_some(), "the capture is not lost");
+    let question = window
+        .visible_dialog()
+        .and_downcast::<adw::AlertDialog>()
+        .expect("the capture is offered");
+    question.emit_by_name::<()>("response", &[&"discard"]);
+    question.force_close();
+    assert!(!draft.has_content());
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 50] = [
+    (
+        "a_capture_is_offered_again_when_another_library_opens",
+        a_capture_is_offered_again_when_another_library_opens,
+    ),
     (
         "images_opened_after_a_failed_reopening_are_announced",
         images_opened_after_a_failed_reopening_are_announced,

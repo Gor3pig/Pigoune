@@ -2523,7 +2523,8 @@ impl PigouneWindow {
     }
 
     fn show_library(&self, library: Library) {
-        self.leave_editor();
+        self.keep_draft();
+        self.close_editor();
         let imp = self.imp();
         imp.window_title.set_title(&library.name());
         let path = library.root().to_string_lossy().into_owned();
@@ -6916,15 +6917,19 @@ impl PigouneWindow {
     }
 
     fn leave_editor(&self) {
+        let was_editing_a_capture = self.is_editing() && !self.imp().editor.is_editing_an_item();
+        self.close_editor();
+        if was_editing_a_capture {
+            capture_draft::Draft::standard().clear();
+        }
+    }
+
+    fn close_editor(&self) {
         let imp = self.imp();
         if !self.is_editing() {
             return;
         }
-        let was_editing_a_capture = !imp.editor.is_editing_an_item();
         imp.editor.close();
-        if was_editing_a_capture {
-            capture_draft::Draft::standard().clear();
-        }
         imp.window_stack.set_visible_child_name(MAIN_PAGE);
         self.refresh_actions_behind_the_editor();
         self.set_library_actions_enabled(imp.library.borrow().is_some());
