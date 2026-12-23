@@ -605,3 +605,50 @@ fn a_file_that_stops_answering_is_counted_and_does_not_stop_the_backup() {
     let restored = restore(&setup.archive_path(), &setup.restore_folder());
     assert_eq!(names_of(&restored, AssetView::All).len(), 2);
 }
+
+fn repacked(archive: &Path, folder: &Path, rename: impl Fn(&str) -> String) -> PathBuf {
+    let target = folder.join("repacked.zip");
+    let mut reader = ZipArchive::new(File::open(archive).expect("opened")).expect("read");
+    let mut writer = ZipWriter::new(File::create(&target).expect("created"));
+    for index in 0..reader.len() {
+        let mut entry = reader.by_index(index).expect("entry");
+        let name = rename(&entry.name().expect("a name"));
+        let mut content = Vec::new();
+        entry.read_to_end(&mut content).expect("content");
+        writer
+            .start_file(name, SimpleFileOptions::default())
+            .expect("started");
+        writer.write_all(&content).expect("written");
+    }
+    writer.finish().expect("finished");
+    target
+}
+
+#[test]
+fn a_backup_extracted_and_packed_again_by_another_tool_is_restored() {
+    let mut setup = Setup::new();
+    import(&mut setup.library, "red-dot.png");
+    let archive = setup.archive_path();
+    setup
+        .library
+        .backup_plan(true)
+        .expect("plan")
+        .run(&archive, true, keep_going)
+        .expect("backup succeeds")
+        .expect("not cancelled");
+    let workspace = tempfile::tempdir().expect("temporary directory");
+    let with_dots = |name: &str| format!("./{name}");
+    let with_backslashes = |name: &str| name.replace('/', "\\");
+    let ways: [&dyn Fn(&str) -> String; 2] = [&with_dots, &with_backslashes];
+
+    for way in ways {
+        let again = repacked(&archive, workspace.path(), way);
+        let restored = restore(&again, workspace.path());
+        let report = restored
+            .health_plan()
+            .expect("plan")
+            .run(|_| ControlFlow::Continue(()))
+            .expect("not cancelled");
+        assert_eq!((report.checked, report.problems()), (1, 0));
+    }
+}

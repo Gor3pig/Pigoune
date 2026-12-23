@@ -69,16 +69,27 @@ pub fn restore_backup(
 fn read_contents(reader: &mut ZipArchive<File>) -> Result<Contents, BackupError> {
     let mut folder_name: Option<String> = None;
     let mut items = Vec::new();
+    let mut names = Vec::with_capacity(reader.len());
     for index in 0..reader.len() {
         let entry = reader.by_index(index)?;
         let name = entry.name().map_err(|_| BackupError::NotABackup)?;
+        names.push((name.into_owned(), entry.size()));
+    }
+    let repacked_on_windows = names.iter().all(|(name, _)| !name.contains('/'));
+    for (index, (name, size)) in names.into_iter().enumerate() {
+        let name = if repacked_on_windows {
+            name.replace('\\', "/")
+        } else {
+            name
+        };
         if name.ends_with('/') {
             continue;
         }
+        let name = name.strip_prefix("./").unwrap_or(&name);
         if !name.split('/').all(is_plain_name) {
             return Err(BackupError::NotABackup);
         }
-        let (top, inside) = name.split_once('/').unwrap_or((&name, ""));
+        let (top, inside) = name.split_once('/').unwrap_or((name, ""));
         if folder_name.get_or_insert_with(|| top.to_owned()) != top {
             return Err(BackupError::NotABackup);
         }
@@ -87,7 +98,7 @@ fn read_contents(reader: &mut ZipArchive<File>) -> Result<Contents, BackupError>
             items.push(Item {
                 index,
                 relative,
-                size: entry.size(),
+                size,
             });
         }
     }
