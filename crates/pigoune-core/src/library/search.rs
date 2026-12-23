@@ -305,6 +305,7 @@ fn special_letter(character: char) -> Option<&'static str> {
         'ł' => Some("l"),
         'đ' => Some("d"),
         'ı' => Some("i"),
+        '\u{2018}' | '\u{2019}' | '\u{02bc}' => Some("'"),
         _ => None,
     }
 }
@@ -315,6 +316,12 @@ mod tests {
         MAX_QUERY_WORDS, comparable, query_groups, query_text, query_word_count, search_groups,
         search_words,
     };
+
+    #[test]
+    fn every_apostrophe_is_the_same() {
+        assert_eq!(comparable("Capture d\u{2019}écran"), "capture d'ecran");
+        assert_eq!(comparable("l\u{2018}eau, l\u{02bc}air"), "l'eau, l'air");
+    }
 
     #[test]
     fn ligatures_and_the_dotless_i_are_folded() {
