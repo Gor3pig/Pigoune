@@ -1225,10 +1225,18 @@ impl PigouneWindow {
             .readable_source()
             .ok_or_else(|| gettext("The original image is not available"))?;
         let Some(render) = asset.annotation() else {
+            let is_vector = asset.asset().format.is_vector();
+            let natural = if is_vector && asset.asset().dimensions.is_none() {
+                thumbnails::load_detailed(&source, DEFAULT_VECTOR_EXPORT_PIXELS)
+                    .await
+                    .and_then(|drawn| texture_size(&drawn.texture))
+            } else {
+                None
+            };
             return Ok((
                 source,
-                asset.asset().format.is_vector(),
-                natural_size(asset),
+                is_vector,
+                natural.unwrap_or_else(|| natural_size(asset)),
             ));
         };
         let unavailable = || gettext("The annotated image could not be created");
@@ -8605,6 +8613,13 @@ fn output_natural_size(asset: &PigouneAssetObject) -> (u32, u32) {
         .annotation()
         .and_then(|render| annotated_files::cropped_size(&render.document))
         .unwrap_or_else(|| natural_size(asset))
+}
+
+fn texture_size(texture: &gdk::Texture) -> Option<(u32, u32)> {
+    Some((
+        u32::try_from(texture.width()).ok()?,
+        u32::try_from(texture.height()).ok()?,
+    ))
 }
 
 fn drawn_shape(asset: &PigouneAssetObject) -> Option<(u32, u32)> {

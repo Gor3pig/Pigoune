@@ -2678,7 +2678,45 @@ fn a_click_that_ends_a_renaming_moves_no_image_before_the_button_is_released() {
     );
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 88] = [
+fn a_page_of_unknown_size_is_exported_with_its_own_proportions() {
+    let folder = Folder::new("unknown-page");
+    let source = folder.0.join("wide.pdf");
+    std::fs::write(
+        &source,
+        "%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n\
+         2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n\
+         3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox 5 0 R >>\nendobj\n\
+         5 0 obj\n[0 0 600 200]\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n",
+    )
+    .expect("written");
+    let mut library = Library::create(&folder.0, "Pages").expect("library");
+    library
+        .import_paths(
+            &[source],
+            None,
+            |_| true,
+            |_| pigoune_core::ImportControl::Continue,
+        )
+        .expect("imported");
+    let rig = rig();
+    let window = &rig.window;
+    window.show_library(library);
+    pump(SHORT);
+    let page = window.imp().asset_grid.visible_assets()[0].clone();
+    assert_eq!(page.asset().dimensions, None);
+
+    let exported = gtk::glib::MainContext::default()
+        .block_on(window.output_source(&page))
+        .expect("a source");
+
+    assert_eq!(exported.2, (512, 171));
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 89] = [
+    (
+        "a_page_of_unknown_size_is_exported_with_its_own_proportions",
+        a_page_of_unknown_size_is_exported_with_its_own_proportions,
+    ),
     (
         "a_click_that_ends_a_renaming_moves_no_image_before_the_button_is_released",
         a_click_that_ends_a_renaming_moves_no_image_before_the_button_is_released,
