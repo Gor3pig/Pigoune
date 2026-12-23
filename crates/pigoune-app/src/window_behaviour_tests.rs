@@ -2506,7 +2506,27 @@ fn closing_a_menu_or_the_search_leaves_the_view_where_it_is() {
     }
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 82] = [
+fn an_undo_refused_during_an_import_is_never_called_done() {
+    let folder = Folder::new("held-undo");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let shown = ids(window);
+    let stamp = window
+        .trash_assets(vec![shown[0]])
+        .unwrap_or_else(|_| panic!("not trashed"));
+    let library = window.imp().library.take();
+
+    assert!(window.undo_from_health(stamp).is_err());
+
+    window.imp().library.replace(library);
+    assert!(window.undo_from_health(stamp).is_ok());
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 83] = [
+    (
+        "an_undo_refused_during_an_import_is_never_called_done",
+        an_undo_refused_during_an_import_is_never_called_done,
+    ),
     (
         "closing_a_menu_or_the_search_leaves_the_view_where_it_is",
         closing_a_menu_or_the_search_leaves_the_view_where_it_is,

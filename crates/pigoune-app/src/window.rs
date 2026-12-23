@@ -2306,7 +2306,8 @@ impl PigouneWindow {
                 body: error_messages::describe_undo(&error),
                 try_again: false,
             }),
-            Some(Ok(Some(_))) | None => Ok(()),
+            Some(Ok(Some(_))) => Ok(()),
+            None => Err(Refusal::default()),
             Some(Ok(None)) => Err(Refusal {
                 title: gettext("Unable to Undo"),
                 body: gettext(
