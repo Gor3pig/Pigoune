@@ -2392,7 +2392,36 @@ fn the_keyboard_comes_back_to_the_images_after_a_menu_or_a_search() {
     );
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 79] = [
+fn a_note_typed_while_an_import_holds_the_library_is_saved_at_its_end() {
+    let folder = Folder::new("held-note");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let shown = ids(window);
+    window.imp().asset_grid.select_asset(shown[1]);
+    pump(SHORT);
+    let details = window.imp().asset_details.get();
+    let library = window.imp().library.take();
+    let note = details.imp().note_view.buffer();
+    note.set_text("bought from Anna");
+    details.save_texts();
+    window.imp().library.replace(library);
+
+    window.refresh_after_import();
+    pump(SHORT);
+
+    let selected = window
+        .imp()
+        .asset_grid
+        .selected_asset()
+        .expect("still selected");
+    assert_eq!(selected.note(), "bought from Anna");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 80] = [
+    (
+        "a_note_typed_while_an_import_holds_the_library_is_saved_at_its_end",
+        a_note_typed_while_an_import_holds_the_library_is_saved_at_its_end,
+    ),
     (
         "the_keyboard_comes_back_to_the_images_after_a_menu_or_a_search",
         the_keyboard_comes_back_to_the_images_after_a_menu_or_a_search,

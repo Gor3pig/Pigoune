@@ -7302,6 +7302,7 @@ impl PigouneWindow {
     }
 
     fn refresh_after_import(&self) {
+        self.imp().asset_details.save_texts();
         if self.imp().asset_details.is_being_typed_in() {
             self.refresh_sidebar();
             self.refresh_grid_after_analysis();
