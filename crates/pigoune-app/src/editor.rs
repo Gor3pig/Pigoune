@@ -289,8 +289,8 @@ impl PigouneEditor {
         let drawing = imp.drawing.borrow();
         let document = drawing.session.document();
         let draft = capture_draft::Draft::standard();
-        let is_outdated = || draft.load().is_some_and(|(_, stored)| stored != *document);
-        if drawing.session.is_modified() || is_outdated() {
+        let is_current = draft.load().is_some_and(|(_, stored)| stored == *document);
+        if !is_current {
             let _ = draft.store_document(document);
         }
     }
@@ -299,7 +299,6 @@ impl PigouneEditor {
         let imp = self.imp();
         if imp.replaced_asset.get().is_none()
             && !imp.original_in_draft.get()
-            && imp.drawing.borrow().session.is_modified()
             && let Some(texture) = imp.zoom_view.texture()
         {
             let png = texture.save_to_png_bytes();
@@ -338,6 +337,7 @@ impl PigouneEditor {
                     .is_ok()
                 {
                     imp.original_in_draft.set(true);
+                    editor.flush_draft();
                 }
             }
         ));

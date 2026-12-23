@@ -1146,7 +1146,25 @@ fn a_closed_window_gives_its_library_back_even_during_the_analysis() {
     assert!(reopened.is_ok(), "got {:?}", reopened.err());
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 40] = [
+fn a_capture_left_without_any_drawing_is_offered_again() {
+    let folder = Folder::new("draft-untouched");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let draft = crate::capture_draft::Draft::standard();
+    window.annotate_texture(&picture());
+
+    window.keep_draft();
+
+    assert!(draft.load().is_some(), "the capture can be resumed");
+    window.leave_editor();
+    assert!(!draft.has_content(), "leaving the editor forgets it");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 41] = [
+    (
+        "a_capture_left_without_any_drawing_is_offered_again",
+        a_capture_left_without_any_drawing_is_offered_again,
+    ),
     (
         "a_closed_window_gives_its_library_back_even_during_the_analysis",
         a_closed_window_gives_its_library_back_even_during_the_analysis,
