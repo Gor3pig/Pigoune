@@ -450,3 +450,34 @@ fn a_crop_from_a_document_is_clamped_to_a_smaller_image() {
     assert!(inside_image(frame, 500.0, 400.0));
     assert!(same(frame.width, 500.0) && same(frame.height, 400.0));
 }
+
+#[test]
+fn a_tiny_image_is_cropped_with_any_gesture() {
+    let mut state = 7_u64;
+    let mut next = |bound: u16| {
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695);
+        u16::try_from((state >> 33) % u64::from(bound)).expect("small")
+    };
+    for _ in 0..4_000 {
+        let (width, height) = (1 + next(40), 1 + next(40));
+        let mut editor = CropEditor::new(width.into(), height.into(), None);
+        for _ in 0..30 {
+            let ratio = usize::from(next(16));
+            if let Some(ratio) = CropRatio::ALL.get(ratio) {
+                editor.set_ratio(*ratio);
+            }
+            let mut somewhere = || point(f32::from(next(60)) - 10.0, f32::from(next(60)) - 10.0);
+            let (inside, to) = (somewhere(), somewhere());
+            let handles = editor.handle_points();
+            let handle = handles.get(usize::from(next(12)));
+            editor.press(handle.map_or(inside, |(_, at)| *at), 1.0);
+            editor.release(to);
+            if let Some(crop) = editor.crop() {
+                assert!(crop.x + crop.width <= u32::from(width), "{crop:?}");
+                assert!(crop.y + crop.height <= u32::from(height), "{crop:?}");
+            }
+        }
+    }
+}

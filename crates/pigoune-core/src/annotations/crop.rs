@@ -229,8 +229,8 @@ impl CropEditor {
             .height
             .clamp(SMALLEST_SIDE.min(self.image.1), self.image.1);
         Rect {
-            x: rect.x.clamp(0.0, self.image.0 - width),
-            y: rect.y.clamp(0.0, self.image.1 - height),
+            x: rect.x.clamp(0.0, (self.image.0 - width).max(0.0)),
+            y: rect.y.clamp(0.0, (self.image.1 - height).max(0.0)),
             width,
             height,
         }
@@ -238,8 +238,8 @@ impl CropEditor {
 
     fn moved(&self, frame: Rect, dx: f32, dy: f32) -> Rect {
         Rect {
-            x: (frame.x + dx).clamp(0.0, self.image.0 - frame.width),
-            y: (frame.y + dy).clamp(0.0, self.image.1 - frame.height),
+            x: (frame.x + dx).clamp(0.0, (self.image.0 - frame.width).max(0.0)),
+            y: (frame.y + dy).clamp(0.0, (self.image.1 - frame.height).max(0.0)),
             ..frame
         }
     }
@@ -255,8 +255,8 @@ impl CropEditor {
             width = height * wanted;
         }
         Rect {
-            x: (center.0 - width / 2.0).clamp(0.0, self.image.0 - width),
-            y: (center.1 - height / 2.0).clamp(0.0, self.image.1 - height),
+            x: (center.0 - width / 2.0).clamp(0.0, (self.image.0 - width).max(0.0)),
+            y: (center.1 - height / 2.0).clamp(0.0, (self.image.1 - height).max(0.0)),
             width,
             height,
         }
@@ -406,8 +406,8 @@ impl CropEditor {
             Handle::Bottom => rect.y = before.y,
             _ => {}
         }
-        rect.x = rect.x.clamp(0.0, self.image.0 - rect.width);
-        rect.y = rect.y.clamp(0.0, self.image.1 - rect.height);
+        rect.x = rect.x.clamp(0.0, (self.image.0 - rect.width).max(0.0));
+        rect.y = rect.y.clamp(0.0, (self.image.1 - rect.height).max(0.0));
         rect
     }
 }
