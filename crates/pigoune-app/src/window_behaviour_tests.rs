@@ -1385,7 +1385,37 @@ fn a_pasted_picture_goes_where_the_user_was_when_pasting() {
     assert_eq!(count(window), before + 1);
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 48] = [
+fn images_opened_after_a_failed_reopening_are_announced() {
+    let folder = Folder::new("failed-reopening");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.close_library();
+    let missing = std::env::temp_dir().join("unplugged/Missing.pigoune");
+    crate::settings::store_string(
+        window.settings(),
+        crate::settings::LAST_LIBRARY_PATH,
+        &missing.to_string_lossy(),
+    );
+    window.reopen_last_library();
+    assert!(window.last_library_is_coming(), "nothing failed yet");
+    pump(SHORT);
+    let error = window
+        .visible_dialog()
+        .and_downcast::<adw::AlertDialog>()
+        .expect("the failure is explained");
+
+    error.emit_by_name::<()>("response", &[&"close"]);
+    error.force_close();
+    pump(SHORT);
+
+    assert!(!window.last_library_is_coming(), "the user must be told");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 49] = [
+    (
+        "images_opened_after_a_failed_reopening_are_announced",
+        images_opened_after_a_failed_reopening_are_announced,
+    ),
     (
         "a_pasted_picture_goes_where_the_user_was_when_pasting",
         a_pasted_picture_goes_where_the_user_was_when_pasting,

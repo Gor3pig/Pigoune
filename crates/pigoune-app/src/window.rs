@@ -391,6 +391,7 @@ mod imp {
         pub update_banner: TemplateChild<adw::Banner>,
         pub flatpak_updates: RefCell<Option<Rc<FlatpakUpdates>>>,
         pub pending_reveal: RefCell<Option<crate::search_provider::Reveal>>,
+        pub reopening_given_up: Cell<bool>,
         pub pending_import: RefCell<Vec<std::path::PathBuf>>,
         pub analysing_colors: Cell<bool>,
         pub reading_image_text: Cell<bool>,
@@ -1763,6 +1764,27 @@ impl PigouneWindow {
             .then_some(last_library_path)
     }
 
+    fn last_library_is_coming(&self) -> bool {
+        self.library_to_reopen().is_some() && !self.imp().reopening_given_up.get()
+    }
+
+    fn give_up_reopening(&self) {
+        let imp = self.imp();
+        if imp.library.borrow().is_some() {
+            return;
+        }
+        imp.reopening_given_up.set(true);
+        if !imp.pending_import.borrow().is_empty() {
+            self.explain_that_images_wait_for_a_library();
+        }
+    }
+
+    fn explain_that_images_wait_for_a_library(&self) {
+        self.show_toast(&gettext(
+            "Open or create a library, and the images will be imported",
+        ));
+    }
+
     pub fn reopen_last_library(&self) {
         let Some(last_library_path) = self.library_to_reopen() else {
             return;
@@ -1791,9 +1813,13 @@ impl PigouneWindow {
                 ReopeningChoice::Retry => {}
                 ReopeningChoice::OpenAnother => {
                     self.choose_library_to_open().await;
+                    self.give_up_reopening();
                     return;
                 }
-                ReopeningChoice::Dismiss => return,
+                ReopeningChoice::Dismiss => {
+                    self.give_up_reopening();
+                    return;
+                }
             }
         }
     }
@@ -2509,6 +2535,7 @@ impl PigouneWindow {
         let mut library = library;
         library.set_screen(imp.screen.get());
         imp.library.replace(Some(library));
+        imp.reopening_given_up.set(false);
         self.apply_image_text_setting();
         imp.library_generation
             .set(imp.library_generation.get().wrapping_add(1));
@@ -5360,10 +5387,8 @@ impl PigouneWindow {
         }
         if imp.library.borrow().is_none() {
             imp.pending_import.borrow_mut().extend(paths);
-            if self.library_to_reopen().is_none() {
-                self.show_toast(&gettext(
-                    "Open or create a library, and the images will be imported",
-                ));
+            if !self.last_library_is_coming() {
+                self.explain_that_images_wait_for_a_library();
             }
             return;
         }
@@ -5395,7 +5420,7 @@ impl PigouneWindow {
 
     fn open_last_library_when_it_stays_closed(&self) {
         let last = self.settings().string(settings::LAST_LIBRARY_PATH);
-        if last.is_empty() || self.library_to_reopen().is_some() {
+        if last.is_empty() || self.last_library_is_coming() {
             return;
         }
         let window = self.clone();
