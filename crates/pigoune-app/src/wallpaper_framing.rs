@@ -72,7 +72,7 @@ impl Framing {
 
     #[must_use]
     pub fn zoomed_to(self, scale: f64, anchor: Point, screen: Size) -> Self {
-        let scale = scale.clamp(SMALLEST_SCALE, LARGEST_SCALE);
+        let scale = scale.clamp(SMALLEST_SCALE, LARGEST_SCALE.max(self.scale));
         let ratio = scale / self.scale;
         let center = Point {
             x: screen.width / 2.0 + self.offset.x,
@@ -219,6 +219,16 @@ mod tests {
         let before = start.image_rect(PHOTO, SCREEN);
         assert_eq!((rect.x, rect.y), (before.x * 2.0, before.y * 2.0));
         assert!((start.zoomed_to(100.0, anchor, SCREEN).scale - 8.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn enlarging_a_tiny_picture_that_fills_the_screen_never_shrinks_it() {
+        let start = Framing {
+            scale: 19.0,
+            offset: Point { x: 0.0, y: 0.0 },
+        };
+        let enlarged = start.zoomed_to(24.0, Point { x: 0.0, y: 0.0 }, SCREEN);
+        assert!((enlarged.scale - 19.0).abs() < f64::EPSILON);
     }
 
     #[test]

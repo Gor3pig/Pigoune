@@ -31,7 +31,7 @@ pub fn fit_zoom(view: Size, image: Size, is_vector: bool) -> f64 {
 }
 
 pub fn allowed_zoom(zoom: f64, fit: f64) -> f64 {
-    zoom.clamp(fit.min(ACTUAL_SIZE), LARGEST_ZOOM)
+    zoom.clamp(fit.min(ACTUAL_SIZE), LARGEST_ZOOM.max(fit))
 }
 
 pub fn zoom_around(center: Point, anchor_offset: Point, old_zoom: f64, new_zoom: f64) -> Point {
@@ -187,6 +187,12 @@ mod tests {
         assert!((allowed_zoom(100.0, 0.5) - LARGEST_ZOOM).abs() < 1e-9);
         assert!((allowed_zoom(0.1, 0.5) - 0.5).abs() < 1e-9);
         assert!((allowed_zoom(0.1, 6.0) - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn enlarging_a_tiny_drawing_that_fills_the_view_never_shrinks_it() {
+        assert!((allowed_zoom(55.0, 44.0) - 44.0).abs() < 1e-9);
+        assert!((allowed_zoom(40.0, 44.0) - 40.0).abs() < 1e-9);
     }
 
     #[test]
