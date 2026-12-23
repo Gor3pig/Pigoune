@@ -1,20 +1,27 @@
+CREATE TEMP TABLE tag_heirs AS
+SELECT slashed.id AS tag_id, (
+    SELECT heir.id FROM tags AS heir
+    WHERE heir.normalized_name = replace(slashed.normalized_name, '/', '-')
+        OR (instr(heir.name, '/') > 0
+            AND replace(heir.normalized_name, '/', '-') = replace(slashed.normalized_name, '/', '-'))
+    ORDER BY instr(heir.name, '/') > 0, heir.id
+    LIMIT 1
+) AS heir_id
+FROM tags AS slashed
+WHERE instr(slashed.name, '/') > 0;
+
+DELETE FROM tag_heirs WHERE heir_id = tag_id;
+
 INSERT OR IGNORE INTO asset_tags (asset_id, tag_id)
-SELECT asset_tags.asset_id, twin.id
+SELECT asset_tags.asset_id, tag_heirs.heir_id
 FROM asset_tags
-JOIN tags AS slashed ON slashed.id = asset_tags.tag_id
-JOIN tags AS twin ON twin.normalized_name = replace(slashed.normalized_name, '/', '-')
-WHERE instr(slashed.name, '/') > 0 AND twin.id <> slashed.id;
+JOIN tag_heirs ON tag_heirs.tag_id = asset_tags.tag_id;
 
-DELETE FROM asset_tags WHERE tag_id IN (
-    SELECT slashed.id FROM tags AS slashed
-    JOIN tags AS twin ON twin.normalized_name = replace(slashed.normalized_name, '/', '-')
-    WHERE instr(slashed.name, '/') > 0 AND twin.id <> slashed.id
-);
+DELETE FROM asset_tags WHERE tag_id IN (SELECT tag_id FROM tag_heirs);
 
-DELETE FROM tags WHERE instr(name, '/') > 0 AND EXISTS (
-    SELECT 1 FROM tags AS twin
-    WHERE twin.normalized_name = replace(tags.normalized_name, '/', '-') AND twin.id <> tags.id
-);
+DELETE FROM tags WHERE id IN (SELECT tag_id FROM tag_heirs);
+
+DROP TABLE tag_heirs;
 
 UPDATE tags SET name = replace(name, '/', '-'), normalized_name = replace(normalized_name, '/', '-')
 WHERE instr(name, '/') > 0;

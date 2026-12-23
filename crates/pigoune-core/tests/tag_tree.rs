@@ -505,6 +505,34 @@ fn an_old_tag_with_a_slash_gets_a_hyphen_and_joins_a_twin_tag() {
 }
 
 #[test]
+fn old_tags_whose_slashes_become_the_same_name_are_joined() {
+    let mut fixture = Fixture::new();
+    let first = fixture.import("red-dot.png");
+    let second = fixture.import("blue-photo.jpg");
+    let third = fixture.import("green-square.webp");
+    fixture.add(&[first, second], "aXb-c");
+    fixture.add(&[second, third], "a-bXc");
+    let root = fixture.library.root().to_path_buf();
+    drop(fixture.library);
+    rebuild_as_format_8(
+        &root,
+        "UPDATE tags SET name = replace(name, 'X', '/'), normalized_name = replace(normalized_name, 'x', '/');",
+    );
+
+    let library = Library::open(&root).expect("library opens");
+
+    let tags = library.tags().expect("tags are read");
+    let names: Vec<&str> = tags.iter().map(|tag| tag.name.as_str()).collect();
+    assert_eq!(names, ["a-b-c"]);
+    assert_eq!(
+        library
+            .view_count(AssetView::Tag(tags[0].id))
+            .expect("count"),
+        3
+    );
+}
+
+#[test]
 fn a_tag_cannot_be_renamed_with_a_slash() {
     let mut fixture = Fixture::new();
     let asset = fixture.import("red-dot.png");
