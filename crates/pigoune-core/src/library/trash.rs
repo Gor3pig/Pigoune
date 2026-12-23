@@ -85,6 +85,24 @@ pub(super) fn forget_thumbnails(root: &Path, asset: AssetId) {
         let bucket = size.path().join(Path::new(&layout::bucket_name(asset)));
         if fs::symlink_metadata(&bucket).is_ok_and(|metadata| metadata.is_dir()) {
             cache_guard::remove_plain_file(&size.path().join(layout::thumbnail_in_size_dir(asset)));
+            if size.file_name().to_string_lossy().ends_with("-drawn") {
+                forget_drawings_in(&bucket, asset);
+            }
+        }
+    }
+}
+
+fn forget_drawings_in(bucket: &Path, asset: AssetId) {
+    let Ok(entries) = fs::read_dir(bucket) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let is_drawn = entry
+            .file_name()
+            .to_str()
+            .is_some_and(|name| layout::is_annotated_render_of(asset, name));
+        if is_drawn {
+            cache_guard::remove_plain_file(&entry.path());
         }
     }
 }

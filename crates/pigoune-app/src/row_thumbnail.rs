@@ -1,6 +1,7 @@
 use std::rc::Rc;
 
 use gtk::glib;
+use gtk::prelude::*;
 use pigoune_core::AssetId;
 
 use crate::shown_thumbnail::ShownThumbnail;
@@ -39,14 +40,14 @@ pub fn load(
     thumbnail: Option<ShownThumbnail>,
     cache: &Rc<ThumbnailCache>,
 ) {
+    let picture = picture.downgrade();
     glib::spawn_future_local(glib::clone!(
-        #[weak]
-        picture,
         #[strong]
         cache,
         async move {
             if let Some(thumbnail) = thumbnail
                 && let Some(texture) = thumbnail.texture().await
+                && let Some(picture) = picture.upgrade()
             {
                 cache.remember(id, texture.clone());
                 picture.set_paintable(Some(&texture));

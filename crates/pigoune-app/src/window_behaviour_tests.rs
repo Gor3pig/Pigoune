@@ -1780,7 +1780,55 @@ fn the_other_sizes_of_a_masked_icon_are_not_offered() {
     assert!(!offered(), "each size shows the original");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 59] = [
+fn a_late_thumbnail_of_older_annotations_is_never_shown_again() {
+    use pigoune_core::annotations::{AnnotationDocument, Crop};
+    let folder = Folder::new("late-thumbnail");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let only_cropped = Crop {
+        x: 0,
+        y: 0,
+        width: 250,
+        height: 250,
+    };
+    let file = folder.0.join("secret.png");
+    std::fs::write(&file, stripes().save_to_png_bytes()).expect("written");
+    let id = {
+        let mut library = window.imp().library.borrow_mut();
+        let library = library.as_mut().expect("open");
+        library
+            .import_with_annotations(&file, &AnnotationDocument::new(Some(only_cropped), vec![]))
+            .expect("imported")
+    };
+    let slots = crate::thumbnails::hold_every_load_slot();
+    window.refresh_grid();
+    window.imp().asset_grid.select_asset(id);
+    let older = window.targeted_assets().remove(0);
+    window
+        .imp()
+        .library
+        .borrow_mut()
+        .as_mut()
+        .expect("open")
+        .save_annotations(id, &blurred_everywhere())
+        .expect("saved");
+    drop(slots);
+    let late = gtk::glib::MainContext::default()
+        .block_on(older.thumbnail(window))
+        .expect("the older drawing");
+    assert!(!hides_the_stripes(&late));
+    pump(LONG);
+
+    window.refresh_grid();
+    assert!(hides_the_stripes(&shown_thumbnail_of(window, id)));
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 60] = [
+    (
+        "a_late_thumbnail_of_older_annotations_is_never_shown_again",
+        a_late_thumbnail_of_older_annotations_is_never_shown_again,
+    ),
     (
         "the_other_sizes_of_a_masked_icon_are_not_offered",
         the_other_sizes_of_a_masked_icon_are_not_offered,

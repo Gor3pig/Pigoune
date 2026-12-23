@@ -8683,7 +8683,7 @@ fn asset_objects(
             let annotation = renders.remove(&asset.id);
             PigouneAssetObject::new(AssetEntry {
                 file: library.original_of(&asset).ok(),
-                thumbnail_file: shown_thumbnail::stored_file(library, &asset, annotation.is_some()),
+                thumbnail_file: shown_thumbnail::stored_file(library, &asset, annotation.as_ref()),
                 annotation,
                 asset,
             })
@@ -8809,7 +8809,9 @@ mod tests {
             .map(|asset| {
                 let annotation = renders.remove(&asset.id);
                 let thumbnail_file = match &annotation {
-                    Some(_) => library.drawn_thumbnail_file(asset.id, THUMBNAIL_PIXELS),
+                    Some(render) => {
+                        library.drawn_thumbnail_file(asset.id, THUMBNAIL_PIXELS, render)
+                    }
                     None => library.thumbnail_file(asset.id, THUMBNAIL_PIXELS),
                 };
                 PigouneAssetObject::new(AssetEntry {

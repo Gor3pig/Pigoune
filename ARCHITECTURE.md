@@ -173,7 +173,7 @@ My logos.pigoune/
 └── cache/
     ├── visual-details.db           detailed signatures for duplicates, recomputed when missing
     ├── thumbnails/<pixels>/<xx>/<uuid>.png   disposable, regenerated when missing
-    ├── thumbnails/<pixels>-drawn-<version>/<xx>/<uuid>.png   the same for annotated images
+    ├── thumbnails/<pixels>-drawn/<xx>/<uuid>-<key>.png   the same for annotated images
     ├── annotated/<uuid>-<key>.png            flattened annotated pictures, disposable
     ├── export/<operation>/<name>             copies handed to other applications by a drag, disposable
     ├── clipboard/<operation>/<name>          copies offered by the clipboard, disposable

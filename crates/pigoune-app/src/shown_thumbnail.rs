@@ -19,7 +19,7 @@ impl ShownThumbnail {
         let annotation = library.annotation_render(asset.id).ok()?;
         Some(Self {
             original: library.original_of(asset).ok(),
-            file: stored_file(library, asset, annotation.is_some()),
+            file: stored_file(library, asset, annotation.as_ref()),
             annotation,
         })
     }
@@ -37,11 +37,14 @@ impl ShownThumbnail {
     }
 }
 
-pub fn stored_file(library: &Library, asset: &Asset, is_annotated: bool) -> PathBuf {
-    if is_annotated {
-        library.drawn_thumbnail_file(asset.id, THUMBNAIL_PIXELS)
-    } else {
-        library.thumbnail_file(asset.id, THUMBNAIL_PIXELS)
+pub fn stored_file(
+    library: &Library,
+    asset: &Asset,
+    annotation: Option<&AnnotationRender>,
+) -> PathBuf {
+    match annotation {
+        Some(render) => library.drawn_thumbnail_file(asset.id, THUMBNAIL_PIXELS, render),
+        None => library.thumbnail_file(asset.id, THUMBNAIL_PIXELS),
     }
 }
 

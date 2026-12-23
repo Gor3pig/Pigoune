@@ -144,10 +144,11 @@ pub fn thumbnail_path(root: &Path, id: AssetId, pixels: u32) -> PathBuf {
         .join(thumbnail_in_size_dir(id))
 }
 
-pub fn drawn_thumbnail_path(root: &Path, id: AssetId, pixels: u32, version: u32) -> PathBuf {
+pub fn drawn_thumbnail_path(root: &Path, id: AssetId, pixels: u32, key: &str) -> PathBuf {
     thumbnails_dir(root)
-        .join(format!("{pixels}-drawn-{version}"))
-        .join(thumbnail_in_size_dir(id))
+        .join(format!("{pixels}-drawn"))
+        .join(bucket_name(id))
+        .join(format!("{id}-{key}.png"))
 }
 
 pub fn thumbnail_in_size_dir(id: AssetId) -> PathBuf {

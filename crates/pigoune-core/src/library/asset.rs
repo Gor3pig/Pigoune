@@ -241,8 +241,13 @@ impl Library {
         layout::thumbnail_path(&self.root, id, pixels)
     }
 
-    pub fn drawn_thumbnail_file(&self, id: AssetId, pixels: u32) -> PathBuf {
-        layout::drawn_thumbnail_path(&self.root, id, pixels, super::RENDER_VERSION)
+    pub fn drawn_thumbnail_file(
+        &self,
+        id: AssetId,
+        pixels: u32,
+        render: &super::AnnotationRender,
+    ) -> PathBuf {
+        layout::drawn_thumbnail_path(&self.root, id, pixels, &render.key)
     }
 
     pub fn asset_ids_for_thumbnails(&self) -> Result<Vec<AssetId>, LibraryError> {
