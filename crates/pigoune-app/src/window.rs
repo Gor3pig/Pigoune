@@ -1253,6 +1253,9 @@ impl PigouneWindow {
     }
 
     async fn output_is_allowed(&self, ids: &[AssetId], operation: Operation) -> bool {
+        if self.imp().library.borrow().is_none() {
+            return false;
+        }
         let names = self.exposed_mask_names(ids);
         names.is_empty()
             || mask_alert::ask(self, &Scope::Images(names), operation, false).await

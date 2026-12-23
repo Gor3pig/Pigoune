@@ -2273,7 +2273,27 @@ fn an_analysis_never_interrupts_a_name_being_typed() {
     assert_eq!(grid_names(window), ["sun"]);
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 75] = [
+fn nothing_leaves_while_the_masks_cannot_be_checked() {
+    let folder = Folder::new("unknown-masks");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let shown = ids(window);
+    let allowed = |window: &PigouneWindow| {
+        gtk::glib::MainContext::default()
+            .block_on(window.output_is_allowed(&shown, super::Operation::Export))
+    };
+    assert!(allowed(window));
+
+    let library = window.imp().library.take();
+    assert!(!allowed(window));
+    window.imp().library.replace(library);
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 76] = [
+    (
+        "nothing_leaves_while_the_masks_cannot_be_checked",
+        nothing_leaves_while_the_masks_cannot_be_checked,
+    ),
     (
         "an_analysis_never_interrupts_a_name_being_typed",
         an_analysis_never_interrupts_a_name_being_typed,
