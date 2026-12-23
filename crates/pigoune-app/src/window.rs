@@ -4262,11 +4262,12 @@ impl PigouneWindow {
         match outcome {
             ScreenshotOutcome::Cancelled => {}
             ScreenshotOutcome::Taken(path) => {
-                let texture = gdk::Texture::from_filename(&path);
-                let _ = fs::remove_file(&path);
-                match texture {
-                    Ok(texture) => self.annotate_texture(&texture),
-                    Err(_) => self.show_screenshot_failure(),
+                let Ok(texture) = gdk::Texture::from_filename(&path) else {
+                    self.show_screenshot_failure();
+                    return;
+                };
+                if self.annotate_texture(&texture) {
+                    let _ = fs::remove_file(&path);
                 }
             }
             ScreenshotOutcome::Failed => self.show_screenshot_failure(),
@@ -4317,14 +4318,15 @@ impl PigouneWindow {
         alert.present(Some(self));
     }
 
-    fn annotate_texture(&self, texture: &gdk::Texture) {
+    fn annotate_texture(&self, texture: &gdk::Texture) -> bool {
         if texture.width() > LARGEST_CAPTURE_SIDE || texture.height() > LARGEST_CAPTURE_SIDE {
             self.show_image_too_large();
-            return;
+            return false;
         }
         self.imp().asset_preview.close();
         self.imp().editor.open_texture(texture);
         self.show_editor();
+        true
     }
 
     async fn import_pasted_image(&self, guard: &ImportGuard, texture: &gdk::Texture) {

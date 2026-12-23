@@ -16,6 +16,7 @@ use crate::asset_preview::redraw_tests::{
     a_redraw_waiting_for_an_image_is_forgotten_with_it, title_of,
 };
 use crate::editor::panel_tests::{draw_a_rectangle, options_and_whole_heights, undo_everything};
+use crate::screenshot::ScreenshotOutcome;
 use crate::settings;
 use crate::tag_editor::{PigouneTagEditor, SharedTag};
 
@@ -1180,7 +1181,43 @@ fn going_back_while_a_capture_is_being_saved_never_loses_it() {
     assert!(!window.is_editing(), "the editor closes once it is saved");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 42] = [
+fn a_screenshot_that_cannot_be_opened_stays_on_the_disk() {
+    let folder = Folder::new("screenshot-kept");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let shot = |name: &str, width: i32| {
+        let bytes = usize::try_from(width).expect("a width") * 4;
+        let texture = gtk::gdk::MemoryTexture::new(
+            width,
+            1,
+            gtk::gdk::MemoryFormat::R8g8b8a8,
+            &gtk::glib::Bytes::from_owned(vec![90_u8; bytes]),
+            bytes,
+        );
+        let path = folder.0.join(name);
+        texture
+            .save_to_png(&path)
+            .expect("the screenshot is written");
+        path
+    };
+
+    let too_wide = shot("wide.png", 8001);
+    window.annotate_screenshot(ScreenshotOutcome::Taken(too_wide.clone()));
+    assert!(!window.is_editing());
+    assert!(too_wide.exists(), "the only copy is kept");
+
+    let accepted = shot("fine.png", 40);
+    window.annotate_screenshot(ScreenshotOutcome::Taken(accepted.clone()));
+    assert!(window.is_editing());
+    assert!(!accepted.exists(), "nothing is left behind");
+    window.leave_editor();
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 43] = [
+    (
+        "a_screenshot_that_cannot_be_opened_stays_on_the_disk",
+        a_screenshot_that_cannot_be_opened_stays_on_the_disk,
+    ),
     (
         "going_back_while_a_capture_is_being_saved_never_loses_it",
         going_back_while_a_capture_is_being_saved_never_loses_it,
