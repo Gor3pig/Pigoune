@@ -2241,6 +2241,14 @@ impl PigouneWindow {
     }
 
     fn replace_stored_file(&self, id: AssetId, copy: &Path) -> Replaced {
+        self.put_back_stored_file(id, copy)?;
+        self.imp().asset_grid.forget_thumbnails();
+        self.imp().asset_grid.remove_assets(&[id]);
+        self.analyse_colors();
+        Ok(())
+    }
+
+    fn put_back_stored_file(&self, id: AssetId, copy: &Path) -> Replaced {
         let library = self.imp().library.borrow();
         let Some(library) = library.as_ref() else {
             return Err(Refusal::default());
@@ -2258,7 +2266,6 @@ impl PigouneWindow {
         library
             .replace_stored_file(id, copy)
             .map_err(|error| error_messages::describe_replacement(&error, &file_name, &asset_name))
-            .inspect(|()| self.analyse_colors())
     }
 
     fn trash_damaged_resource(&self, id: AssetId) -> Trashed {

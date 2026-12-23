@@ -2052,7 +2052,46 @@ fn a_check_under_way_never_forgets_the_damaged_image_just_brought_back() {
     dialog.force_close();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 65] = [
+fn a_repaired_image_shows_its_own_thumbnail_again() {
+    let folder = Folder::new("repaired-thumbnail");
+    let library = library_with(&folder, "Repaired", "Alpha", &PICTURES);
+    let asset = library
+        .visible_assets()
+        .expect("read")
+        .into_iter()
+        .find(|asset| asset.original_file_name == "blue-photo.jpg")
+        .expect("the photo");
+    stripes()
+        .save_to_png(library.root().join(&asset.stored_path))
+        .expect("overwritten");
+    let rig = rig();
+    let window = &rig.window;
+    window.present();
+    window.show_library(library);
+    let in_memory = || {
+        let cache = window.imp().asset_grid.thumbnail_cache();
+        for _ in 0..20 {
+            pump(LONG);
+            if let Some(texture) = cache.remembered(asset.id) {
+                return texture;
+            }
+        }
+        panic!("the image is never shown in the grid");
+    };
+    assert!(!hides_the_stripes(&in_memory()));
+
+    let replaced = window.replace_stored_file(asset.id, &fixture("blue-photo.jpg"));
+    assert!(replaced.is_ok());
+    window.refresh_assets();
+
+    assert!(hides_the_stripes(&in_memory()));
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 66] = [
+    (
+        "a_repaired_image_shows_its_own_thumbnail_again",
+        a_repaired_image_shows_its_own_thumbnail_again,
+    ),
     (
         "a_check_under_way_never_forgets_the_damaged_image_just_brought_back",
         a_check_under_way_never_forgets_the_damaged_image_just_brought_back,
