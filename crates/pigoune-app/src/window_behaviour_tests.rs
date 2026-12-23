@@ -1484,7 +1484,51 @@ fn a_search_from_the_desktop_is_refused_aloud_while_annotating() {
     window.leave_editor();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 52] = [
+fn an_unsaved_capture_is_offered_only_once_at_a_time() {
+    let folder = Folder::new("capture-asked-once");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.annotate_texture(&picture());
+    window.show_library(library_with(&folder, "Other", "Beta", &PICTURES));
+
+    window.show_library(library_with(&folder, "Third", "Gamma", &PICTURES));
+
+    assert_eq!(window.dialogs().n_items(), 1);
+    window
+        .visible_dialog()
+        .expect("the capture is offered")
+        .force_close();
+    crate::capture_draft::Draft::standard().clear();
+}
+
+fn a_new_capture_withdraws_the_question_about_the_previous_one() {
+    let folder = Folder::new("capture-asked-late");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let draft = crate::capture_draft::Draft::standard();
+    window.annotate_texture(&picture());
+    window.show_library(library_with(&folder, "Other", "Beta", &PICTURES));
+    assert!(window.visible_dialog().is_some(), "the capture is offered");
+
+    window.annotate_texture(&picture());
+    pump(SHORT);
+
+    assert!(window.is_editing());
+    assert!(window.visible_dialog().is_none(), "nothing left to answer");
+    window.keep_draft();
+    assert!(draft.load().is_some(), "the new capture is kept");
+    window.leave_editor();
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 54] = [
+    (
+        "an_unsaved_capture_is_offered_only_once_at_a_time",
+        an_unsaved_capture_is_offered_only_once_at_a_time,
+    ),
+    (
+        "a_new_capture_withdraws_the_question_about_the_previous_one",
+        a_new_capture_withdraws_the_question_about_the_previous_one,
+    ),
     (
         "a_search_from_the_desktop_is_refused_aloud_while_annotating",
         a_search_from_the_desktop_is_refused_aloud_while_annotating,

@@ -6841,6 +6841,7 @@ impl PigouneWindow {
 
     fn show_editor(&self) {
         let imp = self.imp();
+        self.withdraw_draft_question();
         self.set_library_actions_enabled(false);
         imp.window_stack.set_visible_child_name(EDITOR_PAGE);
         self.refresh_actions_behind_the_editor();
@@ -6865,8 +6866,16 @@ impl PigouneWindow {
     }
 
     fn offer_draft(&self) {
-        if !self.is_editing() {
+        if !self.is_editing() && self.imp().draft_question.upgrade().is_none() {
             self.ask_about_draft();
+        }
+    }
+
+    fn withdraw_draft_question(&self) {
+        let question = self.imp().draft_question.upgrade();
+        self.imp().draft_question.set(None);
+        if let Some(question) = question {
+            question.force_close();
         }
     }
 
