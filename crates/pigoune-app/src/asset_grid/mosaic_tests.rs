@@ -243,3 +243,21 @@ pub fn the_spacing_setting_changes_the_gap_between_the_thumbnails_at_once() {
     }
     window.close();
 }
+
+pub fn removing_scattered_assets_leaves_a_mosaic_that_matches_what_is_left() {
+    let (window, grid) = shown_grid();
+    show_mosaic(&grid);
+    let leaving: Vec<_> = (1..=ASSETS / 2).map(|number| id(number * 2)).collect();
+
+    grid.remove_assets(&leaving);
+    settle(200);
+
+    let view = grid.mosaic_view().expect("the mosaic is shown");
+    let laid_out: usize = view.layout().rows.iter().map(|row| row.widths.len()).sum();
+    assert_eq!(laid_out, usize::try_from(ASSETS / 2).expect("small"));
+    for tile in view.tiles() {
+        let shown = tile.thumbnail().asset().expect("the tile shows an asset");
+        assert!(!leaving.contains(&shown.id()), "a removed asset is gone");
+    }
+    window.close();
+}

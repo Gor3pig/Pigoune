@@ -386,7 +386,12 @@ impl PigouneAssetTile {
             return;
         };
         playing.abort();
-        imp.picture.set_paintable(imp.still.borrow().as_ref());
+        let still = imp.still.borrow().clone();
+        imp.picture.set_paintable(still.as_ref());
+        if let Some(still) = still {
+            imp.picture.set_content_fit(content_fit_for(&still));
+            imp.picture.set_opacity(1.0);
+        }
     }
 
     fn fade_in(&self, texture: &gdk::Texture) {

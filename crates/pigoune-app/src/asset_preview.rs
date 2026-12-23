@@ -485,7 +485,9 @@ impl PigouneAssetPreview {
     pub fn close(&self) {
         self.release_comparison();
         self.imp().zoom_view.set_comparison(None);
-        self.imp().compare_loading.take();
+        if let Some(loading) = self.imp().compare_loading.take() {
+            loading.abort();
+        }
         self.set_fullscreen(false);
         let last = self.imp().showing.borrow().clone();
         if let Some(on_closed) = self.imp().on_closed.borrow().as_ref() {
@@ -971,9 +973,7 @@ impl PigouneAssetPreview {
         }
         self.stop_animation();
         imp.items.replace(Vec::new());
-        if let Some(sharpening) = imp.sharpening.take() {
-            sharpening.remove();
-        }
+        self.forget_sharpening();
         imp.showing.replace(None);
         imp.zoom_view.show_image(None, 1, 1, false);
         self.hide_controls();
@@ -1087,6 +1087,7 @@ impl PigouneAssetPreview {
         imp.zoom_view
             .show_image(remembered.as_ref(), width, height, is_vector);
         imp.showing.replace(Some(asset.clone()));
+        self.forget_sharpening();
         self.reset_comparison(&asset);
         if let Some(on_shown) = imp.on_shown.borrow().as_ref() {
             on_shown(&asset);
@@ -1098,12 +1099,15 @@ impl PigouneAssetPreview {
         self.load(&asset, self.render_pixels(), true);
     }
 
-    fn play_animation(&self, asset: &PigouneAssetObject) {
+    async fn play_animation(&self, asset: &PigouneAssetObject) {
         let format = asset.asset().format;
         let Some(source) = asset.readable_source() else {
             return;
         };
-        let Some(timing) = pigoune_core::animation_timing(&source, format) else {
+        let file = source.clone();
+        let timing =
+            gio::spawn_blocking(move || pigoune_core::animation_timing(&file, format)).await;
+        let Ok(Some(timing)) = timing else {
             return;
         };
         let preview = self.downgrade();
@@ -1170,9 +1174,6 @@ impl PigouneAssetPreview {
                     }
                     return;
                 };
-                if let Some(animated) = animated.as_ref() {
-                    preview.play_animation(animated);
-                }
                 let imp = preview.imp();
                 imp.vector_pixels.set(vector_pixels);
                 if first_view && detailed.approximate {
@@ -1187,6 +1188,9 @@ impl PigouneAssetPreview {
                     );
                 } else {
                     imp.zoom_view.replace_texture(&detailed.texture);
+                }
+                if let Some(animated) = animated.as_ref() {
+                    preview.play_animation(animated).await;
                 }
             }
         ));
@@ -1499,11 +1503,15 @@ impl PigouneAssetPreview {
         ));
     }
 
-    fn sharpen_later(&self, zoom: f64) {
-        let imp = self.imp();
-        if let Some(sharpening) = imp.sharpening.take() {
+    fn forget_sharpening(&self) {
+        if let Some(sharpening) = self.imp().sharpening.take() {
             sharpening.remove();
         }
+    }
+
+    fn sharpen_later(&self, zoom: f64) {
+        let imp = self.imp();
+        self.forget_sharpening();
         let Some(asset) = imp.showing.borrow().clone() else {
             return;
         };
@@ -1700,5 +1708,30 @@ mod tests {
     #[test]
     fn navigation_needs_a_selection() {
         assert_eq!(neighbour(gtk::INVALID_LIST_POSITION, 1, 10), None);
+    }
+}
+
+#[cfg(test)]
+pub mod redraw_tests {
+    use gtk::subclass::prelude::ObjectSubclassIsExt;
+
+    use super::PigouneAssetPreview;
+
+    pub fn a_redraw_waiting_for_an_image_is_forgotten_with_it(preview: &PigouneAssetPreview) {
+        preview.imp().vector_pixels.set(0);
+        preview.sharpen_later(8.0);
+        assert!(preview.imp().sharpening.borrow().is_some());
+
+        let start = preview.imp().position.get();
+        preview.step(1);
+        if preview.imp().position.get() == start {
+            preview.step(-1);
+        }
+        assert_ne!(preview.imp().position.get(), start);
+
+        assert!(
+            preview.imp().sharpening.borrow().is_none(),
+            "the previous image is not drawn again under the new title"
+        );
     }
 }

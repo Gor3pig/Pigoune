@@ -210,6 +210,15 @@ impl PigouneAssetGrid {
         (adjustment.value() / scrollable).clamp(0.0, 1.0)
     }
 
+    pub fn start_at_the_top_without_selection(&self) {
+        let nothing_chosen = self
+            .selection()
+            .is_none_or(|selection| selection.selection().is_empty());
+        if nothing_chosen {
+            self.active_scrolled_window().vadjustment().set_value(0.0);
+        }
+    }
+
     fn scroll_to_fraction_later(&self, fraction: f64, had_focus: bool) {
         glib::idle_add_local_once(glib::clone!(
             #[weak(rename_to = grid)]

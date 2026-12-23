@@ -1422,7 +1422,10 @@ impl PigouneWindow {
                 glib::clone!(
                     #[weak(rename_to = window)]
                     self,
-                    move |_, _| window.refresh_sidebar()
+                    move |_, key| {
+                        window.leave_a_section_just_hidden(key);
+                        window.refresh_sidebar();
+                    }
                 ),
             );
         }
@@ -1518,6 +1521,17 @@ impl PigouneWindow {
         changed
     }
 
+    fn leave_a_section_just_hidden(&self, key: &str) {
+        let shown_from_it = matches!(
+            (key, self.imp().current_view.get()),
+            (settings::SHOW_TAGS, AssetView::Tag(_))
+                | (settings::SHOW_SMART_COLLECTIONS, AssetView::Smart(_))
+        );
+        if shown_from_it && !self.settings().boolean(key) {
+            self.show_view(AssetView::All);
+        }
+    }
+
     fn show_view(&self, view: AssetView) {
         let imp = self.imp();
         let narrowed = self.note_view_chosen_by_click();
@@ -1531,6 +1545,7 @@ impl PigouneWindow {
         imp.asset_preview.close();
         let before = self.selected_ids();
         self.refresh_grid();
+        imp.asset_grid.start_at_the_top_without_selection();
         self.tell_lost_selection(&before);
     }
 
@@ -2510,9 +2525,12 @@ impl PigouneWindow {
         let window = self.clone();
         glib::spawn_future_local(async move {
             loop {
+                let generation = window.imp().library_generation.get();
                 let colors_recorded = window.analyse_pending_colors().await;
                 let hashes_recorded = window.analyse_pending_visual_hashes().await;
-                if !(colors_recorded && hashes_recorded && window.analysis_is_pending()) {
+                let recorded = colors_recorded && hashes_recorded;
+                let library_changed = !window.is_library_generation(generation);
+                if !((recorded || library_changed) && window.analysis_is_pending()) {
                     break;
                 }
             }
@@ -3431,12 +3449,7 @@ impl PigouneWindow {
             trashed if self.is_showing_trash() => imp.asset_details.show_trashed(trashed),
             [single] => {
                 imp.asset_details.show(Some(single), &thumbnails);
-                let timing = imp
-                    .library
-                    .borrow()
-                    .as_ref()
-                    .and_then(|library| library.animation_timing(single.asset()));
-                imp.asset_details.show_animation_timing(timing);
+                self.show_animation_timing_of(single);
                 let file = imp
                     .library
                     .borrow()
@@ -3465,6 +3478,26 @@ impl PigouneWindow {
         self.show_text_of_selection();
         self.refresh_selected_tags();
         self.refresh_selected_collections();
+    }
+
+    fn show_animation_timing_of(&self, asset: &PigouneAssetObject) {
+        let details = self.imp().asset_details.get();
+        let id = asset.id();
+        let format = asset.asset().format;
+        let animated = asset
+            .asset()
+            .is_animated
+            .then(|| asset.readable_source())
+            .flatten();
+        details.show_animation_timing(id, None);
+        let Some(source) = animated else {
+            return;
+        };
+        glib::spawn_future_local(async move {
+            let timing =
+                gio::spawn_blocking(move || pigoune_core::animation_timing(&source, format)).await;
+            details.show_animation_timing(id, timing.ok().flatten());
+        });
     }
 
     pub(crate) fn show_text_of_selection(&self) {
@@ -5305,6 +5338,7 @@ impl PigouneWindow {
         imp.asset_preview.close();
         self.refresh_sidebar_revealing(reveal);
         self.refresh_grid();
+        imp.asset_grid.start_at_the_top_without_selection();
         imp.sidebar.point_out(view);
         imp.asset_grid.point_out_selected_next();
     }
@@ -7028,17 +7062,6 @@ impl PigouneWindow {
             }
             None => return,
         };
-        if !self.settings().boolean(settings::SHOW_TAGS) {
-            tags.clear();
-        }
-        let show_smart_collections = self.settings().boolean(settings::SHOW_SMART_COLLECTIONS);
-        if !show_smart_collections {
-            smart_collections.clear();
-        }
-        self.smart_collection_order()
-            .sort(&mut smart_collections, |name: &str| {
-                glib::FilenameCollationKey::from(name)
-            });
         let still_exists = displayed_view::still_exists(
             imp.current_view.get(),
             &collections
@@ -7051,6 +7074,17 @@ impl PigouneWindow {
                 .map(|collection| collection.id)
                 .collect::<Vec<_>>(),
         );
+        if !self.settings().boolean(settings::SHOW_TAGS) {
+            tags.clear();
+        }
+        let show_smart_collections = self.settings().boolean(settings::SHOW_SMART_COLLECTIONS);
+        if !show_smart_collections {
+            smart_collections.clear();
+        }
+        self.smart_collection_order()
+            .sort(&mut smart_collections, |name: &str| {
+                glib::FilenameCollationKey::from(name)
+            });
         if !still_exists {
             imp.current_view.set(AssetView::All);
         }

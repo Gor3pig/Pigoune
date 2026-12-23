@@ -8,6 +8,7 @@ use pigoune_core::AssetId;
 
 use super::{MENU_KEYS, PigouneAssetGrid};
 use crate::asset_list::AssetList;
+use crate::asset_object::PigouneAssetObject;
 use crate::found_flash;
 use crate::list_cell::{asset_behind, cells_in, row_of};
 use crate::list_columns::{FavoriteToggled, RowBehaviour};
@@ -178,7 +179,7 @@ impl PigouneAssetGrid {
         };
         let Some(asset) = view
             .pick(x, y, gtk::PickFlags::DEFAULT)
-            .and_then(|widget| asset_behind(&widget))
+            .and_then(|widget| asset_behind(&widget).or_else(|| asset_of_row(&widget)))
         else {
             return false;
         };
@@ -207,12 +208,7 @@ impl PigouneAssetGrid {
         if !focus.is_ancestor(&view) {
             return false;
         }
-        let Some(row) = row_of(&focus) else {
-            return false;
-        };
-        let mut cells = Vec::new();
-        cells_in(&row, &mut cells);
-        let Some(asset) = cells.first().and_then(asset_behind) else {
+        let (Some(row), Some(asset)) = (row_of(&focus), asset_of_row(&focus)) else {
             return false;
         };
         let Some(bounds) = row.compute_bounds(&*self.imp().grid_box) else {
@@ -322,4 +318,10 @@ fn thumbnail_picture_of_row(widget: &gtk::Widget) -> Option<gtk::Picture> {
         .iter()
         .find_map(|cell| cell.downcast_ref::<PigouneListThumbnail>())
         .map(PigouneListThumbnail::picture)
+}
+
+fn asset_of_row(widget: &gtk::Widget) -> Option<PigouneAssetObject> {
+    let mut cells = Vec::new();
+    cells_in(&row_of(widget)?, &mut cells);
+    cells.first().and_then(asset_behind)
 }

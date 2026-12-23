@@ -154,6 +154,8 @@ mod imp {
         pub modified_title: TemplateChild<gtk::Label>,
         #[template_child]
         pub modified_value: TemplateChild<gtk::Label>,
+        pub animated: RefCell<Option<std::path::PathBuf>>,
+        pub outside_clicks: RefCell<Option<gtk::GestureClick>>,
         pub loading: RefCell<Option<glib::JoinHandle<()>>>,
     }
 
@@ -183,6 +185,7 @@ mod imp {
             self.obj().shorten_long_names();
             self.obj().show_full_name_on_hover();
             self.obj().finish_renaming_on_outside_clicks();
+            self.obj().play_only_while_visible();
         }
     }
     impl WidgetImpl for PigouneAssetDetails {}
@@ -241,6 +244,13 @@ impl PigouneAssetDetails {
     }
 
     fn finish_renaming_on_outside_clicks(&self) {
+        self.connect_unrealize(|details| {
+            if let Some(clicks) = details.imp().outside_clicks.take()
+                && let Some(window) = clicks.widget()
+            {
+                window.remove_controller(&clicks);
+            }
+        });
         self.connect_realize(|details| {
             let Some(root) = details.root() else {
                 return;
@@ -266,7 +276,8 @@ impl PigouneAssetDetails {
                     }
                 }
             ));
-            root.add_controller(clicks);
+            root.add_controller(clicks.clone());
+            details.imp().outside_clicks.replace(Some(clicks));
         });
     }
 
@@ -506,9 +517,7 @@ impl PigouneAssetDetails {
 
     pub fn show_trashed(&self, selected: &[PigouneAssetObject]) {
         let imp = self.imp();
-        if let Some(loading) = imp.loading.take() {
-            loading.abort();
-        }
+        self.stop_loading();
         self.save_edits();
         imp.showing.replace(None);
         let title = match selected {
@@ -526,9 +535,7 @@ impl PigouneAssetDetails {
 
     pub fn show_group(&self, selected: &[PigouneAssetObject], thumbnails: &Rc<ThumbnailCache>) {
         let imp = self.imp();
-        if let Some(loading) = imp.loading.take() {
-            loading.abort();
-        }
+        self.stop_loading();
         for loading in imp.group_loading.take() {
             loading.abort();
         }
@@ -585,9 +592,7 @@ impl PigouneAssetDetails {
 
     pub fn show(&self, selected: Option<&PigouneAssetObject>, thumbnails: &Rc<ThumbnailCache>) {
         let imp = self.imp();
-        if let Some(loading) = imp.loading.take() {
-            loading.abort();
-        }
+        self.stop_loading();
         self.save_edits();
         imp.showing.replace(selected.cloned());
         imp.page_count.set(None);
@@ -677,9 +682,9 @@ impl PigouneAssetDetails {
         }
     }
 
-    pub fn show_animation_timing(&self, timing: Option<AnimationTiming>) {
+    pub fn show_animation_timing(&self, id: AssetId, timing: Option<AnimationTiming>) {
         let showing = self.imp().showing.borrow().clone();
-        if let Some(object) = showing {
+        if let Some(object) = showing.filter(|object| object.id() == id) {
             self.show_animation(object.asset(), timing);
         }
     }
@@ -696,6 +701,40 @@ impl PigouneAssetDetails {
             .set_label(&asset_facts::animation_text(asset.format, timing));
     }
 
+    fn stop_loading(&self) {
+        let imp = self.imp();
+        imp.animated.replace(None);
+        if let Some(loading) = imp.loading.take() {
+            loading.abort();
+        }
+    }
+
+    fn play_only_while_visible(&self) {
+        self.connect_map(Self::play_while_visible);
+        self.connect_unmap(|details| {
+            let imp = details.imp();
+            if imp.animated.borrow().is_some()
+                && let Some(playing) = imp.loading.take()
+            {
+                playing.abort();
+            }
+        });
+    }
+
+    fn play_while_visible(&self) {
+        let imp = self.imp();
+        let Some(source) = imp.animated.borrow().clone().filter(|_| self.is_mapped()) else {
+            return;
+        };
+        let preview = imp.preview.get();
+        let playing = animation::play(source, move |frame| {
+            preview.set_paintable(Some(frame));
+        });
+        if let Some(previous) = imp.loading.replace(Some(playing)) {
+            previous.abort();
+        }
+    }
+
     fn show_preview(&self, object: &PigouneAssetObject, thumbnails: &Rc<ThumbnailCache>) {
         let imp = self.imp();
         imp.preview
@@ -703,11 +742,8 @@ impl PigouneAssetDetails {
         if object.asset().is_animated
             && let Some(source) = object.readable_source()
         {
-            let preview = imp.preview.get();
-            let playing = animation::play(source, move |frame| {
-                preview.set_paintable(Some(frame));
-            });
-            imp.loading.replace(Some(playing));
+            imp.animated.replace(Some(source));
+            self.play_while_visible();
             return;
         }
         let object = object.clone();
@@ -794,5 +830,16 @@ pub mod date_tests {
         assert!(!imp.modified_value.is_visible());
         details.describe(&asset_with_dates(3, "three", None, None));
         assert!(!imp.created_value.is_visible() && !imp.modified_value.is_visible());
+    }
+}
+
+#[cfg(test)]
+pub mod playing_tests {
+    use gtk::subclass::prelude::ObjectSubclassIsExt;
+
+    use super::PigouneAssetDetails;
+
+    pub fn is_playing(details: &PigouneAssetDetails) -> bool {
+        details.imp().loading.borrow().is_some()
     }
 }

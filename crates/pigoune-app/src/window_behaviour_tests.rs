@@ -11,6 +11,8 @@ use pigoune_core::{AssetId, AssetView, Tag, TagCommand};
 
 use super::PigouneWindow;
 use super::opening_tests::{Folder, Rig, fixture, library_with, pump, rig};
+use crate::asset_details::playing_tests::is_playing;
+use crate::asset_preview::redraw_tests::a_redraw_waiting_for_an_image_is_forgotten_with_it;
 use crate::editor::panel_tests::{draw_a_rectangle, options_and_whole_heights, undo_everything};
 use crate::settings;
 use crate::tag_editor::{PigouneTagEditor, SharedTag};
@@ -37,9 +39,13 @@ fn ids(window: &PigouneWindow) -> Vec<AssetId> {
 }
 
 fn opened(folder: &Folder) -> Rig {
+    opened_with(folder, &PICTURES)
+}
+
+fn opened_with(folder: &Folder, pictures: &[&str]) -> Rig {
     let rig = rig();
     rig.window
-        .show_library(library_with(folder, "Behaviour", "Alpha", &PICTURES));
+        .show_library(library_with(folder, "Behaviour", "Alpha", pictures));
     pump(SHORT);
     rig
 }
@@ -275,12 +281,13 @@ fn the_options_of_the_editor_get_their_share_of_the_panel() {
     let folder = Folder::new("editor-panel");
     let rig = opened(&folder);
     rig.window.set_default_size(1500, 900);
-    pump(LONG);
+    rig.window.present();
     rig.window.annotate_texture(&picture());
     pump(LONG);
 
     let (options, whole) = options_and_whole_heights(&rig.window.imp().editor);
 
+    assert!(whole > 300, "the panel is laid out: {whole}");
     assert!(
         options * 2 >= whole,
         "the options get about half of the panel: {options} of {whole}"
@@ -288,7 +295,141 @@ fn the_options_of_the_editor_get_their_share_of_the_panel() {
     rig.window.leave_editor();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 8] = [
+fn another_image_never_gets_the_redraw_of_the_previous_one() {
+    let folder = Folder::new("redraw");
+    let rig = opened_with(&folder, &["dark-circle.svg", "red-dot.png"]);
+    let window = &rig.window;
+    let drawing = ids(window)
+        .into_iter()
+        .find(|id| {
+            let library = window.imp().library.borrow();
+            let asset = library.as_ref().expect("open").asset(*id).expect("read");
+            asset.is_some_and(|asset| asset.format.is_vector())
+        })
+        .expect("the drawing is there");
+    window.imp().asset_grid.select_asset(drawing);
+    window.open_preview(None);
+
+    a_redraw_waiting_for_an_image_is_forgotten_with_it(&window.imp().asset_preview);
+
+    window.imp().asset_preview.close();
+}
+
+fn a_library_opened_during_an_analysis_is_analysed_too() {
+    let first_folder = Folder::new("analysis-one");
+    let second_folder = Folder::new("analysis-two");
+    let rig = rig();
+    let window = &rig.window;
+    window.show_library(library_with(&first_folder, "One", "Alpha", &PICTURES));
+    window.show_library(library_with(&second_folder, "Two", "Beta", &PICTURES));
+
+    for _ in 0..50 {
+        if !window.analysis_is_pending() {
+            break;
+        }
+        pump(Duration::from_millis(100));
+    }
+
+    assert!(!window.analysis_is_pending(), "nothing is left waiting");
+}
+
+fn a_tag_opens_from_the_details_while_the_sidebar_hides_the_tags() {
+    let folder = Folder::new("hidden-tags");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.imp().asset_grid.select_assets(&ids(window)[..1]);
+    window.add_tags_to_selected(vec!["hidden".to_owned()]);
+    settings::store_bool(window.settings(), settings::SHOW_TAGS, false);
+    pump(SHORT);
+    let tag = {
+        let library = window.imp().library.borrow();
+        library.as_ref().expect("open").tags().expect("tags")[0].id
+    };
+
+    window.open_tag_from_details(tag);
+    pump(SHORT);
+
+    assert_eq!(window.imp().current_view.get(), AssetView::Tag(tag));
+
+    settings::store_bool(window.settings(), settings::SHOW_TAGS, true);
+    settings::store_bool(window.settings(), settings::SHOW_TAGS, false);
+    assert_eq!(
+        window.imp().current_view.get(),
+        AssetView::All,
+        "hiding the tags leaves the one that was open"
+    );
+}
+
+fn the_details_leave_one_click_watcher_on_the_window() {
+    let folder = Folder::new("watchers");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.imp().asset_grid.select_assets(&ids(window)[..1]);
+    let watchers = || window.observe_controllers().n_items();
+    window.open_preview(None);
+    pump(SHORT);
+    window.imp().asset_preview.close();
+    pump(SHORT);
+    let before = watchers();
+
+    for _ in 0..3 {
+        window.open_preview(None);
+        pump(SHORT);
+        window.imp().asset_preview.close();
+        pump(SHORT);
+    }
+
+    assert_eq!(watchers(), before, "nothing piles up on the window");
+}
+
+fn an_animation_plays_only_in_details_that_are_shown() {
+    let folder = Folder::new("animation");
+    let rig = opened_with(&folder, &["spinner.gif"]);
+    let window = &rig.window;
+    let details = window.imp().asset_details.get();
+    window.set_default_size(1500, 900);
+    window.present();
+    window.imp().grid_header.details_button().set_active(false);
+    pump(LONG);
+    window.imp().asset_grid.select_assets(&ids(window));
+    pump(SHORT);
+    assert!(!is_playing(&details), "nobody sees it");
+
+    window.imp().grid_header.details_button().set_active(true);
+    pump(LONG);
+    assert!(is_playing(&details), "it plays once shown");
+
+    window.imp().grid_header.details_button().set_active(false);
+    for _ in 0..30 {
+        if !is_playing(&details) {
+            break;
+        }
+        pump(Duration::from_millis(100));
+    }
+    assert!(!is_playing(&details), "it stops once hidden");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 13] = [
+    (
+        "another_image_never_gets_the_redraw_of_the_previous_one",
+        another_image_never_gets_the_redraw_of_the_previous_one,
+    ),
+    (
+        "a_library_opened_during_an_analysis_is_analysed_too",
+        a_library_opened_during_an_analysis_is_analysed_too,
+    ),
+    (
+        "a_tag_opens_from_the_details_while_the_sidebar_hides_the_tags",
+        a_tag_opens_from_the_details_while_the_sidebar_hides_the_tags,
+    ),
+    (
+        "the_details_leave_one_click_watcher_on_the_window",
+        the_details_leave_one_click_watcher_on_the_window,
+    ),
+    (
+        "an_animation_plays_only_in_details_that_are_shown",
+        an_animation_plays_only_in_details_that_are_shown,
+    ),
     (
         "undoing_everything_is_kept_in_the_draft_too",
         undoing_everything_is_kept_in_the_draft_too,

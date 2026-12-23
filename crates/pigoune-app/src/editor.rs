@@ -142,8 +142,7 @@ mod imp {
         pub sections_stack: TemplateChild<adw::ViewStack>,
         pub layers: RefCell<Option<Rc<LayersPanel>>>,
         pub canvas_menu: RefCell<Option<gtk::PopoverMenu>>,
-        pub properties_position: Cell<i32>,
-        pub sections_placed: Cell<bool>,
+        pub chosen_position: Cell<Option<i32>>,
         pub divider_dragged: Cell<bool>,
         pub layer_edit_buttons: RefCell<Vec<gtk::Button>>,
         #[template_child]
@@ -835,7 +834,12 @@ impl PigouneEditor {
         imp.sections_paned.connect_map(glib::clone!(
             #[weak(rename_to = editor)]
             self,
-            move |_| editor.place_divider()
+            move |_| editor.place_divider_later()
+        ));
+        imp.sections_paned.connect_max_position_notify(glib::clone!(
+            #[weak(rename_to = editor)]
+            self,
+            move |_| editor.place_divider_later()
         ));
         let press = gtk::GestureClick::new();
         press.set_propagation_phase(gtk::PropagationPhase::Capture);
@@ -861,44 +865,28 @@ impl PigouneEditor {
             move |paned| {
                 let imp = editor.imp();
                 if imp.divider_dragged.get() {
-                    imp.properties_position.set(paned.position());
+                    imp.chosen_position.set(Some(paned.position()));
                 }
             }
         ));
     }
 
-    fn place_divider(&self) {
-        let imp = self.imp();
-        if imp.sections_placed.get() {
-            return;
-        }
-        imp.sections_paned.add_tick_callback(glib::clone!(
+    fn place_divider_later(&self) {
+        glib::idle_add_local_once(glib::clone!(
             #[weak(rename_to = editor)]
             self,
-            #[upgrade_or]
-            glib::ControlFlow::Break,
-            move |paned, _| {
-                if paned.height() <= 0 {
-                    return glib::ControlFlow::Continue;
+            move || {
+                if editor.imp().chosen_position.get().is_none() {
+                    editor.place_paned();
                 }
-                editor.place_divider_at_first(paned.height());
-                glib::ControlFlow::Break
             }
         ));
-    }
-
-    fn place_divider_at_first(&self, height: i32) {
-        let imp = self.imp();
-        if !imp.sections_placed.replace(true) {
-            imp.properties_position.set(height * 11 / 20);
-            self.place_paned();
-        }
     }
 
     fn place_paned(&self) {
         let imp = self.imp();
         let paned = imp.sections_paned.get();
-        if !imp.sections_placed.get() || paned.height() <= 0 {
+        if paned.height() <= 0 {
             return;
         }
         let lowest = imp
@@ -906,7 +894,11 @@ impl PigouneEditor {
             .measure(gtk::Orientation::Vertical, -1)
             .0;
         let highest = (paned.height() - LAYERS_MINIMUM_HEIGHT).max(lowest);
-        paned.set_position(imp.properties_position.get().clamp(lowest, highest));
+        let position = imp
+            .chosen_position
+            .get()
+            .unwrap_or(paned.height() * 11 / 20);
+        paned.set_position(position.clamp(lowest, highest));
     }
 
     fn show_tools(&self) {

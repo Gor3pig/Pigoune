@@ -50,6 +50,7 @@ mod imp {
         pub selection: RefCell<Option<gtk::MultiSelection>>,
         pub selection_handlers: RefCell<Vec<glib::SignalHandlerId>>,
         pub ratios: RefCell<Vec<f64>>,
+        pub holds_layout: Cell<bool>,
         pub layout: RefCell<MosaicLayout>,
         pub tiles: RefCell<HashMap<u32, MosaicTile>>,
         pub pool: RefCell<Vec<MosaicTile>>,
@@ -79,6 +80,7 @@ mod imp {
                 selection: RefCell::default(),
                 selection_handlers: RefCell::default(),
                 ratios: RefCell::default(),
+                holds_layout: Cell::default(),
                 layout: RefCell::default(),
                 tiles: RefCell::default(),
                 pool: RefCell::default(),
@@ -190,7 +192,7 @@ impl Default for PigouneMosaicView {
 }
 
 mod tile {
-    use std::cell::Cell;
+    use std::cell::{Cell, RefCell};
 
     use adw::prelude::*;
     use adw::subclass::prelude::*;
@@ -202,6 +204,7 @@ mod tile {
     pub struct MosaicTile {
         pub position: Cell<u32>,
         pub thumbnail: PigouneListThumbnail,
+        pub name_binding: RefCell<Option<glib::Binding>>,
     }
 
     #[glib::object_subclass]
@@ -241,6 +244,16 @@ impl MosaicTile {
 
     pub fn thumbnail(&self) -> PigouneListThumbnail {
         self.imp().thumbnail.clone()
+    }
+
+    fn follow_name(&self, asset: &PigouneAssetObject) {
+        let binding = asset
+            .bind_property("display-name", self, "tooltip-text")
+            .sync_create()
+            .build();
+        if let Some(previous) = self.imp().name_binding.replace(Some(binding)) {
+            previous.unbind();
+        }
     }
 }
 
@@ -374,7 +387,7 @@ impl PigouneMosaicView {
             asset.display_name(),
             asset_facts::format_name(asset.asset().format).to_owned(),
         ];
-        if asset.asset().is_favorite {
+        if asset.favorite() {
             parts.push(gettext("favorite"));
         }
         if selection.is_selected(position) {
@@ -475,8 +488,18 @@ impl PigouneMosaicView {
         }
     }
 
+    pub fn lay_out_once_after(&self, change: impl FnOnce()) {
+        self.imp().holds_layout.set(true);
+        change();
+        self.imp().holds_layout.set(false);
+        self.items_changed();
+    }
+
     fn items_changed(&self) {
         let imp = self.imp();
+        if imp.holds_layout.get() {
+            return;
+        }
         let ratios: Vec<f64> = self.selection().map_or_else(Vec::new, |selection| {
             (0..selection.n_items())
                 .map(|position| {
@@ -611,7 +634,7 @@ impl PigouneMosaicView {
             self.asset_at(position),
             imp.thumbnails.borrow().as_ref().cloned(),
         ) {
-            tile.set_tooltip_text(Some(&asset.display_name()));
+            tile.follow_name(&asset);
             tile.thumbnail().show_asset(&asset, &cache);
         }
         imp.tiles.borrow_mut().insert(position, tile.clone());

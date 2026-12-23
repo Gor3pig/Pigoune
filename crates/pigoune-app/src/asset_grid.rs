@@ -452,8 +452,14 @@ impl PigouneAssetGrid {
             return;
         }
         imp.removing.set(true);
-        for (start, length) in runs.into_iter().rev() {
-            store.splice(start, length, &[] as &[PigouneAssetObject]);
+        let remove_runs = || {
+            for (start, length) in runs.into_iter().rev() {
+                store.splice(start, length, &[] as &[PigouneAssetObject]);
+            }
+        };
+        match self.mosaic_view() {
+            Some(mosaic) => mosaic.lay_out_once_after(remove_runs),
+            None => remove_runs(),
         }
         imp.removing.set(false);
         let callback = imp.selection_callback.borrow().clone();

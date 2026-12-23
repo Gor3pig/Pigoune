@@ -1249,6 +1249,11 @@ fn the_png_export_carries_pixels_and_nothing_else(rig: &Rig) {
     );
 }
 
+fn mosaic_lists() {
+    crate::asset_grid::mosaic_tests::the_header_hides_the_zoom_controls_in_mosaic_mode();
+    crate::asset_grid::mosaic_tests::removing_scattered_assets_leaves_a_mosaic_that_matches_what_is_left();
+}
+
 fn editor_panels() {
     crate::editor::panel_tests::the_panels_only_change_what_is_visible();
     crate::editor::panel_tests::hiding_an_effect_shows_nothing_and_leaves_the_canvas_alone();
@@ -1302,7 +1307,7 @@ fn rendering_suite() {
     crate::asset_grid::mosaic_tests::the_three_sizes_set_the_row_height_and_the_zoom_actions_step_them();
     crate::asset_grid::mosaic_tests::a_mosaic_built_after_the_size_was_chosen_starts_with_it();
     crate::asset_grid::mosaic_tests::the_lasso_selects_the_tiles_it_touches_and_ctrl_keeps_the_others();
-    crate::asset_grid::mosaic_tests::the_header_hides_the_zoom_controls_in_mosaic_mode();
+    mosaic_lists();
     crate::backup_tests::the_button_waits_for_a_folder_and_the_trash_switch_follows_the_trash();
     crate::backup_tests::the_window_stays_narrow_whatever_the_length_of_the_folder_path();
     crate::export_progress_tests::the_export_dialog_shows_the_count_the_bar_and_a_cancel_request();
