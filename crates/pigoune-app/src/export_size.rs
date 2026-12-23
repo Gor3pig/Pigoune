@@ -57,12 +57,20 @@ impl CustomSize {
                 whole(width * self.width / FULL_PERCENT),
                 whole(height * self.height / FULL_PERCENT),
             ),
+            (SizeUnit::Pixels, true) if self.is_shaped_like(natural) => {
+                (whole(self.width), whole(self.height))
+            }
             (SizeUnit::Pixels, true) => {
                 let scale = (self.width / width).min(self.height / height);
                 (whole(width * scale), whole(height * scale))
             }
             (SizeUnit::Pixels, false) => (whole(self.width), whole(self.height)),
         }
+    }
+
+    fn is_shaped_like(self, natural: (u32, u32)) -> bool {
+        whole(self.width * ratio(natural)) == whole(self.height)
+            || whole(self.height / ratio(natural)) == whole(self.width)
     }
 
     #[must_use]
@@ -242,6 +250,19 @@ mod tests {
         assert_eq!(size.target(PHOTO), (512, 384));
         assert_eq!(size.target((100, 100)), (384, 384));
         assert_eq!(size.target((300, 900)), (128, 384));
+    }
+
+    #[test]
+    fn a_typed_side_is_kept_to_the_pixel() {
+        for natural in [(1920, 1080), (4000, 100), (1080, 1920), PHOTO] {
+            for typed in 1..=2000_u32 {
+                let size = CustomSize::original(SizeUnit::Pixels, natural);
+                let wide = size.with_width(f64::from(typed), natural);
+                assert_eq!(wide.target(natural).0, typed, "{natural:?}");
+                let high = size.with_height(f64::from(typed), natural);
+                assert_eq!(high.target(natural).1, typed, "{natural:?}");
+            }
+        }
     }
 
     #[test]
