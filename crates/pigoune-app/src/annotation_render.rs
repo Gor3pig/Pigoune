@@ -931,6 +931,9 @@ fn draw_below(
     let texture = scene.backdrop.texture;
     snapshot.append_scaled_texture(texture, filter, &whole_texture(texture));
     for (index, object) in scene.document.objects[..scene.upto].iter().enumerate() {
+        if !object.is_rendered() {
+            continue;
+        }
         if let Some(shape) = object.shape() {
             let ordinal = scene.document.ordinal(object.id).unwrap_or(1);
             let earlier = Scene {

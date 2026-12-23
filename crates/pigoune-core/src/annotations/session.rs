@@ -406,10 +406,21 @@ impl EditSession {
         self.set_shape(selected, after.clone());
         if self.nudging == Some(selected)
             && let Some(Edit::Changed {
-                id, after: latest, ..
+                id,
+                before: start,
+                after: latest,
             }) = self.undo.last_mut()
             && *id == selected
         {
+            if *start == after {
+                self.undo.pop();
+                self.nudging = None;
+                self.redo.clear();
+                if self.saved_at.is_some_and(|saved| saved > self.undo.len()) {
+                    self.saved_at = None;
+                }
+                return true;
+            }
             *latest = after;
             if self.saved_at == Some(self.undo.len()) {
                 self.saved_at = None;

@@ -168,6 +168,43 @@ pub fn hiding_an_effect_shows_nothing_and_leaves_the_canvas_alone() {
     assert_eq!(notices.get(), 0, "hiding an effect shows no notification");
 }
 
+pub fn options_and_whole_heights(editor: &PigouneEditor) -> (i32, i32) {
+    let paned = editor.imp().sections_paned.get();
+    (paned.position(), paned.height())
+}
+
+pub fn draw_a_rectangle(editor: &PigouneEditor) {
+    editor
+        .imp()
+        .drawing
+        .borrow_mut()
+        .session
+        .add(shape("rectangle", 5.0));
+    editor.after_edit();
+}
+
+pub fn undo_everything(editor: &PigouneEditor) {
+    while editor.undo() {}
+}
+
+pub fn the_color_picker_stops_with_the_tool_and_with_the_editor() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let editor: PigouneEditor = glib::Object::new();
+    let asset = AssetId::parse("00000000-0000-7000-8000-000000000005").expect("id");
+    editor.open_item(asset, &texture(), document());
+    editor.choose_tool(EditorTool::Rectangle);
+    editor.start_picking("color");
+    assert!(editor.imp().picking_color.get().is_some());
+
+    editor.choose_tool(EditorTool::Ellipse);
+    assert!(editor.imp().picking_color.get().is_none(), "another tool");
+
+    editor.start_picking("color");
+    editor.close();
+    assert!(editor.imp().picking_color.get().is_none(), "another image");
+}
+
 fn settle(duration_ms: u64) {
     let start = std::time::Instant::now();
     let context = glib::MainContext::default();

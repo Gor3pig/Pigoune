@@ -288,8 +288,11 @@ impl PigouneEditor {
             return;
         }
         let drawing = imp.drawing.borrow();
-        if drawing.session.is_modified() {
-            let _ = capture_draft::Draft::standard().store_document(drawing.session.document());
+        let document = drawing.session.document();
+        let draft = capture_draft::Draft::standard();
+        let is_outdated = || draft.load().is_some_and(|(_, stored)| stored != *document);
+        if drawing.session.is_modified() || is_outdated() {
+            let _ = draft.store_document(document);
         }
     }
 
@@ -400,6 +403,7 @@ impl PigouneEditor {
     pub fn close(&self) {
         let imp = self.imp();
         self.cancel_text();
+        self.stop_picking();
         imp.drawing.borrow_mut().crop_editor = None;
         imp.zoom_view.show_image(None, 1, 1, false);
     }
@@ -789,7 +793,7 @@ impl PigouneEditor {
             let Some(row) = view.rows.iter().find(|row| row.id == *id) else {
                 continue;
             };
-            let item = gio::MenuItem::new(Some(&row.label), None);
+            let item = gio::MenuItem::new(Some(&row.label.replace('_', "__")), None);
             item.set_action_and_target_value(Some("layer.select"), Some(&id.to_variant()));
             choices.append_item(&item);
         }
@@ -868,20 +872,27 @@ impl PigouneEditor {
         if imp.sections_placed.get() {
             return;
         }
-        let paned = imp.sections_paned.get();
-        glib::idle_add_local_once(glib::clone!(
+        imp.sections_paned.add_tick_callback(glib::clone!(
             #[weak(rename_to = editor)]
             self,
-            move || {
-                let imp = editor.imp();
-                let height = paned.height();
-                if height > 0 && !imp.sections_placed.replace(true) {
-                    let position = height * 11 / 20;
-                    imp.properties_position.set(position);
-                    editor.place_paned();
+            #[upgrade_or]
+            glib::ControlFlow::Break,
+            move |paned, _| {
+                if paned.height() <= 0 {
+                    return glib::ControlFlow::Continue;
                 }
+                editor.place_divider_at_first(paned.height());
+                glib::ControlFlow::Break
             }
         ));
+    }
+
+    fn place_divider_at_first(&self, height: i32) {
+        let imp = self.imp();
+        if !imp.sections_placed.replace(true) {
+            imp.properties_position.set(height * 11 / 20);
+            self.place_paned();
+        }
     }
 
     fn place_paned(&self) {
@@ -1178,6 +1189,12 @@ impl PigouneEditor {
         let imp = self.imp();
         imp.picking_color.set(Some(id));
         imp.zoom_view.set_cursor_override(Some("crosshair"));
+    }
+
+    fn stop_picking(&self) {
+        let imp = self.imp();
+        imp.picking_color.set(None);
+        imp.zoom_view.set_cursor_override(None);
     }
 
     fn handle_picking_pointer(&self, event: PointerEvent) -> bool {
@@ -1821,9 +1838,7 @@ impl PigouneEditor {
         imp.zoom_view.queue_draw();
         self.sync_layers();
         self.keep_keyboard_focus();
-        if imp.drawing.borrow().session.is_modified() {
-            self.schedule_draft();
-        }
+        self.schedule_draft();
     }
 
     fn notice(&self, text: &str) {
@@ -2109,7 +2124,7 @@ impl PigouneEditor {
             {
                 self.nudge_selection(key, shift)
             }
-            gdk::Key::Delete | gdk::Key::BackSpace => self.delete_selection(),
+            gdk::Key::Delete | gdk::Key::KP_Delete | gdk::Key::BackSpace => self.delete_selection(),
             gdk::Key::Return | gdk::Key::KP_Enter if self.is_cropping() => {
                 self.finish_cropping(true);
                 true
@@ -2462,7 +2477,7 @@ impl PigouneEditor {
         } else if !cropping && was_cropping {
             self.stop_cropping();
         }
-        imp.zoom_view.set_cursor_override(None);
+        self.stop_picking();
         self.show_active_tool();
         self.update_panel();
         imp.zoom_view.queue_draw();

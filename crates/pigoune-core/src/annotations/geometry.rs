@@ -971,13 +971,18 @@ fn on_arrow_head(shape: &Shape, from: Point, to: Point, point: Point, tolerance:
     if shape.kind != "arrow" || shape.choice("head") == "none" {
         return false;
     }
-    let head = arrow_head(
-        from,
-        to,
-        shape.number("width"),
-        head_size_factor(shape.choice("head_size")),
-    );
-    distance_to_triangle(point, head.tip, head.left, head.right) <= tolerance
+    let control = arrow_curve_control(shape);
+    let is_on_head = |towards_tip: Point, tip: Point| {
+        let head = arrow_head(
+            towards_tip,
+            tip,
+            shape.number("width"),
+            head_size_factor(shape.choice("head_size")),
+        );
+        distance_to_triangle(point, head.tip, head.left, head.right) <= tolerance
+    };
+    is_on_head(control.unwrap_or(from), to)
+        || (shape.choice("head") == "double" && is_on_head(control.unwrap_or(to), from))
 }
 
 fn distance_to_triangle(point: Point, a: Point, b: Point, c: Point) -> f32 {

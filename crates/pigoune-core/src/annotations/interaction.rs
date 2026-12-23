@@ -66,6 +66,7 @@ pub struct Turning {
 pub struct Interaction {
     state: State,
     pending: Option<Shape>,
+    still_at: Option<Point>,
     constrained: bool,
     temporary_select: bool,
     snapping: Option<Snapping>,
@@ -77,6 +78,7 @@ impl Default for Interaction {
         Self {
             state: State::Idle,
             pending: None,
+            still_at: None,
             constrained: false,
             temporary_select: false,
             snapping: None,
@@ -162,6 +164,7 @@ impl Interaction {
         self.cancel(session);
         session.settle_open_gesture();
         if self.acts_as_select(tool) {
+            self.still_at = Some(point);
             return self.press_select(session, point, reach);
         }
         match tool {
@@ -214,6 +217,10 @@ impl Interaction {
     }
 
     pub fn drag(&mut self, session: &mut EditSession, point: Point) {
+        if self.still_at == Some(point) {
+            return;
+        }
+        self.still_at = None;
         let constrained = self.constrained;
         let snapping = self.snapping;
         match &mut self.state {
@@ -336,6 +343,7 @@ impl Interaction {
         }
         self.state = State::Idle;
         self.pending = None;
+        self.still_at = None;
         self.guides.clear();
     }
 
@@ -406,7 +414,7 @@ fn snapped(
         .document()
         .objects
         .iter()
-        .filter(|object| object.id != moving)
+        .filter(|object| object.id != moving && object.is_rendered())
         .filter_map(|object| object.shape())
         .filter(|shape| geometry::rotation_of(shape).abs() <= f32::EPSILON)
         .filter_map(geometry::shape_bounds)

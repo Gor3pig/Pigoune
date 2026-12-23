@@ -865,6 +865,32 @@ fn blur_covers_only_its_region_and_follows_it(rig: &Rig) {
     assert_unchanged(&moved, (192, 0), (WIDTH, HEIGHT), "right of the moved blur");
 }
 
+fn a_hidden_layer_stays_hidden_under_an_effect(rig: &Rig) {
+    let covering = boxed("rectangle", 0.0, 0.0, 199.0, 119.0, &[]);
+    for kind in ["blur", "pixelate"] {
+        let effect = boxed(kind, 0.0, 0.0, 199.0, 119.0, &[]);
+        let mut session = EditSession::new(AnnotationDocument::default());
+        let hidden = session.add(
+            covering
+                .with_option("width", number_to_value(30.0))
+                .with_option("color", Value::from("#e01b24ff")),
+        );
+        session.add(effect.clone());
+        assert!(session.set_hidden(hidden, true));
+
+        let with_hidden = rig.export(session.document());
+        let alone = rig.export(&document(vec![effect]));
+
+        for point in [(4, 4), (100, 6), (6, 60)] {
+            assert_eq!(
+                with_hidden.at(point.0, point.1),
+                alone.at(point.0, point.1),
+                "the hidden layer shows through {kind} at {point:?}"
+            );
+        }
+    }
+}
+
 fn a_blur_stays_opaque_near_the_edges_of_the_image(rig: &Rig) {
     let original = contrast(
         &rig.export(&AnnotationDocument::default()),
@@ -1223,6 +1249,14 @@ fn the_png_export_carries_pixels_and_nothing_else(rig: &Rig) {
     );
 }
 
+fn editor_panels() {
+    crate::editor::panel_tests::the_panels_only_change_what_is_visible();
+    crate::editor::panel_tests::hiding_an_effect_shows_nothing_and_leaves_the_canvas_alone();
+    crate::editor::panel_tests::the_sidebar_button_stays_where_it_is();
+    crate::editor::panel_tests::the_color_picker_stops_with_the_tool_and_with_the_editor();
+    crate::editor::panel_tests::the_tools_the_options_and_the_layers_are_all_in_view_in_a_wide_window();
+}
+
 #[test]
 fn rendering_suite() {
     let Some(rig) = rig() else {
@@ -1245,6 +1279,7 @@ fn rendering_suite() {
     layers_follow_their_order(&rig);
     a_crop_keeps_the_region_and_its_coordinates(&rig);
     blur_covers_only_its_region_and_follows_it(&rig);
+    a_hidden_layer_stays_hidden_under_an_effect(&rig);
     a_blur_stays_opaque_near_the_edges_of_the_image(&rig);
     pixelation_makes_uniform_cells_and_follows_its_region(&rig);
     an_annotation_after_a_mask_stays_sharp(&rig);
@@ -1258,10 +1293,7 @@ fn rendering_suite() {
     hidden_objects_are_not_drawn_and_locked_ones_are(&rig);
     the_color_sampler_reads_the_pixel_it_is_given(&rig);
     the_png_export_carries_pixels_and_nothing_else(&rig);
-    crate::editor::panel_tests::the_panels_only_change_what_is_visible();
-    crate::editor::panel_tests::hiding_an_effect_shows_nothing_and_leaves_the_canvas_alone();
-    crate::editor::panel_tests::the_sidebar_button_stays_where_it_is();
-    crate::editor::panel_tests::the_tools_the_options_and_the_layers_are_all_in_view_in_a_wide_window();
+    editor_panels();
     crate::asset_grid::view_tests::the_list_is_built_only_when_asked_for_and_shares_the_grid_model(
     );
     crate::asset_grid::mosaic_tests::the_mosaic_is_built_only_when_asked_for_and_shares_the_grid_model();

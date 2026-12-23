@@ -11,14 +11,17 @@ use pigoune_core::{AssetId, AssetView, Tag, TagCommand};
 
 use super::PigouneWindow;
 use super::opening_tests::{Folder, Rig, fixture, library_with, pump, rig};
+use crate::editor::panel_tests::{draw_a_rectangle, options_and_whole_heights, undo_everything};
 use crate::settings;
 use crate::tag_editor::{PigouneTagEditor, SharedTag};
 
 const ISOLATED_CACHE: &str = "XDG_CACHE_HOME";
 const ISOLATED_DATA: &str = "XDG_DATA_HOME";
 const CHILD_FLAG: &str = "PIGOUNE_BEHAVIOUR_TESTS_CHILD";
+const CHOSEN_TEST: &str = "PIGOUNE_BEHAVIOUR_TEST";
 const PROOF: &str = "BEHAVIOUR TEST RAN:";
 const SHORT: Duration = Duration::from_millis(60);
+const LONG: Duration = Duration::from_millis(600);
 const PICTURES: [&str; 3] = ["red-dot.png", "blue-photo.jpg", "navy-tile.bmp"];
 
 fn ids(window: &PigouneWindow) -> Vec<AssetId> {
@@ -250,7 +253,50 @@ fn closing_the_question_about_an_unsaved_capture_keeps_the_capture() {
     question.force_close();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 6] = [
+fn undoing_everything_is_kept_in_the_draft_too() {
+    let folder = Folder::new("draft-undone");
+    let rig = opened(&folder);
+    let editor = rig.window.imp().editor.get();
+    let draft = crate::capture_draft::Draft::standard();
+    rig.window.annotate_texture(&picture());
+    draw_a_rectangle(&editor);
+    editor.finish_draft();
+    let kept = || draft.load().expect("a draft is kept").1.objects.len();
+    assert_eq!(kept(), 1);
+
+    undo_everything(&editor);
+    editor.finish_draft();
+
+    assert_eq!(kept(), 0, "the drawing that was undone does not come back");
+    rig.window.leave_editor();
+}
+
+fn the_options_of_the_editor_get_their_share_of_the_panel() {
+    let folder = Folder::new("editor-panel");
+    let rig = opened(&folder);
+    rig.window.set_default_size(1500, 900);
+    pump(LONG);
+    rig.window.annotate_texture(&picture());
+    pump(LONG);
+
+    let (options, whole) = options_and_whole_heights(&rig.window.imp().editor);
+
+    assert!(
+        options * 2 >= whole,
+        "the options get about half of the panel: {options} of {whole}"
+    );
+    rig.window.leave_editor();
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 8] = [
+    (
+        "undoing_everything_is_kept_in_the_draft_too",
+        undoing_everything_is_kept_in_the_draft_too,
+    ),
+    (
+        "the_options_of_the_editor_get_their_share_of_the_panel",
+        the_options_of_the_editor_get_their_share_of_the_panel,
+    ),
     (
         "the_editor_keeps_its_drawing_and_leaves_the_hidden_images_alone",
         the_editor_keeps_its_drawing_and_leaves_the_hidden_images_alone,
@@ -283,7 +329,7 @@ fn the_behaviour_tests_in_the_isolated_process() {
         return;
     }
     for (name, test) in BEHAVIOUR_TESTS {
-        if std::env::var("ONLY").is_ok_and(|only| !name.contains(&only)) {
+        if std::env::var(CHOSEN_TEST).is_ok_and(|chosen| !name.contains(&chosen)) {
             continue;
         }
         test();
