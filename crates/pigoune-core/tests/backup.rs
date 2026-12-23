@@ -564,7 +564,10 @@ fn a_backup_without_its_database_is_never_announced_as_done() {
     let working_copy = fs::read_dir(&cache)
         .expect("cache")
         .map(|entry| entry.expect("entry").path())
-        .find(|path| path.extension().is_some_and(|extension| extension == "db"))
+        .find(|path| {
+            path.file_name()
+                .is_some_and(|name| name.to_string_lossy().starts_with("backup-"))
+        })
         .expect("working copy");
     fs::set_permissions(&working_copy, fs::Permissions::from_mode(0o000)).expect("locked");
 
