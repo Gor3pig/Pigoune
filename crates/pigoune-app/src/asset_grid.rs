@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::time::Duration;
 
 use adw::subclass::prelude::*;
 use gtk::prelude::*;
@@ -120,6 +121,7 @@ mod imp {
         pub removing: Cell<bool>,
         pub held_item: RefCell<Option<glib::WeakRef<gtk::ListItem>>>,
         pub awaited_release: RefCell<Option<gtk::EventControllerLegacy>>,
+        pub delayed_sort: RefCell<Option<glib::SourceId>>,
         pub replaced_in_use: RefCell<Vec<glib::WeakRef<super::PigouneAssetObject>>>,
     }
 
@@ -170,6 +172,7 @@ mod imp {
                 removing: Cell::default(),
                 held_item: RefCell::default(),
                 awaited_release: RefCell::default(),
+                delayed_sort: RefCell::default(),
                 replaced_in_use: RefCell::default(),
             }
         }
@@ -310,6 +313,7 @@ glib::wrapper! {
 }
 
 const REFERENCES_WHILE_LISTED: u32 = 1;
+const AFTER_A_DOUBLE_CLICK: Duration = Duration::from_millis(50);
 
 fn forget_controller(controller: &gtk::EventControllerLegacy) {
     if let Some(widget) = controller.widget() {
@@ -576,13 +580,14 @@ impl PigouneAssetGrid {
             #[upgrade_or]
             glib::Propagation::Proceed,
             move |_, event| {
-                if matches!(
-                    event.event_type(),
+                match event.event_type() {
+                    gdk::EventType::ButtonPress | gdk::EventType::TouchBegin => {
+                        grid.keep_order_while_pressed();
+                    }
                     gdk::EventType::ButtonRelease
-                        | gdk::EventType::TouchEnd
-                        | gdk::EventType::TouchCancel
-                ) {
-                    grid.resort_after_click();
+                    | gdk::EventType::TouchEnd
+                    | gdk::EventType::TouchCancel => grid.resort_after_clicks(),
+                    _ => {}
                 }
                 glib::Propagation::Proceed
             }
@@ -593,18 +598,30 @@ impl PigouneAssetGrid {
         }
     }
 
-    pub(crate) fn resort_after_click(&self) {
-        let Some(button) = self.imp().awaited_release.take() else {
-            return;
-        };
-        glib::idle_add_local_once(glib::clone!(
-            #[weak(rename_to = grid)]
-            self,
-            move || {
-                forget_controller(&button);
-                grid.resort();
-            }
-        ));
+    pub(crate) fn keep_order_while_pressed(&self) {
+        if let Some(sort) = self.imp().delayed_sort.take() {
+            sort.remove();
+        }
+    }
+
+    pub(crate) fn resort_after_clicks(&self) {
+        self.keep_order_while_pressed();
+        let between_clicks = u64::try_from(self.settings().gtk_double_click_time()).unwrap_or(0);
+        let sort = glib::timeout_add_local_once(
+            Duration::from_millis(between_clicks) + AFTER_A_DOUBLE_CLICK,
+            glib::clone!(
+                #[weak(rename_to = grid)]
+                self,
+                move || {
+                    grid.imp().delayed_sort.take();
+                    if let Some(button) = grid.imp().awaited_release.take() {
+                        forget_controller(&button);
+                    }
+                    grid.resort();
+                }
+            ),
+        );
+        self.imp().delayed_sort.replace(Some(sort));
     }
 
     fn resort_in_place(&self) {

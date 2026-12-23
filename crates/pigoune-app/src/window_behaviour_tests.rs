@@ -2670,8 +2670,19 @@ fn a_click_that_ends_a_renaming_moves_no_image_before_the_button_is_released() {
         "the images moved under the pointer"
     );
 
-    window.imp().asset_grid.resort_after_click();
+    let grid = window.imp().asset_grid.get();
+    grid.resort_after_clicks();
     pump(SHORT);
+    grid.keep_order_while_pressed();
+    pump(LONG);
+    assert_eq!(
+        grid_names(window),
+        ["zzz", names[1].as_str(), names[2].as_str()],
+        "the images moved before the second click of a double click"
+    );
+
+    grid.resort_after_clicks();
+    pump(LONG);
     assert_eq!(
         grid_names(window),
         [names[1].as_str(), names[2].as_str(), "zzz"]
