@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use crate::annotated_files;
+use crate::shown_thumbnail;
 use crate::thumbnails;
 use adw::subclass::prelude::*;
 use gtk::prelude::*;
@@ -297,15 +298,7 @@ impl PigouneAssetObject {
         let Some(render) = self.annotation() else {
             return thumbnails::thumbnail_of(self.original(), self.thumbnail_file()).await;
         };
-        let drawn = async {
-            if pigoune_core::cache_file(&render.file) == pigoune_core::CacheFile::Plain {
-                return thumbnails::render(&render.file, thumbnails::THUMBNAIL_PIXELS).await;
-            }
-            let source = self.readable_source()?;
-            annotated_files::reduced(render, &source, widget, thumbnails::side_of_thumbnails())
-                .await
-        };
-        thumbnails::thumbnail_drawn(drawn, self.thumbnail_file()).await
+        shown_thumbnail::drawn(render, self.original(), self.thumbnail_file(), Some(widget)).await
     }
 }
 

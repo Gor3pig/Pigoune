@@ -79,6 +79,7 @@ use crate::screenshot::{self, ScreenshotOutcome};
 use crate::search_provider::Reveal;
 use crate::settings;
 use crate::shortcuts;
+use crate::shown_thumbnail::{self, ShownThumbnail};
 use crate::sidebar::{FoldedSections, HoveredDrop, SidebarContent};
 use crate::sidebar_item::SidebarEntry;
 use crate::similar_dialog::{PigouneSimilarDialog, SimilarEntry, SimilarOutcome};
@@ -2232,8 +2233,7 @@ impl PigouneWindow {
             .map(|asset| DuplicateMember {
                 id: asset.id,
                 summary: asset_facts::summary_text(&asset, None),
-                file: library.original_of(&asset).ok(),
-                thumbnail_file: library.thumbnail_file(asset.id, THUMBNAIL_PIXELS),
+                thumbnail: ShownThumbnail::of(library, &asset),
                 name: asset.display_name,
             })
             .collect()
@@ -2406,7 +2406,7 @@ impl PigouneWindow {
             ]
             .into_iter()
             .flatten()
-            .map(|asset| (asset.id, library.thumbnail_file(asset.id, THUMBNAIL_PIXELS)))
+            .filter_map(|asset| Some((asset.id, ShownThumbnail::of(library, asset)?)))
             .collect();
             Ok::<_, LibraryError>(LibraryReport {
                 name: library.name(),
@@ -5364,8 +5364,7 @@ impl PigouneWindow {
                             id: other.id,
                             summary: asset_facts::summary_text(&other, None),
                             distance: similar.distance,
-                            file: library.original_of(&other).ok(),
-                            thumbnail_file: library.thumbnail_file(other.id, THUMBNAIL_PIXELS),
+                            thumbnail: ShownThumbnail::of(library, &other),
                             name: other.display_name,
                         })
                     })
@@ -8681,10 +8680,11 @@ fn asset_objects(
         .find_assets_in(view, filter)?
         .into_iter()
         .map(|asset| {
+            let annotation = renders.remove(&asset.id);
             PigouneAssetObject::new(AssetEntry {
                 file: library.original_of(&asset).ok(),
-                thumbnail_file: library.thumbnail_file(asset.id, THUMBNAIL_PIXELS),
-                annotation: renders.remove(&asset.id),
+                thumbnail_file: shown_thumbnail::stored_file(library, &asset, annotation.is_some()),
+                annotation,
                 asset,
             })
         })
@@ -8807,10 +8807,15 @@ mod tests {
             .expect("assets are listed")
             .iter()
             .map(|asset| {
+                let annotation = renders.remove(&asset.id);
+                let thumbnail_file = match &annotation {
+                    Some(_) => library.drawn_thumbnail_file(asset.id, THUMBNAIL_PIXELS),
+                    None => library.thumbnail_file(asset.id, THUMBNAIL_PIXELS),
+                };
                 PigouneAssetObject::new(AssetEntry {
                     file: library.original_of(asset).ok(),
-                    thumbnail_file: library.thumbnail_file(asset.id, THUMBNAIL_PIXELS),
-                    annotation: renders.remove(&asset.id),
+                    thumbnail_file,
+                    annotation,
                     asset: asset.clone(),
                 })
             })

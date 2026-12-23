@@ -20,7 +20,7 @@ use crate::duplicates_page::DuplicateActions;
 use crate::health_page::HealthActions;
 use crate::host_path;
 use crate::launch_failure;
-use crate::thumbnails;
+use crate::shown_thumbnail::ShownThumbnail;
 use crate::toasts;
 
 use crate::chart_slices::{self, Measure, Slice};
@@ -64,7 +64,7 @@ pub struct LibraryReport {
     pub shares: Vec<FormatShare>,
     pub storage: StorageUse,
     pub records: LibraryRecords,
-    pub record_thumbnails: HashMap<AssetId, PathBuf>,
+    pub record_thumbnails: HashMap<AssetId, ShownThumbnail>,
     pub colors: Vec<ColorShare>,
     pub export_outline: ExportOutline,
 }
@@ -397,7 +397,7 @@ impl PigouneLibraryInfoDialog {
     fn show_records(
         &self,
         records: &LibraryRecords,
-        record_thumbnails: &HashMap<AssetId, PathBuf>,
+        record_thumbnails: &HashMap<AssetId, ShownThumbnail>,
     ) {
         let entries = [
             (RecordKind::Heaviest, &records.heaviest),
@@ -410,21 +410,17 @@ impl PigouneLibraryInfoDialog {
             let Some(asset) = asset else {
                 continue;
             };
-            let thumbnail_file = record_thumbnails
-                .get(&asset.id)
-                .cloned()
-                .unwrap_or_default();
+            let thumbnail = record_thumbnails.get(&asset.id).cloned();
             imp.records_list
-                .append(&self.record_row(kind, asset, thumbnail_file));
+                .append(&Self::record_row(kind, asset, thumbnail));
             imp.record_ids.borrow_mut().push(asset.id);
         }
     }
 
     fn record_row(
-        &self,
         kind: RecordKind,
         asset: &Asset,
-        thumbnail_file: PathBuf,
+        thumbnail: Option<ShownThumbnail>,
     ) -> adw::ActionRow {
         let row = adw::ActionRow::builder()
             .title(kind.title())
@@ -438,13 +434,12 @@ impl PigouneLibraryInfoDialog {
             .build();
         row.add_prefix(&picture);
         row.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
-        let file = pigoune_core::OriginalFile::new(&self.root(), asset.id, &asset.stored_path).ok();
         glib::spawn_future_local(glib::clone!(
             #[weak]
             picture,
             async move {
-                if let Some(texture) =
-                    thumbnails::thumbnail_of(file.as_ref(), &thumbnail_file).await
+                if let Some(thumbnail) = thumbnail
+                    && let Some(texture) = thumbnail.texture().await
                 {
                     picture.set_paintable(Some(&texture));
                 }

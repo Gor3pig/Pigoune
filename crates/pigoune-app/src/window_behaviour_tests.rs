@@ -1545,7 +1545,136 @@ fn a_second_result_from_the_desktop_waits_for_the_first_failure() {
         .force_close();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 55] = [
+fn stripes() -> gtk::gdk::Texture {
+    const SIDE: i32 = 256;
+    let stride = usize::try_from(SIDE).expect("a side") * 4;
+    let bytes = (0..SIDE * SIDE)
+        .flat_map(|index| {
+            let level = if (index % SIDE) / 8 % 2 == 0 { 0 } else { 255 };
+            [level, level, level, 255]
+        })
+        .collect::<Vec<u8>>();
+    gtk::gdk::MemoryTexture::new(
+        SIDE,
+        SIDE,
+        gtk::gdk::MemoryFormat::R8g8b8a8,
+        &gtk::glib::Bytes::from_owned(bytes),
+        stride,
+    )
+    .upcast()
+}
+
+fn blurred_everywhere() -> pigoune_core::annotations::AnnotationDocument {
+    use pigoune_core::annotations::{
+        AnnotationDocument, AnnotationObject, Geometry, Options, Rect, Shape, Value,
+    };
+    let whole = Geometry::Box(Rect {
+        x: 0.0,
+        y: 0.0,
+        width: 256.0,
+        height: 256.0,
+    });
+    let blur = Shape::new("blur", whole, Options::new()).with_option("radius", Value::from(40));
+    AnnotationDocument::new(None, vec![AnnotationObject::new(1, blur)])
+}
+
+fn hides_the_stripes(texture: &gtk::gdk::Texture) -> bool {
+    let pixels = crate::asset_colors::rgba_pixels(texture);
+    let width = usize::try_from(texture.width()).expect("a width");
+    let middle = usize::try_from(texture.height()).expect("a height") / 2 * width;
+    let levels = (width / 4..3 * width / 4).map(|x| pixels[(middle + x) * 4]);
+    levels.clone().max().expect("a pixel") - levels.min().expect("a pixel") < 60
+}
+
+fn shown_thumbnail_of(window: &PigouneWindow, id: AssetId) -> gtk::gdk::Texture {
+    window.imp().asset_grid.select_asset(id);
+    let object = window.targeted_assets().remove(0);
+    gtk::glib::MainContext::default()
+        .block_on(object.thumbnail(window))
+        .expect("a thumbnail")
+}
+
+fn a_masked_capture_never_shows_its_original_in_the_grid() {
+    let folder = Folder::new("masked-thumbnail");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let before = ids(window);
+    assert!(window.save_capture(&crate::editor::EditedCapture {
+        item: None,
+        source_png: stripes().save_to_png_bytes().to_vec(),
+        document: blurred_everywhere(),
+    }));
+    let id = ids(window)
+        .into_iter()
+        .find(|id| !before.contains(id))
+        .expect("the capture is stored");
+    let (original, thumbnail_file) = {
+        let library = window.imp().library.borrow();
+        let library = library.as_ref().expect("open");
+        let asset = library.asset(id).expect("read").expect("present");
+        (
+            library.original_of(&asset).expect("an original"),
+            library.thumbnail_file(id, crate::thumbnails::THUMBNAIL_PIXELS),
+        )
+    };
+    let analysed = gtk::glib::MainContext::default()
+        .block_on(crate::thumbnails::thumbnail_of(
+            Some(&original),
+            &thumbnail_file,
+        ))
+        .expect("the analysis reads the original");
+    assert!(!hides_the_stripes(&analysed), "the stripes are visible");
+    pump(LONG);
+
+    assert!(hides_the_stripes(&shown_thumbnail_of(window, id)));
+
+    window.clear_thumbnails().expect("cleared");
+    pump(LONG);
+    assert!(hides_the_stripes(&shown_thumbnail_of(window, id)));
+}
+
+fn the_lists_and_the_desktop_search_show_the_masked_image() {
+    let folder = Folder::new("masked-lists");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let id = {
+        let file = folder.0.join("secret.png");
+        std::fs::write(&file, stripes().save_to_png_bytes()).expect("written");
+        let mut library = window.imp().library.borrow_mut();
+        let library = library.as_mut().expect("open");
+        library
+            .import_with_annotations(&file, &blurred_everywhere())
+            .expect("imported")
+    };
+    let thumbnail = {
+        let library = window.imp().library.borrow();
+        let library = library.as_ref().expect("open");
+        let asset = library.asset(id).expect("read").expect("present");
+        crate::shown_thumbnail::ShownThumbnail::of(library, &asset).expect("a thumbnail")
+    };
+    let context = gtk::glib::MainContext::default();
+
+    let without_window = context.block_on(thumbnail.texture());
+    assert!(without_window.as_ref().is_none_or(hides_the_stripes));
+
+    window.refresh_grid();
+    assert!(hides_the_stripes(&shown_thumbnail_of(window, id)));
+    pump(LONG);
+    let listed = context.block_on(thumbnail.texture()).expect("listed");
+    assert!(hides_the_stripes(&listed));
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 57] = [
+    (
+        "a_masked_capture_never_shows_its_original_in_the_grid",
+        a_masked_capture_never_shows_its_original_in_the_grid,
+    ),
+    (
+        "the_lists_and_the_desktop_search_show_the_masked_image",
+        the_lists_and_the_desktop_search_show_the_masked_image,
+    ),
     (
         "a_second_result_from_the_desktop_waits_for_the_first_failure",
         a_second_result_from_the_desktop_waits_for_the_first_failure,

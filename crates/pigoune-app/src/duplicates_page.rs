@@ -2,7 +2,6 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::future::Future;
 use std::ops::ControlFlow;
-use std::path::PathBuf;
 use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -22,6 +21,7 @@ use crate::collection_skipping::LeftOutEntry;
 use crate::group_name;
 use crate::health_page::{Refusal, Replaced};
 use crate::row_thumbnail;
+use crate::shown_thumbnail::ShownThumbnail;
 use crate::thumbnails::ThumbnailCache;
 use crate::toasts;
 
@@ -36,8 +36,7 @@ pub struct DuplicateMember {
     pub id: AssetId,
     pub name: String,
     pub summary: String,
-    pub file: Option<pigoune_core::OriginalFile>,
-    pub thumbnail_file: PathBuf,
+    pub thumbnail: Option<ShownThumbnail>,
 }
 
 pub struct PlannedSearch {
@@ -570,8 +569,7 @@ impl PigouneDuplicatesPage {
                 row_thumbnail::load(
                     &picture,
                     entry.member.id,
-                    entry.member.file.clone(),
-                    entry.member.thumbnail_file.clone(),
+                    entry.member.thumbnail.clone(),
                     &actions.thumbnails,
                 );
             }
@@ -995,10 +993,7 @@ impl PigouneDuplicatesPage {
                     .subtitle(format!("{} · {attached}", member.summary))
                     .use_markup(false)
                     .build();
-                row.add_prefix(&row_thumbnail::picture(
-                    member.file.clone(),
-                    member.thumbnail_file.clone(),
-                ));
+                row.add_prefix(&row_thumbnail::picture(member.thumbnail.clone()));
                 list.append(&row);
             }
         }

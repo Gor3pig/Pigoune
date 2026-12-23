@@ -144,6 +144,12 @@ pub fn thumbnail_path(root: &Path, id: AssetId, pixels: u32) -> PathBuf {
         .join(thumbnail_in_size_dir(id))
 }
 
+pub fn drawn_thumbnail_path(root: &Path, id: AssetId, pixels: u32, version: u32) -> PathBuf {
+    thumbnails_dir(root)
+        .join(format!("{pixels}-drawn-{version}"))
+        .join(thumbnail_in_size_dir(id))
+}
+
 pub fn thumbnail_in_size_dir(id: AssetId) -> PathBuf {
     Path::new(&bucket_name(id)).join(thumbnail_file_name(id))
 }

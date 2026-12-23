@@ -5,11 +5,11 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use gtk::{gdk, gio, glib};
-use pigoune_core::{Asset, AssetFilter, AssetId, AssetView, Library, OriginalFile, RgbaImage};
+use pigoune_core::{Asset, AssetFilter, AssetId, AssetView, Library, RgbaImage};
 
 use crate::config::APP_ID;
 use crate::settings;
-use crate::thumbnails;
+use crate::shown_thumbnail::ShownThumbnail;
 use crate::window::PigouneWindow;
 
 const BUS_NAME_SUFFIX: &str = "SearchProvider";
@@ -174,8 +174,7 @@ pub enum Reveal {
 struct ResultFacts {
     identifier: String,
     name: String,
-    original: Option<OriginalFile>,
-    thumbnail_file: PathBuf,
+    thumbnail: Option<ShownThumbnail>,
 }
 
 async fn result_metas(identifiers: &[String]) -> Vec<HashMap<String, glib::Variant>> {
@@ -191,7 +190,10 @@ async fn meta_of(facts: ResultFacts) -> HashMap<String, glib::Variant> {
         ("id".to_owned(), facts.identifier.to_variant()),
         ("name".to_owned(), facts.name.to_variant()),
     ]);
-    let texture = thumbnails::thumbnail_of(facts.original.as_ref(), &facts.thumbnail_file).await;
+    let texture = match facts.thumbnail {
+        Some(thumbnail) => thumbnail.texture().await,
+        None => None,
+    };
     match texture.and_then(|texture| icon_data(&texture)) {
         Some(icon) => meta.insert("icon-data".to_owned(), icon),
         None => meta.insert("gicon".to_owned(), APP_ID.to_variant()),
@@ -249,8 +251,7 @@ fn facts_of(library: &Library, identifier: &str) -> Option<ResultFacts> {
     let asset = library.asset(id).ok()??;
     Some(ResultFacts {
         identifier: identifier.to_owned(),
-        original: library.original_of(&asset).ok(),
-        thumbnail_file: library.thumbnail_file(id, thumbnails::THUMBNAIL_PIXELS),
+        thumbnail: ShownThumbnail::of(library, &asset),
         name: asset.display_name,
     })
 }

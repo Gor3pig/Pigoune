@@ -1,4 +1,3 @@
-use std::path::PathBuf;
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -8,6 +7,7 @@ use gtk::glib;
 use pigoune_core::{ALMOST_IDENTICAL_DISTANCE, AssetId, VERY_CLOSE_DISTANCE};
 
 use crate::row_thumbnail;
+use crate::shown_thumbnail::ShownThumbnail;
 
 type ShowInAll = Rc<dyn Fn(AssetId)>;
 
@@ -16,8 +16,7 @@ pub struct SimilarEntry {
     pub name: String,
     pub summary: String,
     pub distance: u32,
-    pub file: Option<pigoune_core::OriginalFile>,
-    pub thumbnail_file: PathBuf,
+    pub thumbnail: Option<ShownThumbnail>,
 }
 
 pub enum SimilarOutcome {
@@ -125,7 +124,7 @@ impl PigouneSimilarDialog {
     }
 
     fn row_of(&self, entry: &SimilarEntry) -> adw::ActionRow {
-        let picture = row_thumbnail::picture(entry.file.clone(), entry.thumbnail_file.clone());
+        let picture = row_thumbnail::picture(entry.thumbnail.clone());
         let closeness = gtk::Label::builder()
             .label(closeness_text(entry.distance))
             .css_classes(["dim-label"])
