@@ -311,3 +311,27 @@ pub fn the_tools_the_options_and_the_layers_are_all_in_view_in_a_wide_window() {
     }
     window.close();
 }
+
+fn press_at(editor: &PigouneEditor, x: f64, y: f64) {
+    use crate::zoom_view::PointerEvent;
+    let point = crate::zoom_math::Point { x, y };
+    editor.handle_pointer(PointerEvent::Press(point));
+    editor.handle_pointer(PointerEvent::Release(point));
+}
+
+fn type_a_text(editor: &PigouneEditor) {
+    editor.choose_tool(EditorTool::Text);
+    press_at(editor, 20.0, 20.0);
+    editor.imp().text_view.buffer().set_text("Hello");
+}
+
+pub fn a_click_elsewhere_finishes_the_text(editor: &PigouneEditor) {
+    let imp = editor.imp();
+    type_a_text(editor);
+    assert!(imp.text_edit.get().is_some());
+
+    press_at(editor, 200.0, 200.0);
+
+    assert_eq!(imp.drawing.borrow().session.count(), 1);
+    assert!(imp.text_edit.get().is_none(), "an empty text was begun");
+}

@@ -1398,7 +1398,10 @@ impl PigouneEditor {
         let imp = self.imp();
         match event {
             PointerEvent::Press(point) => {
-                if !self.handle_object_pointer(event) && !imp.zoom_view.ctrl_held() {
+                if !self.handle_object_pointer(event)
+                    && !imp.zoom_view.ctrl_held()
+                    && imp.active_tool.get() == EditorTool::Text
+                {
                     imp.drawing.borrow_mut().session.select(None);
                     self.begin_text_edit(None, image_point(point));
                 }

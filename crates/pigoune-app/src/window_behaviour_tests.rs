@@ -2094,7 +2094,19 @@ fn a_repaired_image_shows_its_own_thumbnail_again() {
     assert!(hides_the_stripes(&in_memory()));
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 66] = [
+fn a_click_elsewhere_finishes_a_text_without_beginning_another() {
+    let folder = Folder::new("a-click-elsewhere-");
+    let rig = opened(&folder);
+    rig.window.annotate_texture(&stripes());
+    pump(SHORT);
+    crate::editor::panel_tests::a_click_elsewhere_finishes_the_text(&rig.window.imp().editor.get());
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 67] = [
+    (
+        "a_click_elsewhere_finishes_a_text_without_beginning_another",
+        a_click_elsewhere_finishes_a_text_without_beginning_another,
+    ),
     (
         "a_repaired_image_shows_its_own_thumbnail_again",
         a_repaired_image_shows_its_own_thumbnail_again,
