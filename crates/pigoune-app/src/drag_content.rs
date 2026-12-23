@@ -37,6 +37,11 @@ pub fn uri_list(copies: &[PathBuf]) -> glib::Bytes {
     glib::Bytes::from_owned(text.into_bytes())
 }
 
+pub fn path_list(copies: &[PathBuf]) -> glib::Bytes {
+    let paths: Vec<_> = copies.iter().map(|copy| copy.to_string_lossy()).collect();
+    glib::Bytes::from_owned(paths.join("\n").into_bytes())
+}
+
 pub fn files_provider(copies: &[PathBuf], documents: &Path) -> gdk::ContentProvider {
     if needs_real_paths(copies, documents) {
         gdk::ContentProvider::for_bytes("text/uri-list", &uri_list(copies))

@@ -1231,8 +1231,23 @@ fn a_copy_offered_by_its_real_path_is_pasted_as_a_file_not_as_a_picture() {
         gtk::glib::MainContext::default().block_on(crate::pasted_content::read(&clipboard));
 
     assert!(
-        matches!(&pasted, crate::pasted_content::Pasted::Files(files) if *files == [copy]),
+        matches!(&pasted, crate::pasted_content::Pasted::Files(files) if *files == [copy.clone()]),
         "the file itself is pasted"
+    );
+    let text = gtk::gio::MemoryOutputStream::new_resizable();
+    gtk::glib::MainContext::default()
+        .block_on(content.write_mime_type_future(
+            "text/plain;charset=utf-8",
+            &text,
+            gtk::glib::Priority::DEFAULT,
+        ))
+        .expect("a text is offered");
+    text.close(gtk::gio::Cancellable::NONE).expect("closed");
+    let text = text.steal_as_bytes();
+    assert_eq!(
+        Some(text.as_ref()),
+        copy.to_str().map(str::as_bytes),
+        "its path can be pasted in a text"
     );
 }
 
