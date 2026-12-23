@@ -417,6 +417,18 @@ fn favorite_column(favorite_toggled: &FavoriteToggled) -> gtk::ColumnViewColumn 
                     }
                 ))
                 .bind(&button, "icon-name", gtk::Widget::NONE);
+            cell.property_expression("item")
+                .chain_property::<PigouneAssetObject>("favorite")
+                .chain_closure::<String>(glib::closure!(
+                    |_: Option<glib::Object>, favorite: bool| {
+                        if favorite {
+                            gettext("Remove from Favorites")
+                        } else {
+                            gettext("Add to Favorites")
+                        }
+                    }
+                ))
+                .bind(&button, "tooltip-text", gtk::Widget::NONE);
             button.connect_clicked(glib::clone!(
                 #[weak]
                 cell,

@@ -188,6 +188,22 @@ fn an_unfinished_import_is_not_an_unrecorded_file() {
 }
 
 #[test]
+fn an_unfinished_replacement_is_not_an_unrecorded_file() {
+    let workspace = tempfile::tempdir().expect("temporary directory");
+    let mut library = Library::create(workspace.path(), "Essai").expect("library");
+    let id = import(&mut library, "red-dot.png");
+    let folder = stored_file(&library, id)
+        .parent()
+        .expect("a folder")
+        .to_path_buf();
+    fs::write(folder.join(format!(".{id}.partial")), b"half").expect("partial file");
+    assert_eq!(check(&library).problems(), 0);
+
+    fs::write(folder.join(".elsewhere.partial"), b"half").expect("another file");
+    assert_eq!(check(&library).problems(), 1);
+}
+
+#[test]
 fn the_check_reports_its_progress_and_can_be_cancelled() {
     let workspace = tempfile::tempdir().expect("temporary directory");
     let mut library = Library::create(workspace.path(), "Essai").expect("library");

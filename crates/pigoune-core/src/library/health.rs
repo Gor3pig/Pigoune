@@ -169,7 +169,10 @@ fn collect_files(root: &Path, folder: &Path, found: &mut Vec<PathBuf>) {
         let Ok(kind) = entry.file_type() else {
             continue;
         };
-        if kind.is_dir() && layout::is_unfinished_import(&entry.file_name().to_string_lossy()) {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if kind.is_dir() && layout::is_unfinished_import(&name)
+            || kind.is_file() && layout::is_unfinished_replacement_in(folder, &name)
+        {
             continue;
         }
         let path = entry.path();

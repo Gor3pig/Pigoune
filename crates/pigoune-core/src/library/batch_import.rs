@@ -196,7 +196,9 @@ impl Library {
         }
         if let Err(failure) = batch.commit(&self.connection) {
             summary.return_to(saved);
-            summary.ending = ImportEnding::Interrupted(failure);
+            if !matches!(summary.ending, ImportEnding::Interrupted(_)) {
+                summary.ending = ImportEnding::Interrupted(failure);
+            }
         }
         Ok(summary)
     }
@@ -602,6 +604,46 @@ mod cache_tests {
         assert!(!refused && !refused_trash && accepted);
         let cache = fixture.library.query_cache.lock(stamp + 1);
         assert!(cache.all.as_ref().is_some_and(|kept| **kept == *all));
+    }
+
+    #[test]
+    fn a_full_disk_is_named_as_the_reason_of_the_interruption() {
+        let workspace = tempfile::tempdir().expect("temporary directory");
+        let mut library = Library::create(workspace.path(), "Full").expect("library");
+        let sources = workspace.path().join("sources");
+        fs::create_dir(&sources).expect("folder");
+        for number in 0..400 {
+            let drawing =
+                format!("<svg xmlns='http://www.w3.org/2000/svg' width='{number}1' height='9'/>");
+            fs::write(sources.join(format!("drawing-{number}.svg")), drawing).expect("file");
+        }
+        let pages: i64 = library
+            .connection
+            .query_row("PRAGMA page_count", [], |row| row.get(0))
+            .expect("pages");
+        library
+            .connection
+            .query_row(
+                &format!("PRAGMA max_page_count = {}", pages + 2),
+                [],
+                |_| Ok(()),
+            )
+            .expect("the room is limited");
+
+        let summary = library
+            .import_paths(&[sources], None, |_| true, |_| ImportControl::Continue)
+            .expect("a summary");
+
+        assert!(
+            matches!(
+                summary.ending,
+                ImportEnding::Interrupted(crate::library::ImportError::Library(
+                    crate::library::LibraryError::StorageFull
+                ))
+            ),
+            "{:?}",
+            summary.ending
+        );
     }
 
     #[test]

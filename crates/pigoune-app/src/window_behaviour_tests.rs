@@ -991,7 +991,93 @@ fn a_wallpaper_follows_the_screen_chosen_while_it_loads() {
     dialog.force_close();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 34] = [
+fn new_colors_leave_the_preview_open() {
+    let folder = Folder::new("colors-preview");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let first = ids(window)[0];
+    let smart = {
+        let mut library = window.imp().library.borrow_mut();
+        let library = library.as_mut().expect("open");
+        library
+            .create_smart_collection("Every image", &AssetFilter::default())
+            .expect("created")
+    };
+    window.refresh_sidebar();
+    window.go_to_view(AssetView::Smart(smart), Vec::new());
+    window.imp().asset_grid.select_asset(first);
+    window.open_preview(None);
+    assert!(window.is_previewing());
+
+    window.show_new_colors();
+
+    assert!(window.is_previewing(), "looking at an image goes on");
+    window.imp().asset_preview.close();
+}
+
+fn a_backup_says_everything_whatever_its_name() {
+    let _rig = rig();
+    let dialog: crate::backup_dialog::PigouneBackupDialog = gtk::glib::Object::new();
+    dialog.show_done(&pigoune_core::BackupReport {
+        archive: "/nowhere/Photos & <Co>.pigounebackup".into(),
+        files: 3,
+        bytes: 9,
+        unavailable: 1,
+        verified: true,
+    });
+
+    let shown = dialog.end_description();
+    let (_, text, _) = gtk::pango::parse_markup(&shown, '\0').expect("valid markup");
+    assert!(text.contains("Photos & <Co>"), "{text}");
+}
+
+fn a_result_of_the_desktop_opens_the_last_library() {
+    let folder = Folder::new("desktop-closed");
+    let library = library_with(&folder, "Closed", "Alpha", &PICTURES);
+    let root = library.root().to_path_buf();
+    drop(library);
+    let rig = rig();
+    let window = &rig.window;
+    settings::store_bool(window.settings(), settings::REOPEN_LAST_LIBRARY, false);
+    settings::store_string(
+        window.settings(),
+        settings::LAST_LIBRARY_PATH,
+        &root.to_string_lossy(),
+    );
+
+    window.reveal(super::Reveal::Search("red".to_owned()));
+    pump(LONG);
+
+    assert_eq!(open_root(window), root);
+    assert_eq!(window.imp().search_query.borrow().as_str(), "red");
+}
+
+fn searching_everywhere_can_be_asked_for_again() {
+    let folder = Folder::new("search-again");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let empty = {
+        let mut library = window.imp().library.borrow_mut();
+        let library = library.as_mut().expect("open");
+        library.create_collection("Empty", None).expect("created")
+    };
+    settings::store_bool(window.settings(), settings::SEARCH_EVERYWHERE, true);
+    window.apply_reveal(super::Reveal::Search("red-dot".to_owned()));
+    pump(LONG);
+    let shown = || window.imp().asset_grid.visible_assets().len();
+    assert_eq!(shown(), 1);
+    window.show_view(AssetView::Collection(empty));
+    pump(SHORT);
+    assert_eq!(shown(), 0, "a click looks inside the collection");
+
+    let _ =
+        WidgetExt::activate_action(window, "win.search-scope", Some(&"everywhere".to_variant()));
+    pump(SHORT);
+
+    assert_eq!(shown(), 1, "everywhere is searched again");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 38] = [
     (
         "the_number_of_results_follows_what_leaves_the_grid",
         the_number_of_results_follows_what_leaves_the_grid,
@@ -1127,6 +1213,22 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 34] = [
     (
         "a_wallpaper_follows_the_screen_chosen_while_it_loads",
         a_wallpaper_follows_the_screen_chosen_while_it_loads,
+    ),
+    (
+        "new_colors_leave_the_preview_open",
+        new_colors_leave_the_preview_open,
+    ),
+    (
+        "a_backup_says_everything_whatever_its_name",
+        a_backup_says_everything_whatever_its_name,
+    ),
+    (
+        "a_result_of_the_desktop_opens_the_last_library",
+        a_result_of_the_desktop_opens_the_last_library,
+    ),
+    (
+        "searching_everywhere_can_be_asked_for_again",
+        searching_everywhere_can_be_asked_for_again,
     ),
 ];
 

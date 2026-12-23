@@ -292,7 +292,7 @@ impl PigouneBackupDialog {
             .set_label(&backup_progress::status_text(&progress));
     }
 
-    fn show_done(&self, report: &BackupReport) {
+    pub(crate) fn show_done(&self, report: &BackupReport) {
         let imp = self.imp();
         let mut lines = vec![
             file_name_of(&report.archive),
@@ -317,7 +317,8 @@ impl PigouneBackupDialog {
                 .replace("{count}", &report.unavailable.to_string()),
             );
         }
-        imp.done_page.set_description(Some(&lines.join("\n")));
+        imp.done_page
+            .set_description(Some(&glib::markup_escape_text(&lines.join("\n"))));
         self.show_end(DONE_PAGE);
         imp.show_button.grab_focus();
     }
@@ -346,4 +347,12 @@ fn file_name_of(path: &Path) -> String {
     path.file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+impl PigouneBackupDialog {
+    pub(crate) fn end_description(&self) -> String {
+        let description = self.imp().done_page.description();
+        description.map_or_else(String::new, String::from)
+    }
 }

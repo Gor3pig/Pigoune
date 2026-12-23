@@ -195,6 +195,13 @@ pub fn unfinished_replacement_name(id: AssetId) -> String {
     format!(".{id}{UNFINISHED_IMPORT_SUFFIX}")
 }
 
+pub fn is_unfinished_replacement_in(folder: &Path, entry_name: &str) -> bool {
+    folder
+        .file_name()
+        .and_then(|name| AssetId::parse(&name.to_string_lossy()))
+        .is_some_and(|id| unfinished_replacement_name(id) == entry_name)
+}
+
 pub fn is_unfinished_import(entry_name: &str) -> bool {
     entry_name
         .strip_prefix('.')

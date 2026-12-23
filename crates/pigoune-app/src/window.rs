@@ -1691,11 +1691,16 @@ impl PigouneWindow {
             move |_, parameter| {
                 if let Some(choice) = parameter.and_then(glib::Variant::str) {
                     window.imp().view_chosen_by_click.set(false);
-                    settings::store_bool(
-                        window.settings(),
-                        settings::SEARCH_EVERYWHERE,
-                        choice == "everywhere",
-                    );
+                    let everywhere = choice == "everywhere";
+                    if window.settings().boolean(settings::SEARCH_EVERYWHERE) == everywhere {
+                        window.refresh_grid();
+                    } else {
+                        settings::store_bool(
+                            window.settings(),
+                            settings::SEARCH_EVERYWHERE,
+                            everywhere,
+                        );
+                    }
                 }
             }
         ));
@@ -2812,11 +2817,11 @@ impl PigouneWindow {
         let colors_shown = !imp.filters.borrow().colors.is_empty()
             || imp.filters.borrow().custom_color.is_some()
             || matches!(imp.current_view.get(), AssetView::Smart(_));
-        if smart_collections_use_colors {
+        if smart_collections_use_colors || colors_shown {
             self.refresh_sidebar();
         }
         if colors_shown {
-            self.refresh_assets();
+            self.refresh_grid_in_place();
         }
     }
 
@@ -4131,7 +4136,7 @@ impl PigouneWindow {
             Some(Err(LibraryError::StorageFull)) => {
                 self.show_toast(&clipboard_install::storage_text());
             }
-            Some(Err(error)) => self.show_library_error(&error),
+            Some(Err(_)) => self.show_toast(&clipboard_install::failure_text()),
             Some(Ok(_)) | None => {}
         }
     }
@@ -4766,9 +4771,12 @@ impl PigouneWindow {
         if self.is_showing_trash() {
             return;
         }
-        let Ok((file, is_vector, natural)) = self.output_source(asset).await else {
-            self.show_toast(&gettext("The annotated image could not be created"));
-            return;
+        let (file, is_vector, natural) = match self.output_source(asset).await {
+            Ok(source) => source,
+            Err(reason) => {
+                self.show_toast(&reason);
+                return;
+            }
         };
         let (mut screens, current) = screen_size::screens_of(self);
         if screens.is_empty() {
@@ -5337,7 +5345,19 @@ impl PigouneWindow {
             self.apply_reveal(reveal);
         } else {
             self.imp().pending_reveal.replace(Some(reveal));
+            self.open_last_library_when_it_stays_closed();
         }
+    }
+
+    fn open_last_library_when_it_stays_closed(&self) {
+        let last = self.settings().string(settings::LAST_LIBRARY_PATH);
+        if last.is_empty() || self.library_to_reopen().is_some() {
+            return;
+        }
+        let window = self.clone();
+        glib::spawn_future_local(async move {
+            window.reopen_library_at(PathBuf::from(last.as_str())).await;
+        });
     }
 
     fn apply_reveal(&self, reveal: Reveal) {
@@ -8392,9 +8412,9 @@ fn welcome_recent_row(label: &str, root: &Path) -> adw::ActionRow {
         gettext("Not found in {folder}").replace("{folder}", &location)
     };
     let row = adw::ActionRow::builder()
+        .use_markup(false)
         .title(label)
         .subtitle(subtitle)
-        .use_markup(false)
         .activatable(true)
         .build();
     if !found {
