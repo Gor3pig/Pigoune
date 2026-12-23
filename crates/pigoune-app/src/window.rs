@@ -62,6 +62,7 @@ use crate::grid_header::SearchScope;
 use crate::health_page::{Adopted, HealthActions, Refusal, Replaced, Trashed};
 use crate::host_path;
 use crate::image_conversion::{self, ConversionSettings};
+use crate::import_progress_dialog::PigouneImportProgressDialog;
 use crate::import_report;
 use crate::launch_failure;
 use crate::library_info_dialog::{LibraryReport, PigouneLibraryInfoDialog};
@@ -106,6 +107,7 @@ const ASSETS_PAGE: &str = "assets";
 const MAIN_PAGE: &str = "main";
 const PREVIEW_PAGE: &str = "preview";
 const EDITOR_PAGE: &str = "editor";
+const DISCARD_DRAFT_RESPONSE: &str = "discard";
 const OPENING_FLIGHT_MILLISECONDS: u32 = 250;
 const CLOSING_FLIGHT_MILLISECONDS: u32 = 200;
 const COUNTS_REFRESH_DELAY: std::time::Duration = std::time::Duration::from_millis(350);
@@ -394,6 +396,7 @@ mod imp {
         pub library_actions_enabled: Cell<bool>,
         pub importing: Cell<bool>,
         pub capturing: Cell<bool>,
+        pub draft_question: glib::WeakRef<adw::AlertDialog>,
         pub import_cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
         pub leave_confirmed: Cell<bool>,
         pub update_news: RefCell<Option<UpdateNews>>,
@@ -771,6 +774,7 @@ mod imp {
 
     impl WindowImpl for PigouneWindow {
         fn close_request(&self) -> glib::Propagation {
+            self.asset_details.save_edits();
             if !self.leave_confirmed.get() && self.obj().needs_leave_confirmation() {
                 let window = self.obj().clone();
                 glib::spawn_future_local(async move {
@@ -3576,6 +3580,7 @@ impl PigouneWindow {
             AnnotationAccess::Allowed { .. } => {}
         }
         let id = asset.id();
+        let generation = self.imp().library_generation.get();
         let stored = self
             .imp()
             .library
@@ -3591,7 +3596,11 @@ impl PigouneWindow {
             self.show_annotation_failure();
             return;
         };
-        let Some(image) = annotated_files::load_source(&source).await else {
+        let loaded = annotated_files::load_source(&source).await;
+        if self.is_editing() || !self.still_holds(id, generation) {
+            return;
+        }
+        let Some(image) = loaded else {
             self.show_annotation_failure();
             return;
         };
@@ -3602,6 +3611,17 @@ impl PigouneWindow {
         self.imp().asset_preview.close();
         self.imp().editor.open_item(id, &image, document);
         self.show_editor();
+    }
+
+    fn still_holds(&self, id: AssetId, generation: u32) -> bool {
+        self.is_library_generation(generation)
+            && self
+                .imp()
+                .library
+                .borrow()
+                .as_ref()
+                .and_then(|library| library.asset(id).ok().flatten())
+                .is_some_and(|asset| asset.trashed_at_unix_ms.is_none())
     }
 
     fn show_annotation_failure(&self) {
@@ -3981,8 +4001,7 @@ impl PigouneWindow {
     ) {
         match redone {
             Some(Ok(Some(message))) => {
-                self.refresh_sidebar();
-                self.refresh_grid();
+                self.refresh_after_history_move();
                 self.refresh_open_library_info();
                 self.read_image_texts();
                 self.show_undoable_toast(&message);
@@ -3990,8 +4009,7 @@ impl PigouneWindow {
             Some(Ok(None)) if tell_when_nothing => self.show_toast(&gettext("Nothing to redo")),
             Some(Ok(None)) | None => {}
             Some(Err(error)) => {
-                self.refresh_sidebar();
-                self.refresh_grid();
+                self.refresh_after_history_move();
                 let alert = adw::AlertDialog::new(
                     Some(&gettext("Unable to Redo")),
                     Some(&error_messages::describe_undo(&error)),
@@ -4015,6 +4033,20 @@ impl PigouneWindow {
         }
     }
 
+    fn refresh_after_history_move(&self) {
+        self.refresh_sidebar();
+        self.refresh_grid();
+        self.refresh_selected_tags();
+        self.refresh_selected_favorites();
+    }
+
+    fn refresh_selected_favorites(&self) {
+        let targeted = self.targeted_assets();
+        if targeted.len() > 1 {
+            self.imp().asset_details.describe_favorites_of(&targeted);
+        }
+    }
+
     fn show_undo_outcome(
         &self,
         undone: Option<Result<Option<String>, UndoError>>,
@@ -4022,8 +4054,7 @@ impl PigouneWindow {
     ) {
         match undone {
             Some(Ok(Some(message))) => {
-                self.refresh_sidebar();
-                self.refresh_grid();
+                self.refresh_after_history_move();
                 self.refresh_open_library_info();
                 self.read_image_texts();
                 self.show_redoable_toast(&message);
@@ -4031,8 +4062,7 @@ impl PigouneWindow {
             Some(Ok(None)) if tell_when_nothing => self.show_toast(&gettext("Nothing to undo")),
             Some(Ok(None)) | None => {}
             Some(Err(error)) => {
-                self.refresh_sidebar();
-                self.refresh_grid();
+                self.refresh_after_history_move();
                 let alert = adw::AlertDialog::new(
                     Some(&gettext("Unable to Undo")),
                     Some(&format!(
@@ -4145,6 +4175,9 @@ impl PigouneWindow {
             alert.present(Some(self));
             return;
         }
+        if !self.settle_waiting_capture().await {
+            return;
+        }
         let hold = GtkWindowExt::application(self).map(|application| application.hold());
         self.set_visible(false);
         glib::timeout_future(CAPTURE_SETTLE).await;
@@ -4215,8 +4248,14 @@ impl PigouneWindow {
             Pasted::Nothing => None,
         };
         match texture {
-            Some(texture) => self.annotate_texture(&texture),
+            Some(texture) => self.annotate_new_picture(&texture).await,
             None => self.show_toast(&gettext("No image to annotate in the clipboard")),
+        }
+    }
+
+    async fn annotate_new_picture(&self, texture: &gdk::Texture) {
+        if !self.is_editing() && self.settle_waiting_capture().await {
+            self.annotate_texture(texture);
         }
     }
 
@@ -5728,6 +5767,7 @@ impl PigouneWindow {
                     }
                 }
                 imp.asset_grid.resort_after_favorites_changed();
+                self.refresh_selected_favorites();
                 self.schedule_counts_refresh();
                 self.show_favorite_toast(true, &fresh_ids);
             }
@@ -6704,10 +6744,30 @@ impl PigouneWindow {
         self.refresh_import_availability();
     }
 
-    fn offer_draft(&self) {
-        if self.is_editing() {
-            return;
+    async fn settle_waiting_capture(&self) -> bool {
+        let imp = self.imp();
+        if self.is_editing() && !imp.editor.is_editing_an_item() {
+            return true;
         }
+        let asked = imp.draft_question.upgrade();
+        let Some(question) = asked.or_else(|| self.ask_about_draft()) else {
+            return true;
+        };
+        let (sender, answer) = async_channel::bounded(1);
+        question.connect_response(None, move |_, response| {
+            let _ = sender.try_send(response == DISCARD_DRAFT_RESPONSE);
+        });
+        drop(question);
+        answer.recv().await.unwrap_or(false)
+    }
+
+    fn offer_draft(&self) {
+        if !self.is_editing() {
+            self.ask_about_draft();
+        }
+    }
+
+    fn ask_about_draft(&self) -> Option<adw::AlertDialog> {
         capture_draft::Draft::previous_location().clear();
         let draft = capture_draft::Draft::standard();
         let Some((original, document)) = draft.load() else {
@@ -6715,7 +6775,7 @@ impl PigouneWindow {
                 self.show_toast(&gettext("An unsaved capture could not be recovered"));
             }
             draft.clear();
-            return;
+            return None;
         };
         let alert = adw::AlertDialog::new(
             Some(&gettext("Resume the Unsaved Capture?")),
@@ -6723,7 +6783,7 @@ impl PigouneWindow {
                 "A capture was being edited when Pigoune was closed. You can resume where you left off.",
             )),
         );
-        alert.add_response("discard", &gettext("_Discard"));
+        alert.add_response(DISCARD_DRAFT_RESPONSE, &gettext("_Discard"));
         alert.add_response("resume", &gettext("_Resume"));
         alert.set_response_appearance("resume", adw::ResponseAppearance::Suggested);
         alert.set_default_response(Some("resume"));
@@ -6734,6 +6794,7 @@ impl PigouneWindow {
                 #[weak(rename_to = window)]
                 self,
                 move |_, response| {
+                    window.imp().draft_question.set(None);
                     if response == "later" {
                         return;
                     }
@@ -6752,6 +6813,8 @@ impl PigouneWindow {
             ),
         );
         alert.present(Some(self));
+        self.imp().draft_question.set(Some(&alert));
+        Some(alert)
     }
 
     fn leave_editor(&self) {
@@ -6775,6 +6838,39 @@ impl PigouneWindow {
         self.imp().importing.get()
             || self.has_unsaved_item_changes()
             || self.backup_or_restore_is_running()
+            || self.running_export().is_some()
+    }
+
+    fn running_export(&self) -> Option<PigouneImportProgressDialog> {
+        if self.imp().importing.get() {
+            return None;
+        }
+        self.dialogs()
+            .iter::<glib::Object>()
+            .flatten()
+            .find_map(|dialog| dialog.downcast().ok())
+    }
+
+    async fn confirm_stopping_export(&self, export: &PigouneImportProgressDialog) -> bool {
+        let dialog = adw::AlertDialog::new(
+            Some(&gettext("Stop the Export and Quit?")),
+            Some(&gettext(
+                "An export is still running. The files not yet exported will not be in the folder.",
+            )),
+        );
+        dialog.add_response("keep", &gettext("_Keep Exporting"));
+        dialog.add_response("stop", &gettext("_Stop Export and Quit"));
+        dialog.set_response_appearance("stop", adw::ResponseAppearance::Destructive);
+        dialog.set_default_response(Some("keep"));
+        dialog.set_close_response("keep");
+        if dialog.choose_future(Some(self)).await != "stop" {
+            return false;
+        }
+        export.request_cancel();
+        while export.root().is_some() {
+            glib::timeout_future(std::time::Duration::from_millis(100)).await;
+        }
+        true
     }
 
     fn backup_or_restore_is_running(&self) -> bool {
@@ -6805,11 +6901,17 @@ impl PigouneWindow {
     }
 
     pub async fn confirm_leaving(&self) -> bool {
+        self.imp().asset_details.save_edits();
         if self.backup_or_restore_is_running() {
             self.explain_that_a_backup_is_running().await;
             return false;
         }
         if self.imp().importing.get() && !self.confirm_stopping_import().await {
+            return false;
+        }
+        if let Some(export) = self.running_export()
+            && !self.confirm_stopping_export(&export).await
+        {
             return false;
         }
         if self.has_unsaved_item_changes() && !self.confirm_leaving_editor().await {
@@ -7682,10 +7784,7 @@ impl PigouneWindow {
                         selected.iter().map(PigouneAssetObject::id).collect();
                     self.remove_from_grid(&leaving);
                 } else {
-                    if selected.len() > 1 {
-                        imp.asset_details
-                            .show_group(selected, &imp.asset_grid.thumbnails());
-                    }
+                    self.refresh_selected_favorites();
                     self.drop_assets_leaving_view(&changed);
                 }
                 if !changed.is_empty() {

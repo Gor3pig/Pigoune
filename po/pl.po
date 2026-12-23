@@ -4192,6 +4192,22 @@ msgstr ""
 "Poczekaj na zakończenie albo anuluj operację w jej oknie, zanim zamkniesz "
 "aplikację."
 
+#: crates/pigoune-app/src/window.rs:6856
+msgid "Stop the Export and Quit?"
+msgstr "Zatrzymać eksport i zamknąć?"
+
+#: crates/pigoune-app/src/window.rs:6858
+msgid "An export is still running. The files not yet exported will not be in the folder."
+msgstr "Eksport nadal trwa. Pliki, które nie zostały jeszcze wyeksportowane, nie znajdą się w folderze."
+
+#: crates/pigoune-app/src/window.rs:6861
+msgid "_Keep Exporting"
+msgstr "_Kontynuuj eksport"
+
+#: crates/pigoune-app/src/window.rs:6862
+msgid "_Stop Export and Quit"
+msgstr "_Zatrzymaj eksport i zamknij"
+
 #: crates/pigoune-app/src/window.rs:6765
 msgid "Stop the Import and Quit?"
 msgstr "Zatrzymać import i zamknąć?"

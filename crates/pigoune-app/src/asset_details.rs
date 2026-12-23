@@ -8,7 +8,7 @@ use pigoune_core::{AnimationTiming, Asset, AssetId, CollectionId, Tag, TextField
 
 use crate::animation;
 use crate::asset_facts;
-use crate::asset_object::PigouneAssetObject;
+use crate::asset_object::{PigouneAssetObject, text_property};
 use crate::collection_places::SharedCollection;
 use crate::group_mosaic;
 use crate::launch_failure;
@@ -112,6 +112,7 @@ mod imp {
         #[template_child]
         pub group_collection_places: TemplateChild<PigouneCollectionPlaces>,
         pub favorite_bindings: RefCell<Vec<glib::Binding>>,
+        pub followed: RefCell<Option<(PigouneAssetObject, glib::SignalHandlerId)>>,
         #[template_child]
         pub original_value: TemplateChild<gtk::Label>,
         #[template_child]
@@ -289,7 +290,7 @@ impl PigouneAssetDetails {
         }
     }
 
-    fn save_edits(&self) {
+    pub(crate) fn save_edits(&self) {
         self.finish_renaming();
         self.save_texts();
     }
@@ -402,12 +403,54 @@ impl PigouneAssetDetails {
     }
 
     fn show_texts(&self, object: &PigouneAssetObject) {
-        let imp = self.imp();
-        imp.note_view.buffer().set_text(&object.note());
-        imp.source_row.set_text(&object.source_url());
-        imp.license_row.set_text(&object.license());
-        imp.author_row.set_text(&object.author());
+        for (field, _) in self.typed_texts() {
+            self.show_text(field, &object.text(field));
+        }
         self.summarize_credits();
+    }
+
+    fn show_text(&self, field: TextField, text: &str) {
+        let imp = self.imp();
+        match field {
+            TextField::Note => imp.note_view.buffer().set_text(text),
+            TextField::SourceUrl => imp.source_row.set_text(text),
+            TextField::License => imp.license_row.set_text(text),
+            TextField::Author => imp.author_row.set_text(text),
+        }
+    }
+
+    fn follow_edits_of(&self, shown: Option<&PigouneAssetObject>) {
+        let followed = shown.map(|object| {
+            let handler = object.connect_notify_local(
+                None,
+                glib::clone!(
+                    #[weak(rename_to = details)]
+                    self,
+                    move |object, changed| details.show_edit(object, changed.name())
+                ),
+            );
+            (object.clone(), handler)
+        });
+        if let Some((object, handler)) = self.imp().followed.replace(followed) {
+            object.disconnect(handler);
+        }
+    }
+
+    fn show_edit(&self, object: &PigouneAssetObject, property: &str) {
+        let imp = self.imp();
+        if imp.showing.borrow().as_ref() != Some(object) {
+            return;
+        }
+        if property == "display-name" && !imp.name_label.is_editing() {
+            imp.name_label.set_text(&object.display_name());
+        }
+        for (field, typed) in self.typed_texts() {
+            let text = object.text(field);
+            if text_property(field) == property && typed.trim() != text {
+                self.show_text(field, &text);
+                self.summarize_credits();
+            }
+        }
     }
 
     pub fn tag_editors(&self) -> [PigouneTagEditor; 2] {
@@ -561,13 +604,19 @@ impl PigouneAssetDetails {
             )
             .replace("{count}", &count.to_string()),
         );
-        let all_favorite = selected.iter().all(PigouneAssetObject::favorite);
-        imp.group_favorite_button.set_label(&if all_favorite {
-            gettext("Remove from Favorites")
-        } else {
-            gettext("Add to Favorites")
-        });
+        self.describe_favorites_of(selected);
         imp.stack.set_visible_child_name(GROUP_PAGE);
+    }
+
+    pub fn describe_favorites_of(&self, group: &[PigouneAssetObject]) {
+        let all_favorite = group.iter().all(PigouneAssetObject::favorite);
+        self.imp()
+            .group_favorite_button
+            .set_label(&if all_favorite {
+                gettext("Remove from Favorites")
+            } else {
+                gettext("Add to Favorites")
+            });
     }
 
     pub fn set_beside_preview(&self, beside: bool) {
@@ -600,6 +649,7 @@ impl PigouneAssetDetails {
         self.stop_loading();
         self.save_edits();
         imp.showing.replace(selected.cloned());
+        self.follow_edits_of(selected);
         imp.page_count.set(None);
         if let Some(asset) = selected {
             self.show_texts(asset);
@@ -792,6 +842,26 @@ fn field_name(field: TextField) -> String {
         TextField::SourceUrl => gettext("Source"),
         TextField::License => gettext("License"),
         TextField::Author => gettext("Author"),
+    }
+}
+
+#[cfg(test)]
+impl PigouneAssetDetails {
+    pub(crate) fn typed_name(&self) -> String {
+        self.imp().name_label.text().to_string()
+    }
+
+    pub(crate) fn type_note(&self, text: &str) {
+        self.imp().note_view.buffer().set_text(text);
+    }
+
+    pub(crate) fn tags_shown(&self) -> usize {
+        self.imp().tag_count.get()
+    }
+
+    pub(crate) fn group_favorite_label(&self) -> String {
+        let label = self.imp().group_favorite_button.label();
+        label.map_or_else(String::new, String::from)
     }
 }
 

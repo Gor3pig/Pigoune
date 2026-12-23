@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use adw::subclass::prelude::*;
-use pigoune_core::{AssetFilter, AssetId, AssetView, Tag, TagCommand};
+use pigoune_core::{AssetFilter, AssetId, AssetView, Tag, TagCommand, TextField};
 
 use super::PigouneWindow;
 use super::opening_tests::{Folder, Rig, fixture, library_with, pump, rig};
@@ -506,7 +506,263 @@ fn the_title_of_the_preview_follows_a_new_name() {
     assert_eq!(title_of(&window.imp().asset_preview), "A new name");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 19] = [
+fn stored_text(window: &PigouneWindow, id: AssetId, field: TextField) -> String {
+    let library = window.imp().library.borrow();
+    let asset = library.as_ref().expect("open").asset(id).expect("read");
+    let asset = asset.expect("the image is there");
+    match field {
+        TextField::Note => asset.note,
+        TextField::SourceUrl => asset.source_url,
+        TextField::License => asset.license,
+        TextField::Author => asset.author,
+    }
+}
+
+fn change_text(window: &PigouneWindow, id: AssetId, field: TextField, value: &str) {
+    let asset = window
+        .imp()
+        .asset_grid
+        .visible_assets()
+        .into_iter()
+        .find(|asset| asset.id() == id)
+        .expect("the image is shown");
+    window.change_asset_text(&asset, field, value);
+}
+
+fn undoing_a_note_is_not_cancelled_by_choosing_another_image() {
+    let folder = Folder::new("undone-note");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let assets = ids(window);
+    let grid = window.imp().asset_grid.get();
+    for field in [
+        TextField::Note,
+        TextField::SourceUrl,
+        TextField::License,
+        TextField::Author,
+    ] {
+        grid.select_asset(assets[0]);
+        change_text(window, assets[0], field, "typed");
+        grid.select_asset(assets[1]);
+        grid.select_asset(assets[0]);
+
+        window.undo();
+        grid.select_asset(assets[1]);
+        assert_eq!(stored_text(window, assets[0], field), "", "still undone");
+
+        grid.select_asset(assets[0]);
+        window.redo();
+        grid.select_asset(assets[1]);
+        assert_eq!(stored_text(window, assets[0], field), "typed", "redone");
+    }
+}
+
+fn undoing_a_name_or_a_tag_shows_in_the_details() {
+    let folder = Folder::new("undone-details");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let assets = ids(window);
+    let grid = window.imp().asset_grid.get();
+    let details = window.imp().asset_details.get();
+    grid.select_asset(assets[0]);
+    let before = details.typed_name();
+    let asset = grid.selected_assets()[0].clone();
+    window.rename_asset(&asset, "Another name");
+    assert_eq!(details.typed_name(), "Another name");
+    window.undo();
+    assert_eq!(details.typed_name(), before);
+
+    window.add_tags_to_selected(vec!["passing".to_owned()]);
+    assert_eq!(details.tags_shown(), 1);
+    window.undo();
+    assert_eq!(details.tags_shown(), 0);
+    window.redo();
+    assert_eq!(details.tags_shown(), 1);
+}
+
+fn the_favorite_button_of_a_selection_says_what_it_does() {
+    let folder = Folder::new("group-favorite");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let grid = window.imp().asset_grid.get();
+    let details = window.imp().asset_details.get();
+    grid.select_assets(&ids(window));
+    let adding = details.group_favorite_label();
+
+    window.toggle_favorite();
+    let removing = details.group_favorite_label();
+    assert_ne!(adding, removing);
+
+    window.undo();
+    assert_eq!(details.group_favorite_label(), adding, "after an undo");
+
+    window.drop_assets_on_favorites(&ids(window));
+    assert_eq!(details.group_favorite_label(), removing, "after a drop");
+
+    let star = grid.visible_assets()[0].clone();
+    window.toggle_favorite_of(&[star]);
+    assert_eq!(details.group_favorite_label(), adding, "after a star");
+}
+
+fn a_note_being_typed_is_kept_when_the_window_is_left() {
+    let folder = Folder::new("typed-note");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let first = ids(window)[0];
+    window.imp().asset_grid.select_asset(first);
+    window.imp().asset_details.type_note("half a thought");
+
+    let leaves = gtk::glib::MainContext::default().block_on(window.confirm_leaving());
+
+    assert!(leaves);
+    assert_eq!(
+        stored_text(window, first, TextField::Note),
+        "half a thought"
+    );
+}
+
+fn closing_the_window_keeps_the_note_being_typed() {
+    let folder = Folder::new("closed-note");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let root = open_root(window);
+    let first = ids(window)[0];
+    window.present();
+    pump(SHORT);
+    window.imp().asset_grid.select_asset(first);
+    window.imp().asset_details.type_note("last words");
+
+    window.close();
+    pump(SHORT);
+
+    window.imp().library.replace(None);
+    let library = pigoune_core::Library::open(&root).expect("the library opens again");
+    let asset = library.asset(first).expect("read").expect("there");
+    assert_eq!(asset.note, "last words");
+}
+
+fn a_waiting_capture() -> crate::capture_draft::Draft {
+    let draft = crate::capture_draft::Draft::standard();
+    draft
+        .store_original(&picture().save_to_png_bytes())
+        .expect("the image is stored");
+    draft
+        .store_document(&pigoune_core::annotations::AnnotationDocument::default())
+        .expect("the annotations are stored");
+    draft
+}
+
+fn a_new_capture_never_erases_the_one_that_waits() {
+    let folder = Folder::new("draft-waiting");
+    let draft = a_waiting_capture();
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let ask = || {
+        let asking = window.clone();
+        let asked = gtk::glib::spawn_future_local(async move {
+            asking.annotate_new_picture(&picture()).await;
+        });
+        pump(SHORT);
+        let question = window
+            .visible_dialog()
+            .and_downcast::<adw::AlertDialog>()
+            .expect("the waiting capture is asked about");
+        (question, asked)
+    };
+
+    let (question, asked) = ask();
+    assert!(!window.is_editing(), "nothing opens before the answer");
+    question.close();
+    let answered = gtk::glib::MainContext::default().block_on(asked);
+    answered.expect("the answer is heard");
+    assert!(!window.is_editing(), "the new picture gives way");
+    assert!(draft.load().is_some(), "the waiting capture is kept");
+
+    let (question, _) = ask();
+    question.emit_by_name::<()>("response", &[&"discard"]);
+    question.force_close();
+    pump(LONG);
+    assert!(
+        window.is_editing(),
+        "the new picture opens after the answer"
+    );
+    window.leave_editor();
+}
+
+fn annotating_twice_keeps_the_first_strokes() {
+    let folder = Folder::new("annotate-twice");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let first = ids(window)[0];
+    window.imp().asset_grid.select_asset(first);
+    let mut late = Box::pin(window.annotate_selected());
+    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    assert!(std::future::Future::poll(late.as_mut(), &mut context).is_pending());
+
+    let main = gtk::glib::MainContext::default();
+    main.block_on(window.annotate_selected());
+    draw_a_rectangle(&window.imp().editor);
+    main.block_on(late);
+
+    let editor = window.imp().editor.get();
+    assert!(window.is_editing());
+    assert!(editor.has_unsaved_item_changes(), "the stroke is there");
+    window.leave_editor();
+}
+
+fn annotating_gives_way_to_another_library() {
+    let folder = Folder::new("annotate-one");
+    let other_folder = Folder::new("annotate-two");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.imp().asset_grid.select_asset(ids(window)[0]);
+    let mut waiting = Box::pin(window.annotate_selected());
+    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    assert!(std::future::Future::poll(waiting.as_mut(), &mut context).is_pending());
+
+    window.show_library(library_with(&other_folder, "Two", "Beta", &PICTURES[..1]));
+    gtk::glib::MainContext::default().block_on(waiting);
+
+    assert!(
+        !window.is_editing(),
+        "the image belongs to the other library"
+    );
+}
+
+fn quitting_during_an_export_asks_first() {
+    let folder = Folder::new("quit-export");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let run = crate::export_progress::ExportRun::start(window, "Export");
+    pump(SHORT);
+    let left = Rc::new(Cell::new(None));
+    let leaving = {
+        let (window, left) = (window.clone(), left.clone());
+        gtk::glib::spawn_future_local(async move {
+            left.set(Some(window.confirm_leaving().await));
+        })
+    };
+    pump(SHORT);
+    let question = window
+        .visible_dialog()
+        .and_downcast::<adw::AlertDialog>()
+        .expect("the export is mentioned");
+    assert!(window.needs_leave_confirmation());
+
+    question.emit_by_name::<()>("response", &[&"stop"]);
+    question.force_close();
+    pump(LONG);
+    assert!(run.is_canceled(), "the export is asked to stop");
+    assert_eq!(left.get(), None, "the end of the export is awaited");
+
+    run.finish();
+    let ended = gtk::glib::MainContext::default().block_on(leaving);
+    ended.expect("the question is answered");
+    assert_eq!(left.get(), Some(true));
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 28] = [
     (
         "the_number_of_results_follows_what_leaves_the_grid",
         the_number_of_results_follows_what_leaves_the_grid,
@@ -582,6 +838,42 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 19] = [
     (
         "the_tag_editor_stays_short_whatever_the_number_of_tags",
         the_tag_editor_stays_short_whatever_the_number_of_tags,
+    ),
+    (
+        "undoing_a_note_is_not_cancelled_by_choosing_another_image",
+        undoing_a_note_is_not_cancelled_by_choosing_another_image,
+    ),
+    (
+        "undoing_a_name_or_a_tag_shows_in_the_details",
+        undoing_a_name_or_a_tag_shows_in_the_details,
+    ),
+    (
+        "the_favorite_button_of_a_selection_says_what_it_does",
+        the_favorite_button_of_a_selection_says_what_it_does,
+    ),
+    (
+        "a_note_being_typed_is_kept_when_the_window_is_left",
+        a_note_being_typed_is_kept_when_the_window_is_left,
+    ),
+    (
+        "closing_the_window_keeps_the_note_being_typed",
+        closing_the_window_keeps_the_note_being_typed,
+    ),
+    (
+        "a_new_capture_never_erases_the_one_that_waits",
+        a_new_capture_never_erases_the_one_that_waits,
+    ),
+    (
+        "annotating_twice_keeps_the_first_strokes",
+        annotating_twice_keeps_the_first_strokes,
+    ),
+    (
+        "annotating_gives_way_to_another_library",
+        annotating_gives_way_to_another_library,
+    ),
+    (
+        "quitting_during_an_export_asks_first",
+        quitting_during_an_export_asks_first,
     ),
 ];
 

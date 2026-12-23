@@ -110,6 +110,10 @@ impl PigouneImportProgressDialog {
 
     #[template_callback]
     fn on_cancel_clicked(&self) {
+        self.request_cancel();
+    }
+
+    pub fn request_cancel(&self) {
         let imp = self.imp();
         imp.cancel_button.set_sensitive(false);
         imp.cancel_button.set_label(&gettext("Canceling…"));

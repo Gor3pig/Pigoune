@@ -4754,6 +4754,22 @@ msgid "Wait for it to finish, or cancel it in its window, before quitting."
 msgstr ""
 "Attendez qu’elle se termine, ou annulez-la dans sa fenêtre, avant de quitter."
 
+#: crates/pigoune-app/src/window.rs:6856
+msgid "Stop the Export and Quit?"
+msgstr "Arrêter l’export et quitter ?"
+
+#: crates/pigoune-app/src/window.rs:6858
+msgid "An export is still running. The files not yet exported will not be in the folder."
+msgstr "Un export est encore en cours. Les fichiers pas encore exportés ne seront pas dans le dossier."
+
+#: crates/pigoune-app/src/window.rs:6861
+msgid "_Keep Exporting"
+msgstr "_Continuer l’export"
+
+#: crates/pigoune-app/src/window.rs:6862
+msgid "_Stop Export and Quit"
+msgstr "_Arrêter l’export et quitter"
+
 #: crates/pigoune-app/src/window.rs:6765
 msgid "Stop the Import and Quit?"
 msgstr "Arrêter l’importation et quitter ?"

@@ -4181,6 +4181,22 @@ msgstr ""
 "Wacht tot deze klaar is, of annuleer haar in het eigen venster, voordat u "
 "afsluit."
 
+#: crates/pigoune-app/src/window.rs:6856
+msgid "Stop the Export and Quit?"
+msgstr "Export stoppen en afsluiten?"
+
+#: crates/pigoune-app/src/window.rs:6858
+msgid "An export is still running. The files not yet exported will not be in the folder."
+msgstr "Er loopt nog een export. De bestanden die nog niet zijn geëxporteerd, staan straks niet in de map."
+
+#: crates/pigoune-app/src/window.rs:6861
+msgid "_Keep Exporting"
+msgstr "Export _voortzetten"
+
+#: crates/pigoune-app/src/window.rs:6862
+msgid "_Stop Export and Quit"
+msgstr "Export _stoppen en afsluiten"
+
 #: crates/pigoune-app/src/window.rs:6765
 msgid "Stop the Import and Quit?"
 msgstr "Import stoppen en afsluiten?"

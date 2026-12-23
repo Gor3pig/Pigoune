@@ -8,6 +8,15 @@ use gtk::prelude::*;
 use gtk::{gdk, glib};
 use pigoune_core::{AnnotationRender, Asset, AssetId, OriginalFile, TextField};
 
+pub const fn text_property(field: TextField) -> &'static str {
+    match field {
+        TextField::Note => "note",
+        TextField::SourceUrl => "source-url",
+        TextField::License => "license",
+        TextField::Author => "author",
+    }
+}
+
 pub struct AssetEntry {
     pub asset: Asset,
     pub file: Option<OriginalFile>,
@@ -178,13 +187,7 @@ impl PigouneAssetObject {
     }
 
     pub fn set_text(&self, field: TextField, value: &str) {
-        let property = match field {
-            TextField::Note => "note",
-            TextField::SourceUrl => "source-url",
-            TextField::License => "license",
-            TextField::Author => "author",
-        };
-        self.set_property(property, value);
+        self.set_property(text_property(field), value);
     }
 
     pub fn is_unchanged_by(&self, newer: &Self) -> bool {

@@ -4175,6 +4175,22 @@ msgstr "Hay una copia de seguridad o una restauración en curso"
 msgid "Wait for it to finish, or cancel it in its window, before quitting."
 msgstr "Espere a que termine, o cancélela en su ventana, antes de salir."
 
+#: crates/pigoune-app/src/window.rs:6856
+msgid "Stop the Export and Quit?"
+msgstr "¿Detener la exportación y salir?"
+
+#: crates/pigoune-app/src/window.rs:6858
+msgid "An export is still running. The files not yet exported will not be in the folder."
+msgstr "Aún hay una exportación en curso. Los archivos que todavía no se han exportado no estarán en la carpeta."
+
+#: crates/pigoune-app/src/window.rs:6861
+msgid "_Keep Exporting"
+msgstr "_Seguir exportando"
+
+#: crates/pigoune-app/src/window.rs:6862
+msgid "_Stop Export and Quit"
+msgstr "_Detener la exportación y salir"
+
 #: crates/pigoune-app/src/window.rs:6765
 msgid "Stop the Import and Quit?"
 msgstr "¿Detener la importación y salir?"
