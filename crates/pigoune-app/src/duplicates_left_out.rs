@@ -37,6 +37,7 @@ impl PigouneDuplicatesPage {
             self.leave_left_out_view();
             return;
         }
+        self.keep_selections();
         imp.viewing_left_out.set(true);
         imp.left_out_caption_label
             .set_label(&left_out_caption(entries.len()));

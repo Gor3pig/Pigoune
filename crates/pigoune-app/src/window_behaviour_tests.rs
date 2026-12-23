@@ -1898,7 +1898,125 @@ fn a_collection_created_during_a_wide_search_shows_its_own_content() {
     assert_eq!(grid_names(window), Vec::<String>::new());
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 63] = [
+fn every<T: IsA<gtk::Widget>>(root: &gtk::Widget, found: &mut Vec<T>) {
+    if let Some(widget) = root.downcast_ref::<T>() {
+        found.push(widget.clone());
+    }
+    let mut child = root.first_child();
+    while let Some(widget) = child {
+        every(&widget, found);
+        child = widget.next_sibling();
+    }
+}
+
+fn info_dialog(window: &PigouneWindow) -> crate::library_info_dialog::PigouneLibraryInfoDialog {
+    window.show_library_info();
+    pump(LONG);
+    window
+        .visible_dialog()
+        .and_downcast()
+        .expect("the information dialog")
+}
+
+fn blocks(side: i32) -> gtk::gdk::Texture {
+    let stride = usize::try_from(side).expect("a side") * 4;
+    let bytes = (0..side * side)
+        .flat_map(|index| {
+            let cell = (index / side * 8 / side) * 8 + index % side * 8 / side;
+            let mixed = (cell + 1).wrapping_mul(1_640_531_527);
+            let [red, green, blue, _] = (mixed ^ (mixed >> 13)).to_le_bytes();
+            [red, green, blue, 255]
+        })
+        .collect::<Vec<u8>>();
+    gtk::gdk::MemoryTexture::new(
+        side,
+        side,
+        gtk::gdk::MemoryFormat::R8g8b8a8,
+        &gtk::glib::Bytes::from_owned(bytes),
+        stride,
+    )
+    .upcast()
+}
+
+fn show_page(dialog: &impl IsA<gtk::Widget>, page: &impl IsA<gtk::Widget>) {
+    let mut stacks = Vec::<adw::ViewStack>::new();
+    every(dialog.upcast_ref(), &mut stacks);
+    for stack in stacks {
+        let mut child = stack.first_child();
+        while let Some(shown) = child {
+            if &shown == page.as_ref() || page.is_ancestor(&shown) {
+                stack.set_visible_child(&shown);
+            }
+            child = shown.next_sibling();
+        }
+    }
+    pump(SHORT);
+}
+
+fn the_copies_ticked_stay_ticked_after_a_look_at_what_was_left_out() {
+    let folder = Folder::new("ticked-copies");
+    let mut library = Library::create(&folder.0, "Copies").expect("library");
+    let kept = library.create_collection("Kept", None).expect("collection");
+    let skipped = library
+        .create_collection("Skipped", None)
+        .expect("collection");
+    for side in [200, 104] {
+        let file = folder.0.join(format!("blocks-{side}.png"));
+        blocks(side).save_to_png(&file).expect("written");
+        library.import_file(&file, Some(kept)).expect("imported");
+    }
+    library
+        .import_file(&fixture("red-dot.png"), Some(kept))
+        .expect("imported");
+    library
+        .import_file(&fixture("red-dot.png"), Some(skipped))
+        .expect("imported");
+    library
+        .apply_collection_command(&pigoune_core::CollectionCommand::SkipDuplicates {
+            id: skipped,
+            skip: true,
+        })
+        .expect("skipped");
+    let rig = rig();
+    let window = &rig.window;
+    window.present();
+    window.show_library(library);
+    pump(LONG);
+    let dialog = info_dialog(window);
+    let page = dialog.imp().duplicates_page.get();
+    show_page(&dialog, &page);
+    page.on_search_clicked();
+    while page.imp().cancel_requested.borrow().is_some() {
+        pump(SHORT);
+    }
+    pump(SHORT);
+    let ticks = || {
+        let mut found = Vec::new();
+        every(page.upcast_ref(), &mut found);
+        found.retain(|tick: &gtk::CheckButton| {
+            tick.get_visible() && tick.tooltip_text().as_deref() == Some("Move to Trash")
+        });
+        found
+    };
+    let first = ticks().remove(0);
+    first.set_active(!first.is_active());
+    let chosen: Vec<bool> = ticks().iter().map(CheckButtonExt::is_active).collect();
+    assert!(chosen.contains(&true));
+
+    page.show_left_out();
+    assert!(page.imp().viewing_left_out.get());
+    page.leave_left_out_view();
+
+    let after: Vec<bool> = ticks().iter().map(CheckButtonExt::is_active).collect();
+    assert_eq!(after, chosen);
+    dialog.force_close();
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 64] = [
+    (
+        "the_copies_ticked_stay_ticked_after_a_look_at_what_was_left_out",
+        the_copies_ticked_stay_ticked_after_a_look_at_what_was_left_out,
+    ),
     (
         "a_collection_created_during_a_wide_search_shows_its_own_content",
         a_collection_created_during_a_wide_search_shows_its_own_content,
