@@ -348,3 +348,13 @@ pub fn undoing_keeps_the_zoom(editor: &PigouneEditor) {
 
     assert!((zoom_view.zoom() - zoom).abs() < 0.001);
 }
+
+pub fn the_crop_tool_works_on_the_next_image(editor: &PigouneEditor) {
+    editor.choose_tool(EditorTool::Crop);
+    editor.close();
+    editor.open_texture(&texture());
+
+    editor.choose_tool(EditorTool::Crop);
+
+    assert!(editor.is_cropping(), "the tool shows no frame");
+}

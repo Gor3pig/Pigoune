@@ -381,6 +381,9 @@ impl PigouneEditor {
         let height = u32::try_from(texture.height()).unwrap_or(1);
         let imp = self.imp();
         self.cancel_text();
+        if imp.active_tool.get() == EditorTool::Crop {
+            self.choose_tool(EditorTool::Select);
+        }
         imp.pixel_cache.clear();
         let mut drawing = imp::Drawing::default();
         if let Some(session) = session {

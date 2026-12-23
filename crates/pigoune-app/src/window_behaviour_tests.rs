@@ -2110,7 +2110,21 @@ fn undoing_in_the_editor_keeps_the_zoom() {
     crate::editor::panel_tests::undoing_keeps_the_zoom(&rig.window.imp().editor.get());
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 68] = [
+fn the_crop_tool_left_on_works_on_the_next_image() {
+    let folder = Folder::new("the-crop-tool-left");
+    let rig = opened(&folder);
+    rig.window.annotate_texture(&stripes());
+    pump(SHORT);
+    crate::editor::panel_tests::the_crop_tool_works_on_the_next_image(
+        &rig.window.imp().editor.get(),
+    );
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 69] = [
+    (
+        "the_crop_tool_left_on_works_on_the_next_image",
+        the_crop_tool_left_on_works_on_the_next_image,
+    ),
     (
         "undoing_in_the_editor_keeps_the_zoom",
         undoing_in_the_editor_keeps_the_zoom,
