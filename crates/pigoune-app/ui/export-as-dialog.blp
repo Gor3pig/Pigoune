@@ -179,6 +179,10 @@ template $PigouneExportAsDialog: Adw.Dialog {
                 valign: center;
                 notify::selected => $on_unit_changed() swapped;
 
+                accessibility {
+                  label: _("Dimensions");
+                }
+
                 model: StringList {
                   strings [
                     _("pixels"),
