@@ -401,12 +401,10 @@ async fn shrunk(image: RgbaImage, side: u32) -> Result<RgbaImage, ConversionErro
 async fn load(source: &Source<'_>, vector_side: u32) -> Result<RgbaImage, ConversionError> {
     let texture = match &source.still {
         Some(still) => still.clone(),
-        None => {
-            thumbnails::load_detailed(source.file, vector_side)
-                .await
-                .ok_or(ConversionError::Unreadable)?
-                .texture
-        }
+        None => thumbnails::load_detailed(source.file, vector_side)
+            .await
+            .ok_or(ConversionError::Unreadable)?
+            .drawing(source.natural),
     };
     let width = u32::try_from(texture.width()).map_err(|_| ConversionError::Unreadable)?;
     let height = u32::try_from(texture.height()).map_err(|_| ConversionError::Unreadable)?;
@@ -624,6 +622,35 @@ mod tests {
         .expect("converted");
         assert_eq!(png_size(&converted.bytes), (300, 300));
         assert_eq!(converted.name_suffix.as_deref(), Some("300x300"));
+    }
+
+    #[test]
+    fn a_drawing_without_a_usable_size_keeps_its_proportions() {
+        let file = std::env::temp_dir().join(format!("pigoune-wide-{}.svg", std::process::id()));
+        std::fs::write(
+            &file,
+            r#"<svg xmlns="http://www.w3.org/2000/svg" height="1em" viewBox="0 0 300 60"><rect width="300" height="60" fill="red"/></svg>"#,
+        )
+        .expect("written");
+        let source = Source {
+            file: &file,
+            is_vector: true,
+            natural: (300, 60),
+            still: None,
+        };
+
+        let image = glib::MainContext::new()
+            .block_on(super::sized_image(&source, (300, 60)))
+            .expect("drawn");
+
+        let _ = std::fs::remove_file(&file);
+        assert_eq!((image.width(), image.height()), (300, 60));
+        let red = image
+            .into_pixels()
+            .chunks(4)
+            .filter(|pixel| pixel[0] > 200 && pixel[3] > 200)
+            .count();
+        assert!(red > 17_500, "only {red} of 18000 pixels are drawn");
     }
 
     #[test]

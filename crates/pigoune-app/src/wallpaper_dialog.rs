@@ -227,8 +227,12 @@ impl PigouneWallpaperDialog {
             height: f64::from(source.natural.1.max(1)),
         };
         let screen = self.chosen_screen();
-        imp.stage
-            .show(&image.texture, natural, size_of(screen.size), screen.scale);
+        imp.stage.show(
+            &image.drawing(source.natural),
+            natural,
+            size_of(screen.size),
+            screen.scale,
+        );
         imp.set_button.set_sensitive(true);
         imp.stage.grab_focus();
     }

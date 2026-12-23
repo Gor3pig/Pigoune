@@ -196,6 +196,60 @@ pub struct DetailedImage {
     pub approximate: bool,
 }
 
+impl DetailedImage {
+    pub fn drawing(&self, natural: (u32, u32)) -> gdk::Texture {
+        let shown = (self.texture.width(), self.texture.height());
+        if !self.is_vector || has_same_shape((self.width, self.height), natural) {
+            return self.texture.clone();
+        }
+        without_margins(shown, natural)
+            .and_then(|part| cut_out(&self.texture, part))
+            .unwrap_or_else(|| self.texture.clone())
+    }
+}
+
+fn has_same_shape(one: (u32, u32), other: (u32, u32)) -> bool {
+    let product = |width: u32, height: u32| u64::from(width) * u64::from(height);
+    let rounding = [one.0, one.1, other.0, other.1].map(u64::from);
+    product(one.0, other.1).abs_diff(product(one.1, other.0)) <= rounding.iter().sum::<u64>() / 2
+}
+
+fn without_margins(shown: (i32, i32), natural: (u32, u32)) -> Option<[usize; 4]> {
+    let (width, height) = (
+        usize::try_from(shown.0).ok()?,
+        usize::try_from(shown.1).ok()?,
+    );
+    let natural = (
+        usize::try_from(natural.0).ok()?,
+        usize::try_from(natural.1).ok()?,
+    );
+    if natural.0 == 0 || natural.1 == 0 {
+        return None;
+    }
+    let wide = width.min((height * natural.0).div_ceil(natural.1));
+    let high = height.min((width * natural.1).div_ceil(natural.0));
+    Some([(width - wide) / 2, (height - high) / 2, wide, high])
+}
+
+fn cut_out(texture: &gdk::Texture, [left, top, width, height]: [usize; 4]) -> Option<gdk::Texture> {
+    let mut downloader = gdk::TextureDownloader::new(texture);
+    downloader.set_format(gdk::MemoryFormat::R8g8b8a8);
+    let (bytes, stride) = downloader.download_bytes();
+    let start = top * stride + left * RGBA_CHANNELS;
+    let end = start + (height - 1) * stride + width * RGBA_CHANNELS;
+    let part = glib::Bytes::from_bytes(&bytes, start..end);
+    Some(
+        gdk::MemoryTexture::new(
+            i32::try_from(width).ok()?,
+            i32::try_from(height).ok()?,
+            gdk::MemoryFormat::R8g8b8a8,
+            &part,
+            stride,
+        )
+        .upcast(),
+    )
+}
+
 pub async fn load_detailed(file: &Path, vector_pixels: u32) -> Option<DetailedImage> {
     if pigoune_core::is_photoshop_file(file) {
         let texture = photoshop_texture(file, None).await?;
@@ -497,6 +551,34 @@ mod tests {
     fn photoshop_fixture() -> std::path::PathBuf {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../pigoune-core/tests/fixtures/rle-gradient.psd")
+    }
+
+    #[test]
+    fn a_drawing_without_a_usable_size_is_shown_without_added_margins() {
+        let file = std::env::temp_dir().join(format!("pigoune-shape-{}.svg", std::process::id()));
+        let drawn = |size: &str, natural: (u32, u32)| {
+            let content = format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" {size}><rect width="100%" height="100%" fill="red"/></svg>"#
+            );
+            std::fs::write(&file, content).expect("written");
+            let detailed = glib::MainContext::new()
+                .block_on(load_detailed(&file, 600))
+                .expect("drawn");
+            let drawing = detailed.drawing(natural);
+            (drawing.width(), drawing.height())
+        };
+
+        assert_eq!(
+            drawn(r#"width="100" viewBox="0 0 300 60""#, (300, 60)),
+            (600, 120)
+        );
+        assert_eq!(
+            drawn(r#"height="1em" viewBox="0 0 576 512""#, (576, 512)),
+            (600, 534)
+        );
+        assert_eq!(drawn(r#"width="10mm" height="7mm""#, (38, 26)), (600, 420));
+        assert_eq!(drawn(r#"viewBox="0 0 120.4 80""#, (120, 80)), (600, 399));
+        let _ = std::fs::remove_file(&file);
     }
 
     #[test]
