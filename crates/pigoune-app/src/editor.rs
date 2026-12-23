@@ -2119,7 +2119,11 @@ impl PigouneEditor {
         self.add_controller(keys);
     }
 
-    fn handle_key(&self, key: gdk::Key, modifiers: gdk::ModifierType) -> glib::Propagation {
+    pub(crate) fn handle_key(
+        &self,
+        key: gdk::Key,
+        modifiers: gdk::ModifierType,
+    ) -> glib::Propagation {
         if !self.is_mapped() {
             return glib::Propagation::Proceed;
         }
@@ -2146,7 +2150,10 @@ impl PigouneEditor {
             }
             gdk::Key::bracketright if control => self.move_layer(LayerMove::Forward),
             gdk::Key::bracketleft if control => self.move_layer(LayerMove::Backward),
-            gdk::Key::d | gdk::Key::D if control && shift => self.duplicate_selection(),
+            gdk::Key::d | gdk::Key::D if control && shift => {
+                self.duplicate_selection();
+                true
+            }
             gdk::Key::Left | gdk::Key::Right | gdk::Key::Up | gdk::Key::Down
                 if !self.is_cropping() && !self.panel_has_focus() =>
             {

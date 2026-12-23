@@ -2585,7 +2585,29 @@ fn the_filters_can_be_scrolled_on_a_small_screen() {
     assert!(natural > least, "{natural} pixels wanted");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 85] = [
+fn duplicating_nothing_never_reaches_the_inspector_of_gtk() {
+    let folder = Folder::new("duplicate-nothing");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    window.annotate_texture(&picture());
+    pump(LONG);
+    let editor = window.imp().editor.get();
+
+    let handled = editor.handle_key(
+        gtk::gdk::Key::D,
+        gtk::gdk::ModifierType::CONTROL_MASK | gtk::gdk::ModifierType::SHIFT_MASK,
+    );
+
+    assert_eq!(handled, gtk::glib::Propagation::Stop);
+    window.leave_editor();
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 86] = [
+    (
+        "duplicating_nothing_never_reaches_the_inspector_of_gtk",
+        duplicating_nothing_never_reaches_the_inspector_of_gtk,
+    ),
     (
         "the_filters_can_be_scrolled_on_a_small_screen",
         the_filters_can_be_scrolled_on_a_small_screen,
