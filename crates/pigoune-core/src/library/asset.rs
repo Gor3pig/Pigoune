@@ -181,25 +181,31 @@ impl Library {
         view: AssetView,
         assets: &[AssetId],
     ) -> Result<Vec<AssetId>, LibraryError> {
+        let inside = self.ids_in_view(view)?;
+        Ok(assets
+            .iter()
+            .copied()
+            .filter(|asset| !inside.contains(asset))
+            .collect())
+    }
+
+    fn ids_in_view(&self, view: AssetView) -> Result<HashSet<AssetId>, LibraryError> {
         if let AssetView::Smart(id) = view {
-            let inside: HashSet<AssetId> = self
+            return Ok(self
                 .smart_collection_assets(id)?
                 .into_iter()
                 .map(|asset| asset.id)
-                .collect();
-            return Ok(assets
-                .iter()
-                .copied()
-                .filter(|asset| !inside.contains(asset))
                 .collect());
         }
-        let mut outside = Vec::new();
-        for asset in assets {
-            if !self.view_contains(view, *asset)? {
-                outside.push(*asset);
-            }
-        }
-        Ok(outside)
+        let filter = view::filter(view);
+        let clause = filter.clause();
+        let mut statement = self
+            .connection
+            .prepare(&format!("{SUBTREE} SELECT id FROM assets WHERE {clause}"))?;
+        let ids = statement
+            .query_map([filter.parameter], |row| row.get(0))?
+            .collect::<Result<_, _>>()?;
+        Ok(ids)
     }
 
     pub fn original_of(&self, asset: &Asset) -> Result<OriginalFile, LibraryError> {

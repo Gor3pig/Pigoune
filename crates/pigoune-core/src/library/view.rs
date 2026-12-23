@@ -160,7 +160,8 @@ impl Library {
     }
 
     pub fn view_counts(&self) -> Result<ViewCounts, LibraryError> {
-        self.counts_restricted_to(None)
+        let trashed = self.view_count(AssetView::Trash)?;
+        self.counts_with(None, trashed, self.smart_collection_counts()?)
     }
 
     pub fn view_counts_matching(&self, filter: &AssetFilter) -> Result<ViewCounts, LibraryError> {
@@ -182,9 +183,7 @@ impl Library {
                 .collect::<Vec<_>>()
                 .join(",")
         );
-        let mut counts = self.counts_restricted_to(Some(&ids))?;
-        counts.trash = trashed;
-        counts.smart_collections = self
+        let smart_collections = self
             .smart_collections()?
             .iter()
             .map(|collection| {
@@ -194,10 +193,15 @@ impl Library {
                 )
             })
             .collect();
-        Ok(counts)
+        self.counts_with(Some(&ids), trashed, smart_collections)
     }
 
-    fn counts_restricted_to(&self, ids: Option<&str>) -> Result<ViewCounts, LibraryError> {
+    fn counts_with(
+        &self,
+        ids: Option<&str>,
+        trash: usize,
+        smart_collections: HashMap<SmartCollectionId, usize>,
+    ) -> Result<ViewCounts, LibraryError> {
         let restriction = if ids.is_some() {
             " AND assets.id IN (SELECT value FROM json_each(?1))"
         } else {
@@ -223,11 +227,11 @@ impl Library {
 
         Ok(ViewCounts {
             tags,
-            smart_collections: self.smart_collection_counts()?,
+            smart_collections,
             all: count(&filter(AssetView::All).clause())?,
             favorites: count(&filter(AssetView::Favorites).clause())?,
             unclassified: count(&filter(AssetView::Unclassified).clause())?,
-            trash: count(&filter(AssetView::Trash).clause())?,
+            trash,
             collections,
         })
     }

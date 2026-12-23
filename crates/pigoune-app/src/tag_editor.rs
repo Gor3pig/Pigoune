@@ -8,6 +8,9 @@ use crate::shortened_label::{name_label, naming};
 use crate::tag_input;
 use crate::tag_tree;
 
+const TALLEST_FIELD: i32 = 240;
+const MOST_TAGS_WITHOUT_SCROLLING: usize = 6;
+
 type AddedCallback = Box<dyn Fn(Vec<String>)>;
 type OpenedCallback = Box<dyn Fn(TagId)>;
 type AppliedCallback = Box<dyn Fn(String)>;
@@ -32,6 +35,7 @@ mod imp {
     #[derive(Default)]
     pub struct PigouneTagEditor {
         pub chips: OnceCell<gtk::FlowBox>,
+        pub scroller: OnceCell<gtk::ScrolledWindow>,
         pub entry: OnceCell<gtk::Entry>,
         pub entry_child: OnceCell<gtk::FlowBoxChild>,
         pub popover: OnceCell<gtk::Popover>,
@@ -113,6 +117,11 @@ impl PigouneTagEditor {
                 .build();
             chips.insert(&chip, i32::try_from(position).unwrap_or(-1));
         }
+        part(&imp.scroller).set_vscrollbar_policy(if current.len() > MOST_TAGS_WITHOUT_SCROLLING {
+            gtk::PolicyType::Automatic
+        } else {
+            gtk::PolicyType::Never
+        });
         imp.current
             .replace(current.into_iter().map(|shared| shared.tag).collect());
         imp.all.replace(all);
@@ -240,8 +249,15 @@ impl PigouneTagEditor {
             .build();
         chips.append(&entry_child);
         let field = gtk::Box::builder().css_classes(["tag-field"]).build();
-        field.append(&chips);
-        chips.set_hexpand(true);
+        let scroller = gtk::ScrolledWindow::builder()
+            .child(&chips)
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            .vscrollbar_policy(gtk::PolicyType::Never)
+            .propagate_natural_height(true)
+            .max_content_height(TALLEST_FIELD)
+            .hexpand(true)
+            .build();
+        field.append(&scroller);
         let suggestions = gtk::ListBox::builder()
             .selection_mode(gtk::SelectionMode::None)
             .css_classes(["navigation-sidebar"])
@@ -256,6 +272,7 @@ impl PigouneTagEditor {
 
         self.append(&field);
         set_part(&imp.chips, chips);
+        set_part(&imp.scroller, scroller);
         set_part(&imp.entry, entry.clone());
         set_part(&imp.entry_child, entry_child);
         set_part(&imp.popover, popover.clone());

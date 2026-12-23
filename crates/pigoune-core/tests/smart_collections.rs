@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use pigoune_core::{
     AssetColor, AssetCommand, AssetFilter, AssetFormat, AssetId, AssetShape, AssetView,
     CollectionCommand, Dimensions, ImportOutcome, Library, Rgb, SmartCollection,
-    SmartCollectionCommand, SmartCollectionError, SmartCollectionId,
+    SmartCollectionCommand, SmartCollectionError, SmartCollectionId, TagCommand,
 };
 use tempfile::TempDir;
 
@@ -477,6 +477,67 @@ fn assets_outside_a_view_are_found_in_one_pass_for_every_kind_of_view() {
     assert_eq!(outside_smart, vec![circle]);
     assert_eq!(outside_favorites, vec![red, circle]);
     assert!(outside_all.is_empty());
+}
+
+#[test]
+fn assets_outside_a_view_agree_with_the_view_for_nested_collections_tags_and_the_trash() {
+    let mut fixture = Fixture::new();
+    let assets: Vec<AssetId> = [
+        "red-dot.png",
+        "dark-circle.svg",
+        "blue-photo.jpg",
+        "navy-tile.bmp",
+    ]
+    .iter()
+    .map(|name| fixture.import(name))
+    .collect();
+    let library = &mut fixture.library;
+    let parent = library.create_collection("Parent", None).expect("created");
+    let child = library
+        .create_collection("Child", Some(parent))
+        .expect("created");
+    library
+        .apply_collection_command(&CollectionCommand::AddAssets {
+            collection: child,
+            assets: vec![assets[0]],
+        })
+        .expect("added");
+    library
+        .apply_tag_command(&TagCommand::Add {
+            assets: vec![assets[1]],
+            name: "animals/cat".to_owned(),
+        })
+        .expect("tagged");
+    library
+        .apply_asset_command(&AssetCommand::SetTrashed {
+            assets: vec![assets[2]],
+            trashed: true,
+        })
+        .expect("trashed");
+    let tags = library.tags().expect("tags");
+    let mut views = vec![
+        AssetView::All,
+        AssetView::Favorites,
+        AssetView::Unclassified,
+        AssetView::Trash,
+        AssetView::Collection(parent),
+        AssetView::Collection(child),
+    ];
+    views.extend(tags.iter().map(|tag| AssetView::Tag(tag.id)));
+    assert_eq!(views.len(), 8, "a parent tag and its sub-tag are covered");
+
+    for view in views {
+        let expected: Vec<AssetId> = assets
+            .iter()
+            .copied()
+            .filter(|asset| !library.view_contains(view, *asset).expect("checked"))
+            .collect();
+        assert_eq!(
+            library.assets_outside_view(view, &assets).expect("checked"),
+            expected,
+            "{view:?}"
+        );
+    }
 }
 
 #[test]

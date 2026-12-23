@@ -4965,7 +4965,6 @@ impl PigouneWindow {
 
     fn refresh_selected_tags(&self) {
         let imp = self.imp();
-        imp.asset_grid.refresh_relations();
         let selected = self.targeted_ids();
         if selected.is_empty() {
             return;
@@ -5052,6 +5051,7 @@ impl PigouneWindow {
         if !self.apply_tag_command(&command) {
             return;
         }
+        self.imp().asset_grid.refresh_relations();
         self.refresh_selected_tags();
         self.schedule_counts_refresh();
         self.drop_assets_leaving_view(&selected);
@@ -5737,6 +5737,7 @@ impl PigouneWindow {
         if !self.apply_tag_command(&TagCommand::Link { tag, assets: fresh }) {
             return;
         }
+        self.imp().asset_grid.refresh_relations();
         self.refresh_selected_tags();
         self.schedule_counts_refresh();
         self.drop_assets_leaving_view(assets);
@@ -8432,6 +8433,10 @@ thread_local! {
 #[cfg(test)]
 #[path = "window_opening_tests.rs"]
 pub mod opening_tests;
+
+#[cfg(test)]
+#[path = "window_behaviour_tests.rs"]
+pub mod behaviour_tests;
 
 #[cfg(test)]
 #[path = "window_import_tests.rs"]
