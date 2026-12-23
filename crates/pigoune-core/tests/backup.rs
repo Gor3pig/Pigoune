@@ -652,3 +652,31 @@ fn a_backup_extracted_and_packed_again_by_another_tool_is_restored() {
         assert_eq!((report.checked, report.problems()), (1, 0));
     }
 }
+
+#[test]
+fn a_verified_backup_of_any_library_that_opens_can_be_restored() {
+    let workspace = tempfile::tempdir().expect("temporary directory");
+    for name in [".Images.pigoune", &format!("{}.pigoune", "a".repeat(230))] {
+        let created = Library::create(workspace.path(), "Essai").expect("library");
+        let root = created.root().to_path_buf();
+        drop(created);
+        let renamed = workspace.path().join(name);
+        fs::rename(&root, &renamed).expect("renamed");
+        let mut library = Library::open(&renamed).expect("the library opens");
+        import(&mut library, "red-dot.png");
+        let archive = workspace.path().join("any.zip");
+        library
+            .backup_plan(true)
+            .expect("plan")
+            .run(&archive, true, keep_going)
+            .expect("backup succeeds")
+            .expect("not cancelled");
+        let folder = workspace.path().join("restored");
+        fs::create_dir_all(&folder).expect("restore folder");
+
+        let restored = restore(&archive, &folder);
+
+        assert_eq!(names_of(&restored, AssetView::All).len(), 1);
+        fs::remove_file(&archive).expect("removed");
+    }
+}

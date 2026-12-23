@@ -106,7 +106,7 @@ fn read_contents(reader: &mut ZipArchive<File>) -> Result<Contents, BackupError>
     let has_database = items
         .iter()
         .any(|item| item.relative == Path::new(layout::DATABASE_FILE_NAME));
-    if !has_database || layout::library_folder_name(&folder_name).is_err() {
+    if !has_database {
         return Err(BackupError::NotABackup);
     }
     items.sort_by_key(|item| item.relative != Path::new(layout::DATABASE_FILE_NAME));
