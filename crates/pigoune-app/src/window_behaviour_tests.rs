@@ -1824,7 +1824,39 @@ fn a_late_thumbnail_of_older_annotations_is_never_shown_again() {
     assert!(hides_the_stripes(&shown_thumbnail_of(window, id)));
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 60] = [
+fn a_converted_image_takes_the_name_given_just_before() {
+    let folder = Folder::new("converted-name");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.imp().asset_grid.select_asset(ids(window)[0]);
+    let asset = window.targeted_assets().remove(0);
+    window.rename_asset(&asset, "Second name");
+    let out = folder.0.join("out");
+    std::fs::create_dir_all(&out).expect("a folder");
+
+    gtk::glib::MainContext::default()
+        .block_on(window.convert_one(
+            &asset,
+            &out,
+            None,
+            crate::image_conversion::ConversionSettings::default(),
+        ))
+        .expect("converted");
+
+    let written = std::fs::read_dir(&out)
+        .expect("read")
+        .next()
+        .expect("a file")
+        .expect("read");
+    let name = written.file_name().to_string_lossy().into_owned();
+    assert!(name.starts_with("Second name"), "{name}");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 61] = [
+    (
+        "a_converted_image_takes_the_name_given_just_before",
+        a_converted_image_takes_the_name_given_just_before,
+    ),
     (
         "a_late_thumbnail_of_older_annotations_is_never_shown_again",
         a_late_thumbnail_of_older_annotations_is_never_shown_again,

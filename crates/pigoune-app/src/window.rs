@@ -4751,8 +4751,12 @@ impl PigouneWindow {
         let converted = image_conversion::convert(&source, settings)
             .await
             .map_err(conversion_report::reason)?;
+        let named_as_shown = pigoune_core::Asset {
+            display_name: asset.display_name(),
+            ..asset.asset().clone()
+        };
         Library::save_converted(
-            asset.asset(),
+            &named_as_shown,
             folder,
             conversion_report::name_suffix(frame_number, converted.name_suffix.as_deref())
                 .as_deref(),
