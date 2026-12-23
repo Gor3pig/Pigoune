@@ -71,12 +71,28 @@ pub fn install(application: &adw::Application) {
 }
 
 fn own_bus_name(connection: &gio::DBusConnection) {
-    gio::bus_own_name_on_connection(
-        connection,
-        &format!("{APP_ID}.{BUS_NAME_SUFFIX}"),
-        gio::BusNameOwnerFlags::NONE,
-        |_, _| {},
-        |_, _| {},
+    let allow_waiting_for_the_name = gio::BusNameOwnerFlags::NONE.bits();
+    connection.call(
+        Some("org.freedesktop.DBus"),
+        "/org/freedesktop/DBus",
+        "org.freedesktop.DBus",
+        "RequestName",
+        Some(
+            &(
+                format!("{APP_ID}.{BUS_NAME_SUFFIX}"),
+                allow_waiting_for_the_name,
+            )
+                .to_variant(),
+        ),
+        None,
+        gio::DBusCallFlags::NONE,
+        -1,
+        gio::Cancellable::NONE,
+        |answer| {
+            if let Err(error) = answer {
+                glib::g_warning!(APP_ID, "Search provider not reachable: {error}");
+            }
+        },
     );
 }
 
@@ -315,4 +331,99 @@ fn close_when_requests_stop() {
             close_kept_library();
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::net::UnixStream;
+    use std::rc::Rc;
+
+    fn connected_pair() -> (gio::DBusConnection, gio::DBusConnection) {
+        let (near, far) = UnixStream::pair().expect("a pair of sockets");
+        let stream = |end: UnixStream| {
+            let socket = gio::Socket::from_fd(end.into()).expect("a socket");
+            socket.connection_factory_create_connection()
+        };
+        let serving = std::thread::spawn(move || {
+            gio::DBusConnection::new_sync(
+                &stream(far),
+                Some(&gio::dbus_generate_guid()),
+                gio::DBusConnectionFlags::AUTHENTICATION_SERVER,
+                None,
+                gio::Cancellable::NONE,
+            )
+            .expect("the far end")
+        });
+        let near = gio::DBusConnection::new_sync(
+            &stream(near),
+            None,
+            gio::DBusConnectionFlags::AUTHENTICATION_CLIENT,
+            None,
+            gio::Cancellable::NONE,
+        )
+        .expect("the near end");
+        (near, serving.join().expect("the serving thread"))
+    }
+
+    fn answer_like_a_bus(bus: &gio::DBusConnection) -> Rc<RefCell<Vec<String>>> {
+        const BUS_XML: &str = r#"
+<node>
+  <interface name="org.freedesktop.DBus">
+    <method name="RequestName">
+      <arg type="s" direction="in"/>
+      <arg type="u" direction="in"/>
+      <arg type="u" direction="out"/>
+    </method>
+  </interface>
+</node>"#;
+        const PRIMARY_OWNER: u32 = 1;
+        let requested: Rc<RefCell<Vec<String>>> = Rc::default();
+        let interface = gio::DBusNodeInfo::for_xml(BUS_XML)
+            .expect("the description")
+            .lookup_interface("org.freedesktop.DBus")
+            .expect("the interface");
+        let names = requested.clone();
+        bus.register_object("/org/freedesktop/DBus", &interface)
+            .method_call(move |_, _, _, _, _, parameters, invocation| {
+                let (name, _) = parameters.get::<(String, u32)>().expect("a name");
+                names.borrow_mut().push(name);
+                invocation.return_value(Some(&(PRIMARY_OWNER,).to_variant()));
+            })
+            .build()
+            .expect("registered");
+        requested
+    }
+
+    fn run_for(context: &glib::MainContext, duration: Duration) {
+        let deadline = std::time::Instant::now() + duration;
+        while std::time::Instant::now() < deadline {
+            context.iteration(false);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn losing_the_session_bus_does_not_stop_the_application_abruptly() {
+        let context = glib::MainContext::new();
+        context
+            .with_thread_default(|| {
+                let (connection, bus) = connected_pair();
+                let requested = answer_like_a_bus(&bus);
+                own_bus_name(&connection);
+                run_for(&context, Duration::from_millis(200));
+                assert_eq!(
+                    requested.borrow().as_slice(),
+                    [format!("{APP_ID}.{BUS_NAME_SUFFIX}")]
+                );
+
+                connection
+                    .close_sync(gio::Cancellable::NONE)
+                    .expect("closed");
+                run_for(&context, Duration::from_millis(200));
+
+                assert!(connection.is_closed());
+            })
+            .expect("a context of its own");
+    }
 }
