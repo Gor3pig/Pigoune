@@ -803,7 +803,11 @@ mod imp {
             }
             self.obj().keep_draft();
             self.obj().save_window_state();
-            self.parent_close_request()
+            let decision = self.parent_close_request();
+            if decision.is_proceed() {
+                self.obj().release_library();
+            }
+            decision
         }
     }
 
@@ -3068,13 +3072,18 @@ impl PigouneWindow {
         }
     }
 
+    fn release_library(&self) {
+        let imp = self.imp();
+        imp.library.replace(None);
+        imp.library_generation
+            .set(imp.library_generation.get().wrapping_add(1));
+    }
+
     fn close_library(&self) {
         let imp = self.imp();
         self.forget_undo_toast();
         self.reset_search();
-        imp.library.replace(None);
-        imp.library_generation
-            .set(imp.library_generation.get().wrapping_add(1));
+        self.release_library();
         self.forget_unread_images();
         imp.asset_grid.show_assets(&[]);
         imp.asset_grid.forget_thumbnails();

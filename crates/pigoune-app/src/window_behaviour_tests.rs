@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use adw::subclass::prelude::*;
-use pigoune_core::{AssetFilter, AssetId, AssetView, Tag, TagCommand, TextField};
+use pigoune_core::{AssetFilter, AssetId, AssetView, Library, Tag, TagCommand, TextField};
 
 use super::PigouneWindow;
 use super::opening_tests::{Folder, Rig, fixture, library_with, pump, rig};
@@ -1129,7 +1129,28 @@ fn a_turned_photo_is_copied_upright_and_the_last_copy_wins() {
     assert_eq!(copied(), seen, "the last request is the one kept");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 39] = [
+fn a_closed_window_gives_its_library_back_even_during_the_analysis() {
+    let folder = Folder::new("closed-analysis");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let root = open_root(window);
+    window.present();
+    window.analyse_colors();
+    pump(SHORT);
+    assert!(window.imp().analysing_colors.get(), "the analysis runs");
+
+    window.close();
+    pump(SHORT);
+
+    let reopened = Library::open(&root);
+    assert!(reopened.is_ok(), "got {:?}", reopened.err());
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 40] = [
+    (
+        "a_closed_window_gives_its_library_back_even_during_the_analysis",
+        a_closed_window_gives_its_library_back_even_during_the_analysis,
+    ),
     (
         "the_number_of_results_follows_what_leaves_the_grid",
         the_number_of_results_follows_what_leaves_the_grid,
