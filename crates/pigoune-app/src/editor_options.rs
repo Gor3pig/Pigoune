@@ -264,6 +264,7 @@ fn slider_row(
     scale.set_width_request(140);
     scale.set_valign(gtk::Align::Center);
     scale.set_draw_value(false);
+    scale.update_property(&[gtk::accessible::Property::Label(&title_of(spec))]);
     let default = match spec.default {
         DefaultValue::Number(number) => number * factor,
         _ => min,

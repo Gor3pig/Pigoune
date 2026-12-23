@@ -424,7 +424,7 @@ template $PigouneAssetDetails: Adw.Bin {
                     margin-start: 12;
                     margin-end: 12;
 
-                    Label {
+                    Label note_label {
                       label: _("Note");
                       xalign: 0;
 
@@ -438,6 +438,10 @@ template $PigouneAssetDetails: Adw.Bin {
                       wrap-mode: word_char;
                       accepts-tab: false;
                       height-request: 72;
+
+                      accessibility {
+                        labelled-by: note_label;
+                      }
 
                       styles [
                         "note-view",

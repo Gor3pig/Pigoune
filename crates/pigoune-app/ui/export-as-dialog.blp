@@ -97,7 +97,7 @@ template $PigouneExportAsDialog: Adw.Dialog {
               column-spacing: 12;
               row-spacing: 6;
 
-              Label {
+              Label width_label {
                 label: _("Width");
                 xalign: 0;
                 hexpand: true;
@@ -113,6 +113,10 @@ template $PigouneExportAsDialog: Adw.Dialog {
                 valign: center;
                 value-changed => $on_width_changed() swapped;
 
+                accessibility {
+                  labelled-by: width_label;
+                }
+
                 adjustment: Adjustment {
                   lower: 1;
                   upper: 32768;
@@ -126,7 +130,7 @@ template $PigouneExportAsDialog: Adw.Dialog {
                 }
               }
 
-              Label {
+              Label height_label {
                 label: _("Height");
                 xalign: 0;
 
@@ -140,6 +144,10 @@ template $PigouneExportAsDialog: Adw.Dialog {
                 numeric: true;
                 valign: center;
                 value-changed => $on_height_changed() swapped;
+
+                accessibility {
+                  labelled-by: height_label;
+                }
 
                 adjustment: Adjustment {
                   lower: 1;

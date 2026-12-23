@@ -1236,7 +1236,59 @@ fn a_copy_offered_by_its_real_path_is_pasted_as_a_file_not_as_a_picture() {
     );
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 44] = [
+fn unnamed_fields(root: &gtk::Widget) -> Vec<String> {
+    let mut unnamed = Vec::new();
+    let mut waiting = vec![root.clone()];
+    while let Some(widget) = waiting.pop() {
+        let is_field = widget.is::<gtk::Scale>()
+            || widget.is::<gtk::TextView>()
+            || widget.is::<gtk::SpinButton>()
+                && widget
+                    .ancestor(adw::PreferencesRow::static_type())
+                    .is_none();
+        let is_named = gtk::test_accessible_has_property(&widget, gtk::AccessibleProperty::Label)
+            || gtk::test_accessible_has_relation(&widget, gtk::AccessibleRelation::LabelledBy);
+        if is_field && !is_named {
+            unnamed.push(format!("{} {}", widget.type_(), widget.widget_name()));
+        }
+        let mut child = widget.first_child();
+        while let Some(current) = child {
+            child = current.next_sibling();
+            waiting.push(current);
+        }
+    }
+    unnamed
+}
+
+fn every_field_has_a_name_for_screen_readers() {
+    let folder = Folder::new("named-fields");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let dialog = crate::export_as_dialog::PigouneExportAsDialog::new(
+        crate::image_conversion::ConversionSettings::default(),
+        (100, 100),
+        1,
+        None,
+        |_| {},
+    );
+    window.annotate_texture(&picture());
+    draw_a_rectangle(&window.imp().editor);
+    pump(SHORT);
+
+    dialog.present(Some(window));
+    pump(SHORT);
+    let mut unnamed = unnamed_fields(window.upcast_ref());
+    unnamed.extend(unnamed_fields(dialog.upcast_ref()));
+
+    assert!(unnamed.is_empty(), "fields without a name: {unnamed:?}");
+    window.leave_editor();
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 45] = [
+    (
+        "every_field_has_a_name_for_screen_readers",
+        every_field_has_a_name_for_screen_readers,
+    ),
     (
         "a_copy_offered_by_its_real_path_is_pasted_as_a_file_not_as_a_picture",
         a_copy_offered_by_its_real_path_is_pasted_as_a_file_not_as_a_picture,
