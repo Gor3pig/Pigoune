@@ -94,6 +94,7 @@ mod image_text_reading;
 mod import_progress_dialog;
 mod import_report;
 mod languages;
+mod launch_failure;
 mod layers_model;
 mod layers_panel;
 mod library_info_dialog;

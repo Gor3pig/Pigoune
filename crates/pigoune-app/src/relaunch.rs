@@ -1,9 +1,11 @@
 use std::process::Command;
 
 use adw::prelude::*;
+use gettextrs::gettext;
 use gtk::glib;
 
 use crate::flatpak_updates;
+use crate::launch_failure;
 use crate::window::PigouneWindow;
 
 const REPLACE_OPTION: &str = "--gapplication-replace";
@@ -25,7 +27,16 @@ pub fn relaunch(application: &adw::Application) {
         };
         match started {
             Ok(()) => application.quit(),
-            Err(error) => glib::g_warning!("pigoune", "Unable to restart Pigoune: {error}"),
+            Err(error) => {
+                glib::g_warning!("pigoune", "Unable to restart Pigoune: {error}");
+                if let Some(window) = application.active_window() {
+                    launch_failure::explain_over(
+                        &window,
+                        &gettext("Unable to Restart Pigoune"),
+                        &error,
+                    );
+                }
+            }
         }
     });
 }

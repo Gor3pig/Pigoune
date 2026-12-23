@@ -28,6 +28,8 @@ crates/pigoune-app/ui/filter-popover.blp
 crates/pigoune-app/src/filter_choices.rs
 crates/pigoune-app/src/screen_size.rs
 crates/pigoune-app/src/query_pills.rs
+crates/pigoune-app/src/relaunch.rs
+crates/pigoune-app/src/launch_failure.rs
 crates/pigoune-app/ui/asset-details.blp
 crates/pigoune-app/src/asset_facts.rs
 crates/pigoune-app/ui/asset-preview.blp

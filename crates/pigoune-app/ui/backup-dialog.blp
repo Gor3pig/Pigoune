@@ -72,6 +72,7 @@ template $PigouneBackupDialog: Adw.Dialog {
             ]
 
             Adw.ActionRow location_row {
+              use-markup: false;
               title: _("Save In");
               subtitle: _("No folder chosen");
               activatable-widget: choose_button;
@@ -86,6 +87,7 @@ template $PigouneBackupDialog: Adw.Dialog {
             }
 
             Adw.ActionRow file_row {
+              use-markup: false;
               title: _("Archive Name");
               subtitle: _("Chosen with the folder");
               subtitle-selectable: true;

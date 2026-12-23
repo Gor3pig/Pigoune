@@ -70,6 +70,9 @@ impl Drop for Snapshot {
     }
 }
 
+const SNAPSHOT_PREFIX: &str = "backup-";
+const SNAPSHOT_SUFFIX: &str = ".db";
+
 #[derive(Debug)]
 pub struct BackupPlan {
     root: PathBuf,
@@ -95,7 +98,10 @@ impl Library {
     pub fn backup_plan(&self, include_trash: bool) -> Result<BackupPlan, LibraryError> {
         cache_guard::ensure_cache_folder(&self.root)?;
         let snapshot = Snapshot {
-            path: layout::cache_dir(&self.root).join(format!("backup-{}.db", Uuid::now_v7())),
+            path: layout::cache_dir(&self.root).join(format!(
+                "{SNAPSHOT_PREFIX}{}{SNAPSHOT_SUFFIX}",
+                Uuid::now_v7()
+            )),
         };
         let target = snapshot
             .path
@@ -129,6 +135,23 @@ impl Library {
         Ok(statement
             .query_map([], |row| row.get(0))?
             .collect::<Result<_, _>>()?)
+    }
+}
+
+pub(super) fn remove_interrupted_snapshots(root: &Path) {
+    let Ok(entries) = fs::read_dir(layout::cache_dir(root)) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let is_snapshot = name
+            .to_str()
+            .and_then(|name| name.strip_prefix(SNAPSHOT_PREFIX))
+            .and_then(|name| name.strip_suffix(SNAPSHOT_SUFFIX))
+            .is_some_and(|id| Uuid::try_parse(id).is_ok());
+        if is_snapshot {
+            let _ = fs::remove_file(entry.path());
+        }
     }
 }
 

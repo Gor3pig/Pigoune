@@ -7,12 +7,14 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use adw::subclass::prelude::*;
-use pigoune_core::{AssetId, AssetView, Tag, TagCommand};
+use pigoune_core::{AssetFilter, AssetId, AssetView, Tag, TagCommand};
 
 use super::PigouneWindow;
 use super::opening_tests::{Folder, Rig, fixture, library_with, pump, rig};
 use crate::asset_details::playing_tests::is_playing;
-use crate::asset_preview::redraw_tests::a_redraw_waiting_for_an_image_is_forgotten_with_it;
+use crate::asset_preview::redraw_tests::{
+    a_redraw_waiting_for_an_image_is_forgotten_with_it, title_of,
+};
 use crate::editor::panel_tests::{draw_a_rectangle, options_and_whole_heights, undo_everything};
 use crate::settings;
 use crate::tag_editor::{PigouneTagEditor, SharedTag};
@@ -321,8 +323,17 @@ fn a_library_opened_during_an_analysis_is_analysed_too() {
     let rig = rig();
     let window = &rig.window;
     window.show_library(library_with(&first_folder, "One", "Alpha", &PICTURES));
+    window.analyse_colors();
+    pump(SHORT);
     window.show_library(library_with(&second_folder, "Two", "Beta", &PICTURES));
 
+    let busy_beyond_the_usual_start = crate::analysis_pace::START_DELAY + LONG;
+    let opened_at = std::time::Instant::now();
+    while opened_at.elapsed() < busy_beyond_the_usual_start {
+        window.imp().activity.noticed();
+        pump(SHORT);
+    }
+    assert!(window.analysis_is_pending(), "the analysis waits for calm");
     for _ in 0..50 {
         if !window.analysis_is_pending() {
             break;
@@ -364,6 +375,9 @@ fn the_details_leave_one_click_watcher_on_the_window() {
     let folder = Folder::new("watchers");
     let rig = opened(&folder);
     let window = &rig.window;
+    window.set_default_size(1500, 900);
+    window.present();
+    settings::store_bool(window.settings(), settings::PREVIEW_DETAILS, true);
     window.imp().asset_grid.select_assets(&ids(window)[..1]);
     let watchers = || window.observe_controllers().n_items();
     window.open_preview(None);
@@ -409,7 +423,114 @@ fn an_animation_plays_only_in_details_that_are_shown() {
     assert!(!is_playing(&details), "it stops once hidden");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 13] = [
+fn the_number_of_results_follows_what_leaves_the_grid() {
+    let folder = Folder::new("result-count");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.imp().search_query.replace("e".to_owned());
+    window.refresh_grid();
+    assert_eq!(window.imp().query_pills.result_count(), Some(3));
+
+    window.set_trashed(&ids(window)[..1], true);
+
+    assert_eq!(window.imp().query_pills.result_count(), Some(2));
+}
+
+fn an_image_that_is_no_longer_a_favorite_leaves_a_smart_collection_of_favorites() {
+    let folder = Folder::new("smart-favorites");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let filter = AssetFilter {
+        favorites_only: true,
+        ..AssetFilter::default()
+    };
+    let smart = window
+        .change_library(|library| library.create_smart_collection("Loved", &filter))
+        .expect("a library is open")
+        .expect("the smart collection is created");
+    window.imp().asset_grid.select_assets(&ids(window)[..2]);
+    window.toggle_favorite();
+    window.show_view(AssetView::Smart(smart));
+    let shown = || window.imp().asset_grid.count();
+    assert_eq!(shown(), 2);
+    window.imp().asset_grid.select_assets(&ids(window)[..1]);
+
+    window.toggle_favorite();
+
+    assert_eq!(shown(), 1);
+}
+
+fn a_search_from_the_desktop_closes_the_preview() {
+    let folder = Folder::new("desktop-search");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.imp().asset_grid.select_assets(&ids(window)[..1]);
+    window.open_preview(None);
+    assert!(window.is_previewing());
+
+    window.apply_reveal(super::Reveal::Search("red".to_owned()));
+
+    assert!(!window.is_previewing(), "the results are in sight");
+}
+
+fn quitting_from_the_menu_remembers_the_size_of_the_window() {
+    let folder = Folder::new("window-size");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.set_default_size(1234, 777);
+
+    let leaves = gtk::glib::MainContext::default().block_on(window.confirm_leaving());
+
+    assert!(leaves);
+    assert_eq!(window.settings().int(settings::WINDOW_WIDTH), 1234);
+    assert_eq!(window.settings().int(settings::WINDOW_HEIGHT), 777);
+}
+
+fn a_name_with_an_ampersand_is_shown_as_it_is() {
+    let _rig = rig();
+    let row = super::welcome_recent_row("Photos & Co", std::path::Path::new("/nowhere/A & B/x"));
+
+    assert!(!row.uses_markup(), "a name is not markup");
+}
+
+fn the_title_of_the_preview_follows_a_new_name() {
+    let folder = Folder::new("preview-title");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.imp().asset_grid.select_assets(&ids(window)[..1]);
+    window.open_preview(None);
+    let shown = window.imp().asset_preview.shown_asset().expect("shown");
+
+    window.rename_asset(&shown, "A new name");
+
+    assert_eq!(title_of(&window.imp().asset_preview), "A new name");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 19] = [
+    (
+        "the_number_of_results_follows_what_leaves_the_grid",
+        the_number_of_results_follows_what_leaves_the_grid,
+    ),
+    (
+        "an_image_that_is_no_longer_a_favorite_leaves_a_smart_collection_of_favorites",
+        an_image_that_is_no_longer_a_favorite_leaves_a_smart_collection_of_favorites,
+    ),
+    (
+        "a_search_from_the_desktop_closes_the_preview",
+        a_search_from_the_desktop_closes_the_preview,
+    ),
+    (
+        "quitting_from_the_menu_remembers_the_size_of_the_window",
+        quitting_from_the_menu_remembers_the_size_of_the_window,
+    ),
+    (
+        "a_name_with_an_ampersand_is_shown_as_it_is",
+        a_name_with_an_ampersand_is_shown_as_it_is,
+    ),
+    (
+        "the_title_of_the_preview_follows_a_new_name",
+        the_title_of_the_preview_follows_a_new_name,
+    ),
     (
         "another_image_never_gets_the_redraw_of_the_previous_one",
         another_image_never_gets_the_redraw_of_the_previous_one,

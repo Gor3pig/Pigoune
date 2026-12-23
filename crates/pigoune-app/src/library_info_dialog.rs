@@ -19,6 +19,7 @@ use crate::config::VERSION;
 use crate::duplicates_page::DuplicateActions;
 use crate::health_page::HealthActions;
 use crate::host_path;
+use crate::launch_failure;
 use crate::thumbnails;
 use crate::toasts;
 
@@ -428,6 +429,7 @@ impl PigouneLibraryInfoDialog {
         let row = adw::ActionRow::builder()
             .title(kind.title())
             .subtitle(kind.detail(asset))
+            .use_markup(false)
             .activatable(true)
             .build();
         let picture = gtk::Image::builder()
@@ -837,7 +839,7 @@ impl PigouneLibraryInfoDialog {
         gtk::FileLauncher::new(Some(&folder)).launch(
             window.as_ref(),
             gio::Cancellable::NONE,
-            |_| {},
+            launch_failure::explained_over(self, gettext("Unable to Open the Folder")),
         );
     }
 }

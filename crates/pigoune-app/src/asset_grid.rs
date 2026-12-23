@@ -638,6 +638,10 @@ impl PigouneAssetGrid {
         }
     }
 
+    pub fn count(&self) -> usize {
+        usize::try_from(self.imp().assets.n_items()).unwrap_or(usize::MAX)
+    }
+
     pub fn is_empty(&self) -> bool {
         self.imp().assets.n_items() == 0
     }

@@ -3759,6 +3759,24 @@ msgstr "Nie można ustawić „{name}” jako tapety"
 msgid "Unable to Open the Asset"
 msgstr "Nie można otworzyć elementu"
 
+#: crates/pigoune-app/src/backup_dialog.rs:173
+#: crates/pigoune-app/src/library_info_dialog.rs:842
+#: crates/pigoune-app/src/window.rs:4916
+msgid "Unable to Open the Folder"
+msgstr "Nie można otworzyć katalogu"
+
+#: crates/pigoune-app/src/asset_details.rs:321
+msgid "Unable to Open the Link"
+msgstr "Nie można otworzyć odnośnika"
+
+#: crates/pigoune-app/src/application.rs:160
+msgid "Unable to Open the Help"
+msgstr "Nie można otworzyć pomocy"
+
+#: crates/pigoune-app/src/relaunch.rs:35
+msgid "Unable to Restart Pigoune"
+msgstr "Nie można uruchomić ponownie Pigoune"
+
 #: crates/pigoune-app/src/window.rs:4825
 #, rust-format
 msgid "Export canceled: {count} asset was copied to “{name}”"

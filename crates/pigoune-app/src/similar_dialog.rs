@@ -108,7 +108,8 @@ impl PigouneSimilarDialog {
     fn show_message(&self, title: &str, description: &str) {
         let imp = self.imp();
         imp.message_page.set_title(title);
-        imp.message_page.set_description(Some(description));
+        imp.message_page
+            .set_description(Some(&glib::markup_escape_text(description)));
         imp.stack.set_visible_child_name("message");
     }
 

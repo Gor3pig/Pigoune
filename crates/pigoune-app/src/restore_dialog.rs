@@ -279,14 +279,17 @@ impl PigouneRestoreDialog {
         let imp = self.imp();
         let description = gettext("“{name}” was created in the folder you chose.")
             .replace("{name}", &library_display_name(&restored));
-        imp.done_page.set_description(Some(&description));
+        imp.done_page
+            .set_description(Some(&glib::markup_escape_text(&description)));
         imp.restored.replace(Some(restored));
         self.show_end(DONE_PAGE);
         imp.open_button.grab_focus();
     }
 
     fn show_failure(&self, message: &str) {
-        self.imp().failed_page.set_description(Some(message));
+        self.imp()
+            .failed_page
+            .set_description(Some(&glib::markup_escape_text(message)));
         self.show_end(FAILED_PAGE);
     }
 

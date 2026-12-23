@@ -120,6 +120,7 @@ mod imp {
         pub showing: RefCell<Option<PigouneAssetObject>>,
         pub vector_pixels: Cell<u32>,
         pub sharpening: RefCell<Option<glib::SourceId>>,
+        pub name_binding: RefCell<Option<glib::Binding>>,
         #[property(get, set = Self::set_background)]
         pub background: RefCell<String>,
         #[property(get, set = Self::set_compact)]
@@ -621,6 +622,17 @@ impl PigouneAssetPreview {
         self.show_favorite(asset.favorite());
     }
 
+    fn follow_name(&self, asset: &PigouneAssetObject) {
+        let imp = self.imp();
+        let binding = asset
+            .bind_property("display-name", &*imp.preview_title, "title")
+            .sync_create()
+            .build();
+        if let Some(previous) = imp.name_binding.replace(Some(binding)) {
+            previous.unbind();
+        }
+    }
+
     fn unwatch_favorite(&self) {
         if let Some((asset, handler)) = self.imp().watched_favorite.take() {
             asset.disconnect(handler);
@@ -1066,7 +1078,7 @@ impl PigouneAssetPreview {
             return;
         };
         imp.strip.point_out(position);
-        imp.preview_title.set_title(&asset.display_name());
+        self.follow_name(&asset);
         imp.preview_title
             .set_subtitle(&subtitle_text(asset.asset(), position, count));
         self.update_controls();
@@ -1716,6 +1728,10 @@ pub mod redraw_tests {
     use gtk::subclass::prelude::ObjectSubclassIsExt;
 
     use super::PigouneAssetPreview;
+
+    pub fn title_of(preview: &PigouneAssetPreview) -> String {
+        preview.imp().preview_title.title().into()
+    }
 
     pub fn a_redraw_waiting_for_an_image_is_forgotten_with_it(preview: &PigouneAssetPreview) {
         preview.imp().vector_pixels.set(0);

@@ -63,6 +63,7 @@ use crate::health_page::{Adopted, HealthActions, Refusal, Replaced, Trashed};
 use crate::host_path;
 use crate::image_conversion::{self, ConversionSettings};
 use crate::import_report;
+use crate::launch_failure;
 use crate::library_info_dialog::{LibraryReport, PigouneLibraryInfoDialog};
 use crate::mask_alert::{self, MaskChoice, Operation, Scope};
 use crate::new_library_dialog::PigouneNewLibraryDialog;
@@ -2245,19 +2246,18 @@ impl PigouneWindow {
     }
 
     fn remove_record(&self, id: AssetId) -> Replaced {
-        let mut library = self.imp().library.borrow_mut();
-        let Some(library) = library.as_mut() else {
-            return Err(Refusal::default());
-        };
-        let asset_name = library
-            .asset(id)
-            .ok()
-            .flatten()
-            .map(|asset| asset.display_name)
-            .unwrap_or_default();
-        library
-            .remove_record_of_missing_file(id)
-            .map_err(|error| error_messages::describe_removal(&error, &asset_name))
+        self.change_library(|library| {
+            let asset_name = library
+                .asset(id)
+                .ok()
+                .flatten()
+                .map(|asset| asset.display_name)
+                .unwrap_or_default();
+            library
+                .remove_record_of_missing_file(id)
+                .map_err(|error| error_messages::describe_removal(&error, &asset_name))
+        })
+        .unwrap_or_else(|| Err(Refusal::default()))
     }
 
     fn adopt_unrecorded(&self, file: &Path) -> Adopted {
@@ -2482,6 +2482,7 @@ impl PigouneWindow {
         self.apply_image_text_setting();
         imp.library_generation
             .set(imp.library_generation.get().wrapping_add(1));
+        self.forget_unread_images();
         self.forget_unread_images();
         self.store_recent_libraries(&recent_libraries::with_opened(
             &self.recent_library_paths(),
@@ -4680,7 +4681,7 @@ impl PigouneWindow {
     async fn show_in_files(&self, path: PathBuf, failure: &str) {
         let launcher = gtk::FileLauncher::new(Some(&gio::File::for_path(path)));
         if let Err(error) = launcher.open_containing_folder_future(Some(self)).await
-            && !is_dismissed(&error)
+            && !launch_failure::is_dismissed(&error)
         {
             self.show_toast(failure);
         }
@@ -4705,7 +4706,7 @@ impl PigouneWindow {
         let launcher = gtk::FileLauncher::new(Some(&gio::File::for_path(copy)));
         launcher.set_always_ask(choose_application);
         if let Err(error) = launcher.launch_future(Some(self)).await
-            && !is_dismissed(&error)
+            && !launch_failure::is_dismissed(&error)
         {
             self.show_open_with_error(error.message());
         }
@@ -4912,7 +4913,7 @@ impl PigouneWindow {
                 gtk::FileLauncher::new(Some(&folder)).launch(
                     Some(&window),
                     gio::Cancellable::NONE,
-                    |_| {},
+                    launch_failure::explained_over(&window, gettext("Unable to Open the Folder")),
                 );
             }
         ));
@@ -5301,6 +5302,7 @@ impl PigouneWindow {
                 self.reset_search();
                 imp.current_view.set(AssetView::All);
                 self.remember_view(AssetView::All);
+                imp.asset_preview.close();
                 self.refresh_grid();
                 imp.sidebar.point_out(AssetView::All);
                 imp.grid_header.focus_search();
@@ -5895,9 +5897,19 @@ impl PigouneWindow {
         if leaving.is_empty() {
             return;
         }
-        imp.asset_grid.remove_assets(&leaving);
+        self.remove_from_grid(&leaving);
+    }
+
+    fn remove_from_grid(&self, leaving: &[AssetId]) {
+        let imp = self.imp();
+        imp.asset_grid.remove_assets(leaving);
         if imp.asset_grid.is_empty() {
             self.refresh_grid();
+        } else if self.current_filter().narrows() {
+            imp.query_pills.show_result_count(
+                Some(imp.asset_grid.count()),
+                &self.search_place(self.displayed_view()),
+            );
         }
     }
 
@@ -6806,6 +6818,7 @@ impl PigouneWindow {
             return false;
         }
         self.keep_draft();
+        self.save_window_state();
         true
     }
 
@@ -7669,13 +7682,13 @@ impl PigouneWindow {
                 if showing_favorites && !favorite {
                     let leaving: Vec<AssetId> =
                         selected.iter().map(PigouneAssetObject::id).collect();
-                    imp.asset_grid.remove_assets(&leaving);
-                    if imp.asset_grid.is_empty() {
-                        self.refresh_grid();
+                    self.remove_from_grid(&leaving);
+                } else {
+                    if selected.len() > 1 {
+                        imp.asset_details
+                            .show_group(selected, &imp.asset_grid.thumbnails());
                     }
-                } else if selected.len() > 1 {
-                    imp.asset_details
-                        .show_group(selected, &imp.asset_grid.thumbnails());
+                    self.drop_assets_leaving_view(&changed);
                 }
                 if !changed.is_empty() {
                     self.show_favorite_toast(favorite, &changed);
@@ -7714,7 +7727,7 @@ impl PigouneWindow {
         } else {
             page.set_title(&gettext("No Results for “{query}”").replace("{query}", query));
         }
-        page.set_description(Some(&description));
+        page.set_description(Some(&glib::markup_escape_text(&description)));
         self.show_search_notice(view, filter);
     }
 
@@ -8275,6 +8288,7 @@ fn welcome_recent_row(label: &str, root: &Path) -> adw::ActionRow {
     let row = adw::ActionRow::builder()
         .title(label)
         .subtitle(subtitle)
+        .use_markup(false)
         .activatable(true)
         .build();
     if !found {
@@ -8391,13 +8405,6 @@ fn deletion_consequences(removal: CollectionRemoval, contained: usize) -> String
         sentences.push(gettext("This collection is empty."));
     }
     sentences.join(" ")
-}
-
-fn is_dismissed(error: &glib::Error) -> bool {
-    matches!(
-        error.kind::<gtk::DialogError>(),
-        Some(gtk::DialogError::Dismissed | gtk::DialogError::Cancelled)
-    ) || error.matches(gio::IOErrorEnum::Cancelled)
 }
 
 fn shortcut_tooltip(label: &str, action: &str) -> String {

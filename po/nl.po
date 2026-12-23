@@ -3765,6 +3765,24 @@ msgstr "Kan ‘{name}’ niet als achtergrond instellen"
 msgid "Unable to Open the Asset"
 msgstr "Kan het item niet openen"
 
+#: crates/pigoune-app/src/backup_dialog.rs:173
+#: crates/pigoune-app/src/library_info_dialog.rs:842
+#: crates/pigoune-app/src/window.rs:4916
+msgid "Unable to Open the Folder"
+msgstr "Kan de map niet openen"
+
+#: crates/pigoune-app/src/asset_details.rs:321
+msgid "Unable to Open the Link"
+msgstr "Kan de koppeling niet openen"
+
+#: crates/pigoune-app/src/application.rs:160
+msgid "Unable to Open the Help"
+msgstr "Kan de hulp niet openen"
+
+#: crates/pigoune-app/src/relaunch.rs:35
+msgid "Unable to Restart Pigoune"
+msgstr "Kan Pigoune niet opnieuw starten"
+
 #: crates/pigoune-app/src/window.rs:4825
 #, rust-format
 msgid "Export canceled: {count} asset was copied to “{name}”"

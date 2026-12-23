@@ -1,6 +1,7 @@
 use rusqlite::OptionalExtension;
 
 use super::{Asset, AssetId, Library, LibraryError};
+use crate::AssetFormat;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct LibraryRecords {
@@ -14,10 +15,11 @@ impl Library {
     pub fn records(&self) -> Result<LibraryRecords, LibraryError> {
         Ok(LibraryRecords {
             heaviest: self.first_kept("ORDER BY byte_size DESC")?,
-            largest: self.first_kept(
-                "AND format != 'svg' AND width IS NOT NULL AND height IS NOT NULL
+            largest: self.first_kept(&format!(
+                "AND format NOT IN ({}) AND width IS NOT NULL AND height IS NOT NULL
                  ORDER BY width * height DESC",
-            )?,
+                codes_of_drawings()
+            ))?,
             newest: self.first_kept("ORDER BY added_at_unix_ms DESC")?,
             oldest: self.first_kept("ORDER BY added_at_unix_ms ASC")?,
         })
@@ -39,4 +41,13 @@ impl Library {
             None => Ok(None),
         }
     }
+}
+
+fn codes_of_drawings() -> String {
+    AssetFormat::ALL
+        .into_iter()
+        .filter(|format| format.is_vector())
+        .map(|format| format!("'{}'", format.code()))
+        .collect::<Vec<_>>()
+        .join(", ")
 }

@@ -1,3 +1,5 @@
+use unicode_normalization::UnicodeNormalization;
+
 use crate::{AssetCommand, AssetId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -132,9 +134,10 @@ fn replace_all(name: &str, find: &str, with: &str, match_case: bool) -> String {
     if find.is_empty() {
         return name.to_owned();
     }
-    let wanted: Vec<char> = find.chars().collect();
-    let letters: Vec<(usize, char)> = name.char_indices().collect();
+    let wanted: Vec<char> = find.nfc().collect();
+    let letters: Vec<char> = name.nfc().collect();
     let mut result = String::with_capacity(name.len());
+    let mut found = false;
     let mut index = 0;
     while index < letters.len() {
         let end = index + wanted.len();
@@ -142,16 +145,17 @@ fn replace_all(name: &str, find: &str, with: &str, match_case: bool) -> String {
             && letters[index..end]
                 .iter()
                 .zip(&wanted)
-                .all(|((_, letter), other)| same_letter(*letter, *other, match_case));
+                .all(|(letter, other)| same_letter(*letter, *other, match_case));
         if matches {
+            found = true;
             result.push_str(with);
             index = end;
         } else {
-            result.push(letters[index].1);
+            result.push(letters[index]);
             index += 1;
         }
     }
-    result
+    if found { result } else { name.to_owned() }
 }
 
 fn same_letter(left: char, right: char, match_case: bool) -> bool {
@@ -161,6 +165,14 @@ fn same_letter(left: char, right: char, match_case: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_accent_is_found_however_the_name_spells_it() {
+        let rule = replace("\u{e9}t\u{e9}", "hiver", true);
+        assert_eq!(renamed(&rule, "Plage e\u{301}te\u{301}", 0), "Plage hiver");
+        let untouched = "Plage cafe\u{301}";
+        assert_eq!(renamed(&rule, untouched, 0), untouched);
+    }
 
     fn replace(find: &str, with: &str, match_case: bool) -> RenameRule {
         RenameRule::Replace {

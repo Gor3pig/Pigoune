@@ -9,6 +9,7 @@ use crate::first_launch;
 use crate::fonts;
 use crate::help_url;
 use crate::icon_theme;
+use crate::launch_failure;
 use crate::release_notes;
 use crate::search_provider;
 use crate::settings;
@@ -150,11 +151,16 @@ fn localized_help_url() -> String {
 }
 
 fn open_help(application: &adw::Application) {
-    gtk::UriLauncher::new(&localized_help_url()).launch(
-        application.active_window().as_ref(),
-        gio::Cancellable::NONE,
-        |_| {},
-    );
+    let window = application.active_window();
+    let launcher = gtk::UriLauncher::new(&localized_help_url());
+    match &window {
+        Some(parent) => launcher.launch(
+            Some(parent),
+            gio::Cancellable::NONE,
+            launch_failure::explained_over(parent, gettext("Unable to Open the Help")),
+        ),
+        None => launcher.launch(gtk::Window::NONE, gio::Cancellable::NONE, |_| {}),
+    }
 }
 
 fn show_about_dialog(application: &adw::Application) {

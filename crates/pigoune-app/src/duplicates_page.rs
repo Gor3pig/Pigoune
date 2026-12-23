@@ -457,7 +457,8 @@ impl PigouneDuplicatesPage {
     pub(crate) fn show_message(&self, title: &str, description: &str) {
         let imp = self.imp();
         imp.message_page.set_title(title);
-        imp.message_page.set_description(Some(description));
+        imp.message_page
+            .set_description(Some(&glib::markup_escape_text(description)));
         imp.search_button.set_label(&gettext("_Search Again"));
         imp.search_button.set_visible(true);
         imp.progress_box.set_visible(false);

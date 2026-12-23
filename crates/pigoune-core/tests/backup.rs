@@ -488,3 +488,27 @@ fn a_very_long_archive_name_can_still_be_written() {
             .all(|name| !name.ends_with(".partial"))
     );
 }
+
+#[test]
+fn the_working_copy_of_an_interrupted_backup_is_removed_at_the_next_opening() {
+    let setup = Setup::new();
+    let root = setup.library.root().to_path_buf();
+    let Setup { workspace, library } = setup;
+    let plan = library.backup_plan(true).expect("plan");
+    std::mem::forget(plan);
+    let copies = || {
+        fs::read_dir(root.join("cache"))
+            .expect("cache is read")
+            .flatten()
+            .filter(|entry| entry.file_name().to_string_lossy().starts_with("backup-"))
+            .count()
+    };
+    fs::write(root.join("cache/backup-notes.db"), b"mine").expect("written");
+    assert_eq!(copies(), 2);
+    drop(library);
+
+    let _library = Library::open(&root).expect("the library opens");
+
+    assert_eq!(copies(), 1, "only the working copy is removed");
+    drop(workspace);
+}

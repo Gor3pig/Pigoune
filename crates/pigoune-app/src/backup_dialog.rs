@@ -13,6 +13,7 @@ use pigoune_core::{
 use crate::backup_progress;
 use crate::error_messages;
 use crate::host_path;
+use crate::launch_failure;
 
 type PlanBuilder = Box<dyn Fn(bool) -> Result<BackupPlan, LibraryError>>;
 
@@ -169,7 +170,7 @@ impl PigouneBackupDialog {
         gtk::FileLauncher::new(Some(&gio::File::for_path(archive))).open_containing_folder(
             window.as_ref(),
             gio::Cancellable::NONE,
-            |_| {},
+            launch_failure::explained_over(self, gettext("Unable to Open the Folder")),
         );
     }
 
@@ -322,7 +323,9 @@ impl PigouneBackupDialog {
     }
 
     fn show_failure(&self, message: &str) {
-        self.imp().failed_page.set_description(Some(message));
+        self.imp()
+            .failed_page
+            .set_description(Some(&glib::markup_escape_text(message)));
         self.show_end(FAILED_PAGE);
     }
 

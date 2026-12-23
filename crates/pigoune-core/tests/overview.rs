@@ -245,3 +245,17 @@ fn a_library_without_analysed_colors_has_no_color_share() {
             .is_empty()
     );
 }
+
+#[test]
+fn a_drawing_without_pixels_is_never_the_largest_image() {
+    let folder = tempfile::tempdir().expect("temporary directory");
+    let mut library = Library::create(folder.path(), "Records").expect("library is created");
+    let page = folder.path().join("page.pdf");
+    std::fs::write(
+        &page,
+        "%PDF-1.4\n3 0 obj\n<< /Type /Page /MediaBox [0 0 9000 9000] >>\nendobj\n",
+    )
+    .expect("written");
+    library.import_file(&page, None).expect("imported");
+    assert_eq!(library.records().expect("records read").largest, None);
+}

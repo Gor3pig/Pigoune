@@ -3765,6 +3765,24 @@ msgstr "Impossibile impostare “{name}” come sfondo"
 msgid "Unable to Open the Asset"
 msgstr "Impossibile aprire l’elemento"
 
+#: crates/pigoune-app/src/backup_dialog.rs:173
+#: crates/pigoune-app/src/library_info_dialog.rs:842
+#: crates/pigoune-app/src/window.rs:4916
+msgid "Unable to Open the Folder"
+msgstr "Impossibile aprire la cartella"
+
+#: crates/pigoune-app/src/asset_details.rs:321
+msgid "Unable to Open the Link"
+msgstr "Impossibile aprire il collegamento"
+
+#: crates/pigoune-app/src/application.rs:160
+msgid "Unable to Open the Help"
+msgstr "Impossibile aprire l’aiuto"
+
+#: crates/pigoune-app/src/relaunch.rs:35
+msgid "Unable to Restart Pigoune"
+msgstr "Impossibile riavviare Pigoune"
+
 #: crates/pigoune-app/src/window.rs:4825
 #, rust-format
 msgid "Export canceled: {count} asset was copied to “{name}”"

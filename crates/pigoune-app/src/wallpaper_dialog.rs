@@ -221,6 +221,9 @@ impl PigouneWallpaperDialog {
 
     async fn load(&self, source: &WallpaperSource, screen: &ScreenChoice) {
         let Some(image) = thumbnails::load_detailed(&source.file, SHOWN_VECTOR_PIXELS).await else {
+            self.show_legend(Some(gettext(
+                "This image could not be loaded: its file may be missing or damaged",
+            )));
             return;
         };
         let imp = self.imp();

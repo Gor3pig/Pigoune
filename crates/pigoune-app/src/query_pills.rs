@@ -90,6 +90,11 @@ impl PigouneQueryPills {
         self.update_visibility();
     }
 
+    #[cfg(test)]
+    pub fn result_count(&self) -> Option<usize> {
+        self.imp().result_count.get()
+    }
+
     fn word_count(&self) -> usize {
         self.imp().groups.borrow().iter().map(Vec::len).sum()
     }

@@ -151,7 +151,8 @@ impl PigouneHealthPage {
             Some(Ok(plan)) => plan,
             Some(Err(message)) => {
                 self.show_idle();
-                imp.status.set_description(Some(&message));
+                imp.status
+                    .set_description(Some(&glib::markup_escape_text(&message)));
                 return;
             }
             None => return,

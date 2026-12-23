@@ -3762,6 +3762,24 @@ msgstr "No se puede establecer “{name}” como fondo de escritorio"
 msgid "Unable to Open the Asset"
 msgstr "No se puede abrir el elemento"
 
+#: crates/pigoune-app/src/backup_dialog.rs:173
+#: crates/pigoune-app/src/library_info_dialog.rs:842
+#: crates/pigoune-app/src/window.rs:4916
+msgid "Unable to Open the Folder"
+msgstr "No se puede abrir la carpeta"
+
+#: crates/pigoune-app/src/asset_details.rs:321
+msgid "Unable to Open the Link"
+msgstr "No se puede abrir el enlace"
+
+#: crates/pigoune-app/src/application.rs:160
+msgid "Unable to Open the Help"
+msgstr "No se puede abrir la ayuda"
+
+#: crates/pigoune-app/src/relaunch.rs:35
+msgid "Unable to Restart Pigoune"
+msgstr "No se puede reiniciar Pigoune"
+
 #: crates/pigoune-app/src/window.rs:4825
 #, rust-format
 msgid "Export canceled: {count} asset was copied to “{name}”"

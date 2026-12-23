@@ -212,8 +212,10 @@ impl PigouneWindow {
             } else {
                 (
                     gettext("Reading Your Images…"),
-                    gettext("The images that contain “{query}” will appear here.")
-                        .replace("{query}", filter.text.trim()),
+                    gettext("The images that contain “{query}” will appear here.").replace(
+                        "{query}",
+                        &gtk::glib::markup_escape_text(filter.text.trim()),
+                    ),
                 )
             };
             page.set_title(&title);

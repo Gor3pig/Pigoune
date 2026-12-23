@@ -11,6 +11,7 @@ use crate::asset_facts;
 use crate::asset_object::PigouneAssetObject;
 use crate::collection_places::SharedCollection;
 use crate::group_mosaic;
+use crate::launch_failure;
 use crate::settings;
 use crate::tag_editor::{PigouneTagEditor, SharedTag};
 use crate::thumbnails::{self, ThumbnailCache};
@@ -314,7 +315,11 @@ impl PigouneAssetDetails {
     fn on_open_source_clicked(&self) {
         let url = self.imp().source_row.text();
         let window = self.root().and_downcast::<gtk::Window>();
-        gtk::UriLauncher::new(&url).launch(window.as_ref(), None::<&gtk::gio::Cancellable>, |_| {});
+        gtk::UriLauncher::new(&url).launch(
+            window.as_ref(),
+            None::<&gtk::gio::Cancellable>,
+            launch_failure::explained_over(self, gettext("Unable to Open the Link")),
+        );
     }
 
     fn save_edits_when_done(&self) {

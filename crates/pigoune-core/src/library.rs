@@ -205,6 +205,7 @@ impl Library {
         schema::ensure_is_intact(&connection)?;
         let found_version = schema::read_format_version(&connection)?;
         cache_guard::verify_cache(root)?;
+        backup::remove_interrupted_snapshots(root);
         migrate(&mut connection, root)?;
 
         fs::create_dir_all(root.join(FILES_DIR_NAME))?;

@@ -72,6 +72,7 @@ template $PigouneRestoreDialog: Adw.Dialog {
             ]
 
             Adw.ActionRow archive_row {
+              use-markup: false;
               title: _("Backup");
               subtitle: _("No file chosen");
               activatable-widget: choose_archive_button;
@@ -86,6 +87,7 @@ template $PigouneRestoreDialog: Adw.Dialog {
             }
 
             Adw.ActionRow folder_row {
+              use-markup: false;
               title: _("Restore In");
               subtitle: _("No folder chosen");
               activatable-widget: choose_folder_button;
