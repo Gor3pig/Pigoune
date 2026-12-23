@@ -1203,6 +1203,22 @@ fn draw_blur(snapshot: &gtk::Snapshot, shape: &Shape, draw: &Draw) {
     snapshot.pop();
 }
 
+fn fill_the_cells_that_stick_out(snapshot: &gtk::Snapshot, scene: &Scene, region: Rect, cell: f32) {
+    let texture = scene.backdrop.texture;
+    if scene.backdrop.cache.is_translucent(texture) {
+        return;
+    }
+    let left = region.x.min(0.0) - cell;
+    let top = region.y.min(0.0) - cell;
+    let right = (region.x + region.width).max(pixels(texture.width())) + cell * 2.0;
+    let bottom = (region.y + region.height).max(pixels(texture.height())) + cell * 2.0;
+    snapshot.append_scaled_texture(
+        texture,
+        gsk::ScalingFilter::Trilinear,
+        &graphene::Rect::new(left, top, right - left, bottom - top),
+    );
+}
+
 fn pixel_tile(
     scene: &Scene,
     region: Rect,
@@ -1214,6 +1230,7 @@ fn pixel_tile(
     let tile = gtk::Snapshot::new();
     tile.scale(1.0 / cell, 1.0 / cell);
     tile.translate(&graphene::Point::new(-region.x, -region.y));
+    fill_the_cells_that_stick_out(&tile, scene, region, cell);
     draw_below(&tile, scene, gsk::ScalingFilter::Trilinear, context);
     let node = tile.to_node()?;
     Some(

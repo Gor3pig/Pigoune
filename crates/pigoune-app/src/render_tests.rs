@@ -1316,7 +1316,38 @@ fn each_new_blur_costs_as_much_as_the_previous_one(rig: &Rig) {
     assert!(drawn(12) < drawn(6) * 4);
 }
 
+fn a_pixelation_hides_everything_up_to_the_edges_of_the_image(rig: &Rig) {
+    for cell in [12_u8, 40, 70] {
+        let side = i32::from(cell);
+        for (x, y) in [(0_u8, 0_u8), (30, 25)] {
+            let mask = boxed(
+                "pixelate",
+                f32::from(x),
+                f32::from(y),
+                400.0,
+                400.0,
+                &[("cell", Value::from(cell))],
+            );
+            let shown = rig.export(&document(vec![mask]));
+            let (left, top) = (i32::from(x), i32::from(y));
+            for row in top..HEIGHT {
+                for column in left..WIDTH {
+                    let corner = (
+                        left + (column - left) / side * side,
+                        top + (row - top) / side * side,
+                    );
+                    assert!(
+                        near(shown.at(column, row), shown.at(corner.0, corner.1), 2),
+                        "cell {cell} at {column}, {row}"
+                    );
+                }
+            }
+        }
+    }
+}
+
 fn masks_are_opaque_and_cheap(rig: &Rig) {
+    a_pixelation_hides_everything_up_to_the_edges_of_the_image(rig);
     a_mask_hides_the_strokes_of_a_transparent_image(rig);
     each_new_blur_costs_as_much_as_the_previous_one(rig);
 }
