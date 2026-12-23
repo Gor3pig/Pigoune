@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 
+use crate::drag_content::files_provider;
 use crate::thumbnails;
 
 const PAGE_PICTURE_PIXELS: u32 = 2048;
@@ -24,11 +25,12 @@ pub async fn picture_for(copies: &[PathBuf]) -> Option<gdk::Texture> {
         .flatten()
 }
 
-pub fn provider(copies: &[PathBuf], picture: Option<&gdk::Texture>) -> gdk::ContentProvider {
-    let files: Vec<gio::File> = copies.iter().map(gio::File::for_path).collect();
-    let mut providers = vec![gdk::ContentProvider::for_value(
-        &gdk::FileList::from_array(&files).to_value(),
-    )];
+pub fn provider(
+    copies: &[PathBuf],
+    picture: Option<&gdk::Texture>,
+    documents: &Path,
+) -> gdk::ContentProvider {
+    let mut providers = vec![files_provider(copies, documents)];
     if let [single] = copies {
         providers.extend(image_providers(single, picture));
     }
@@ -58,9 +60,27 @@ fn image_providers(copy: &Path, picture: Option<&gdk::Texture>) -> Vec<gdk::Cont
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
 
     use gtk::prelude::*;
+
+    #[test]
+    fn copies_of_a_library_chosen_in_the_sandbox_are_offered_by_their_real_paths() {
+        let documents = Path::new("/run/user/1000/doc");
+        let inside = |name: &str| documents.join("7eab6aad/Photos.pigoune").join(name);
+        for copies in [
+            vec![inside("a.png")],
+            vec![inside("a.png"), inside("b.png")],
+        ] {
+            let formats = super::provider(&copies, None, documents).formats();
+
+            assert!(formats.contain_mime_type("text/uri-list"));
+            assert!(!formats.contains_type(gtk::gdk::FileList::static_type()));
+        }
+        let elsewhere = [PathBuf::from("/data/a.png")];
+        let formats = super::provider(&elsewhere, None, documents).formats();
+        assert!(formats.contains_type(gtk::gdk::FileList::static_type()));
+    }
 
     fn picture_of(copy: &Path) -> Option<gtk::gdk::Texture> {
         gtk::glib::MainContext::new().block_on(super::picture_for(&[copy.to_path_buf()]))

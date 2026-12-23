@@ -5,7 +5,7 @@ use gtk::gdk;
 use gtk::glib;
 use pigoune_core::Library;
 
-use crate::clipboard_content;
+use crate::{clipboard_content, drag_content};
 
 pub trait ContentSink {
     fn offer(&self, copies: &[PathBuf]) -> Result<(), glib::BoolError>;
@@ -22,6 +22,7 @@ impl ContentSink for PictureClipboard {
             .set_content(Some(&clipboard_content::provider(
                 copies,
                 self.picture.as_ref(),
+                &drag_content::documents_mount(),
             )))
     }
 }

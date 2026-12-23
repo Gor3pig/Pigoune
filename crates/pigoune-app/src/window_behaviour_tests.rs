@@ -1213,7 +1213,34 @@ fn a_screenshot_that_cannot_be_opened_stays_on_the_disk() {
     window.leave_editor();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 43] = [
+fn a_copy_offered_by_its_real_path_is_pasted_as_a_file_not_as_a_picture() {
+    let folder = Folder::new("real-paths");
+    let rig = opened(&folder);
+    let clipboard = rig.window.clipboard();
+    let copy = fixture("red-dot.png").canonicalize().expect("a real path");
+    let shown = gtk::gdk::Texture::from_filename(&copy).expect("a picture");
+    let everything_is_a_document = std::path::Path::new("/");
+    let content = crate::clipboard_content::provider(
+        std::slice::from_ref(&copy),
+        Some(&shown),
+        everything_is_a_document,
+    );
+    clipboard.set_content(Some(&content)).expect("offered");
+
+    let pasted =
+        gtk::glib::MainContext::default().block_on(crate::pasted_content::read(&clipboard));
+
+    assert!(
+        matches!(&pasted, crate::pasted_content::Pasted::Files(files) if *files == [copy]),
+        "the file itself is pasted"
+    );
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 44] = [
+    (
+        "a_copy_offered_by_its_real_path_is_pasted_as_a_file_not_as_a_picture",
+        a_copy_offered_by_its_real_path_is_pasted_as_a_file_not_as_a_picture,
+    ),
     (
         "a_screenshot_that_cannot_be_opened_stays_on_the_disk",
         a_screenshot_that_cannot_be_opened_stays_on_the_disk,
