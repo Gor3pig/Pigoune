@@ -196,6 +196,7 @@ mod imp {
         pub draft_generation: Cell<u64>,
         pub original_in_draft: Cell<bool>,
         pub replaced_asset: Cell<Option<AssetId>>,
+        pub saving: Cell<bool>,
         pub picking_color: Cell<Option<&'static str>>,
         pub picking_pressed: Cell<bool>,
         #[template_child]
@@ -1987,12 +1988,26 @@ impl PigouneEditor {
             && (imp.replaced_asset.get().is_none() || imp.drawing.borrow().session.is_modified())
     }
 
+    pub fn is_editing_an_item(&self) -> bool {
+        self.imp().replaced_asset.get().is_some()
+    }
+
     pub async fn request_save(&self) -> bool {
+        let imp = self.imp();
+        if imp.saving.replace(true) {
+            return false;
+        }
+        let saved = self.save_what_is_shown().await;
+        imp.saving.set(false);
+        saved
+    }
+
+    async fn save_what_is_shown(&self) -> bool {
         let imp = self.imp();
         self.commit_text();
         let failure = gettext("Could Not Save the Capture");
-        let document = imp.drawing.borrow().session.document().clone();
         let item = imp.replaced_asset.get();
+        let generation = imp.draft_generation.get();
         let source_png = match (item, imp.zoom_view.texture()) {
             (Some(_), _) => Some(Vec::new()),
             (None, Some(texture)) => image_conversion::png_bytes(&texture).await.ok(),
@@ -2002,6 +2017,11 @@ impl PigouneEditor {
             self.show_output_failure(&failure);
             return false;
         };
+        if imp.zoom_view.texture().is_none() || imp.draft_generation.get() != generation {
+            return false;
+        }
+        self.commit_text();
+        let document = imp.drawing.borrow().session.document().clone();
         imp.on_save.borrow().as_ref().is_some_and(|on_save| {
             on_save(&EditedCapture {
                 item,

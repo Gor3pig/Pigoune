@@ -10,11 +10,12 @@ use adw::subclass::prelude::*;
 use pigoune_core::{AssetId, AssetView, Tag, TagCommand};
 
 use super::PigouneWindow;
-use super::opening_tests::{Folder, Rig, library_with, pump, rig};
+use super::opening_tests::{Folder, Rig, fixture, library_with, pump, rig};
 use crate::settings;
 use crate::tag_editor::{PigouneTagEditor, SharedTag};
 
 const ISOLATED_CACHE: &str = "XDG_CACHE_HOME";
+const ISOLATED_DATA: &str = "XDG_DATA_HOME";
 const CHILD_FLAG: &str = "PIGOUNE_BEHAVIOUR_TESTS_CHILD";
 const PROOF: &str = "BEHAVIOUR TEST RAN:";
 const SHORT: Duration = Duration::from_millis(60);
@@ -130,7 +131,138 @@ fn the_tag_editor_stays_short_whatever_the_number_of_tags() {
     assert!(many <= 260, "the field scrolls instead of growing: {many}");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 3] = [
+fn picture() -> gtk::gdk::Texture {
+    gtk::gdk::Texture::from_filename(fixture("blue-photo.jpg")).expect("the picture is decoded")
+}
+
+fn trashed(window: &PigouneWindow) -> usize {
+    let library = window.imp().library.borrow();
+    library
+        .as_ref()
+        .expect("a library is open")
+        .view_count(AssetView::Trash)
+        .expect("the trash is counted")
+}
+
+fn open_root(window: &PigouneWindow) -> std::path::PathBuf {
+    let library = window.imp().library.borrow();
+    library
+        .as_ref()
+        .expect("a library is open")
+        .root()
+        .to_path_buf()
+}
+
+fn the_editor_keeps_its_drawing_and_leaves_the_hidden_images_alone() {
+    let folder = Folder::new("editor-actions");
+    let other_folder = Folder::new("editor-other");
+    let other = library_with(&other_folder, "Other", "Beta", &PICTURES[..1]);
+    let other_root = other.root().to_string_lossy().into_owned();
+    drop(other);
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let root = open_root(window);
+    window.imp().asset_grid.select_asset(ids(window)[0]);
+    window.annotate_texture(&picture());
+    assert!(window.is_editing());
+
+    let _ = WidgetExt::activate_action(window, "win.trash-selected", None);
+    let _ = WidgetExt::activate_action(
+        window,
+        "win.open-recent-library",
+        Some(&other_root.to_variant()),
+    );
+    pump(SHORT);
+
+    assert_eq!(trashed(window), 0, "the hidden image is left alone");
+    assert_eq!(open_root(window), root, "the library stays open");
+    assert!(window.is_editing(), "the drawing is still there");
+
+    window.leave_editor();
+    WidgetExt::activate_action(window, "win.trash-selected", None).expect("back in reach");
+    pump(SHORT);
+    assert_eq!(trashed(window), 1, "the actions come back with the grid");
+    WidgetExt::activate_action(
+        window,
+        "win.open-recent-library",
+        Some(&other_root.to_variant()),
+    )
+    .expect("back in reach");
+    assert_ne!(open_root(window), root);
+}
+
+fn saving_twice_at_once_stores_the_capture_once_and_shows_no_error() {
+    let folder = Folder::new("double-save");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let before = ids(window).len();
+    let blank = gtk::gdk::MemoryTexture::new(
+        8,
+        8,
+        gtk::gdk::MemoryFormat::R8g8b8a8,
+        &gtk::glib::Bytes::from_owned(vec![90_u8; 256]),
+        32,
+    );
+    window.annotate_texture(blank.upcast_ref());
+    let editor = window.imp().editor.get();
+    let saves: Vec<_> = (0..2)
+        .map(|_| {
+            let editor = editor.clone();
+            gtk::glib::spawn_future_local(async move { editor.request_save().await })
+        })
+        .collect();
+    let context = gtk::glib::MainContext::default();
+    let outcomes: Vec<bool> = saves
+        .into_iter()
+        .map(|save| context.block_on(save).expect("the save ends"))
+        .collect();
+    pump(SHORT);
+
+    assert_eq!(outcomes, [true, false]);
+    assert_eq!(ids(window).len(), before + 1);
+    assert!(window.visible_dialog().is_none(), "no false error is shown");
+}
+
+fn closing_the_question_about_an_unsaved_capture_keeps_the_capture() {
+    let folder = Folder::new("draft-kept");
+    let draft = crate::capture_draft::Draft::standard();
+    draft
+        .store_original(&picture().save_to_png_bytes())
+        .expect("the image is stored");
+    draft
+        .store_document(&pigoune_core::annotations::AnnotationDocument::default())
+        .expect("the annotations are stored");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let question = window.visible_dialog().expect("the capture is offered");
+
+    question.close();
+    pump(SHORT);
+    assert!(draft.load().is_some(), "closing decides nothing");
+
+    window.offer_draft();
+    let question = window
+        .visible_dialog()
+        .and_downcast::<adw::AlertDialog>()
+        .expect("the capture is offered again");
+    question.emit_by_name::<()>("response", &[&"discard"]);
+    assert!(!draft.has_content(), "discarding is explicit");
+    question.force_close();
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 6] = [
+    (
+        "the_editor_keeps_its_drawing_and_leaves_the_hidden_images_alone",
+        the_editor_keeps_its_drawing_and_leaves_the_hidden_images_alone,
+    ),
+    (
+        "saving_twice_at_once_stores_the_capture_once_and_shows_no_error",
+        saving_twice_at_once_stores_the_capture_once_and_shows_no_error,
+    ),
+    (
+        "closing_the_question_about_an_unsaved_capture_keeps_the_capture",
+        closing_the_question_about_an_unsaved_capture_keeps_the_capture,
+    ),
     (
         "choosing_images_never_reads_the_tags_of_the_whole_library_again",
         choosing_images_never_reads_the_tags_of_the_whole_library_again,
@@ -151,6 +283,9 @@ fn the_behaviour_tests_in_the_isolated_process() {
         return;
     }
     for (name, test) in BEHAVIOUR_TESTS {
+        if std::env::var("ONLY").is_ok_and(|only| !name.contains(&only)) {
+            continue;
+        }
         test();
         writeln!(std::io::stdout(), "{PROOF} {name}").expect("the proof is written");
     }
@@ -167,6 +302,7 @@ fn the_behaviour_tests_all_run_with_an_isolated_cache() {
             "--test-threads=1",
         ])
         .env(ISOLATED_CACHE, &cache.0)
+        .env(ISOLATED_DATA, cache.0.join("data"))
         .env(CHILD_FLAG, "1")
         .output()
         .expect("the test binary starts again");

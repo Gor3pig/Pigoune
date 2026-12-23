@@ -218,6 +218,31 @@ const OPEN_LIBRARY_ACTIONS: [&str; 32] = [
     DELETE_SMART_COLLECTION_ACTION,
 ];
 
+const ACTIONS_OUT_OF_REACH_WHILE_EDITING: [&str; 17] = [
+    RESTORE_BACKUP_ACTION,
+    COPY_SELECTED_ACTION,
+    SELECT_ALL_ACTION,
+    TRASH_SELECTED_ACTION,
+    RESTORE_SELECTED_ACTION,
+    EMPTY_TRASH_ACTION,
+    EXPORT_SELECTED_ACTION,
+    EXPORT_SELECTED_AS_ACTION,
+    OPEN_WITH_ACTION,
+    SHOW_IN_FILES_ACTION,
+    OPEN_PREVIEW_ACTION,
+    RENAME_ASSET_ACTION,
+    ADD_TAG_ACTION,
+    ADD_TO_COLLECTION_ACTION,
+    MOVE_TO_COLLECTION_ACTION,
+    REMOVE_FROM_COLLECTION_ACTION,
+    REMOVE_FROM_ALL_COLLECTIONS_ACTION,
+];
+const LIBRARY_CHOICE_ACTIONS: [&str; 3] = [
+    CREATE_LIBRARY_ACTION,
+    OPEN_LIBRARY_ACTION,
+    OPEN_RECENT_LIBRARY_ACTION,
+];
+
 const IMAGE_MIME_TYPES: [&str; 13] = [
     "image/svg+xml",
     "image/png",
@@ -6631,6 +6656,7 @@ impl PigouneWindow {
         let imp = self.imp();
         self.set_library_actions_enabled(false);
         imp.window_stack.set_visible_child_name(EDITOR_PAGE);
+        self.refresh_actions_behind_the_editor();
         self.refresh_import_availability();
     }
 
@@ -6657,13 +6683,16 @@ impl PigouneWindow {
         alert.add_response("resume", &gettext("_Resume"));
         alert.set_response_appearance("resume", adw::ResponseAppearance::Suggested);
         alert.set_default_response(Some("resume"));
-        alert.set_close_response("discard");
+        alert.set_close_response("later");
         alert.connect_response(
             None,
             glib::clone!(
                 #[weak(rename_to = window)]
                 self,
                 move |_, response| {
+                    if response == "later" {
+                        return;
+                    }
                     if response == "resume"
                         && window
                             .imp()
@@ -6686,9 +6715,13 @@ impl PigouneWindow {
         if !self.is_editing() {
             return;
         }
+        let was_editing_a_capture = !imp.editor.is_editing_an_item();
         imp.editor.close();
-        capture_draft::Draft::standard().clear();
+        if was_editing_a_capture {
+            capture_draft::Draft::standard().clear();
+        }
         imp.window_stack.set_visible_child_name(MAIN_PAGE);
+        self.refresh_actions_behind_the_editor();
         self.set_library_actions_enabled(imp.library.borrow().is_some());
         self.refresh_import_availability();
         imp.asset_grid.focus_selected_later();
@@ -7826,13 +7859,20 @@ impl PigouneWindow {
             .is_some_and(|focus| focus.is::<gtk::Text>() || focus.is::<gtk::TextView>())
     }
 
+    fn refresh_actions_behind_the_editor(&self) {
+        let editing = self.is_editing();
+        for action in ACTIONS_OUT_OF_REACH_WHILE_EDITING {
+            self.action_set_enabled(action, !editing);
+        }
+        let importing = self.imp().importing.get();
+        for action in LIBRARY_CHOICE_ACTIONS {
+            self.action_set_enabled(action, !editing && !importing);
+        }
+    }
+
     fn set_importing(&self, importing: bool) {
-        for action in [
-            CREATE_LIBRARY_ACTION,
-            OPEN_LIBRARY_ACTION,
-            OPEN_RECENT_LIBRARY_ACTION,
-        ] {
-            self.action_set_enabled(action, !importing);
+        for action in LIBRARY_CHOICE_ACTIONS {
+            self.action_set_enabled(action, !importing && !self.is_editing());
         }
         let ready = !importing && self.imp().library.borrow().is_some() && !self.is_editing();
         self.set_library_actions_enabled(ready);
