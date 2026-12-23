@@ -2417,7 +2417,52 @@ fn a_note_typed_while_an_import_holds_the_library_is_saved_at_its_end() {
     assert_eq!(selected.note(), "bought from Anna");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 80] = [
+fn an_edit_in_the_preview_survives_any_number_of_refreshes() {
+    let folder = Folder::new("many-refreshes");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let shown = ids(window);
+    window.imp().asset_grid.select_asset(shown[1]);
+    window.open_preview(None);
+    pump(SHORT);
+    let previewed = window.imp().asset_preview.shown_asset().expect("previewed");
+    let listed = || {
+        window
+            .imp()
+            .asset_grid
+            .visible_assets()
+            .into_iter()
+            .find(|asset| asset.id() == shown[1])
+            .expect("still listed")
+    };
+    let recolored = |color: [u8; 4]| {
+        if let Some(library) = window.imp().library.borrow_mut().as_mut() {
+            library
+                .record_colors_batch(&[(shown[1], pigoune_core::dominant_colors(&color))])
+                .expect("recorded");
+        }
+        window.refresh_grid_in_place();
+        pump(SHORT);
+    };
+    for color in [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255]] {
+        let before = listed();
+        recolored(color);
+        assert!(before != listed(), "nothing was replaced");
+    }
+    window.change_asset_text(&previewed, TextField::Note, "from Anna");
+    assert_eq!(listed().note(), "from Anna");
+
+    window.imp().asset_grid.show_assets(&[]);
+    recolored([255, 255, 0, 255]);
+    window.change_asset_text(&previewed, TextField::Note, "from Paul");
+    assert_eq!(listed().note(), "from Paul");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 81] = [
+    (
+        "an_edit_in_the_preview_survives_any_number_of_refreshes",
+        an_edit_in_the_preview_survives_any_number_of_refreshes,
+    ),
     (
         "a_note_typed_while_an_import_holds_the_library_is_saved_at_its_end",
         a_note_typed_while_an_import_holds_the_library_is_saved_at_its_end,

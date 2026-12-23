@@ -2546,6 +2546,7 @@ impl PigouneWindow {
         imp.window_title.set_title(&library.name());
         let path = library.root().to_string_lossy().into_owned();
         settings::store_string(self.settings(), settings::LAST_LIBRARY_PATH, &path);
+        imp.asset_grid.forget_assets();
         imp.asset_grid.forget_thumbnails();
         self.forget_undo_toast();
         imp.view_to_restore.set(None);
@@ -3128,7 +3129,7 @@ impl PigouneWindow {
         self.reset_search();
         self.release_library();
         self.forget_unread_images();
-        imp.asset_grid.show_assets(&[]);
+        imp.asset_grid.forget_assets();
         imp.asset_grid.forget_thumbnails();
         settings::store_string(self.settings(), settings::LAST_LIBRARY_PATH, "");
         self.refresh_recent_libraries();

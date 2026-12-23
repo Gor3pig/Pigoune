@@ -51,6 +51,7 @@ mod imp {
         pub name_key: RefCell<Option<Rc<glib::FilenameCollationKey>>>,
         pub tags_key: RefCell<Option<Rc<glib::FilenameCollationKey>>>,
         pub collections_key: RefCell<Option<Rc<glib::FilenameCollationKey>>>,
+        pub shared_edits: RefCell<Vec<glib::Binding>>,
         #[property(get, set)]
         pub favorite: Cell<bool>,
         #[property(get, set = Self::set_display_name)]
@@ -268,12 +269,16 @@ impl PigouneAssetObject {
     }
 
     pub fn share_edits_with(&self, newer: &Self) {
+        for older_link in self.imp().shared_edits.take() {
+            older_link.unbind();
+        }
         self.adopt_edits_of(newer);
-        for property in EDITED_PROPERTIES {
+        let links = EDITED_PROPERTIES.map(|property| {
             self.bind_property(property, newer, property)
                 .bidirectional()
-                .build();
-        }
+                .build()
+        });
+        self.imp().shared_edits.replace(links.into());
     }
 
     pub fn source_file(&self) -> Option<&Path> {

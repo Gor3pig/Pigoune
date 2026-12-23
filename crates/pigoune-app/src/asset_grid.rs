@@ -119,6 +119,7 @@ mod imp {
         pub selection_callback: RefCell<Option<super::SelectionCallback>>,
         pub removing: Cell<bool>,
         pub held_item: RefCell<Option<glib::WeakRef<gtk::ListItem>>>,
+        pub replaced_in_use: RefCell<Vec<glib::WeakRef<super::PigouneAssetObject>>>,
     }
 
     impl Default for PigouneAssetGrid {
@@ -167,6 +168,7 @@ mod imp {
                 selection_callback: RefCell::default(),
                 removing: Cell::default(),
                 held_item: RefCell::default(),
+                replaced_in_use: RefCell::default(),
             }
         }
     }
@@ -307,24 +309,6 @@ glib::wrapper! {
 
 const REFERENCES_WHILE_LISTED: u32 = 1;
 
-fn share_edits_of_replaced(replaced: &[PigouneAssetObject], added: &[PigouneAssetObject]) {
-    let mut held: HashMap<AssetId, &PigouneAssetObject> = replaced
-        .iter()
-        .filter(|asset| asset.ref_count() > REFERENCES_WHILE_LISTED)
-        .map(|asset| (asset.id(), asset))
-        .collect();
-    if held.is_empty() {
-        return;
-    }
-    for newer in added {
-        if let Some(older) = held.remove(&newer.id())
-            && older != newer
-        {
-            older.share_edits_with(newer);
-        }
-    }
-}
-
 type ExportCopies = Rc<dyn Fn(&[AssetId]) -> Vec<PathBuf>>;
 type SelectionCallback = Rc<dyn Fn(Vec<PigouneAssetObject>)>;
 type PreviewCallback = Rc<dyn Fn(Option<u32>)>;
@@ -406,7 +390,7 @@ impl PigouneAssetGrid {
                 u32::try_from(removed).unwrap_or(u32::MAX),
                 added,
             );
-            share_edits_of_replaced(&shown[start..shown.len() - end], added);
+            self.share_edits_of_replaced(&shown[start..shown.len() - end], added);
         }
         let mut renamed = false;
         let mut starred = false;
@@ -427,6 +411,46 @@ impl PigouneAssetGrid {
         if starred {
             self.resort_after_favorites_changed();
         }
+    }
+
+    fn share_edits_of_replaced(
+        &self,
+        replaced: &[PigouneAssetObject],
+        added: &[PigouneAssetObject],
+    ) {
+        let mut in_use: Vec<PigouneAssetObject> = self
+            .imp()
+            .replaced_in_use
+            .take()
+            .iter()
+            .filter_map(glib::WeakRef::upgrade)
+            .collect();
+        in_use.extend(
+            replaced
+                .iter()
+                .filter(|asset| asset.ref_count() > REFERENCES_WHILE_LISTED)
+                .cloned(),
+        );
+        if in_use.is_empty() {
+            return;
+        }
+        let newest: HashMap<AssetId, &PigouneAssetObject> =
+            added.iter().map(|asset| (asset.id(), asset)).collect();
+        for older in &in_use {
+            if let Some(newer) = newest.get(&older.id())
+                && *newer != older
+            {
+                older.share_edits_with(newer);
+            }
+        }
+        self.imp()
+            .replaced_in_use
+            .replace(in_use.iter().map(ObjectExt::downgrade).collect());
+    }
+
+    pub fn forget_assets(&self) {
+        self.show_assets(&[]);
+        self.imp().replaced_in_use.take();
     }
 
     pub fn selected_assets(&self) -> Vec<PigouneAssetObject> {
