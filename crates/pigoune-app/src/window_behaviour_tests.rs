@@ -2128,7 +2128,32 @@ fn a_text_being_typed_is_not_lost_to_a_capture() {
     crate::editor::panel_tests::a_text_being_typed_needs_saving(&rig.window.imp().editor.get());
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 70] = [
+fn sorting_by_tags_holds_from_one_view_to_another() {
+    let folder = Folder::new("sorted-by-tags");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    for (position, id) in ids(window).into_iter().enumerate() {
+        window.imp().asset_grid.select_asset(id);
+        window.add_tags_to_selected(vec![format!("{}", 9 - position)]);
+    }
+    settings::store_string(window.settings(), settings::SORT_CRITERION, "tags");
+    pump(SHORT);
+    let sorted = grid_names(window);
+
+    for elsewhere in [AssetView::Favorites, AssetView::Trash] {
+        window.show_view(elsewhere);
+        pump(SHORT);
+        window.show_view(AssetView::All);
+        pump(SHORT);
+        assert_eq!(grid_names(window), sorted, "after {elsewhere:?}");
+    }
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 71] = [
+    (
+        "sorting_by_tags_holds_from_one_view_to_another",
+        sorting_by_tags_holds_from_one_view_to_another,
+    ),
     (
         "a_text_being_typed_is_not_lost_to_a_capture",
         a_text_being_typed_is_not_lost_to_a_capture,

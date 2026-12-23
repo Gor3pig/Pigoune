@@ -377,6 +377,9 @@ impl PigouneAssetGrid {
         let removed = shown.len() - start - end;
         let added = &assets[start..assets.len() - end];
         if removed > 0 || !added.is_empty() {
+            if self.sorts_by_relations() {
+                imp.relations.load_now(added);
+            }
             store.splice(
                 u32::try_from(start).unwrap_or(u32::MAX),
                 u32::try_from(removed).unwrap_or(u32::MAX),
