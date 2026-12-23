@@ -1666,7 +1666,67 @@ fn the_lists_and_the_desktop_search_show_the_masked_image() {
     assert!(hides_the_stripes(&listed));
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 57] = [
+fn frame_a_corner(editor: &crate::editor::PigouneEditor) {
+    use pigoune_core::annotations::{Crop, CropEditor};
+    let corner = Crop {
+        x: 0,
+        y: 0,
+        width: 100,
+        height: 80,
+    };
+    editor.imp().drawing.borrow_mut().crop_editor = Some(CropEditor::new(256, 256, Some(corner)));
+}
+
+fn a_frame_not_applied_yet_still_crops_what_leaves_the_editor() {
+    let folder = Folder::new("pending-crop");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let editor = window.imp().editor.get();
+    let context = gtk::glib::MainContext::default();
+    let before = ids(window);
+    window.annotate_texture(&stripes());
+
+    frame_a_corner(&editor);
+    WidgetExt::activate_action(&editor, "editor.copy", None).expect("the copy is offered");
+    pump(LONG);
+    let copied = context
+        .block_on(window.clipboard().read_texture_future())
+        .expect("read")
+        .expect("a picture");
+    assert_eq!((copied.width(), copied.height()), (100, 80));
+
+    let saving = editor.clone();
+    assert!(context.block_on(async move { saving.request_save().await }));
+    let id = ids(window)
+        .into_iter()
+        .find(|id| !before.contains(id))
+        .expect("the capture is stored");
+    let crop = {
+        let library = window.imp().library.borrow();
+        let library = library.as_ref().expect("open");
+        let document = library.annotation_document(id).expect("read");
+        document.expect("annotated").crop.expect("cropped")
+    };
+    assert_eq!((crop.width, crop.height), (100, 80));
+
+    window.imp().asset_grid.select_asset(id);
+    editor.open_item(
+        id,
+        &stripes(),
+        pigoune_core::annotations::AnnotationDocument::default(),
+    );
+    assert!(!editor.has_unsaved_item_changes());
+    frame_a_corner(&editor);
+    assert!(editor.has_unsaved_item_changes(), "the frame would be lost");
+    editor.close();
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 58] = [
+    (
+        "a_frame_not_applied_yet_still_crops_what_leaves_the_editor",
+        a_frame_not_applied_yet_still_crops_what_leaves_the_editor,
+    ),
     (
         "a_masked_capture_never_shows_its_original_in_the_grid",
         a_masked_capture_never_shows_its_original_in_the_grid,

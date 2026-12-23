@@ -1763,6 +1763,21 @@ impl PigouneEditor {
         self.after_edit();
     }
 
+    fn commit_what_is_shown(&self) {
+        self.commit_text();
+        if self.is_cropping() {
+            self.finish_cropping(true);
+        }
+    }
+
+    fn has_a_pending_crop(&self) -> bool {
+        let drawing = self.imp().drawing.borrow();
+        drawing
+            .crop_editor
+            .as_ref()
+            .is_some_and(|crop| crop.crop() != drawing.session.crop())
+    }
+
     fn select_tool(&self, tool: EditorTool) {
         let imp = self.imp();
         if let Some((_, button)) = imp
@@ -1861,7 +1876,7 @@ impl PigouneEditor {
     }
 
     fn final_texture(&self) -> Option<gdk::Texture> {
-        self.commit_text();
+        self.commit_what_is_shown();
         let drawing = self.imp().drawing.borrow();
         let context = self.pango_context();
         self.with_backdrop(|backdrop| {
@@ -1995,13 +2010,16 @@ impl PigouneEditor {
     pub fn has_unsaved_item_changes(&self) -> bool {
         self.commit_text();
         let imp = self.imp();
-        imp.replaced_asset.get().is_some() && imp.drawing.borrow().session.is_modified()
+        imp.replaced_asset.get().is_some()
+            && (imp.drawing.borrow().session.is_modified() || self.has_a_pending_crop())
     }
 
     pub fn needs_saving(&self) -> bool {
         let imp = self.imp();
         imp.zoom_view.texture().is_some()
-            && (imp.replaced_asset.get().is_none() || imp.drawing.borrow().session.is_modified())
+            && (imp.replaced_asset.get().is_none()
+                || imp.drawing.borrow().session.is_modified()
+                || self.has_a_pending_crop())
     }
 
     pub fn is_editing_an_item(&self) -> bool {
@@ -2020,7 +2038,7 @@ impl PigouneEditor {
 
     async fn save_what_is_shown(&self) -> bool {
         let imp = self.imp();
-        self.commit_text();
+        self.commit_what_is_shown();
         let failure = gettext("Unable to Save the Image");
         let item = imp.replaced_asset.get();
         let generation = imp.draft_generation.get();
@@ -2036,7 +2054,7 @@ impl PigouneEditor {
         if imp.zoom_view.texture().is_none() || imp.draft_generation.get() != generation {
             return false;
         }
-        self.commit_text();
+        self.commit_what_is_shown();
         let document = imp.drawing.borrow().session.document().clone();
         imp.on_save.borrow().as_ref().is_some_and(|on_save| {
             on_save(&EditedCapture {
