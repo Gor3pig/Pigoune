@@ -27,6 +27,7 @@ const CHOSEN_TEST: &str = "PIGOUNE_BEHAVIOUR_TEST";
 const PROOF: &str = "BEHAVIOUR TEST RAN:";
 const SHORT: Duration = Duration::from_millis(60);
 const LONG: Duration = Duration::from_millis(600);
+const LONGEST_WAIT: Duration = Duration::from_secs(20);
 const PICTURES: [&str; 3] = ["red-dot.png", "blue-photo.jpg", "navy-tile.bmp"];
 
 fn ids(window: &PigouneWindow) -> Vec<AssetId> {
@@ -1883,6 +1884,13 @@ fn a_favorite_given_back_in_the_preview_returns_to_the_favorites() {
     assert_eq!(window.imp().asset_grid.count(), 2);
 }
 
+fn pump_until(is_reached: impl Fn() -> bool) {
+    let started = std::time::Instant::now();
+    while !is_reached() && started.elapsed() < LONGEST_WAIT {
+        pump(SHORT);
+    }
+}
+
 fn grid_names(window: &PigouneWindow) -> Vec<String> {
     let shown = window.imp().asset_grid.visible_assets();
     shown
@@ -2671,9 +2679,10 @@ fn a_click_that_ends_a_renaming_moves_no_image_before_the_button_is_released() {
     );
 
     let grid = window.imp().asset_grid.get();
+    let settings = grid.settings();
+    let usual_time = settings.gtk_double_click_time();
+    settings.set_gtk_double_click_time(60_000);
     grid.resort_after_clicks();
-    pump(SHORT);
-    grid.keep_order_while_pressed();
     pump(LONG);
     assert_eq!(
         grid_names(window),
@@ -2681,8 +2690,19 @@ fn a_click_that_ends_a_renaming_moves_no_image_before_the_button_is_released() {
         "the images moved before the second click of a double click"
     );
 
+    settings.set_gtk_double_click_time(1);
     grid.resort_after_clicks();
+    grid.keep_order_while_pressed();
     pump(LONG);
+    assert_eq!(
+        grid_names(window),
+        ["zzz", names[1].as_str(), names[2].as_str()],
+        "the images moved while the button was held"
+    );
+
+    grid.resort_after_clicks();
+    pump_until(|| grid_names(window)[2] == "zzz");
+    settings.set_gtk_double_click_time(usual_time);
     assert_eq!(
         grid_names(window),
         [names[1].as_str(), names[2].as_str(), "zzz"]
@@ -2842,8 +2862,7 @@ fn the_next_name_is_not_interrupted_when_a_click_ended_the_previous_one() {
     details.imp().name_label.set_text("beach");
     details.imp().name_label.stop_editing(true);
     gtk::prelude::GtkWindowExt::set_focus(window, gtk::Widget::NONE);
-    pump(LONG);
-    pump(SHORT);
+    pump_until(|| grid_names(window).is_sorted());
 
     let names = grid_names(window);
     assert!(names.contains(&"beach".to_owned()), "{names:?}");
