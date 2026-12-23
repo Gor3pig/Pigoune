@@ -594,7 +594,7 @@ fn present(parent: &impl IsA<gtk::Widget>, points: &[Point], settings: &gio::Set
     let heading =
         gettext("What’s New in Pigoune {version}").replace("{version}", &short_version(VERSION));
     let title = gtk::Label::builder()
-        .label(heading)
+        .label(&heading)
         .css_classes(["title-1"])
         .wrap(true)
         .justify(gtk::Justification::Center)
@@ -643,6 +643,7 @@ fn present(parent: &impl IsA<gtk::Widget>, points: &[Point], settings: &gio::Set
         .propagate_natural_height(true)
         .build();
     let dialog = adw::Dialog::builder()
+        .title(heading)
         .child(&scrolled)
         .content_width(DIALOG_WIDTH)
         .build();

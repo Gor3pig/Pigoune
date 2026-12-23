@@ -1557,8 +1557,8 @@ impl PigouneWindow {
         }
         self.show_toast(
             &ngettext(
-                "{count} selected asset is not in this view.",
-                "{count} selected assets are not in this view.",
+                "{count} selected asset is not in this view",
+                "{count} selected assets are not in this view",
                 u32::try_from(lost).unwrap_or(u32::MAX),
             )
             .replace("{count}", &lost.to_string()),
@@ -1627,7 +1627,7 @@ impl PigouneWindow {
             settings::store_bool(settings, settings::SMART_COLLECTION_SORT_REVERSED, false);
             settings::store_string(settings, settings::SMART_COLLECTION_SORT, "custom");
         }
-        self.show_undoable_toast(&gettext("The order of the smart collections was changed."));
+        self.show_undoable_toast(&gettext("The order of the smart collections was changed"));
     }
 
     fn bind_grid_settings(&self, settings: &gio::Settings) {
@@ -3253,7 +3253,7 @@ impl PigouneWindow {
         let selected = self.selected_ids().len();
         if self.is_showing_trash() {
             if selected > 0 {
-                self.show_toast(&gettext("Restore this asset to rename it."));
+                self.show_toast(&gettext("Restore this asset to rename it"));
             }
         } else if selected > 1 {
             self.open_batch_rename();
@@ -3606,7 +3606,7 @@ impl PigouneWindow {
 
     fn show_annotation_failure(&self) {
         let alert = adw::AlertDialog::new(
-            Some(&gettext("Could Not Open the Annotations")),
+            Some(&gettext("Unable to Open the Annotations")),
             Some(&gettext(
                 "The image or its annotations could not be read. They may come from a newer version of Pigoune.",
             )),
@@ -3698,7 +3698,7 @@ impl PigouneWindow {
             .and_then(|library| library.view_count(AssetView::Trash).ok())
             .unwrap_or(0);
         if count == 0 {
-            self.show_toast(&gettext("The trash is already empty."));
+            self.show_toast(&gettext("The trash is already empty"));
             return;
         }
         if !self.settings().boolean(settings::CONFIRM_EMPTY_TRASH) {
@@ -4193,7 +4193,7 @@ impl PigouneWindow {
 
     fn show_screenshot_failure(&self) {
         let alert = adw::AlertDialog::new(
-            Some(&gettext("Could Not Take the Screenshot")),
+            Some(&gettext("Unable to Take the Screenshot")),
             Some(&gettext(
                 "The screenshot service did not give an image. Check that your desktop can take screenshots, then try again.",
             )),
@@ -4263,7 +4263,7 @@ impl PigouneWindow {
     ) {
         if !self.is_current(&guard.token) {
             self.show_toast(&gettext(
-                "The library was changed, so the image was not imported.",
+                "The library was changed, so the image was not imported",
             ));
             return;
         }
@@ -4279,7 +4279,7 @@ impl PigouneWindow {
             }
             Some(Err(error)) => self.show_image_save_error(origin, &error),
             None => self.show_toast(&gettext(
-                "The library was changed, so the image was not imported.",
+                "The library was changed, so the image was not imported",
             )),
         }
     }
@@ -5264,7 +5264,7 @@ impl PigouneWindow {
             imp.pending_import.borrow_mut().extend(paths);
             if self.library_to_reopen().is_none() {
                 self.show_toast(&gettext(
-                    "Open or create a library, and the images will be imported.",
+                    "Open or create a library, and the images will be imported",
                 ));
             }
             return;
@@ -5861,7 +5861,7 @@ impl PigouneWindow {
             let parent_name = parent.and_then(|parent| self.collection_name(parent));
             self.show_collection_moved_toast(&name, parent_name.as_deref());
         } else if self.imp().fresh_change.get().is_some() {
-            self.show_undoable_toast(&gettext("The order of the collections was changed."));
+            self.show_undoable_toast(&gettext("The order of the collections was changed"));
         }
     }
 
@@ -6234,7 +6234,7 @@ impl PigouneWindow {
             self.change_smart_collection(&SmartCollectionCommand::Delete { id: collection });
         match deleted {
             Ok(()) => self.show_undoable_toast(
-                &gettext("The smart collection “{name}” was deleted.").replace("{name}", &name),
+                &gettext("The smart collection “{name}” was deleted").replace("{name}", &name),
             ),
             Err(message) => self.show_smart_collection_error(&message),
         }
@@ -6546,7 +6546,7 @@ impl PigouneWindow {
             self.refresh_assets();
             self.refresh_selected_tags();
             self.show_undoable_toast(
-                &gettext("The tag “{from}” was merged into “{into}”.")
+                &gettext("The tag “{from}” was merged into “{into}”")
                     .replace("{from}", &from_name)
                     .replace("{into}", &into_name),
             );
@@ -6621,8 +6621,8 @@ impl PigouneWindow {
 
     fn show_capture_not_saved(&self) {
         let alert = adw::AlertDialog::new(
-            Some(&gettext("Could Not Save the Capture")),
-            Some(&gettext("The capture could not be saved to the library.")),
+            Some(&gettext("Unable to Save the Image")),
+            Some(&gettext("The image could not be saved to the library.")),
         );
         alert.add_response(CLOSE_RESPONSE, &gettext("_Close"));
         alert.present(Some(self));
@@ -7654,7 +7654,7 @@ impl PigouneWindow {
         }
         if self.is_showing_trash() {
             self.show_toast(&gettext(
-                "Restore these assets to add them to the favorites.",
+                "Restore these assets to add them to the favorites",
             ));
             return;
         }
@@ -7957,14 +7957,14 @@ impl PigouneWindow {
         let Some(guard) = self.begin_import() else {
             if expected.is_some() {
                 self.show_toast(&gettext(
-                    "The library was changed, so the image was not imported.",
+                    "The library was changed, so the image was not imported",
                 ));
             }
             return None;
         };
         if expected.is_some_and(|token| *token != guard.token) {
             self.show_toast(&gettext(
-                "The library was changed, so the image was not imported.",
+                "The library was changed, so the image was not imported",
             ));
             return None;
         }
@@ -7995,7 +7995,7 @@ impl PigouneWindow {
         let refused = self.imp().importing.get();
         if refused {
             self.show_toast(&gettext(
-                "Wait for the import to finish before changing the library.",
+                "Wait for the import to finish before changing the library",
             ));
         }
         refused
@@ -8150,7 +8150,7 @@ impl PigouneWindow {
         });
         let Some(library) = self.imp().library.take() else {
             self.show_toast(&gettext(
-                "The library was changed, so the image was not imported.",
+                "The library was changed, so the image was not imported",
             ));
             return;
         };

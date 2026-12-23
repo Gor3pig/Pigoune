@@ -417,7 +417,7 @@ impl PigouneEditor {
         let dialog = adw::AlertDialog::new(
             Some(&gettext("Discard the Changes?")),
             Some(&gettext(
-                "The annotations and changes made to this capture will be lost.",
+                "The annotations and changes made to this image will be lost.",
             )),
         );
         dialog.add_response("cancel", &gettext("_Cancel"));
@@ -1976,7 +1976,7 @@ impl PigouneEditor {
             return;
         }
         let Some(texture) = self.final_texture() else {
-            self.show_output_failure(&gettext("Could Not Copy the Image"));
+            self.show_output_failure(&gettext("Unable to Copy the Image"));
             return;
         };
         self.clipboard().set_texture(&texture);
@@ -2012,7 +2012,7 @@ impl PigouneEditor {
     async fn save_what_is_shown(&self) -> bool {
         let imp = self.imp();
         self.commit_text();
-        let failure = gettext("Could Not Save the Capture");
+        let failure = gettext("Unable to Save the Image");
         let item = imp.replaced_asset.get();
         let generation = imp.draft_generation.get();
         let source_png = match (item, imp.zoom_view.texture()) {
@@ -2053,7 +2053,7 @@ impl PigouneEditor {
             return;
         };
         let Some(texture) = self.final_texture() else {
-            self.show_output_failure(&gettext("Could Not Export the Image"));
+            self.show_output_failure(&gettext("Unable to Export the Image"));
             return;
         };
         let written = match image_conversion::png_bytes(&texture).await {
@@ -2066,7 +2066,7 @@ impl PigouneEditor {
         if written {
             self.notice(&gettext("Image exported"));
         } else {
-            self.show_output_failure(&gettext("Could Not Export the Image"));
+            self.show_output_failure(&gettext("Unable to Export the Image"));
         }
     }
 

@@ -412,7 +412,7 @@ Elle cherche toujours dans toute la bibliothèque, sauf la corbeille. On ne peut
 
 ## Regarder vos éléments
 
-Parcourez les éléments en grille, en mosaïque ou en liste, puis ouvrez l’aperçu détaillé pour examiner un élément de près. Les trois boutons à côté du bouton de tri, ou <kbd>Ctrl</kbd>+<kbd>1</kbd>, <kbd>Ctrl</kbd>+<kbd>2</kbd> et <kbd>Ctrl</kbd>+<kbd>3</kbd>, font passer de la **Vue en grille** à la **Vue mosaïque** et à la **Vue liste**. Pigoune se souvient de votre choix.
+Parcourez les éléments en grille, en mosaïque ou en liste, puis ouvrez l’aperçu détaillé pour examiner un élément de près. Les trois boutons à côté du bouton de tri, ou <kbd>Ctrl</kbd>+<kbd>1</kbd>, <kbd>Ctrl</kbd>+<kbd>2</kbd> et <kbd>Ctrl</kbd>+<kbd>3</kbd>, font passer de la **Vue en grille** à la **Vue en mosaïque** et à la **Vue en liste**. Pigoune se souvient de votre choix.
 
 ### La grille
 

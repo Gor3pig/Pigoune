@@ -627,8 +627,8 @@ impl PigouneDuplicatesPage {
 
     fn pending_text(pending: u64) -> String {
         ngettext(
-            "{count} asset is still being analysed. Search again later to include it.",
-            "{count} assets are still being analysed. Search again later to include them.",
+            "{count} asset is still being analyzed. Search again later to include it.",
+            "{count} assets are still being analyzed. Search again later to include them.",
             u32::try_from(pending).unwrap_or(u32::MAX),
         )
         .replace("{count}", &pending.to_string())

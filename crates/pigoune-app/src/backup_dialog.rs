@@ -119,14 +119,14 @@ impl PigouneBackupDialog {
     fn describe_trash(&self, trashed_assets: usize) {
         let row = &self.imp().trash_row;
         if trashed_assets == 0 {
-            row.set_subtitle(&gettext("The Trash is empty"));
+            row.set_subtitle(&gettext("The trash is empty"));
             row.set_sensitive(false);
             return;
         }
         row.set_subtitle(
             &ngettext(
-                "Also saves the {count} asset in the Trash",
-                "Also saves the {count} assets in the Trash",
+                "Also saves the {count} asset in the trash",
+                "Also saves the {count} assets in the trash",
                 u32::try_from(trashed_assets).unwrap_or(u32::MAX),
             )
             .replace("{count}", &trashed_assets.to_string()),

@@ -1993,11 +1993,11 @@ msgstr "Detalles"
 
 #: crates/pigoune-app/ui/window.blp:386
 msgid "Take a _Screenshot"
-msgstr "Hacer una _captura de pantalla"
+msgstr "_Hacer una captura de pantalla"
 
 #: crates/pigoune-app/ui/window.blp:391
 msgid "Paste and _Annotate"
-msgstr "Pegar y _anotar"
+msgstr "Pegar y a_notar"
 
 #: crates/pigoune-app/ui/window.blp:418 crates/pigoune-app/ui/window.blp:482
 msgid "_Restore a Backup…"
@@ -2009,7 +2009,7 @@ msgstr "_Preferencias"
 
 #: crates/pigoune-app/ui/window.blp:430 crates/pigoune-app/ui/window.blp:494
 msgid "_Keyboard Shortcuts"
-msgstr "_Atajos de teclado"
+msgstr "Ata_jos de teclado"
 
 #: crates/pigoune-app/ui/window.blp:435 crates/pigoune-app/ui/window.blp:499
 msgid "_Help"
@@ -2017,7 +2017,7 @@ msgstr "Ay_uda"
 
 #: crates/pigoune-app/ui/window.blp:440 crates/pigoune-app/ui/window.blp:504
 msgid "_About Pigoune"
-msgstr "_Acerca de Pigoune"
+msgstr "Acerca _de Pigoune"
 
 #: crates/pigoune-app/ui/window.blp:465
 msgid "_Close Library"
@@ -2200,8 +2200,8 @@ msgid "Discard the Changes?"
 msgstr "¿Descartar los cambios?"
 
 #: crates/pigoune-app/src/editor.rs:416
-msgid "The annotations and changes made to this capture will be lost."
-msgstr "Las anotaciones y los cambios hechos en esta captura se perderán."
+msgid "The annotations and changes made to this image will be lost."
+msgstr "Se perderán las anotaciones y los cambios hechos en esta imagen."
 
 #: crates/pigoune-app/src/editor.rs:420 crates/pigoune-app/src/window.rs:6655
 #: crates/pigoune-app/src/window.rs:6793
@@ -2325,7 +2325,7 @@ msgid "_Close"
 msgstr "_Cerrar"
 
 #: crates/pigoune-app/src/editor.rs:1971
-msgid "Could Not Copy the Image"
+msgid "Unable to Copy the Image"
 msgstr "No se pudo copiar la imagen"
 
 #: crates/pigoune-app/src/editor.rs:1975
@@ -2333,8 +2333,8 @@ msgid "Image copied to the clipboard"
 msgstr "Imagen copiada al portapapeles"
 
 #: crates/pigoune-app/src/editor.rs:1993 crates/pigoune-app/src/window.rs:6552
-msgid "Could Not Save the Capture"
-msgstr "No se pudo guardar la captura"
+msgid "Unable to Save the Image"
+msgstr "No se pudo guardar la imagen"
 
 #: crates/pigoune-app/src/editor.rs:2019
 msgid "Export Image As"
@@ -2352,7 +2352,7 @@ msgid "Capture"
 msgstr "Captura"
 
 #: crates/pigoune-app/src/editor.rs:2029 crates/pigoune-app/src/editor.rs:2042
-msgid "Could Not Export the Image"
+msgid "Unable to Export the Image"
 msgstr "No se pudo exportar la imagen"
 
 #: crates/pigoune-app/src/editor.rs:2040
@@ -3317,14 +3317,14 @@ msgstr "_Vaciar la papelera"
 
 #: crates/pigoune-app/src/window.rs:1519
 #, rust-format
-msgid "{count} selected asset is not in this view."
-msgid_plural "{count} selected assets are not in this view."
-msgstr[0] "{count} elemento seleccionado no está en esta vista."
-msgstr[1] "{count} elementos seleccionados no están en esta vista."
+msgid "{count} selected asset is not in this view"
+msgid_plural "{count} selected assets are not in this view"
+msgstr[0] "{count} elemento seleccionado no está en esta vista"
+msgstr[1] "{count} elementos seleccionados no están en esta vista"
 
 #: crates/pigoune-app/src/window.rs:1589
-msgid "The order of the smart collections was changed."
-msgstr "Se cambió el orden de las colecciones inteligentes."
+msgid "The order of the smart collections was changed"
+msgstr "Se cambió el orden de las colecciones inteligentes"
 
 #: crates/pigoune-app/src/window.rs:1738
 msgid "_Open Another Library…"
@@ -3386,8 +3386,8 @@ msgid "Remove From the List, the Library Is Kept"
 msgstr "Quitar de la lista, la biblioteca se conserva"
 
 #: crates/pigoune-app/src/window.rs:3212
-msgid "Restore this asset to rename it."
-msgstr "Restaura este elemento para cambiarle el nombre."
+msgid "Restore this asset to rename it"
+msgstr "Restaura este elemento para cambiarle el nombre"
 
 #: crates/pigoune-app/src/window.rs:3277
 msgid "Open Preview"
@@ -3513,7 +3513,7 @@ msgid "Animated images cannot be annotated yet"
 msgstr "Las imágenes animadas aún no se pueden anotar"
 
 #: crates/pigoune-app/src/window.rs:3550
-msgid "Could Not Open the Annotations"
+msgid "Unable to Open the Annotations"
 msgstr "No se pudieron abrir las anotaciones"
 
 #: crates/pigoune-app/src/window.rs:3552
@@ -3549,8 +3549,8 @@ msgstr[0] "{count} elemento restaurado"
 msgstr[1] "{count} elementos restaurados"
 
 #: crates/pigoune-app/src/window.rs:3642
-msgid "The trash is already empty."
-msgstr "La papelera ya está vacía."
+msgid "The trash is already empty"
+msgstr "La papelera ya está vacía"
 
 #: crates/pigoune-app/src/window.rs:3650
 msgid "Empty the Trash?"
@@ -3671,7 +3671,7 @@ msgid "_Save and Capture"
 msgstr "_Guardar y capturar"
 
 #: crates/pigoune-app/src/window.rs:4137
-msgid "Could Not Take the Screenshot"
+msgid "Unable to Take the Screenshot"
 msgstr "No se pudo hacer la captura de pantalla"
 
 #: crates/pigoune-app/src/window.rs:4139
@@ -3698,8 +3698,8 @@ msgstr "Imagen demasiado grande para anotar"
 #: crates/pigoune-app/src/window.rs:4207 crates/pigoune-app/src/window.rs:4223
 #: crates/pigoune-app/src/window.rs:7872 crates/pigoune-app/src/window.rs:7879
 #: crates/pigoune-app/src/window.rs:8065
-msgid "The library was changed, so the image was not imported."
-msgstr "La biblioteca cambió, así que la imagen no se importó."
+msgid "The library was changed, so the image was not imported"
+msgstr "La biblioteca cambió, así que la imagen no se importó"
 
 #: crates/pigoune-app/src/window.rs:4262 crates/pigoune-app/src/window.rs:4361
 msgid "Export To"
@@ -3825,8 +3825,8 @@ msgstr ""
 "Ya hay una importación en curso. Espere a que termine y vuelva a intentarlo."
 
 #: crates/pigoune-app/src/window.rs:5208
-msgid "Open or create a library, and the images will be imported."
-msgstr "Abra o cree una biblioteca y las imágenes se importarán."
+msgid "Open or create a library, and the images will be imported"
+msgstr "Abra o cree una biblioteca y las imágenes se importarán"
 
 #: crates/pigoune-app/src/window.rs:5214 crates/pigoune-app/src/window.rs:7786
 msgid "Close the editor to import"
@@ -3940,8 +3940,8 @@ msgid "Unable to Move the Collection"
 msgstr "No se puede mover la colección"
 
 #: crates/pigoune-app/src/window.rs:5802
-msgid "The order of the collections was changed."
-msgstr "Se cambió el orden de las colecciones."
+msgid "The order of the collections was changed"
+msgstr "Se cambió el orden de las colecciones"
 
 #: crates/pigoune-app/src/window.rs:5858
 msgid "Unable to Change the Tags"
@@ -4030,8 +4030,8 @@ msgstr "_Eliminar"
 
 #: crates/pigoune-app/src/window.rs:6165
 #, rust-format
-msgid "The smart collection “{name}” was deleted."
-msgstr "La colección inteligente «{name}» se eliminó."
+msgid "The smart collection “{name}” was deleted"
+msgstr "La colección inteligente «{name}» se eliminó"
 
 #: crates/pigoune-app/src/window.rs:6173
 msgid "Unable to Change the Smart Collection"
@@ -4123,16 +4123,16 @@ msgstr "La etiqueta «{name}» se movió al primer nivel."
 
 #: crates/pigoune-app/src/window.rs:6477
 #, rust-format
-msgid "The tag “{from}” was merged into “{into}”."
-msgstr "La etiqueta «{from}» se combinó con «{into}»."
+msgid "The tag “{from}” was merged into “{into}”"
+msgstr "La etiqueta «{from}» se combinó con «{into}»"
 
 #: crates/pigoune-app/src/window.rs:6538
 msgid "Annotations saved"
 msgstr "Anotaciones guardadas"
 
 #: crates/pigoune-app/src/window.rs:6553
-msgid "The capture could not be saved to the library."
-msgstr "No se pudo guardar la captura en la biblioteca."
+msgid "The image could not be saved to the library."
+msgstr "No se pudo guardar la imagen en la biblioteca."
 
 #: crates/pigoune-app/src/window.rs:6610
 msgid "Capture saved to the library"
@@ -4288,8 +4288,8 @@ msgid "Search…"
 msgstr "Buscar…"
 
 #: crates/pigoune-app/src/window.rs:7576
-msgid "Restore these assets to add them to the favorites."
-msgstr "Restaura estos elementos para añadirlos a favoritos."
+msgid "Restore these assets to add them to the favorites"
+msgstr "Restaura estos elementos para añadirlos a favoritos"
 
 #: crates/pigoune-app/src/window.rs:7633
 msgid "No asset matches the chosen filters. Clear them to see more assets."
@@ -4416,8 +4416,8 @@ msgid "Open All, Unclassified or a collection to import"
 msgstr "Abra Todo, Sin clasificar o una colección para importar"
 
 #: crates/pigoune-app/src/window.rs:7910
-msgid "Wait for the import to finish before changing the library."
-msgstr "Espere a que termine la importación antes de cambiar de biblioteca."
+msgid "Wait for the import to finish before changing the library"
+msgstr "Espere a que termine la importación antes de cambiar de biblioteca"
 
 #: crates/pigoune-app/src/window.rs:8010
 #, rust-format
@@ -5229,13 +5229,13 @@ msgstr "favorito"
 
 #: crates/pigoune-app/src/backup_dialog.rs:121
 #: crates/pigoune-app/ui/backup-dialog.blp:104
-msgid "The Trash is empty"
+msgid "The trash is empty"
 msgstr "La papelera está vacía"
 
 #: crates/pigoune-app/src/backup_dialog.rs:127
 #, rust-format
-msgid "Also saves the {count} asset in the Trash"
-msgid_plural "Also saves the {count} assets in the Trash"
+msgid "Also saves the {count} asset in the trash"
+msgid_plural "Also saves the {count} assets in the trash"
 msgstr[0] "También guarda el elemento ({count}) de la papelera"
 msgstr[1] "También guarda los {count} elementos de la papelera"
 
@@ -8849,10 +8849,9 @@ msgstr "Se muestran los primeros {count}; ocúpate de ellos y vuelve a buscar."
 
 #: crates/pigoune-app/src/duplicates_page.rs:629
 #, rust-format
-msgid ""
-"{count} asset is still being analysed. Search again later to include it."
+msgid "{count} asset is still being analyzed. Search again later to include it."
 msgid_plural ""
-"{count} assets are still being analysed. Search again later to include them."
+"{count} assets are still being analyzed. Search again later to include them."
 msgstr[0] ""
 "Aún se está analizando {count} elemento. Vuelve a buscar más tarde para "
 "incluirlo."
@@ -9500,11 +9499,6 @@ msgstr "El más antiguo"
 msgid "added on {date}"
 msgstr "añadido el {date}"
 
-#: crates/pigoune-app/src/library_info_dialog.rs:980
-#, rust-format
-msgid "{percent} %"
-msgstr "{percent} %"
-
 #: crates/pigoune-app/src/library_info_dialog.rs:1037
 #, rust-format
 msgid "{free} free of {size}"
@@ -9537,7 +9531,7 @@ msgid "Still Analysing"
 msgstr "Análisis en curso"
 
 #: crates/pigoune-app/src/similar_dialog.rs:91
-msgid "This asset has not been analysed yet. Try again in a moment."
+msgid "This asset has not been analyzed yet. Try again in a moment."
 msgstr ""
 "Este elemento aún no se ha analizado. Inténtalo de nuevo en un momento."
 

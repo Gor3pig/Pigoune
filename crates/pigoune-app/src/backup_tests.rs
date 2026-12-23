@@ -106,7 +106,7 @@ pub fn the_button_waits_for_a_folder_and_the_trash_switch_follows_the_trash() {
     assert_eq!(page_of(&dialog), "setup");
     assert!(!imp.start_button.is_sensitive());
     assert!(!imp.trash_row.is_sensitive());
-    assert_eq!(text(imp.trash_row.subtitle()), "The Trash is empty");
+    assert_eq!(text(imp.trash_row.subtitle()), "The trash is empty");
     assert!(imp.verify_row.is_active());
     let target = Folder::new("backup-target");
     dialog.choose_folder(target.0.clone());
@@ -124,7 +124,7 @@ pub fn the_button_waits_for_a_folder_and_the_trash_switch_follows_the_trash() {
     assert!(dialog.imp().trash_row.is_sensitive());
     assert_eq!(
         text(dialog.imp().trash_row.subtitle()),
-        "Also saves the 3 assets in the Trash"
+        "Also saves the 3 assets in the trash"
     );
     assert!(!dialog.imp().trash_row.is_active());
     dialog.close();

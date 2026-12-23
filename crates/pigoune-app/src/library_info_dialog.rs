@@ -979,7 +979,7 @@ fn chart_description(slices: &[Slice]) -> String {
 }
 
 fn percent_text(fraction: f64) -> String {
-    gettext("{percent} %").replace("{percent}", &format!("{:.0}", fraction * 100.0))
+    gettext("{percent}%").replace("{percent}", &format!("{:.0}", fraction * 100.0))
 }
 
 #[expect(
