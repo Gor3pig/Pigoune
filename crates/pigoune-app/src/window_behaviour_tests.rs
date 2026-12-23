@@ -2811,7 +2811,50 @@ fn the_down_key_goes_to_the_first_place_that_was_typed() {
     assert_eq!(first.label(), "Logos");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 92] = [
+fn the_next_name_is_not_interrupted_when_a_click_ended_the_previous_one() {
+    let folder = Folder::new("rename-series");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    settings::store_string(window.settings(), settings::SORT_CRITERION, "name");
+    window.present();
+    pump(LONG);
+    let grid = window.imp().asset_grid.get();
+    let shown = grid.visible_assets();
+    window.rename_asset(&shown[0], "middle");
+    pump(SHORT);
+    let details = window.imp().asset_details.get();
+    details.imp().ended_by_click.set(true);
+    window.rename_asset(&grid.visible_assets()[0], "zzz");
+    details.imp().ended_by_click.set(false);
+    grid.select_asset(shown[1].id());
+    pump(SHORT);
+
+    grid.resort_after_clicks();
+    window.start_renaming_selected();
+    pump(SHORT);
+    details.imp().name_label.set_text("bea");
+    pump(LONG);
+    pump(LONG);
+    assert!(
+        details.imp().name_label.is_editing(),
+        "the typing was interrupted"
+    );
+    details.imp().name_label.set_text("beach");
+    details.imp().name_label.stop_editing(true);
+    gtk::prelude::GtkWindowExt::set_focus(window, gtk::Widget::NONE);
+    pump(LONG);
+    pump(SHORT);
+
+    let names = grid_names(window);
+    assert!(names.contains(&"beach".to_owned()), "{names:?}");
+    assert!(names.is_sorted(), "{names:?}");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 93] = [
+    (
+        "the_next_name_is_not_interrupted_when_a_click_ended_the_previous_one",
+        the_next_name_is_not_interrupted_when_a_click_ended_the_previous_one,
+    ),
     (
         "the_down_key_goes_to_the_first_place_that_was_typed",
         the_down_key_goes_to_the_first_place_that_was_typed,

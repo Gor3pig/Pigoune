@@ -614,14 +614,24 @@ impl PigouneAssetGrid {
                 self,
                 move || {
                     grid.imp().delayed_sort.take();
+                    if grid.is_text_being_typed() {
+                        grid.resort_after_clicks();
+                        return;
+                    }
                     if let Some(button) = grid.imp().awaited_release.take() {
                         forget_controller(&button);
                     }
-                    grid.resort();
+                    grid.sort_again();
                 }
             ),
         );
         self.imp().delayed_sort.replace(Some(sort));
+    }
+
+    fn is_text_being_typed(&self) -> bool {
+        self.root()
+            .and_then(|root| root.focus())
+            .is_some_and(|widget| widget.is::<gtk::Text>() || widget.is::<gtk::TextView>())
     }
 
     fn resort_in_place(&self) {
