@@ -116,7 +116,7 @@ impl PigouneAssetGrid {
         }
         if self.sorts_by_relations() {
             self.load_relations_when_sorting_by_them();
-            self.resort();
+            self.resort_in_place();
             return;
         }
         let Some(list) = imp.list.get() else {

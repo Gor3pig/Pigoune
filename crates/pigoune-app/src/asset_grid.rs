@@ -502,10 +502,22 @@ impl PigouneAssetGrid {
     }
 
     pub fn resort(&self) {
+        self.sort_again();
+        self.follow_selection_later();
+    }
+
+    fn resort_in_place(&self) {
+        let before = self.visible_assets();
+        self.sort_again();
+        if self.visible_assets() != before {
+            self.follow_selection_later();
+        }
+    }
+
+    fn sort_again(&self) {
         if let Some(sorter) = self.imp().sorter.borrow().as_ref() {
             sorter.changed(gtk::SorterChange::Different);
         }
-        self.follow_selection_later();
     }
 
     pub fn select_asset(&self, id: AssetId) {

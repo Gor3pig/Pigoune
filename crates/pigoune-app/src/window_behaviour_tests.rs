@@ -2171,7 +2171,58 @@ fn an_undone_favorite_goes_back_to_its_place() {
     assert_eq!(grid_names(window), before);
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 72] = [
+fn a_favorite_leaves_the_view_where_it_is_when_sorted_by_tags() {
+    let folder = Folder::new("still-view");
+    let source = folder.0.join("source");
+    std::fs::create_dir_all(&source).expect("folder");
+    for number in 0..240_u8 {
+        let bytes = gtk::glib::Bytes::from_owned(vec![number, 90, 120, 255]);
+        gtk::gdk::MemoryTexture::new(1, 1, gtk::gdk::MemoryFormat::R8g8b8a8, &bytes, 4)
+            .save_to_png(source.join(format!("{number}.png")))
+            .expect("written");
+    }
+    let mut library = Library::create(&folder.0, "Many").expect("library");
+    library
+        .import_paths(
+            &[source],
+            None,
+            |_| true,
+            |_| pigoune_core::ImportControl::Continue,
+        )
+        .expect("imported");
+    let rig = rig();
+    let window = &rig.window;
+    window.present();
+    settings::store_string(window.settings(), settings::SORT_CRITERION, "tags");
+    settings::store_string(window.settings(), settings::VIEW_MODE, "list");
+    window.show_library(library);
+    pump(LONG);
+    let mut scrollers = Vec::<gtk::ScrolledWindow>::new();
+    every(window.imp().asset_grid.upcast_ref(), &mut scrollers);
+    let bar = scrollers
+        .iter()
+        .filter(|scroller| scroller.is_mapped())
+        .map(gtk::ScrolledWindow::vadjustment)
+        .max_by(|one, other| one.upper().total_cmp(&other.upper()))
+        .expect("a scroll bar");
+    bar.set_value(bar.upper() / 2.0);
+    pump(LONG);
+    let before = bar.value();
+    assert!(before > 0.0);
+
+    let asset = window.imp().asset_grid.visible_assets()[120].clone();
+    window.toggle_favorite_of(std::slice::from_ref(&asset));
+    pump(LONG);
+    pump(LONG);
+
+    assert!((bar.value() - before).abs() < 1.0, "it moved");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 73] = [
+    (
+        "a_favorite_leaves_the_view_where_it_is_when_sorted_by_tags",
+        a_favorite_leaves_the_view_where_it_is_when_sorted_by_tags,
+    ),
     (
         "an_undone_favorite_goes_back_to_its_place",
         an_undone_favorite_goes_back_to_its_place,
