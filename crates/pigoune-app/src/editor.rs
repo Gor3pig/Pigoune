@@ -381,7 +381,7 @@ impl PigouneEditor {
         let height = u32::try_from(texture.height()).unwrap_or(1);
         let imp = self.imp();
         self.cancel_text();
-        imp.pixel_cache.borrow_mut().clear();
+        imp.pixel_cache.clear();
         let mut drawing = imp::Drawing::default();
         if let Some(session) = session {
             drawing.session = session;

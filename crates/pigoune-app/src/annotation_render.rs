@@ -16,6 +16,7 @@ use pigoune_core::annotations::{
 };
 
 use crate::fonts::CARTOON_FAMILY;
+use crate::tiled_render;
 
 const SHADOW_OFFSET: (f32, f32) = (2.0, 3.0);
 const SHADOW_BLUR: f32 = 6.0;
@@ -34,7 +35,37 @@ const ANGLE_LABEL_PADDING: f32 = 4.0;
 pub const HANDLE_SIZE: f32 = 10.0;
 pub const HANDLE_REACH_PIXELS: f32 = 9.0;
 
-pub type PixelCache = RefCell<HashMap<([u32; 5], u64), gdk::Texture>>;
+type TileKey = ([u32; 5], u64);
+
+#[derive(Default)]
+pub struct PixelCache {
+    tiles: RefCell<HashMap<TileKey, gdk::Texture>>,
+}
+
+impl PixelCache {
+    pub fn clear(&self) {
+        self.tiles.borrow_mut().clear();
+    }
+
+    fn tile(
+        &self,
+        key: TileKey,
+        most: usize,
+        render: impl FnOnce() -> Option<gdk::Texture>,
+    ) -> Option<gdk::Texture> {
+        let known = self.tiles.borrow().get(&key).cloned();
+        if known.is_some() {
+            return known;
+        }
+        let tile = render()?;
+        let mut tiles = self.tiles.borrow_mut();
+        if tiles.len() >= most {
+            tiles.clear();
+        }
+        tiles.insert(key, tile.clone());
+        Some(tile)
+    }
+}
 
 const PIXEL_CACHE_LIMIT: usize = 24;
 
@@ -1058,6 +1089,65 @@ fn push_region_clip(snapshot: &gtk::Snapshot, shape: &Shape, region: Rect) {
     }
 }
 
+fn tile_key(area: Rect, cell: f32, scene: &Scene) -> TileKey {
+    (
+        [area.x, area.y, area.width, area.height, cell].map(f32::to_bits),
+        scene_signature(scene),
+    )
+}
+
+fn most_tiles(scene: &Scene) -> usize {
+    PIXEL_CACHE_LIMIT + scene.document.objects.len() * 2
+}
+
+fn has_an_earlier_blur(scene: &Scene) -> bool {
+    scene.document.objects[..scene.upto]
+        .iter()
+        .filter(|object| object.is_rendered())
+        .filter_map(|object| object.shape())
+        .any(|shape| shape.kind == "blur")
+}
+
+fn within_texture(area: Rect, texture: &gdk::Texture) -> Option<Rect> {
+    let left = area.x.floor().max(0.0);
+    let top = area.y.floor().max(0.0);
+    let right = (area.x + area.width).ceil().min(pixels(texture.width()));
+    let bottom = (area.y + area.height).ceil().min(pixels(texture.height()));
+    (right > left && bottom > top).then_some(Rect {
+        x: left,
+        y: top,
+        width: right - left,
+        height: bottom - top,
+    })
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "the area lies within a texture whose sides fit in an i32"
+)]
+fn draw_flattened_below(snapshot: &gtk::Snapshot, scene: &Scene, area: Rect, draw: &Draw) {
+    let Some(area) = within_texture(area, scene.backdrop.texture) else {
+        return;
+    };
+    let below = scene
+        .backdrop
+        .cache
+        .tile(tile_key(area, 0.0, scene), most_tiles(scene), || {
+            tiled_render::render(
+                scene.backdrop.renderer,
+                area.width as i32,
+                area.height as i32,
+                &|tile| {
+                    tile.translate(&graphene::Point::new(-area.x, -area.y));
+                    draw_below(tile, scene, gsk::ScalingFilter::Linear, draw.pango);
+                },
+            )
+        });
+    if let Some(below) = below {
+        snapshot.append_scaled_texture(&below, gsk::ScalingFilter::Linear, &graphene_rect(area));
+    }
+}
+
 fn draw_blur(snapshot: &gtk::Snapshot, shape: &Shape, draw: &Draw) {
     let (Some(scene), Some(region)) = (draw.scene, shape_bounds(shape)) else {
         return;
@@ -1070,7 +1160,17 @@ fn draw_blur(snapshot: &gtk::Snapshot, shape: &Shape, draw: &Draw) {
     if blur_reaches_outside(covered, reach, scene.backdrop.texture) {
         append_edge_extension(snapshot, scene.backdrop.texture, reach.ceil());
     }
-    draw_below(snapshot, scene, gsk::ScalingFilter::Linear, draw.pango);
+    if has_an_earlier_blur(scene) {
+        let area = Rect {
+            x: covered.x - reach,
+            y: covered.y - reach,
+            width: covered.width + reach * 2.0,
+            height: covered.height + reach * 2.0,
+        };
+        draw_flattened_below(snapshot, scene, area, draw);
+    } else {
+        draw_below(snapshot, scene, gsk::ScalingFilter::Linear, draw.pango);
+    }
     snapshot.pop();
     snapshot.pop();
 }
@@ -1102,36 +1202,19 @@ fn scene_signature(scene: &Scene) -> u64 {
     hasher.finish()
 }
 
-fn cached_pixel_tile(
-    scene: &Scene,
-    region: Rect,
-    cell: f32,
-    context: &pango::Context,
-) -> Option<gdk::Texture> {
-    let key = (
-        [region.x, region.y, region.width, region.height, cell].map(f32::to_bits),
-        scene_signature(scene),
-    );
-    let known = scene.backdrop.cache.borrow().get(&key).cloned();
-    if known.is_some() {
-        return known;
-    }
-    let tile = pixel_tile(scene, region, cell, context)?;
-    let mut cache = scene.backdrop.cache.borrow_mut();
-    if cache.len() >= PIXEL_CACHE_LIMIT {
-        cache.clear();
-    }
-    cache.insert(key, tile.clone());
-    Some(tile)
-}
-
 fn draw_pixelate(snapshot: &gtk::Snapshot, shape: &Shape, draw: &Draw) {
     let (Some(scene), Some(region)) = (draw.scene, shape_bounds(shape)) else {
         return;
     };
     let cell = shape.number("cell").max(1.0);
     let seen = rotated_bounds(shape, None).unwrap_or(region);
-    let Some(tile) = cached_pixel_tile(scene, seen, cell, draw.pango) else {
+    let tile = scene
+        .backdrop
+        .cache
+        .tile(tile_key(seen, cell, scene), most_tiles(scene), || {
+            pixel_tile(scene, seen, cell, draw.pango)
+        });
+    let Some(tile) = tile else {
         return;
     };
     let covered = graphene::Rect::new(

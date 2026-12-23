@@ -1,6 +1,3 @@
-use std::cell::RefCell;
-use std::collections::HashMap;
-
 use gtk::prelude::*;
 use gtk::{gdk, glib, graphene, gsk, pango};
 use pigoune_core::annotations::{
@@ -85,7 +82,7 @@ fn rig() -> Option<Rig> {
         renderer: renderer.upcast(),
         context: gtk::Label::new(None).pango_context(),
         texture: source_texture(),
-        cache: RefCell::new(HashMap::new()),
+        cache: PixelCache::default(),
     })
 }
 
@@ -115,14 +112,14 @@ impl Rig {
     }
 
     fn export(&self, document: &AnnotationDocument) -> Picture {
-        self.cache.borrow_mut().clear();
+        self.cache.clear();
         let texture = annotation_export::final_texture(&self.backdrop(), document, &self.context)
             .expect("the final image is rendered");
         picture(&texture)
     }
 
     fn preview(&self, document: &AnnotationDocument) -> Picture {
-        self.cache.borrow_mut().clear();
+        self.cache.clear();
         let snapshot = gtk::Snapshot::new();
         snapshot.append_scaled_texture(
             &self.texture,
@@ -304,7 +301,7 @@ fn uniform_rig(rig: &Rig, level: u8) -> Rig {
             usize::try_from(WIDTH * 4).expect("stride"),
         )
         .upcast(),
-        cache: RefCell::new(HashMap::new()),
+        cache: PixelCache::default(),
     }
 }
 
@@ -1213,7 +1210,7 @@ fn the_png_export_carries_pixels_and_nothing_else(rig: &Rig) {
         boxed("blur", 20.0, 20.0, 60.0, 60.0, &[]),
         boxed("pixelate", 100.0, 20.0, 60.0, 60.0, &[]),
     ]);
-    rig.cache.borrow_mut().clear();
+    rig.cache.clear();
     let texture = annotation_export::final_texture(&rig.backdrop(), &masked, &rig.context)
         .expect("the final image is rendered");
     let bytes = glib::MainContext::default()
@@ -1263,12 +1260,33 @@ fn editor_panels() {
     crate::editor::panel_tests::the_tools_the_options_and_the_layers_are_all_in_view_in_a_wide_window();
 }
 
+fn each_new_blur_costs_as_much_as_the_previous_one(rig: &Rig) {
+    let drawn = |count: u8| {
+        let blurs = (0..count)
+            .map(|index| boxed("blur", f32::from(index) * 12.0, 30.0, 10.0, 20.0, &[]))
+            .collect();
+        rig.cache.clear();
+        let snapshot = gtk::Snapshot::new();
+        annotation_render::append_document(
+            &snapshot,
+            &document(blurs),
+            &rig.context,
+            Some(&rig.backdrop()),
+            None,
+        );
+        snapshot.to_node().expect("drawn").serialize().len()
+    };
+
+    assert!(drawn(12) < drawn(6) * 4);
+}
+
 #[test]
 fn rendering_suite() {
     let Some(rig) = rig() else {
         return;
     };
     untouched_image_is_reproduced_exactly(&rig);
+    each_new_blur_costs_as_much_as_the_previous_one(&rig);
     outlines_and_lines_are_drawn_where_they_belong(&rig);
     arrows_follow_their_curve(&rig);
     translucent_arrows_are_one_homogeneous_shape(&rig);
