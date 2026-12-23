@@ -291,6 +291,7 @@ mod imp {
             grid.mark_inert_names();
             grid.lasso_only_from_empty_space();
             grid.follow_visible_width();
+            grid.refocus_after_the_menu();
         }
     }
 
@@ -1100,6 +1101,33 @@ impl PigouneAssetGrid {
             .downcast_ref::<PigouneAssetTile>()
             .cloned()
             .or_else(|| focus.first_child().and_downcast::<PigouneAssetTile>())
+    }
+
+    fn refocus_after_the_menu(&self) {
+        self.imp().context_menu.connect_closed(glib::clone!(
+            #[weak(rename_to = grid)]
+            self,
+            move |_| {
+                glib::idle_add_local_once(glib::clone!(
+                    #[weak]
+                    grid,
+                    move || {
+                        if grid.is_mapped() && !grid.is_focus_wanted_elsewhere() {
+                            grid.focus_active_view();
+                            grid.follow_selection();
+                        }
+                    }
+                ));
+            }
+        ));
+    }
+
+    fn is_focus_wanted_elsewhere(&self) -> bool {
+        self.root()
+            .and_then(|root| root.focus())
+            .is_some_and(|widget| {
+                widget.is::<gtk::Text>() || widget.ancestor(adw::Dialog::static_type()).is_some()
+            })
     }
 
     fn pop_up_menu_for(

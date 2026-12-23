@@ -2354,7 +2354,49 @@ fn the_end_of_an_import_never_interrupts_a_name_being_typed() {
     assert_eq!(name.text(), "sun", "the older name came back");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 78] = [
+fn the_keyboard_comes_back_to_the_images_after_a_menu_or_a_search() {
+    let folder = Folder::new("back-to-images");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let grid = window.imp().asset_grid.get();
+    grid.select_asset(ids(window)[1]);
+    grid.focus_selected_later();
+    pump(LONG);
+    let in_grid =
+        || gtk::prelude::RootExt::focus(window).is_some_and(|widget| widget.is_ancestor(&grid));
+    assert!(in_grid());
+
+    let menu = grid.imp().context_menu.get();
+    menu.popup();
+    pump(LONG);
+    menu.popdown();
+    pump(LONG);
+    assert!(in_grid(), "after the menu");
+
+    let entry = window.imp().grid_header.search_entry();
+    entry.grab_focus();
+    assert!(!in_grid());
+    entry.emit_by_name::<()>("stop-search", &[]);
+    pump(LONG);
+    assert!(in_grid(), "after the search");
+
+    window.open_preview(None);
+    pump(LONG);
+    gtk::prelude::WidgetExt::activate_action(window, "win.search", None).expect("action");
+    pump(SHORT);
+    let focus = gtk::prelude::RootExt::focus(window);
+    assert!(
+        !focus.is_some_and(|widget| widget.is_ancestor(&entry)),
+        "the hidden search field took the keyboard"
+    );
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 79] = [
+    (
+        "the_keyboard_comes_back_to_the_images_after_a_menu_or_a_search",
+        the_keyboard_comes_back_to_the_images_after_a_menu_or_a_search,
+    ),
     (
         "the_end_of_an_import_never_interrupts_a_name_being_typed",
         the_end_of_an_import_never_interrupts_a_name_being_typed,
