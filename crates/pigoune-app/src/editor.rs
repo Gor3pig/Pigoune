@@ -420,7 +420,7 @@ impl PigouneEditor {
             return;
         }
         self.commit_text();
-        if !self.imp().drawing.borrow().session.is_modified() {
+        if !self.imp().drawing.borrow().session.is_modified() && !self.has_a_pending_crop() {
             self.leave();
             return;
         }

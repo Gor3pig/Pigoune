@@ -1722,6 +1722,13 @@ fn a_frame_not_applied_yet_still_crops_what_leaves_the_editor() {
     assert!(!editor.has_unsaved_item_changes());
     frame_a_corner(&editor);
     assert!(editor.has_unsaved_item_changes(), "the frame would be lost");
+    editor.go_back();
+    pump(SHORT);
+    let question = window
+        .visible_dialog()
+        .and_downcast::<adw::AlertDialog>()
+        .expect("the frame is not dropped without a question");
+    question.force_close();
     editor.close();
 }
 
