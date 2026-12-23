@@ -4183,9 +4183,12 @@ impl PigouneWindow {
         let Some(guard) = self.begin_import_or_explain() else {
             return;
         };
+        let collection = self.target_collection();
         match pasted_content::read(&self.clipboard()).await {
-            Pasted::Files(paths) => self.import_paths(&guard, paths).await,
-            Pasted::Image(texture) => self.import_pasted_image(&guard, &texture).await,
+            Pasted::Files(paths) => self.import_paths_into(&guard, paths, collection).await,
+            Pasted::Image(texture) => {
+                self.import_pasted_image(&guard, &texture, collection).await;
+            }
             Pasted::Nothing => self.show_toast(&gettext("Nothing to paste")),
         }
     }
@@ -4329,9 +4332,13 @@ impl PigouneWindow {
         true
     }
 
-    async fn import_pasted_image(&self, guard: &ImportGuard, texture: &gdk::Texture) {
+    async fn import_pasted_image(
+        &self,
+        guard: &ImportGuard,
+        texture: &gdk::Texture,
+        collection: Option<CollectionId>,
+    ) {
         let name = pasted_content::image_name();
-        let collection = self.target_collection();
         let texture = texture.clone();
         let Ok(png) = gio::spawn_blocking(move || texture.save_to_png_bytes()).await else {
             return;
@@ -8216,10 +8223,10 @@ impl PigouneWindow {
             drop.finish(gdk::DragAction::empty());
             return;
         };
+        let collection = self.target_collection();
         let dropped = dropped_content::read(drop).await;
         drop.finish(gdk::DragAction::COPY);
-        self.import_content(&guard, dropped, self.target_collection())
-            .await;
+        self.import_content(&guard, dropped, collection).await;
     }
 
     async fn import_content(

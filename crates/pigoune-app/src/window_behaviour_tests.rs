@@ -1351,7 +1351,45 @@ fn a_running_backup_is_noticed_behind_another_dialog() {
     assert!(!window.backup_or_restore_is_running());
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 47] = [
+fn a_pasted_picture_goes_where_the_user_was_when_pasting() {
+    let folder = Folder::new("paste-target");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let shown = {
+        let library = window.imp().library.borrow();
+        let library = library.as_ref().expect("a library is open");
+        library.collection_paths().expect("listed")[0].id
+    };
+    let count = |window: &PigouneWindow| {
+        let library = window.imp().library.borrow();
+        let library = library.as_ref().expect("a library is open");
+        library
+            .view_count(AssetView::Collection(shown))
+            .expect("counted")
+    };
+    window.go_to_view(AssetView::Collection(shown), Vec::new());
+    gtk::prelude::GtkWindowExt::set_focus(window, gtk::Widget::NONE);
+    let before = count(window);
+    let pixels = gtk::glib::Bytes::from_owned(vec![90_u8; 3 * 4 * 4]);
+    let format = gtk::gdk::MemoryFormat::R8g8b8a8;
+    let texture = gtk::gdk::MemoryTexture::new(3, 4, format, &pixels, 12);
+    window.clipboard().set_texture(&texture);
+    let pasting = window.clone();
+    let mut paste = Box::pin(async move { pasting.paste().await });
+    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    assert!(std::future::Future::poll(paste.as_mut(), &mut context).is_pending());
+
+    window.go_to_view(AssetView::All, Vec::new());
+    gtk::glib::MainContext::default().block_on(paste);
+
+    assert_eq!(count(window), before + 1);
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 48] = [
+    (
+        "a_pasted_picture_goes_where_the_user_was_when_pasting",
+        a_pasted_picture_goes_where_the_user_was_when_pasting,
+    ),
     (
         "a_running_backup_is_noticed_behind_another_dialog",
         a_running_backup_is_noticed_behind_another_dialog,

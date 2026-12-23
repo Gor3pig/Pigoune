@@ -372,7 +372,9 @@ pub fn a_pasted_image_that_cannot_be_saved_gets_a_message_about_the_paste() {
     let started = window.clone();
     glib::MainContext::default().block_on(async move {
         let guard = started.begin_import().expect("the paste starts");
-        started.import_pasted_image(&guard, &texture).await;
+        started
+            .import_pasted_image(&guard, &texture, started.target_collection())
+            .await;
     });
 
     let alerts = alerts_shown();
