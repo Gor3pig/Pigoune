@@ -151,6 +151,7 @@ impl PigouneBatchRenameDialog {
         if !self.imp().confirm_button.is_sensitive() {
             return;
         }
+        self.imp().confirm_button.grab_focus();
         let rule = self.rule();
         let callback = self.imp().on_apply.take();
         if let Some(callback) = callback {

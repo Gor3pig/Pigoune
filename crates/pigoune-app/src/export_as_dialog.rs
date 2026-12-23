@@ -323,6 +323,7 @@ impl PigouneExportAsDialog {
 
     #[template_callback]
     fn on_export_clicked(&self) {
+        self.imp().export_button.grab_focus();
         let settings = self.settings();
         self.close();
         if let Some(on_export) = self.imp().on_export.borrow().as_ref() {

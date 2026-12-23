@@ -2522,7 +2522,61 @@ fn an_undo_refused_during_an_import_is_never_called_done() {
     assert!(window.undo_from_health(stamp).is_ok());
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 83] = [
+fn a_number_still_being_typed_counts_when_the_shortcut_is_used() {
+    let folder = Folder::new("typed-number");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let exported = Rc::new(Cell::new(None));
+    let received = Rc::clone(&exported);
+    let export = crate::export_as_dialog::PigouneExportAsDialog::new(
+        crate::image_conversion::ConversionSettings {
+            custom: crate::export_size::CustomSize::original(
+                crate::export_size::SizeUnit::Pixels,
+                (1920, 1080),
+            ),
+            ..Default::default()
+        },
+        (1920, 1080),
+        1,
+        None,
+        move |settings| received.set(Some(settings.custom.target((1920, 1080)))),
+    );
+    export.present(Some(window));
+    pump(LONG);
+    let width = export.imp().width_spin.get();
+    width.grab_focus();
+    width.set_text("800");
+    export.imp().export_button.emit_clicked();
+    assert_eq!(exported.get(), Some((800, 450)));
+    pump(LONG);
+
+    let rules = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let applied = Rc::clone(&rules);
+    let rename = crate::batch_rename_dialog::PigouneBatchRenameDialog::new(
+        vec!["one".to_owned(), "two".to_owned()],
+        move |rule| applied.borrow_mut().push(rule),
+    );
+    rename.present(Some(window));
+    rename.imp().mode_toggles.set_active_name(Some("number"));
+    pump(LONG);
+    let start = rename.imp().start_row.get();
+    start.grab_focus();
+    start.set_text("25");
+    rename.imp().confirm_button.emit_clicked();
+    let names: Vec<String> = rules
+        .borrow()
+        .iter()
+        .map(|rule| format!("{rule:?}"))
+        .collect();
+    assert!(names.concat().contains("start: 25"), "{names:?}");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 84] = [
+    (
+        "a_number_still_being_typed_counts_when_the_shortcut_is_used",
+        a_number_still_being_typed_counts_when_the_shortcut_is_used,
+    ),
     (
         "an_undo_refused_during_an_import_is_never_called_done",
         an_undo_refused_during_an_import_is_never_called_done,
