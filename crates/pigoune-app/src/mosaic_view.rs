@@ -545,6 +545,7 @@ impl PigouneMosaicView {
     }
 
     fn items_changed(&self) {
+        self.lasso_end();
         let imp = self.imp();
         if imp.holds_layout.get() {
             return;
@@ -790,14 +791,17 @@ impl PigouneMosaicView {
         let additive = gesture
             .current_event_state()
             .contains(gdk::ModifierType::CONTROL_MASK);
-        let base = if additive {
-            self.selection().map(|selection| selection.selection())
-        } else {
-            None
-        };
-        imp.lasso_base.replace(base);
+        self.start_lasso_from_selection(additive);
         imp.lasso_origin
             .set(Some((to_i32(x), to_i32(y) + self.scroll_offset())));
+    }
+
+    fn start_lasso_from_selection(&self, additive: bool) {
+        let base = self
+            .selection()
+            .filter(|_| additive)
+            .map(|selection| selection.selection().copy());
+        self.imp().lasso_base.replace(base);
     }
 
     fn lasso_update(&self, gesture: &gtk::GestureDrag, dx: f64, dy: f64) {
@@ -854,16 +858,23 @@ impl PigouneMosaicView {
 
     #[cfg(test)]
     pub fn lasso_for_tests(&self, area: (i32, i32, i32, i32), additive: bool) {
-        let imp = self.imp();
-        let base = if additive {
-            self.selection().map(|selection| selection.selection())
-        } else {
-            None
-        };
-        imp.lasso_base.replace(base);
-        imp.lasso_area.set(Some(area));
-        self.apply_lasso();
+        self.start_lasso_for_tests(area, additive);
         self.lasso_end();
+    }
+
+    #[cfg(test)]
+    pub fn start_lasso_for_tests(&self, area: (i32, i32, i32, i32), additive: bool) {
+        self.start_lasso_from_selection(additive);
+        self.imp().lasso_origin.set(Some((area.0, area.1)));
+        self.stretch_lasso_for_tests(area);
+    }
+
+    #[cfg(test)]
+    pub fn stretch_lasso_for_tests(&self, area: (i32, i32, i32, i32)) {
+        if self.imp().lasso_origin.get().is_some() {
+            self.imp().lasso_area.set(Some(area));
+            self.apply_lasso();
+        }
     }
 
     fn lasso_end(&self) {

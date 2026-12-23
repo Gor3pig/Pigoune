@@ -1423,7 +1423,7 @@ fn rendering_suite() {
     crate::asset_grid::mosaic_tests::a_click_selects_and_the_keys_move_the_cursor();
     crate::asset_grid::mosaic_tests::the_three_sizes_set_the_row_height_and_the_zoom_actions_step_them();
     crate::asset_grid::mosaic_tests::a_mosaic_built_after_the_size_was_chosen_starts_with_it();
-    crate::asset_grid::mosaic_tests::the_lasso_selects_the_tiles_it_touches_and_ctrl_keeps_the_others();
+    crate::asset_grid::mosaic_tests::the_lasso_chooses_what_it_covers();
     mosaic_lists();
     crate::backup_tests::the_button_waits_for_a_folder_and_the_trash_switch_follows_the_trash();
     crate::backup_tests::the_window_stays_narrow_whatever_the_length_of_the_folder_path();

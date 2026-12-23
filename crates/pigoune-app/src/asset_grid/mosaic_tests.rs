@@ -187,7 +187,13 @@ pub fn a_mosaic_built_after_the_size_was_chosen_starts_with_it() {
     window.close();
 }
 
-pub fn the_lasso_selects_the_tiles_it_touches_and_ctrl_keeps_the_others() {
+pub fn the_lasso_chooses_what_it_covers() {
+    the_lasso_selects_the_tiles_it_touches_and_ctrl_keeps_the_others();
+    a_lasso_made_smaller_gives_back_what_it_leaves();
+    a_lasso_never_moves_to_other_images_when_the_list_changes();
+}
+
+fn the_lasso_selects_the_tiles_it_touches_and_ctrl_keeps_the_others() {
     let (window, grid) = shown_grid();
     show_mosaic(&grid);
     let view = grid.mosaic_view().expect("built");
@@ -207,6 +213,44 @@ pub fn the_lasso_selects_the_tiles_it_touches_and_ctrl_keeps_the_others() {
         2,
         "with Ctrl the selection is kept"
     );
+    window.close();
+}
+
+fn a_lasso_made_smaller_gives_back_what_it_leaves() {
+    let (window, grid) = shown_grid();
+    show_mosaic(&grid);
+    let view = grid.mosaic_view().expect("built");
+    let rows = view.layout().rows.clone();
+    let small = (0, rows[1].top + 2, 5, rows[1].top + 4);
+    let wide = (0, 0, 5, rows[1].top + 4);
+    let last = grid.visible_assets().pop().expect("an image").id();
+    grid.select_asset(last);
+    view.start_lasso_for_tests(small, true);
+    let first_choice = selected_ids(&grid);
+    assert_eq!(first_choice.len(), 2);
+    view.stretch_lasso_for_tests(wide);
+    assert_eq!(selected_ids(&grid).len(), 3);
+    view.stretch_lasso_for_tests(small);
+    assert_eq!(selected_ids(&grid), first_choice);
+    window.close();
+}
+
+fn a_lasso_never_moves_to_other_images_when_the_list_changes() {
+    let (window, grid) = shown_grid();
+    show_mosaic(&grid);
+    let view = grid.mosaic_view().expect("built");
+    let rows = view.layout().rows.clone();
+    let shown = grid.visible_assets();
+    let last = shown.last().expect("an image").id();
+    grid.select_asset(last);
+    view.start_lasso_for_tests((0, rows[1].top + 2, 5, rows[1].top + 4), true);
+    let chosen = selected_ids(&grid);
+    let gone = shown[0].id();
+    assert!(!chosen.contains(&gone));
+    grid.remove_assets(&[gone]);
+    settle(100);
+    view.stretch_lasso_for_tests((0, rows[1].top + 2, 5, rows[1].top + 4));
+    assert!(selected_ids(&grid).contains(&last));
     window.close();
 }
 
