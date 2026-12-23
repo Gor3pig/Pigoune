@@ -2325,7 +2325,40 @@ fn an_edit_in_the_preview_reaches_the_image_listed_since() {
     assert!(!previewed.favorite(), "the star stays lit");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 77] = [
+fn the_end_of_an_import_never_interrupts_a_name_being_typed() {
+    let folder = Folder::new("typed-import");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let shown = ids(window);
+    window.imp().asset_grid.select_asset(shown[1]);
+    pump(LONG);
+    window.start_renaming_selected();
+    pump(SHORT);
+    let mut names = Vec::<gtk::EditableLabel>::new();
+    every(window.imp().asset_details.upcast_ref(), &mut names);
+    let name = names
+        .into_iter()
+        .find(gtk::EditableLabel::is_editing)
+        .expect("a name being typed");
+    name.set_text("sun");
+    if let Some(library) = window.imp().library.borrow_mut().as_mut() {
+        library
+            .record_colors_batch(&[(shown[1], pigoune_core::dominant_colors(&[255, 0, 0, 255]))])
+            .expect("recorded");
+    }
+
+    window.refresh_after_import();
+    pump(LONG);
+
+    assert_eq!(name.text(), "sun", "the older name came back");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 78] = [
+    (
+        "the_end_of_an_import_never_interrupts_a_name_being_typed",
+        the_end_of_an_import_never_interrupts_a_name_being_typed,
+    ),
     (
         "an_edit_in_the_preview_reaches_the_image_listed_since",
         an_edit_in_the_preview_reaches_the_image_listed_since,

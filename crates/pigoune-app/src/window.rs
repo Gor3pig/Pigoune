@@ -7299,6 +7299,15 @@ impl PigouneWindow {
         self.refresh_grid();
     }
 
+    fn refresh_after_import(&self) {
+        if self.imp().asset_details.is_being_typed_in() {
+            self.refresh_sidebar();
+            self.refresh_grid_after_analysis();
+        } else {
+            self.refresh_assets();
+        }
+    }
+
     pub(crate) fn refresh_sidebar(&self) {
         self.refresh_sidebar_revealing(Vec::new());
     }
@@ -8422,6 +8431,7 @@ impl PigouneWindow {
                 .and_then(|library| library.collection(id).ok().flatten())
                 .map(|collection| collection.name)
         });
+        self.imp().asset_details.save_texts();
         let Some(library) = self.imp().library.take() else {
             self.show_toast(&gettext(
                 "The library was changed, so the image was not imported",
@@ -8436,7 +8446,7 @@ impl PigouneWindow {
 
         if let Some(FinishedImport { library, result }) = finished {
             if self.restore_after_import(guard, library) {
-                self.refresh_assets();
+                self.refresh_after_import();
                 self.analyse_colors();
             }
             self.report_import(result, &paths, destination_name.as_deref());

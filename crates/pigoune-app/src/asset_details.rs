@@ -381,7 +381,7 @@ impl PigouneAssetDetails {
         }
     }
 
-    fn save_texts(&self) {
+    pub(crate) fn save_texts(&self) {
         let imp = self.imp();
         let Some(object) = imp.showing.borrow().clone() else {
             return;
