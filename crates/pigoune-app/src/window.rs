@@ -6940,15 +6940,17 @@ impl PigouneWindow {
     }
 
     fn backup_or_restore_is_running(&self) -> bool {
-        let Some(dialog) = self.visible_dialog() else {
-            return false;
-        };
-        dialog
-            .downcast_ref::<PigouneBackupDialog>()
-            .is_some_and(PigouneBackupDialog::is_running)
-            || dialog
-                .downcast_ref::<PigouneRestoreDialog>()
-                .is_some_and(PigouneRestoreDialog::is_running)
+        self.dialogs()
+            .iter::<glib::Object>()
+            .flatten()
+            .any(|dialog| {
+                dialog
+                    .downcast_ref::<PigouneBackupDialog>()
+                    .is_some_and(PigouneBackupDialog::is_running)
+                    || dialog
+                        .downcast_ref::<PigouneRestoreDialog>()
+                        .is_some_and(PigouneRestoreDialog::is_running)
+            })
     }
 
     fn has_unsaved_item_changes(&self) -> bool {

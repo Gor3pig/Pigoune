@@ -1332,7 +1332,30 @@ fn saving_once_the_editor_is_closed_shows_no_error() {
     assert!(window.visible_dialog().is_none(), "no false error is shown");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 46] = [
+fn a_running_backup_is_noticed_behind_another_dialog() {
+    let folder = Folder::new("busy-backup");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let backup = crate::backup_dialog::PigouneBackupDialog::new("Behaviour", 0, |_| {
+        Err(pigoune_core::LibraryError::StorageFull)
+    });
+    backup.present(Some(window));
+    backup.imp().running.set(true);
+    adw::AlertDialog::new(Some("On top"), None).present(Some(window));
+    pump(SHORT);
+
+    assert!(window.backup_or_restore_is_running());
+
+    backup.imp().running.set(false);
+    assert!(!window.backup_or_restore_is_running());
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 47] = [
+    (
+        "a_running_backup_is_noticed_behind_another_dialog",
+        a_running_backup_is_noticed_behind_another_dialog,
+    ),
     (
         "saving_once_the_editor_is_closed_shows_no_error",
         saving_once_the_editor_is_closed_shows_no_error,
