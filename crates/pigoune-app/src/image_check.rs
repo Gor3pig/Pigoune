@@ -3,6 +3,7 @@ use std::path::Path;
 use gtk::{gio, glib};
 
 const PROBE_PIXELS: u32 = 64;
+const DRAWING_TYPE: &str = "image/svg+xml";
 const SAMPLE_PNG: [u8; 70] = [
     0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
     0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
@@ -82,6 +83,10 @@ pub async fn decoder_works() -> bool {
 
 async fn decode(loader: glycin::Loader) -> Result<(), glycin::Error> {
     let mut image = loader.load().await?;
+    if image.mime_type().as_str().starts_with(DRAWING_TYPE) {
+        let small = glycin::FrameRequest::new().scale(PROBE_PIXELS, PROBE_PIXELS);
+        return image.specific_frame(small).await.map(|_| ());
+    }
     image.next_frame().await.map(|_| ())
 }
 
@@ -147,6 +152,30 @@ mod tests {
         ] {
             assert!(check.is_intact(&fixture(name)), "{name}");
         }
+    }
+
+    fn is_drawing_intact(name: &str, text: &str) -> bool {
+        let drawing =
+            std::env::temp_dir().join(format!("pigoune-{name}-{}.svg", std::process::id()));
+        fs::write(&drawing, text).expect("drawing written");
+        let intact = ImageCheck::start().is_intact(&drawing);
+        fs::remove_file(&drawing).expect("drawing removed");
+        intact
+    }
+
+    #[test]
+    fn a_drawing_that_declares_a_huge_size_is_checked_at_a_small_one() {
+        let started = std::time::Instant::now();
+
+        assert!(is_drawing_intact(
+            "huge",
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 65535 65535"><rect width="9" height="9"/></svg>"#
+        ));
+        assert!(started.elapsed().as_secs() < 30, "{:?}", started.elapsed());
+        assert!(!is_drawing_intact(
+            "cut",
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 50"><rect width="9" "#
+        ));
     }
 
     #[test]
