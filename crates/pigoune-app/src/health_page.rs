@@ -188,10 +188,14 @@ impl PigouneHealthPage {
                     }
                 ));
                 let report = work.await.ok().flatten();
-                page.imp().cancel_requested.replace(None);
+                let canceled = page
+                    .imp()
+                    .cancel_requested
+                    .take()
+                    .is_some_and(|requested| requested.load(Ordering::Relaxed));
                 match report {
-                    Some(report) => page.finish_check(report),
-                    None => page.show_idle(),
+                    Some(report) if !canceled => page.finish_check(report),
+                    _ => page.show_idle(),
                 }
             }
         ));
@@ -672,7 +676,11 @@ impl PigouneHealthPage {
                 if let (Some(issue), Some(report)) = (issue, imp.report.borrow_mut().as_mut()) {
                     report.damaged.push(issue);
                 }
-                self.show_report();
+                if imp.cancel_requested.borrow().is_some() {
+                    self.cancel();
+                } else {
+                    self.show_report();
+                }
             }
             Err(refusal) => self.show_refusal(&refusal, None),
         }

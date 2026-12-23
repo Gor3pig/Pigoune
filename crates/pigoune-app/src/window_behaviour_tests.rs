@@ -2012,7 +2012,51 @@ fn the_copies_ticked_stay_ticked_after_a_look_at_what_was_left_out() {
     dialog.force_close();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 64] = [
+fn a_check_under_way_never_forgets_the_damaged_image_just_brought_back() {
+    let folder = Folder::new("undo-in-check");
+    let library = library_with(&folder, "Health", "Alpha", &PICTURES);
+    let asset = library.visible_assets().expect("read").remove(0);
+    std::fs::write(library.root().join(&asset.stored_path), b"garbage").expect("damaged");
+    let rig = rig();
+    let window = &rig.window;
+    window.present();
+    window.show_library(library);
+    pump(LONG);
+    let dialog = info_dialog(window);
+    let page = dialog.imp().health_page.get();
+    show_page(&dialog, &page);
+    let press = |label: &str| {
+        let mut buttons = Vec::<gtk::Button>::new();
+        every(dialog.upcast_ref(), &mut buttons);
+        buttons
+            .iter()
+            .find(|button| {
+                button
+                    .label()
+                    .is_some_and(|text| text.replace('_', "") == label)
+            })
+            .unwrap_or_else(|| panic!("{label} is offered"))
+            .emit_clicked();
+    };
+    page.imp().action_button.emit_clicked();
+    pump(LONG);
+    press("Move to Trash");
+    pump(SHORT);
+
+    page.imp().action_button.emit_clicked();
+    press("Undo");
+    pump(LONG);
+
+    assert_eq!(ids(window).len(), PICTURES.len());
+    assert_ne!(page.imp().status.title(), "Everything Is in Order");
+    dialog.force_close();
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 65] = [
+    (
+        "a_check_under_way_never_forgets_the_damaged_image_just_brought_back",
+        a_check_under_way_never_forgets_the_damaged_image_just_brought_back,
+    ),
     (
         "the_copies_ticked_stay_ticked_after_a_look_at_what_was_left_out",
         the_copies_ticked_stay_ticked_after_a_look_at_what_was_left_out,
