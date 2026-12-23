@@ -114,7 +114,7 @@ to change it.
   into it the libraries of the build system, including the C library and its loader, the image
   decoders of glycin, Ghostscript, Tesseract with its language models, the Adwaita icons, the compiled schemas and the translations
   of GTK (taken from the language packs of Ubuntu, bound by `translate_bundled_toolkit` in
-  `application.rs`), and the libheif modules that read and write AVIF, found through `LIBHEIF_PLUGIN_PATH`. Each bundled program is a small script that starts the real one through the bundled
+  `application.rs`), and the libheif modules that read and write AVIF and read HEIC, found through `LIBHEIF_PLUGIN_PATH`. Each bundled program is a small script that starts the real one through the bundled
   loader, and `AppRun` sets `PIGOUNE_APPDIR`, which `config.rs` reads to find the translations and
   the fonts inside the image and to restart through `AppRun` (`this_program`). It also points
   glycin at decoder settings rewritten for this launch, in a folder named after its process so that a

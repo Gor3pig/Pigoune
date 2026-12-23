@@ -177,7 +177,7 @@ jobs:
             ninja-build blueprint-compiler gettext libgtk-4-dev libadwaita-1-dev libseccomp-dev \
             liblcms2-dev libfontconfig-dev libglib2.0-dev-bin desktop-file-utils appstream binutils \
             ghostscript glycin-loaders adwaita-icon-theme shared-mime-info squashfs-tools libc-bin zsync \
-            tesseract-ocr python3 libheif-plugin-aomdec libheif-plugin-aomenc \
+            tesseract-ocr python3 libheif-plugin-aomdec libheif-plugin-aomenc libheif-plugin-libde265 \
             language-pack-gnome-de-base language-pack-gnome-es-base language-pack-gnome-fr-base \
             language-pack-gnome-it-base language-pack-gnome-nl-base language-pack-gnome-pl-base \
             language-pack-gnome-pt-base

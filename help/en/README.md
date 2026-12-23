@@ -90,7 +90,7 @@ Pigoune keeps what the browser gives it: the original file with Chrome or Brave,
 | **Duplicates** | A file already in the library is never copied twice. If it is in the trash, importing it takes it out of the trash. |
 | **Folders** | When you import a folder, its subfolders become collections. |
 
-HEIC photos are shown when the system can decode them, which the Flatpak package does.
+HEIC photos are shown when the system can decode them. The Flatpak package and the AppImage always can.
 
 Photoshop files (PSD) are shown from the merged image that Photoshop saves in them: the layers are not shown, and the file itself is kept untouched. Pigoune reads the usual kinds, in RGB, gray, CMYK or indexed colors, with 8 or 16 bits per color. CMYK colors are converted in a simple way, so they can look a little different from Photoshop. Krita (KRA) and OpenRaster (ORA) files are shown from the merged image they carry, or from their small preview when they have none: the layers are not shown and the file stays untouched. A copy, an export or a wallpaper uses that image, and dragging the file out gives the file itself.
 

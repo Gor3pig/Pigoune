@@ -90,7 +90,7 @@ Pigoune garde ce que le navigateur lui fournit : le fichier d’origine avec Ch
 | **Doublons** | Un fichier déjà présent n’est jamais copié deux fois. S’il est à la corbeille, l’importer le sort de la corbeille. |
 | **Dossiers** | Quand vous importez un dossier, ses sous-dossiers deviennent des collections. |
 
-Les photos HEIC s’affichent si le système sait les décoder, ce qui est le cas avec le paquet Flatpak.
+Les photos HEIC s’affichent si le système sait les décoder. C’est toujours le cas avec le paquet Flatpak et l’AppImage.
 
 Les fichiers Photoshop (PSD) s’affichent à partir de l’image fusionnée que Photoshop y enregistre : les calques ne sont pas montrés et le fichier lui-même reste intact. Pigoune lit les cas courants, en RVB, niveaux de gris, CMJN ou couleurs indexées, avec 8 ou 16 bits par couleur. Le CMJN est converti de façon simple, donc les couleurs peuvent différer un peu de celles de Photoshop. Les fichiers Krita (KRA) et OpenRaster (ORA) s’affichent à partir de l’image fusionnée qu’ils contiennent, ou de leur petit aperçu quand ils n’en ont pas : les calques ne sont pas montrés et le fichier reste intact. Une copie, un export ou un fond d’écran utilise cette image, et glisser le fichier vers une autre application donne le fichier lui-même.
 

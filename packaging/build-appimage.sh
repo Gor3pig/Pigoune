@@ -11,10 +11,10 @@ runtime_sha256=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
 loaders=/usr/libexec/glycin-loaders
 loader_conf=/usr/share/glycin-loaders
 text_languages=(deu eng fra ita nld pol por spa)
-bundled_packages=(ghostscript fonts-urw-base35 tesseract-ocr libleptonica6)
+bundled_packages=(ghostscript fonts-urw-base35 tesseract-ocr libleptonica6 libde265-0)
 homepage=https://github.com/Gor3pig/Pigoune
 heif_plugins=/usr/lib/$arch-linux-gnu/libheif/plugins
-heif_plugin_names=(libheif-aomdec.so libheif-aomenc.so)
+heif_plugin_names=(libheif-aomdec.so libheif-aomenc.so libheif-libde265.so)
 update_information="gh-releases-zsync|Gor3pig|Pigoune|latest|Pigoune-*-$arch.AppImage.zsync"
 excluded='^(libGL|libEGL|libGLX|libGLdispatch|libOpenGL|libgbm|libdrm|libnvidia|libcuda)'
 
