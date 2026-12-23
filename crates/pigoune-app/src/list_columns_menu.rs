@@ -6,6 +6,7 @@ use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 
 use crate::asset_list::AssetList;
+use crate::held_modifiers::held;
 use crate::list_layout;
 
 const ACTION_GROUP: &str = "columns";
@@ -118,11 +119,11 @@ impl HeaderKeys<'_> {
         }
         let titles = titles_of(view);
         let on_title = titles.iter().position(|title| *title == focus);
-        let plain = modifiers.is_empty();
+        let plain = held(modifiers).is_empty();
         match on_title {
             None => {
                 let leaving_backwards = matches!(key, gdk::Key::ISO_Left_Tab | gdk::Key::Tab)
-                    && modifiers == gdk::ModifierType::SHIFT_MASK;
+                    && held(modifiers) == gdk::ModifierType::SHIFT_MASK;
                 leaving_backwards && self.focus_title(&titles, self.sorted_title(&titles))
             }
             Some(position) => match key {
@@ -133,7 +134,7 @@ impl HeaderKeys<'_> {
                     self.sort_by_title(position)
                 }
                 gdk::Key::Menu => self.open_menu_at(&focus),
-                gdk::Key::F10 if modifiers == gdk::ModifierType::SHIFT_MASK => {
+                gdk::Key::F10 if held(modifiers) == gdk::ModifierType::SHIFT_MASK => {
                     self.open_menu_at(&focus)
                 }
                 _ => false,

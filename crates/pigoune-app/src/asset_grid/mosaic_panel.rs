@@ -8,6 +8,7 @@ use pigoune_core::AssetId;
 
 use super::{MENU_KEYS, PigouneAssetGrid};
 use crate::found_flash;
+use crate::held_modifiers::held;
 use crate::mosaic_view::{MosaicTile, PigouneMosaicView};
 
 pub struct MosaicPanel {
@@ -70,7 +71,7 @@ impl PigouneAssetGrid {
         let space = gtk::EventControllerKey::new();
         space.set_propagation_phase(gtk::PropagationPhase::Capture);
         space.connect_key_pressed(move |_, key, _, modifiers| {
-            if key == gdk::Key::space && modifiers.is_empty() {
+            if key == gdk::Key::space && held(modifiers).is_empty() {
                 callback(None);
                 glib::Propagation::Stop
             } else {

@@ -20,6 +20,7 @@ use crate::capture_draft;
 use crate::color_sampler;
 use crate::editor_options::{self, Notify, OptionEvent, OptionRow};
 use crate::editor_tool::EditorTool;
+use crate::held_modifiers::held;
 use crate::image_conversion;
 use crate::layers_model;
 use crate::layers_panel::{self, LayerAction, LayerRow, LayersPanel, LayersView};
@@ -2095,7 +2096,7 @@ impl PigouneEditor {
         if !self.is_mapped() {
             return glib::Propagation::Proceed;
         }
-        if key == gdk::Key::F9 && modifiers.is_empty() && self.toggle_sidebar() {
+        if key == gdk::Key::F9 && held(modifiers).is_empty() && self.toggle_sidebar() {
             return glib::Propagation::Stop;
         }
         let control = modifiers.contains(gdk::ModifierType::CONTROL_MASK);

@@ -10,6 +10,7 @@ use super::{MENU_KEYS, PigouneAssetGrid};
 use crate::asset_list::AssetList;
 use crate::asset_object::PigouneAssetObject;
 use crate::found_flash;
+use crate::held_modifiers::held;
 use crate::list_cell::{asset_behind, cells_in, row_of};
 use crate::list_columns::{FavoriteToggled, RowBehaviour};
 use crate::list_thumbnail::PigouneListThumbnail;
@@ -56,7 +57,7 @@ impl PigouneAssetGrid {
         let space = gtk::EventControllerKey::new();
         space.set_propagation_phase(gtk::PropagationPhase::Capture);
         space.connect_key_pressed(move |_, key, _, modifiers| {
-            if key == gdk::Key::space && modifiers.is_empty() {
+            if key == gdk::Key::space && held(modifiers).is_empty() {
                 callback(None);
                 glib::Propagation::Stop
             } else {
@@ -77,7 +78,7 @@ impl PigouneAssetGrid {
             #[upgrade_or]
             glib::Propagation::Proceed,
             move |_, key, _, modifiers| {
-                if !modifiers.is_empty() {
+                if !held(modifiers).is_empty() {
                     return glib::Propagation::Proceed;
                 }
                 match key {
@@ -101,7 +102,7 @@ impl PigouneAssetGrid {
         };
         let keys = gtk::EventControllerKey::new();
         keys.connect_key_pressed(move |_, key, _, modifiers| {
-            if key == gdk::Key::Delete && modifiers.is_empty() {
+            if key == gdk::Key::Delete && held(modifiers).is_empty() {
                 trash();
                 glib::Propagation::Stop
             } else {

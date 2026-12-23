@@ -16,6 +16,7 @@ use crate::collection_sort::CollectionTree;
 use crate::drop_action::DropOffer;
 use crate::dropped_content::Dropped;
 use crate::found_flash;
+use crate::held_modifiers::held;
 use crate::sidebar_item::{PigouneSidebarItem, SidebarEntry, SidebarItemData};
 use crate::sidebar_row::PigouneSidebarRow;
 use crate::sidebar_tag_cloud::{PigouneSidebarTagCloud, SharedCloudPlace, TagPill};
@@ -580,7 +581,7 @@ impl PigouneSidebar {
             #[upgrade_or]
             glib::Propagation::Proceed,
             move |_, key, _, modifiers| {
-                if !modifiers.is_empty() || !sidebar.focus_is_on_the_selected_entry() {
+                if !held(modifiers).is_empty() || !sidebar.focus_is_on_the_selected_entry() {
                     return glib::Propagation::Proceed;
                 }
                 let (action, id) = match (key, sidebar.selected_view()) {
@@ -657,7 +658,7 @@ impl PigouneSidebar {
             #[upgrade_or]
             glib::Propagation::Proceed,
             move |_, key, _, modifiers| {
-                if !modifiers.is_empty() || !sidebar.focus_is_on_an_entry() {
+                if !held(modifiers).is_empty() || !sidebar.focus_is_on_an_entry() {
                     return glib::Propagation::Proceed;
                 }
                 match key {

@@ -10,6 +10,7 @@ use pigoune_core::{AssetView, TagId};
 
 use crate::asset_grid::MENU_KEYS;
 use crate::drag_content::{DraggedAssets, DraggedTag};
+use crate::held_modifiers::held;
 use crate::shortened_label::name_label;
 use crate::sidebar::{HoveredDrop, PigouneSidebar};
 use crate::sidebar_row::{control_is_held, tag_menu};
@@ -622,7 +623,7 @@ impl PigouneSidebarTagCloud {
                     gdk::Key::Delete => "win.delete-tag",
                     _ => return glib::Propagation::Proceed,
                 };
-                if !modifiers.is_empty() {
+                if !held(modifiers).is_empty() {
                     return glib::Propagation::Proceed;
                 }
                 let _ = pill.activate_action(action, Some(&id.to_string().to_variant()));

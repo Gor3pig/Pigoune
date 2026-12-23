@@ -1431,7 +1431,50 @@ fn a_capture_is_offered_again_when_another_library_opens() {
     assert!(!draft.has_content());
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 50] = [
+fn press_with_caps_lock(widget: &gtk::Widget, key: gtk::gdk::Key) -> bool {
+    use gtk::glib::translate::IntoGlib;
+    widget
+        .observe_controllers()
+        .iter::<gtk::glib::Object>()
+        .flatten()
+        .filter_map(|controller| controller.downcast::<gtk::EventControllerKey>().ok())
+        .any(|keys| {
+            let caps_lock = gtk::gdk::ModifierType::LOCK_MASK;
+            keys.emit_by_name::<bool>("key-pressed", &[&key.into_glib(), &0_u32, &caps_lock])
+        })
+}
+
+fn the_plain_keys_still_work_with_caps_lock() {
+    let folder = Folder::new("caps-lock");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let grid = &window.imp().asset_grid;
+    for (mode, already) in [("grid", 0), ("list", 1), ("mosaic", 2)] {
+        grid.set_view_mode(mode);
+        pump(SHORT);
+        grid.select_asset(ids(window)[0]);
+        let view: gtk::Widget = match mode {
+            "list" => first_of::<gtk::ColumnView>(&grid.get())
+                .expect("the list")
+                .upcast(),
+            "mosaic" => first_of::<crate::mosaic_view::PigouneMosaicView>(&grid.get())
+                .expect("the mosaic")
+                .upcast(),
+            _ => grid.imp().grid_view.get().upcast(),
+        };
+
+        assert!(press_with_caps_lock(&view, gtk::gdk::Key::Delete), "{mode}");
+        pump(SHORT);
+
+        assert_eq!(trashed(window), already + 1, "{mode}");
+    }
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 51] = [
+    (
+        "the_plain_keys_still_work_with_caps_lock",
+        the_plain_keys_still_work_with_caps_lock,
+    ),
     (
         "a_capture_is_offered_again_when_another_library_opens",
         a_capture_is_offered_again_when_another_library_opens,

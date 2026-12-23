@@ -15,6 +15,7 @@ use crate::drag_content;
 use crate::drag_icon;
 use crate::found_flash;
 use crate::grid_columns;
+use crate::held_modifiers::held;
 use crate::list_diff;
 use crate::thumbnails::ThumbnailCache;
 
@@ -711,7 +712,7 @@ impl PigouneAssetGrid {
         let space = gtk::EventControllerKey::new();
         space.set_propagation_phase(gtk::PropagationPhase::Capture);
         space.connect_key_pressed(move |_, key, _, modifiers| {
-            if key == gdk::Key::space && modifiers.is_empty() {
+            if key == gdk::Key::space && held(modifiers).is_empty() {
                 callback(None);
                 glib::Propagation::Stop
             } else {
@@ -739,7 +740,7 @@ impl PigouneAssetGrid {
             #[upgrade_or]
             glib::Propagation::Proceed,
             move |_, key, _, modifiers| {
-                if !modifiers.is_empty() {
+                if !held(modifiers).is_empty() {
                     return glib::Propagation::Proceed;
                 }
                 match key {
@@ -770,7 +771,7 @@ impl PigouneAssetGrid {
         }
         let keys = gtk::EventControllerKey::new();
         keys.connect_key_pressed(move |_, key, _, modifiers| {
-            if key == gdk::Key::Delete && modifiers.is_empty() {
+            if key == gdk::Key::Delete && held(modifiers).is_empty() {
                 callback();
                 glib::Propagation::Stop
             } else {
