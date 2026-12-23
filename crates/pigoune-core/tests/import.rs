@@ -441,6 +441,33 @@ fn leftovers_of_an_interrupted_import_are_removed_on_opening() {
 }
 
 #[test]
+fn a_recorded_image_left_aside_by_a_power_cut_is_put_back_on_opening() {
+    let mut fixture = Fixture::new();
+    let outcome = fixture.import(&fixture.sample("red-dot.png"));
+    let Ok(ImportOutcome::Imported(id)) = outcome else {
+        panic!("{outcome:?}");
+    };
+    let root = fixture.library.root().to_path_buf();
+    let stored = fixture
+        .library
+        .asset(id)
+        .expect("asset read")
+        .expect("asset")
+        .stored_path;
+    let original = root.join(&stored);
+    let folder = original.parent().expect("its folder").to_path_buf();
+    let bytes = fs::read(&original).expect("read");
+    let aside = fixture.files_dir().join(format!(".{id}.partial"));
+    drop(fixture.library);
+    fs::rename(&folder, &aside).expect("never put in place");
+
+    let _reopened = Library::open(&root).expect("library reopens");
+
+    assert_eq!(fs::read(&original).expect("the image is back"), bytes);
+    assert!(!aside.exists());
+}
+
+#[test]
 fn a_new_file_imported_into_a_collection_is_placed_in_it() {
     let mut fixture = Fixture::new();
     let tech = fixture.collection("Tech");

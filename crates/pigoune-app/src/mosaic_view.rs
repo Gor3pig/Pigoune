@@ -66,6 +66,11 @@ impl Mark {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    pub static LAYOUTS: Cell<usize> = const { Cell::new(0) };
+}
+
 mod imp {
     use std::cell::{Cell, RefCell};
     use std::collections::HashMap;
@@ -544,6 +549,8 @@ impl PigouneMosaicView {
         if imp.holds_layout.get() {
             return;
         }
+        #[cfg(test)]
+        LAYOUTS.with(|count| count.set(count.get() + 1));
         let ratios: Vec<f64> = self.selection().map_or_else(Vec::new, |selection| {
             (0..selection.n_items())
                 .map(|position| {

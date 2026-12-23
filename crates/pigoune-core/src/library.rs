@@ -215,7 +215,7 @@ impl Library {
             let _ = connection.execute_batch("VACUUM");
         }
         buckets::move_into_buckets(root);
-        remove_unfinished_imports(root);
+        settle_unfinished_imports(&connection, root);
         export::forget_exports(root);
 
         let library = Self {
@@ -265,16 +265,40 @@ fn build_new_library(staging_dir: &Path) -> Result<(), LibraryError> {
     Ok(())
 }
 
-fn remove_unfinished_imports(root: &Path) {
+fn settle_unfinished_imports(connection: &Connection, root: &Path) {
     let Ok(entries) = fs::read_dir(root.join(FILES_DIR_NAME)) else {
         return;
     };
     for entry in entries.flatten() {
-        if layout::is_unfinished_import(&entry.file_name().to_string_lossy())
-            && entry.file_type().is_ok_and(|kind| kind.is_dir())
-        {
+        let Some(id) = layout::unfinished_import_id(&entry.file_name().to_string_lossy()) else {
+            continue;
+        };
+        if !entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            continue;
+        }
+        if is_recorded_without_its_folder(connection, root, id) {
+            put_back_unfinished_import(root, id, &entry.path());
+        } else {
             let _ = cache_guard::remove_tree_keeping_links(&entry.path());
         }
+    }
+}
+
+fn is_recorded_without_its_folder(connection: &Connection, root: &Path, id: AssetId) -> bool {
+    let missing = !layout::asset_dir(root, id).exists();
+    missing
+        && connection
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM assets WHERE id = ?1)",
+                [id],
+                |row| row.get(0),
+            )
+            .unwrap_or(true)
+}
+
+fn put_back_unfinished_import(root: &Path, id: AssetId, aside: &Path) {
+    if storage_guard::prepare_bucket(&layout::bucket_dir(root, id)).is_ok() {
+        let _ = fs::rename(aside, layout::asset_dir(root, id));
     }
 }
 

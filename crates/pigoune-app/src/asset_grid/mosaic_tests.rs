@@ -5,6 +5,7 @@ use gtk::prelude::*;
 use super::PigouneAssetGrid;
 use super::view_tests::{id, object, selected_ids, settle};
 use crate::asset_object::PigouneAssetObject;
+use crate::mosaic_view::LAYOUTS;
 
 const ASSETS: u128 = 300;
 
@@ -249,8 +250,10 @@ pub fn removing_scattered_assets_leaves_a_mosaic_that_matches_what_is_left() {
     show_mosaic(&grid);
     let leaving: Vec<_> = (1..=ASSETS / 2).map(|number| id(number * 2)).collect();
 
+    let before = LAYOUTS.get();
     grid.remove_assets(&leaving);
     settle(200);
+    assert_eq!(LAYOUTS.get() - before, 1, "laid out once for all of them");
 
     let view = grid.mosaic_view().expect("the mosaic is shown");
     let laid_out: usize = view.layout().rows.iter().map(|row| row.widths.len()).sum();

@@ -203,10 +203,14 @@ pub fn is_unfinished_replacement_in(folder: &Path, entry_name: &str) -> bool {
 }
 
 pub fn is_unfinished_import(entry_name: &str) -> bool {
+    unfinished_import_id(entry_name).is_some()
+}
+
+pub fn unfinished_import_id(entry_name: &str) -> Option<AssetId> {
     entry_name
         .strip_prefix('.')
         .and_then(|rest| rest.strip_suffix(UNFINISHED_IMPORT_SUFFIX))
-        .is_some_and(|id| AssetId::parse(id).is_some())
+        .and_then(AssetId::parse)
 }
 
 fn strip_library_extension(name: &str) -> &str {
