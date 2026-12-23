@@ -5428,6 +5428,7 @@ impl PigouneWindow {
         if last.is_empty() || self.last_library_is_coming() {
             return;
         }
+        self.imp().reopening_given_up.set(false);
         let window = self.clone();
         glib::spawn_future_local(async move {
             window.reopen_library_at(PathBuf::from(last.as_str())).await;

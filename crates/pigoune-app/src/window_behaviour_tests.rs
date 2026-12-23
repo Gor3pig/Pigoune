@@ -1520,7 +1520,36 @@ fn a_new_capture_withdraws_the_question_about_the_previous_one() {
     window.leave_editor();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 54] = [
+fn a_second_result_from_the_desktop_waits_for_the_first_failure() {
+    let folder = Folder::new("failed-reveals");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.close_library();
+    let missing = std::env::temp_dir().join("unplugged/Missing.pigoune");
+    crate::settings::store_string(
+        window.settings(),
+        crate::settings::LAST_LIBRARY_PATH,
+        &missing.to_string_lossy(),
+    );
+    window.imp().reopening_given_up.set(true);
+
+    window.reveal(super::Reveal::Search("red".to_owned()));
+    pump(SHORT);
+    window.reveal(super::Reveal::Search("red".to_owned()));
+    pump(SHORT);
+
+    assert_eq!(window.dialogs().n_items(), 1);
+    window
+        .visible_dialog()
+        .expect("the failure is explained")
+        .force_close();
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 55] = [
+    (
+        "a_second_result_from_the_desktop_waits_for_the_first_failure",
+        a_second_result_from_the_desktop_waits_for_the_first_failure,
+    ),
     (
         "an_unsaved_capture_is_offered_only_once_at_a_time",
         an_unsaved_capture_is_offered_only_once_at_a_time,
