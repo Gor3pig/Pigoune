@@ -5312,6 +5312,7 @@ impl PigouneWindow {
         let Some((shared, all)) = self.selected_collections() else {
             return;
         };
+        let assets = self.targeted_ids();
         let held_by_all = shared
             .iter()
             .filter(|shared| shared.held_by == shared.out_of)
@@ -5325,12 +5326,7 @@ impl PigouneWindow {
             glib::clone!(
                 #[weak(rename_to = window)]
                 self,
-                move |collection| {
-                    let assets = window.targeted_ids();
-                    if !assets.is_empty() {
-                        window.drop_assets_on_collection(collection, &assets, true);
-                    }
-                }
+                move |collection| window.drop_assets_on_collection(collection, &assets, true)
             ),
         );
     }

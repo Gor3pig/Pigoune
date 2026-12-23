@@ -2745,7 +2745,39 @@ fn the_tag_shortcut_gives_the_keyboard_to_the_tags_during_a_renaming() {
     assert!(focus.is_ancestor(&editor), "{focus:?}");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 90] = [
+fn a_collection_receives_the_images_it_was_asked_for() {
+    let folder = Folder::new("asked-for");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let logos = {
+        let mut library = window.imp().library.borrow_mut();
+        let library = library.as_mut().expect("open");
+        library.create_collection("Logos", None).expect("created")
+    };
+    window.present();
+    let [asked, other] = [ids(window)[0], ids(window)[1]];
+    window.imp().asset_grid.select_asset(asked);
+    window.ask_collection_for_selected();
+    pump(SHORT);
+    window.imp().asset_grid.select_asset(other);
+    pump(SHORT);
+    let dialog = window.visible_dialog().expect("the places are offered");
+    let search = first_of::<gtk::SearchEntry>(&dialog).expect("a search");
+    search.set_text("logos");
+    search.emit_activate();
+    pump(LONG);
+
+    let library = window.imp().library.borrow();
+    let library = library.as_ref().expect("open");
+    let held = |id| library.collections_of(id).expect("read").contains(&logos);
+    assert!(held(asked) && !held(other));
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 91] = [
+    (
+        "a_collection_receives_the_images_it_was_asked_for",
+        a_collection_receives_the_images_it_was_asked_for,
+    ),
     (
         "the_tag_shortcut_gives_the_keyboard_to_the_tags_during_a_renaming",
         the_tag_shortcut_gives_the_keyboard_to_the_tags_during_a_renaming,
