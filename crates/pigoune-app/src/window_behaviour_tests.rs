@@ -1166,7 +1166,7 @@ fn going_back_while_a_capture_is_being_saved_never_loses_it() {
     let rig = opened(&folder);
     let window = &rig.window;
     let before = ids(window).len();
-    window.annotate_texture(&picture());
+    window.annotate_texture(&large_picture());
     let editor = window.imp().editor.get();
     let saving = editor.clone();
     let mut save = Box::pin(async move { saving.request_save().await });
@@ -1299,7 +1299,44 @@ fn every_field_has_a_name_for_screen_readers() {
     window.leave_editor();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 45] = [
+fn large_picture() -> gtk::gdk::Texture {
+    let (width, height) = (3000_i32, 2000_i32);
+    let row = usize::try_from(width).expect("a width") * 4;
+    let pixels = vec![120_u8; row * usize::try_from(height).expect("a height")];
+    gtk::gdk::MemoryTexture::new(
+        width,
+        height,
+        gtk::gdk::MemoryFormat::R8g8b8a8,
+        &gtk::glib::Bytes::from_owned(pixels),
+        row,
+    )
+    .upcast()
+}
+
+fn saving_once_the_editor_is_closed_shows_no_error() {
+    let folder = Folder::new("save-after-close");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.annotate_texture(&picture());
+    let editor = window.imp().editor.get();
+    window.leave_editor();
+
+    let saved = gtk::glib::MainContext::default()
+        .block_on(gtk::glib::spawn_future_local(async move {
+            editor.request_save().await
+        }))
+        .expect("the save ends");
+    pump(SHORT);
+
+    assert!(!saved);
+    assert!(window.visible_dialog().is_none(), "no false error is shown");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 46] = [
+    (
+        "saving_once_the_editor_is_closed_shows_no_error",
+        saving_once_the_editor_is_closed_shows_no_error,
+    ),
     (
         "every_field_has_a_name_for_screen_readers",
         every_field_has_a_name_for_screen_readers,

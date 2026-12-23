@@ -2026,7 +2026,7 @@ impl PigouneEditor {
         let source_png = match (item, imp.zoom_view.texture()) {
             (Some(_), _) => Some(Vec::new()),
             (None, Some(texture)) => image_conversion::png_bytes(&texture).await.ok(),
-            (None, None) => None,
+            (None, None) => return false,
         };
         let Some(source_png) = source_png else {
             self.show_output_failure(&failure);
