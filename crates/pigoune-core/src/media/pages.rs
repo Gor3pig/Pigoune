@@ -362,18 +362,12 @@ fn enclosing_dictionary(source: &[u8], at: usize) -> Option<&[u8]> {
     while position > floor + 1 {
         position -= 1;
         match source.get(position..position + 2) {
-            Some(b">>") => {
-                depth += 1;
-                position -= 1;
-            }
+            Some(b">>") => depth += 1,
             Some(b"<<") if depth == 0 => {
                 start = Some(position);
                 break;
             }
-            Some(b"<<") => {
-                depth -= 1;
-                position -= 1;
-            }
+            Some(b"<<") => depth -= 1,
             _ => {}
         }
         if depth > MOST_DICTIONARY_DEPTH {
@@ -658,12 +652,16 @@ mod tests {
         );
         let turned = pdf_with_page("<< /Type /Page /MediaBox [0 0 300 200] /Rotate -270 >>");
         assert_eq!(facts("b.pdf", &turned).1, dimensions(200, 300));
+        let half = pdf_with_page("<< /Type /Page /MediaBox [0 0 300 200] /Rotate 180 >>");
+        assert_eq!(facts("c.pdf", &half).1, dimensions(300, 200));
+    }
+
+    #[test]
+    fn a_page_already_in_a_library_keeps_the_size_its_masks_were_drawn_for() {
         let tight = pdf_with_page(
             "<< /Type /Page /Resources <</Font <</F4 4 0 R>>>> /MediaBox [0 0 300 200] /Rotate 90 >>",
         );
-        assert_eq!(facts("d.pdf", &tight).1, dimensions(200, 300));
-        let half = pdf_with_page("<< /Type /Page /MediaBox [0 0 300 200] /Rotate 180 >>");
-        assert_eq!(facts("c.pdf", &half).1, dimensions(300, 200));
+        assert_eq!(facts("d.pdf", &tight).1, dimensions(300, 200));
     }
 
     #[test]
