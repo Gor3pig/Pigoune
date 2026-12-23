@@ -2218,7 +2218,28 @@ fn a_favorite_leaves_the_view_where_it_is_when_sorted_by_tags() {
     assert!((bar.value() - before).abs() < 1.0, "it moved");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 73] = [
+fn a_search_from_the_desktop_waits_for_the_end_of_the_import() {
+    let folder = Folder::new("waiting-search");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let guard = window.begin_import().expect("an import");
+    let library = window.imp().library.take().expect("library");
+    window.reveal(crate::search_provider::Reveal::Search("red".to_owned()));
+    pump(SHORT);
+
+    assert!(window.restore_after_import(&guard, library));
+    drop(guard);
+    pump(SHORT);
+
+    assert_eq!(window.imp().grid_header.search_entry().text(), "red");
+    assert!(window.imp().pending_reveal.borrow().is_none());
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 74] = [
+    (
+        "a_search_from_the_desktop_waits_for_the_end_of_the_import",
+        a_search_from_the_desktop_waits_for_the_end_of_the_import,
+    ),
     (
         "a_favorite_leaves_the_view_where_it_is_when_sorted_by_tags",
         a_favorite_leaves_the_view_where_it_is_when_sorted_by_tags,

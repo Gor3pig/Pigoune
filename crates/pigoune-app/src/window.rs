@@ -849,6 +849,7 @@ impl Drop for ImportGuard {
     fn drop(&mut self) {
         self.window.imp().importing.set(false);
         self.window.set_importing(false);
+        self.window.show_waiting_reveal_later();
     }
 }
 
@@ -2563,9 +2564,7 @@ impl PigouneWindow {
         self.refresh_history_buttons();
         self.set_library_actions_enabled(true);
         self.offer_draft();
-        if let Some(reveal) = imp.pending_reveal.take() {
-            self.apply_reveal(reveal);
-        }
+        self.show_waiting_reveal();
         let waiting = imp.pending_import.take();
         if !waiting.is_empty() {
             self.import_from_outside(waiting);
@@ -5433,6 +5432,23 @@ impl PigouneWindow {
             self.imp().pending_reveal.replace(Some(reveal));
             self.open_last_library_when_it_stays_closed();
         }
+    }
+
+    fn show_waiting_reveal(&self) {
+        if self.imp().library.borrow().is_none() {
+            return;
+        }
+        if let Some(reveal) = self.imp().pending_reveal.take() {
+            self.apply_reveal(reveal);
+        }
+    }
+
+    fn show_waiting_reveal_later(&self) {
+        glib::idle_add_local_once(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move || window.show_waiting_reveal()
+        ));
     }
 
     fn open_last_library_when_it_stays_closed(&self) {
