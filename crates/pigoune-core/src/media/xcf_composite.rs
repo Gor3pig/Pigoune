@@ -13,6 +13,8 @@ const BAND_ROWS: usize = 128;
 const MOST_BAND_PIXELS: usize = 1 << 20;
 const MOST_GROUP_DEPTH: usize = 16;
 const CHANNELS: usize = 4;
+const NORMAL_MODE: u32 = 28;
+const AUTOMATIC: i32 = 0;
 const LEGACY_MODES_END: u32 = 23;
 const BYTE_MAX: f32 = 255.0;
 const WORD_MAX: f32 = 65_535.0;
@@ -148,7 +150,7 @@ pub fn compose_image<R: Read + Seek>(reader: &mut XcfReader<R>) -> Result<GimpRe
             rows: first..(first + band_rows).min(height),
         };
         let mut canvas = Buffer::transparent(width, band.rows.len());
-        painter.render_nodes(&tree, &band, &mut canvas)?;
+        painter.render_nodes(&tree, false, &band, &mut canvas)?;
         let start = first * width * CHANNELS;
         encode_band(
             &canvas,
@@ -234,17 +236,29 @@ fn rules_for(layer: &LayerInfo) -> (Rules, bool) {
     (rules, known.is_none() || layer.has_filters)
 }
 
+fn draw_as_the_lowest(layer: &mut LayerInfo) {
+    layer.mode = NORMAL_MODE;
+    layer.blend_space = AUTOMATIC;
+    layer.composite_space = AUTOMATIC;
+    layer.composite_mode = AUTOMATIC;
+}
+
 impl<R: Read + Seek> Painter<'_, R> {
     fn render_nodes(
         &mut self,
         nodes: &[Node],
+        sees_below: bool,
         band: &Band,
         target: &mut Buffer,
     ) -> Result<(), XcfError> {
+        let mut is_lowest = !sees_below;
         for node in nodes.iter().rev() {
-            let layer = self.layers[node.index].clone();
+            let mut layer = self.layers[node.index].clone();
             if !layer.visible {
                 continue;
+            }
+            if std::mem::take(&mut is_lowest) && Blend::from_code(layer.mode).is_some() {
+                draw_as_the_lowest(&mut layer);
             }
             self.visits += target.data.len() / CHANNELS;
             if self.visits > MOST_PIXEL_VISITS {
@@ -289,7 +303,7 @@ impl<R: Read + Seek> Painter<'_, R> {
     ) -> Result<(), XcfError> {
         if rules.blend == Blend::PassThrough {
             let mut after = target.clone();
-            self.render_nodes(&node.children, band, &mut after)?;
+            self.render_nodes(&node.children, true, band, &mut after)?;
             let mut weights = Buffer::transparent(target.width, band.rows.len());
             for pixel in weights.data.as_chunks_mut::<CHANNELS>().0 {
                 pixel[3] = layer.opacity;
@@ -299,7 +313,7 @@ impl<R: Read + Seek> Painter<'_, R> {
             return Ok(());
         }
         let mut inner = Buffer::transparent(target.width, band.rows.len());
-        self.render_nodes(&node.children, band, &mut inner)?;
+        self.render_nodes(&node.children, false, band, &mut inner)?;
         inner.scale_alpha(layer.opacity);
         self.apply_mask(&mut inner, node.index, layer, band)?;
         composite_buffers(target, &inner, rules);
