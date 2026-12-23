@@ -177,6 +177,7 @@ const PASTE_ACTION: &str = "win.paste";
 const PASTE_AND_ANNOTATE_ACTION: &str = "win.paste-and-annotate";
 const CAPTURE_ACTION: &str = "win.capture";
 const CAPTURE_SETTLE: std::time::Duration = std::time::Duration::from_millis(350);
+const LONGEST_WALLPAPER_NAME: usize = 200;
 const LARGEST_CAPTURE_SIDE: i32 = 8000;
 const WARMED_RENDERINGS: usize = 8;
 const EXPORT_SELECTED_ACTION: &str = "win.export-selected";
@@ -4951,7 +4952,7 @@ impl PigouneWindow {
         std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
         let file = folder.join(format!(
             "{}-{}x{}.png",
-            asset.display_name().replace('/', "-"),
+            wallpaper_name(&asset.display_name()),
             screen.width(),
             screen.height()
         ));
@@ -8736,6 +8737,10 @@ thread_local! {
     static SIDEBAR_REFRESHES: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
+fn wallpaper_name(name: &str) -> String {
+    name[..name.floor_char_boundary(LONGEST_WALLPAPER_NAME)].replace('/', "-")
+}
+
 #[cfg(test)]
 #[path = "window_opening_tests.rs"]
 pub mod opening_tests;
@@ -8767,7 +8772,7 @@ mod tests {
         AssetCommand, AssetFilter, AssetView, CollectionCommand, ImportOutcome, Library, TagCommand,
     };
 
-    use super::{AssetEntry, PigouneAssetObject, THUMBNAIL_PIXELS, asset_objects};
+    use super::{AssetEntry, PigouneAssetObject, THUMBNAIL_PIXELS, asset_objects, wallpaper_name};
 
     const FILES: [&str; 5] = [
         "red-dot.png",
@@ -8776,6 +8781,13 @@ mod tests {
         "navy-tile.bmp",
         "green-square.webp",
     ];
+
+    #[test]
+    fn a_wallpaper_never_has_a_name_too_long_for_a_file() {
+        assert_eq!(wallpaper_name("Summer / beach"), "Summer - beach");
+        let long = wallpaper_name(&"日本".repeat(60));
+        assert!(long.len() == 198 && long.ends_with('本'), "{long}");
+    }
 
     struct Folder(PathBuf);
 
