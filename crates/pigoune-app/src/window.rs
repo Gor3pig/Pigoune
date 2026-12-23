@@ -2257,6 +2257,7 @@ impl PigouneWindow {
         library
             .replace_stored_file(id, copy)
             .map_err(|error| error_messages::describe_replacement(&error, &file_name, &asset_name))
+            .inspect(|()| self.analyse_colors())
     }
 
     fn trash_damaged_resource(&self, id: AssetId) -> Trashed {

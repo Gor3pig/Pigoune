@@ -63,6 +63,37 @@ fn a_missing_file_is_put_back_from_an_identical_copy() {
 }
 
 #[test]
+fn an_image_analysed_while_its_file_was_missing_is_analysed_again() {
+    let (_workspace, mut library, id) = setup("red-dot.png");
+    fs::remove_file(stored_file(&library, id)).expect("file removed");
+    library
+        .record_colors_batch(&[(id, Vec::new())])
+        .expect("colors recorded");
+    library
+        .record_visual_analysis_batch(&[(id, None)])
+        .expect("analysis recorded");
+    library
+        .record_image_texts("eng", &[(id, String::new())])
+        .expect("text recorded");
+    let waiting = |library: &Library| {
+        [
+            library.assets_awaiting_colors(10).expect("colors"),
+            library.assets_awaiting_visual_hash(10).expect("hashes"),
+            library
+                .assets_awaiting_image_text("eng", 10)
+                .expect("texts"),
+        ]
+    };
+    assert_eq!(waiting(&library), [vec![], vec![], vec![]]);
+
+    library
+        .replace_stored_file(id, &sample("red-dot.png"))
+        .expect("file is replaced");
+
+    assert_eq!(waiting(&library), [vec![id], vec![id], vec![id]]);
+}
+
+#[test]
 fn a_damaged_file_is_replaced_without_leaving_anything_behind() {
     let (_workspace, library, id) = setup("blue-photo.jpg");
     fs::write(stored_file(&library, id), b"damaged").expect("damaged");

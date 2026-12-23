@@ -37,7 +37,10 @@ impl Library {
             .map_err(|error| LibraryError::from(error).into())
             .and_then(|copy| content::copy_with_digest(source, copy));
         let result = match copied {
-            Ok(copied) if copied == wanted => publish(&temporary, &destination),
+            Ok(copied) if copied == wanted => self
+                .forget_analyses(id)
+                .map_err(ReplaceError::from)
+                .and_then(|()| publish(&temporary, &destination)),
             Ok(_) => Err(ReplaceError::DifferentContent(source.to_path_buf())),
             Err(error) => Err(error.into()),
         };
@@ -46,6 +49,22 @@ impl Library {
             return result;
         }
         forget_thumbnails(&self.root, id);
+        Ok(())
+    }
+
+    fn forget_analyses(&self, id: AssetId) -> Result<(), LibraryError> {
+        self.connection.execute(
+            "UPDATE assets SET colors = NULL, visual_hash = NULL WHERE id = ?1",
+            [id],
+        )?;
+        self.connection.execute(
+            "DELETE FROM details.asset_details WHERE asset_id = ?1",
+            [id],
+        )?;
+        self.connection.execute(
+            "DELETE FROM details.image_texts WHERE asset_id = ?1 AND text = ''",
+            [id],
+        )?;
         Ok(())
     }
 }
