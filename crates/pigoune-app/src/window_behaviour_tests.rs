@@ -2773,7 +2773,49 @@ fn a_collection_receives_the_images_it_was_asked_for() {
     assert!(held(asked) && !held(other));
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 91] = [
+fn the_down_key_goes_to_the_first_place_that_was_typed() {
+    let folder = Folder::new("quick-down");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    {
+        let mut library = window.imp().library.borrow_mut();
+        let library = library.as_mut().expect("open");
+        library.create_collection("Abbeys", None).expect("created");
+        library.create_collection("Logos", None).expect("created");
+    }
+    window.present();
+    window.imp().asset_grid.select_asset(ids(window)[0]);
+    window.ask_collection_for_selected();
+    pump(SHORT);
+    let dialog = window.visible_dialog().expect("the places are offered");
+    let search = first_of::<gtk::SearchEntry>(&dialog).expect("a search");
+    search.set_text("logos");
+    let controllers = search.observe_controllers();
+    for position in 0..controllers.n_items() {
+        if let Some(keys) = controllers
+            .item(position)
+            .and_downcast::<gtk::EventControllerKey>()
+        {
+            keys.emit_by_name::<bool>(
+                "key-pressed",
+                &[&0xff54_u32, &0_u32, &gtk::gdk::ModifierType::empty()],
+            );
+        }
+    }
+    let choices = first_of::<gtk::ListBox>(&dialog).expect("the places");
+    let first = choices
+        .row_at_index(0)
+        .and_then(|row| row.child())
+        .and_downcast::<gtk::Label>()
+        .expect("a place");
+    assert_eq!(first.label(), "Logos");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 92] = [
+    (
+        "the_down_key_goes_to_the_first_place_that_was_typed",
+        the_down_key_goes_to_the_first_place_that_was_typed,
+    ),
     (
         "a_collection_receives_the_images_it_was_asked_for",
         a_collection_receives_the_images_it_was_asked_for,

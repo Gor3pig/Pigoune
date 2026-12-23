@@ -151,13 +151,15 @@ fn connect(chooser: &Rc<Chooser>) {
         }
     ));
     let keys = gtk::EventControllerKey::new();
-    let choices = chooser.choices.clone();
     keys.connect_key_pressed(move |_, key, _, _| {
         if key != gdk::Key::Down {
             return glib::Propagation::Proceed;
         }
-        if let Some(first) = choices.row_at_index(0) {
-            first.grab_focus();
+        if let Some(chooser) = weak.upgrade() {
+            chooser.refresh();
+            if let Some(first) = chooser.choices.row_at_index(0) {
+                first.grab_focus();
+            }
         }
         glib::Propagation::Stop
     });
