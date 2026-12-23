@@ -119,6 +119,7 @@ mod imp {
         pub selection_callback: RefCell<Option<super::SelectionCallback>>,
         pub removing: Cell<bool>,
         pub held_item: RefCell<Option<glib::WeakRef<gtk::ListItem>>>,
+        pub awaited_release: RefCell<Option<gtk::EventControllerLegacy>>,
         pub replaced_in_use: RefCell<Vec<glib::WeakRef<super::PigouneAssetObject>>>,
     }
 
@@ -168,6 +169,7 @@ mod imp {
                 selection_callback: RefCell::default(),
                 removing: Cell::default(),
                 held_item: RefCell::default(),
+                awaited_release: RefCell::default(),
                 replaced_in_use: RefCell::default(),
             }
         }
@@ -308,6 +310,12 @@ glib::wrapper! {
 }
 
 const REFERENCES_WHILE_LISTED: u32 = 1;
+
+fn forget_controller(controller: &gtk::EventControllerLegacy) {
+    if let Some(widget) = controller.widget() {
+        widget.remove_controller(controller);
+    }
+}
 
 type ExportCopies = Rc<dyn Fn(&[AssetId]) -> Vec<PathBuf>>;
 type SelectionCallback = Rc<dyn Fn(Vec<PigouneAssetObject>)>;
@@ -553,6 +561,50 @@ impl PigouneAssetGrid {
     pub fn resort(&self) {
         self.sort_again();
         self.follow_selection_later();
+    }
+
+    pub fn resort_once_released(&self) {
+        let Some(root) = self.root() else {
+            self.resort();
+            return;
+        };
+        let button = gtk::EventControllerLegacy::new();
+        button.set_propagation_phase(gtk::PropagationPhase::Capture);
+        button.connect_event(glib::clone!(
+            #[weak(rename_to = grid)]
+            self,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, event| {
+                if matches!(
+                    event.event_type(),
+                    gdk::EventType::ButtonRelease
+                        | gdk::EventType::TouchEnd
+                        | gdk::EventType::TouchCancel
+                ) {
+                    grid.resort_after_click();
+                }
+                glib::Propagation::Proceed
+            }
+        ));
+        root.add_controller(button.clone());
+        if let Some(earlier) = self.imp().awaited_release.replace(Some(button)) {
+            forget_controller(&earlier);
+        }
+    }
+
+    pub(crate) fn resort_after_click(&self) {
+        let Some(button) = self.imp().awaited_release.take() else {
+            return;
+        };
+        glib::idle_add_local_once(glib::clone!(
+            #[weak(rename_to = grid)]
+            self,
+            move || {
+                forget_controller(&button);
+                grid.resort();
+            }
+        ));
     }
 
     fn resort_in_place(&self) {

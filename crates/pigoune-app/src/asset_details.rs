@@ -158,6 +158,7 @@ mod imp {
         pub modified_value: TemplateChild<gtk::Label>,
         pub animated: RefCell<Option<std::path::PathBuf>>,
         pub outside_clicks: RefCell<Option<gtk::GestureClick>>,
+        pub ended_by_click: Cell<bool>,
         pub loading: RefCell<Option<glib::JoinHandle<()>>>,
     }
 
@@ -274,13 +275,19 @@ impl PigouneAssetDetails {
                         .and_then(|window| window.pick(x, y, gtk::PickFlags::DEFAULT))
                         .is_some_and(|picked| picked.is_ancestor(&name_label));
                     if !inside {
+                        details.imp().ended_by_click.set(true);
                         name_label.stop_editing(true);
+                        details.imp().ended_by_click.set(false);
                     }
                 }
             ));
             root.add_controller(clicks.clone());
             details.imp().outside_clicks.replace(Some(clicks));
         });
+    }
+
+    pub(crate) fn is_ended_by_click(&self) -> bool {
+        self.imp().ended_by_click.get()
     }
 
     fn finish_renaming(&self) {

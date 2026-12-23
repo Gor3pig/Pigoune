@@ -2642,7 +2642,47 @@ fn an_edit_in_the_preview_reaches_an_image_that_left_the_list_and_came_back() {
     assert_eq!(listed.note(), "from Anna");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 87] = [
+fn a_click_that_ends_a_renaming_moves_no_image_before_the_button_is_released() {
+    let folder = Folder::new("rename-click");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    settings::store_string(window.settings(), settings::SORT_CRITERION, "name");
+    window.present();
+    pump(LONG);
+    let names = grid_names(window);
+    let first = window.imp().asset_grid.visible_assets()[0].id();
+    window.imp().asset_grid.select_asset(first);
+    pump(SHORT);
+    window.start_renaming_selected();
+    pump(SHORT);
+    let details = window.imp().asset_details.get();
+    details.imp().name_label.set_text("zzz");
+
+    let clicks = details.imp().outside_clicks.borrow().clone();
+    clicks
+        .expect("a gesture")
+        .emit_by_name::<()>("pressed", &[&1_i32, &0.0_f64, &0.0_f64]);
+    pump(SHORT);
+    assert!(!details.imp().name_label.is_editing());
+    assert_eq!(
+        grid_names(window),
+        ["zzz", names[1].as_str(), names[2].as_str()],
+        "the images moved under the pointer"
+    );
+
+    window.imp().asset_grid.resort_after_click();
+    pump(SHORT);
+    assert_eq!(
+        grid_names(window),
+        [names[1].as_str(), names[2].as_str(), "zzz"]
+    );
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 88] = [
+    (
+        "a_click_that_ends_a_renaming_moves_no_image_before_the_button_is_released",
+        a_click_that_ends_a_renaming_moves_no_image_before_the_button_is_released,
+    ),
     (
         "an_edit_in_the_preview_reaches_an_image_that_left_the_list_and_came_back",
         an_edit_in_the_preview_reaches_an_image_that_left_the_list_and_came_back,

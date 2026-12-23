@@ -5129,7 +5129,11 @@ impl PigouneWindow {
         };
         if self.apply_asset_command(&command) {
             asset.set_display_name(name.trim());
-            self.imp().asset_grid.resort();
+            if self.imp().asset_details.is_ended_by_click() {
+                self.imp().asset_grid.resort_once_released();
+            } else {
+                self.imp().asset_grid.resort();
+            }
             self.refresh_smart_collection_counts();
         } else {
             asset.notify_display_name();
