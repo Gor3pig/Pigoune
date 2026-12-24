@@ -3756,7 +3756,29 @@ fn the_choosers_say_when_nothing_is_found() {
     says_so("No collection found");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 120] = [
+fn an_undone_favorite_darkens_the_star_of_the_preview() {
+    let folder = Folder::new("preview-star");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let first = ids(window)[0];
+    window.imp().asset_grid.select_asset(first);
+    window.toggle_favorite();
+    window.go_to_view(AssetView::Favorites, Vec::new());
+    window.imp().asset_grid.select_asset(first);
+    window.open_preview(None);
+    pump(SHORT);
+    let shown = window.imp().asset_preview.shown_asset().expect("previewed");
+    assert!(shown.favorite());
+
+    window.undo();
+    pump(SHORT);
+
+    if let Some(shown) = window.imp().asset_preview.shown_asset() {
+        assert!(!shown.favorite(), "the star stays lit");
+    }
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 121] = [
     (
         "a_wallpaper_asks_before_showing_what_a_hidden_mask_covered",
         a_wallpaper_asks_before_showing_what_a_hidden_mask_covered,
@@ -4236,6 +4258,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 120] = [
     (
         "the_choosers_say_when_nothing_is_found",
         the_choosers_say_when_nothing_is_found,
+    ),
+    (
+        "an_undone_favorite_darkens_the_star_of_the_preview",
+        an_undone_favorite_darkens_the_star_of_the_preview,
     ),
 ];
 

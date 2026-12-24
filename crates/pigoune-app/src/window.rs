@@ -4222,6 +4222,19 @@ impl PigouneWindow {
 
     fn refresh_selected_favorites(&self) {
         let targeted = self.targeted_assets();
+        if self.is_previewing()
+            && let [asset] = &targeted[..]
+        {
+            let stored = self
+                .imp()
+                .library
+                .borrow()
+                .as_ref()
+                .and_then(|library| library.asset(asset.id()).ok().flatten());
+            if let Some(stored) = stored {
+                asset.set_favorite(stored.is_favorite);
+            }
+        }
         if targeted.len() > 1 {
             self.imp().asset_details.describe_favorites_of(&targeted);
         }
