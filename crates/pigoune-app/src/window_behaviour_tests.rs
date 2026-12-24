@@ -3128,7 +3128,37 @@ fn nothing_leaves_when_the_masks_cannot_be_read() {
     assert!(!allowed());
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 100] = [
+fn stopping_the_import_to_quit_closes_the_window_despite_its_summary() {
+    let folder = Folder::new("stop-and-quit");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    pump(SHORT);
+    let guard = window.begin_import().expect("an import");
+    let library = window.imp().library.take().expect("library");
+    window.close();
+    pump(SHORT);
+    let question = window
+        .visible_dialog()
+        .and_downcast::<adw::AlertDialog>()
+        .expect("the question");
+    question.emit_by_name::<()>("response", &[&"stop"]);
+    question.force_close();
+
+    assert!(window.restore_after_import(&guard, library));
+    drop(guard);
+    let summary = adw::AlertDialog::new(Some("Import Canceled"), None);
+    summary.present(Some(window));
+    pump(LONG);
+
+    assert!(!window.is_visible(), "the window is still open");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 101] = [
+    (
+        "stopping_the_import_to_quit_closes_the_window_despite_its_summary",
+        stopping_the_import_to_quit_closes_the_window_despite_its_summary,
+    ),
     (
         "nothing_leaves_when_the_masks_cannot_be_read",
         nothing_leaves_when_the_masks_cannot_be_read,

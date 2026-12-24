@@ -804,8 +804,10 @@ mod imp {
                 let window = self.obj().clone();
                 glib::spawn_future_local(async move {
                     if window.confirm_leaving().await {
+                        window.close_dialogs();
                         window.imp().leave_confirmed.set(true);
                         window.close();
+                        window.imp().leave_confirmed.set(false);
                     }
                 });
                 return glib::Propagation::Stop;
@@ -7149,6 +7151,17 @@ impl PigouneWindow {
         self.keep_draft();
         self.save_window_state();
         true
+    }
+
+    fn close_dialogs(&self) {
+        let dialogs: Vec<adw::Dialog> = self
+            .dialogs()
+            .iter::<adw::Dialog>()
+            .filter_map(Result::ok)
+            .collect();
+        for dialog in dialogs {
+            dialog.force_close();
+        }
     }
 
     fn keep_draft(&self) {
