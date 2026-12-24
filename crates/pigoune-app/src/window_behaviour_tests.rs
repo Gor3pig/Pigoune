@@ -3778,7 +3778,27 @@ fn an_undone_favorite_darkens_the_star_of_the_preview() {
     }
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 121] = [
+fn a_change_refused_by_an_import_is_said() {
+    let folder = Folder::new("refused-change");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.imp().asset_grid.select_asset(ids(window)[0]);
+    pump(SHORT);
+    let asset = window.imp().asset_grid.selected_asset().expect("selected");
+    let library = window.imp().library.take();
+    window.imp().importing.set(true);
+    super::import_tests::TOASTS.with(|shown| shown.borrow_mut().clear());
+
+    window.change_asset_text(&asset, TextField::Note, "kept for the end");
+    assert_eq!(last_toast(), "", "a text is kept and saved at the end");
+    window.rename_asset(&asset, "holiday");
+    assert!(last_toast().contains("import"), "{}", last_toast());
+
+    window.imp().importing.set(false);
+    window.imp().library.replace(library);
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 122] = [
     (
         "a_wallpaper_asks_before_showing_what_a_hidden_mask_covered",
         a_wallpaper_asks_before_showing_what_a_hidden_mask_covered,
@@ -4262,6 +4282,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 121] = [
     (
         "an_undone_favorite_darkens_the_star_of_the_preview",
         an_undone_favorite_darkens_the_star_of_the_preview,
+    ),
+    (
+        "a_change_refused_by_an_import_is_said",
+        a_change_refused_by_an_import_is_said,
     ),
 ];
 

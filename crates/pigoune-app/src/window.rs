@@ -2261,7 +2261,7 @@ impl PigouneWindow {
 
     fn duplicate_plan(&self) -> Result<PlannedSearch, String> {
         let library = self.imp().library.borrow();
-        let library = library.as_ref().ok_or_else(String::new)?;
+        let library = library.as_ref().ok_or_else(import_in_progress)?;
         let plan = library
             .duplicate_plan()
             .map_err(|error| error_messages::describe(&error))?;
@@ -3959,6 +3959,10 @@ impl PigouneWindow {
 
     fn change_library<R>(&self, change: impl FnOnce(&mut Library) -> R) -> Option<R> {
         let imp = self.imp();
+        if imp.importing.get() && imp.library.borrow().is_none() {
+            self.show_toast(&import_in_progress());
+            return None;
+        }
         let (result, before, after, redoable) = {
             let mut library = imp.library.borrow_mut();
             let library = library.as_mut()?;
@@ -5259,6 +5263,9 @@ impl PigouneWindow {
     }
 
     fn change_asset_text(&self, asset: &PigouneAssetObject, field: TextField, value: &str) {
+        if self.imp().library.borrow().is_none() {
+            return;
+        }
         let command = AssetCommand::SetText {
             asset: asset.id(),
             field,
@@ -5533,9 +5540,7 @@ impl PigouneWindow {
             return;
         }
         if imp.importing.get() {
-            self.show_toast(&gettext(
-                "An import is already in progress. Wait for it to finish, then try again.",
-            ));
+            self.show_toast(&import_in_progress());
             return;
         }
         if imp.library.borrow().is_none() {
@@ -8497,9 +8502,7 @@ impl PigouneWindow {
 
     fn begin_import_expecting(&self, expected: Option<&LibraryToken>) -> Option<ImportGuard> {
         if self.imp().importing.get() {
-            self.show_toast(&gettext(
-                "An import is already in progress. Wait for it to finish, then try again.",
-            ));
+            self.show_toast(&import_in_progress());
             return None;
         }
         let Some(guard) = self.begin_import() else {
@@ -8890,6 +8893,10 @@ fn folder_name(folder: &gio::File) -> String {
         .basename()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default()
+}
+
+fn import_in_progress() -> String {
+    gettext("An import is already in progress. Wait for it to finish, then try again.")
 }
 
 fn opening_error_alert(root: &Path, error: &LibraryError) -> adw::AlertDialog {
