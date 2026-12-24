@@ -100,6 +100,14 @@ impl PigouneTagEditor {
         part(&self.imp().entry).grab_focus();
     }
 
+    pub(crate) fn waits_for_a_tag(&self) -> bool {
+        let entry = part(&self.imp().entry);
+        entry.text().is_empty()
+            && entry
+                .delegate()
+                .is_some_and(|text| text.upcast::<gtk::Widget>().has_focus())
+    }
+
     pub fn show_tags(&self, current: Vec<SharedTag>, all: Vec<Tag>) {
         let imp = self.imp();
         let chips = part(&imp.chips);

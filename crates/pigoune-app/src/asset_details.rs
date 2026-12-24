@@ -306,6 +306,12 @@ impl PigouneAssetDetails {
             })
     }
 
+    pub(crate) fn waits_for_a_tag(&self) -> bool {
+        self.tag_editors()
+            .iter()
+            .any(PigouneTagEditor::waits_for_a_tag)
+    }
+
     pub(crate) fn save_edits(&self) {
         self.finish_renaming();
         self.save_texts();

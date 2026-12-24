@@ -2958,7 +2958,55 @@ fn deleting_a_tag_or_a_saved_search_starts_on_cancel_in_a_small_window() {
     assert_eq!(focused_answer().as_deref(), Some("_Cancel"));
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 95] = [
+fn an_import_is_shown_while_the_tag_field_waits_for_a_tag() {
+    let folder = Folder::new("import-tagging");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let grid = window.imp().asset_grid.get();
+    let shown = ids(window);
+    let change = |id, trashed| {
+        if let Some(library) = window.imp().library.borrow_mut().as_mut() {
+            library
+                .apply_asset_command(&pigoune_core::AssetCommand::SetTrashed {
+                    assets: vec![id],
+                    trashed,
+                })
+                .expect("changed");
+        }
+    };
+    change(shown[0], true);
+    window.refresh_assets();
+    grid.select_asset(shown[1]);
+    pump(LONG);
+    gtk::prelude::WidgetExt::activate_action(window, "win.add-tag", None).expect("action");
+    pump(LONG);
+    let field = gtk::prelude::RootExt::focus(window)
+        .and_downcast::<gtk::Text>()
+        .expect("the tag field");
+    let hidden = grid.visible_assets().len();
+
+    change(shown[0], false);
+    window.refresh_after_import();
+    pump(LONG);
+
+    assert_eq!(grid.visible_assets().len(), hidden + 1);
+    assert!(field.has_focus(), "the tag field lost the keyboard");
+
+    field.set_text("zo");
+    change(shown[0], true);
+    window.refresh_after_import();
+    pump(LONG);
+
+    assert_eq!(field.text(), "zo");
+    assert_eq!(grid.visible_assets().len(), hidden + 1);
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 96] = [
+    (
+        "an_import_is_shown_while_the_tag_field_waits_for_a_tag",
+        an_import_is_shown_while_the_tag_field_waits_for_a_tag,
+    ),
     (
         "deleting_a_tag_or_a_saved_search_starts_on_cancel_in_a_small_window",
         deleting_a_tag_or_a_saved_search_starts_on_cancel_in_a_small_window,

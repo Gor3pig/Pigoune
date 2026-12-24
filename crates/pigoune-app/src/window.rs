@@ -7354,8 +7354,9 @@ impl PigouneWindow {
     }
 
     fn refresh_after_import(&self) {
-        self.imp().asset_details.save_texts();
-        if self.imp().asset_details.is_being_typed_in() {
+        let details = self.imp().asset_details.get();
+        details.save_texts();
+        if details.is_being_typed_in() && !details.waits_for_a_tag() {
             self.refresh_sidebar();
             self.refresh_grid_after_analysis();
         } else {
