@@ -8,9 +8,20 @@ use pigoune_core::annotations::AnnotationDocument;
 use crate::annotation_export;
 use crate::annotation_render::{Backdrop, PixelCache};
 use crate::image_conversion;
-use crate::thumbnails;
+use crate::load_slots::LoadSlots;
+use crate::thumbnails::{self, until_its_end};
 
 pub const VECTOR_PIXELS: u32 = 2048;
+const MOST_CONCURRENT_FLATTENINGS: usize = 1;
+
+thread_local! {
+    static FLATTENING_SLOTS: LoadSlots = LoadSlots::new(MOST_CONCURRENT_FLATTENINGS);
+}
+
+#[cfg(test)]
+pub fn hold_the_flattening_slot() -> Option<crate::load_slots::Slot> {
+    FLATTENING_SLOTS.with(LoadSlots::try_acquire)
+}
 
 pub async fn load_source(file: &Path) -> Option<gdk::Texture> {
     thumbnails::load_detailed(file, VECTOR_PIXELS)
@@ -22,6 +33,24 @@ pub async fn ensure(
     render: &AnnotationRender,
     source: &Path,
     widget: &impl IsA<gtk::Widget>,
+) -> Option<PathBuf> {
+    if pigoune_core::cache_file(&render.file) == pigoune_core::CacheFile::Plain {
+        return Some(render.file.clone());
+    }
+    let (render, source) = (render.clone(), source.to_path_buf());
+    let widget = widget.clone().upcast::<gtk::Widget>();
+    let slots = FLATTENING_SLOTS.with(Clone::clone);
+    until_its_end(
+        slots,
+        async move { flattened(&render, &source, &widget).await },
+    )
+    .await
+}
+
+async fn flattened(
+    render: &AnnotationRender,
+    source: &Path,
+    widget: &gtk::Widget,
 ) -> Option<PathBuf> {
     match pigoune_core::cache_file(&render.file) {
         pigoune_core::CacheFile::Plain => return Some(render.file.clone()),

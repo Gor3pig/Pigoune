@@ -421,6 +421,7 @@ mod imp {
         pub draft_question: glib::WeakRef<adw::AlertDialog>,
         pub import_cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
         pub leave_confirmed: Cell<bool>,
+        pub warming: RefCell<Option<glib::JoinHandle<()>>>,
         pub update_news: RefCell<Option<UpdateNews>>,
         #[template_child]
         pub asset_grid: TemplateChild<PigouneAssetGrid>,
@@ -1189,13 +1190,17 @@ impl PigouneWindow {
             .map(PigouneAssetObject::id)
             .take(WARMED_RENDERINGS)
             .collect();
+        if let Some(previous) = self.imp().warming.take() {
+            previous.abort();
+        }
         if ids.is_empty() {
             return;
         }
         let window = self.clone();
-        glib::spawn_future_local(async move {
+        let warming = glib::spawn_future_local(async move {
             window.flat_files_for(&ids).await;
         });
+        self.imp().warming.replace(Some(warming));
     }
 
     async fn flat_files_for(&self, ids: &[AssetId]) -> FlatFiles {

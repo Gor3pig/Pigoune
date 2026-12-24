@@ -3193,7 +3193,50 @@ fn a_closed_preview_no_longer_remembers_the_thumbnails_it_was_loading() {
     );
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 102] = [
+fn an_annotated_image_is_flattened_once_whatever_is_selected_meanwhile() {
+    let folder = Folder::new("flattened-once");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let file = folder.0.join("secret.png");
+    std::fs::write(&file, stripes().save_to_png_bytes()).expect("written");
+    let (id, flat) = {
+        let mut library = window.imp().library.borrow_mut();
+        let library = library.as_mut().expect("open");
+        let id = library
+            .import_with_annotations(&file, &blurred_everywhere())
+            .expect("imported");
+        let render = library.annotation_render(id).expect("read");
+        (id, render.expect("annotated").file)
+    };
+    let slot = crate::annotated_files::hold_the_flattening_slot();
+    assert!(slot.is_some(), "nothing is being flattened");
+    window.refresh_grid();
+    let other = ids(window)
+        .into_iter()
+        .find(|other| *other != id)
+        .expect("another image");
+    let grid = &window.imp().asset_grid;
+    for _ in 0..4 {
+        grid.select_asset(id);
+        pump(SHORT);
+        grid.select_asset(other);
+        pump(SHORT);
+    }
+    grid.select_asset(id);
+    pump(LONG);
+    assert!(!flat.exists(), "it did not wait for its turn");
+
+    drop(slot);
+    pump(LONG);
+    assert!(flat.exists(), "the selected image is ready");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 103] = [
+    (
+        "an_annotated_image_is_flattened_once_whatever_is_selected_meanwhile",
+        an_annotated_image_is_flattened_once_whatever_is_selected_meanwhile,
+    ),
     (
         "a_closed_preview_no_longer_remembers_the_thumbnails_it_was_loading",
         a_closed_preview_no_longer_remembers_the_thumbnails_it_was_loading,

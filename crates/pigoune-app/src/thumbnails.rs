@@ -182,7 +182,7 @@ pub async fn render(file: &Path, pixels: u32) -> Option<gdk::Texture> {
     until_its_end(slots, reduced_image(file.to_path_buf(), pixels)).await
 }
 
-async fn until_its_end<T: 'static>(
+pub async fn until_its_end<T: 'static>(
     slots: LoadSlots,
     load: impl Future<Output = Option<T>> + 'static,
 ) -> Option<T> {
