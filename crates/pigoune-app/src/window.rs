@@ -410,6 +410,7 @@ mod imp {
         pub search_notice: OnceCell<crate::image_text_invitation::NoticeWidgets>,
         pub image_texts_out_of_reach: Cell<u64>,
         pub slow_image_texts: RefCell<std::collections::HashSet<pigoune_core::AssetId>>,
+        pub image_text_broke_down: Cell<bool>,
         pub images_not_drawn: RefCell<std::collections::HashSet<pigoune_core::AssetId>>,
         pub rebuilding_thumbnails: Cell<Option<u32>>,
         pub activity: crate::analysis_pace::Activity,

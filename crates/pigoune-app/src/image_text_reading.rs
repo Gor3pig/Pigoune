@@ -26,6 +26,7 @@ const FLATPAK_DATA_FOLDER: &str = "/app/share/tessdata";
 const ENGLISH: &str = "eng";
 const TIME_TO_CHANGE_ONES_MIND: Duration = Duration::from_secs(10);
 const BEFORE_TRYING_AGAIN: Duration = Duration::from_secs(2);
+const AFTER_A_BREAKDOWN: Duration = Duration::from_secs(20);
 
 enum Reading {
     Text(String),
@@ -227,6 +228,7 @@ async fn read_waiting_images(window: &glib::WeakRef<PigouneWindow>) -> Option<()
                     let window = window.upgrade()?;
                     window.record_image_texts(&batch, &read)?;
                     window.imp().image_text_setup.replace(None);
+                    window.read_again_after_a_breakdown();
                     return None;
                 }
             }
@@ -372,6 +374,20 @@ impl PigouneWindow {
                 window.refresh_a_search_without_results();
             }
         });
+    }
+
+    fn read_again_after_a_breakdown(&self) {
+        if self.imp().image_text_broke_down.replace(true) {
+            return;
+        }
+        glib::timeout_add_local_once(
+            AFTER_A_BREAKDOWN,
+            glib::clone!(
+                #[weak(rename_to = window)]
+                self,
+                move || window.read_image_texts()
+            ),
+        );
     }
 
     fn languages_now(&self) -> Option<(Vec<&'static str>, String)> {
@@ -556,6 +572,7 @@ impl PigouneWindow {
             .record_image_texts(&batch.recipe, &current)
             .ok()?;
         drop(library);
+        self.imp().image_text_broke_down.set(false);
         if current.iter().any(|(_, text)| !text.is_empty()) {
             self.refresh_after_reading();
         } else {

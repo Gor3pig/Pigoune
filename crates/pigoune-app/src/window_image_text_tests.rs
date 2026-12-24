@@ -51,6 +51,7 @@ const ALWAYS_FAILING: &str = "exit 1\n";
 const FAILING_ON_IMAGES: &str = "[ \"$size\" -lt 4200 ] || exit 1\n";
 const FAILING_ONCE: &str =
     "[ \"$size\" -lt 4200 ] || [ -e \"$0.failed\" ] || { : > \"$0.failed\"; exit 1; }\n";
+const FAILING_FOR_A_MOMENT: &str = "[ ! -e \"$0.failing\" ] || exit 1\n";
 const MISSING: &str = "#!/bin/sh\nexit 127\n";
 
 fn power_monitor(window: &PigouneWindow) -> &gtk::gio::PowerProfileMonitor {
@@ -722,6 +723,28 @@ fn a_reader_that_does_not_work_marks_no_image_as_read() {
     assert!(pump_until(|| window.analysis_backlog() == (0, 2)));
 }
 
+fn reading_goes_on_after_the_reader_failed_for_a_moment() {
+    let rig = rig();
+    let window = &rig.window;
+    let folder = Folder::new("image-text-moment");
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let programs = std::env::split_paths(&path).next().expect("a folder");
+    let failing = programs.join("tesseract.failing");
+    std::fs::write(&failing, "").expect("the reader fails");
+    open(window, &library(&folder, "Texts"));
+
+    turn(window, true);
+    pump_for(NOTHING_HAPPENS);
+    assert!(pump_until(
+        || window.analysis_backlog() == (0, 2) && !window.imp().reading_image_text.get()
+    ));
+    assert_eq!(waiting(window), 2);
+    std::fs::remove_file(&failing).expect("the reader works again");
+
+    assert!(all_read(window));
+    assert_eq!(found(window, "secours"), 2);
+}
+
 fn an_image_the_reader_cannot_read_does_not_stop_the_others() {
     let rig = rig();
     let window = &rig.window;
@@ -817,7 +840,7 @@ const fn case(name: &'static str, reader: &'static [&'static str], test: fn()) -
     Case { name, reader, test }
 }
 
-const CASES: [Case; 26] = [
+const CASES: [Case; 27] = [
     case(
         "desktop",
         &[SETUP, WORDS],
@@ -937,6 +960,11 @@ const CASES: [Case; 26] = [
         "missing",
         &[MISSING],
         a_reader_that_does_not_work_marks_no_image_as_read,
+    ),
+    case(
+        "moment",
+        &[SETUP, FAILING_FOR_A_MOMENT, WORDS],
+        reading_goes_on_after_the_reader_failed_for_a_moment,
     ),
     case(
         "broken",
