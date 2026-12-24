@@ -43,6 +43,7 @@ case \"$*\" in *'--psm 7'*) exit 0 ;; esac
 const WORDS: &str = "printf '5\\t1\\t1\\t1\\t1\\t1\\t0\\t0\\t9\\t9\\t95\\tSortie\\n5\\t1\\t1\\t1\\t1\\t2\\t20\\t0\\t9\\t9\\t95\\tsecours\\n'\n";
 const WORDS_BY_SIZE: &str = "[ \"$size\" -gt 5000 ] && word=entiere || word=recadree
 printf '5\\t1\\t1\\t1\\t1\\t1\\t0\\t0\\t9\\t9\\t95\\t%s\\n' \"$word\"\n";
+const TELLING: &str = ": > \"$0.reading\"\n";
 const SLOWLY: &str = "sleep 1\n";
 const VERY_SLOWLY: &str = "sleep 8\n";
 const CLOSING_TIME: Duration = Duration::from_secs(3);
@@ -111,6 +112,13 @@ fn all_read(window: &PigouneWindow) -> bool {
             && waiting(window) == 0
             && !window.imp().reading_image_text.get()
     })
+}
+
+fn an_image_is_being_read() -> bool {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    std::env::split_paths(&path)
+        .next()
+        .is_some_and(|folder| folder.join("tesseract.reading").exists())
 }
 
 fn picture(folder: &Folder, shade: u8) -> PathBuf {
@@ -650,8 +658,7 @@ fn saving_power_during_a_reading_stops_it_and_loses_nothing() {
     let folder = Folder::new("image-text-power-early");
     open(window, &library(&folder, "Texts"));
     turn(window, true);
-    assert!(pump_until(|| window.imp().reading_image_text.get()));
-    pump_for(Duration::from_millis(1800));
+    assert!(pump_until(an_image_is_being_read));
 
     window.save_power(true);
 
@@ -823,7 +830,7 @@ const CASES: [Case; 26] = [
     ),
     case(
         "power-early",
-        &[SETUP, SLOWLY, WORDS],
+        &[SETUP, TELLING, SLOWLY, WORDS],
         saving_power_during_a_reading_stops_it_and_loses_nothing,
     ),
     case(
