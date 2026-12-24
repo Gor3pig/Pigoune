@@ -7388,6 +7388,14 @@ impl PigouneWindow {
             imp.import_button.get().upcast(),
             imp.grid_header.sidebar_button().upcast(),
         ];
+        let is_under_the_sidebar =
+            imp.sidebar_split.is_collapsed() && imp.sidebar_split.shows_sidebar();
+        if is_under_the_sidebar {
+            if focus.is_none_or(|focus| !focus.is_mapped()) {
+                imp.sidebar.focus_later();
+            }
+            return;
+        }
         let is_lost = focus.is_none_or(|focus| {
             !focus.is_mapped()
                 || focus.ancestor(adw::Dialog::static_type()).is_some()

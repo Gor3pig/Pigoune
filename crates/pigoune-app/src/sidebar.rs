@@ -142,6 +142,16 @@ glib::wrapper! {
 }
 
 impl PigouneSidebar {
+    pub fn focus_later(&self) {
+        glib::idle_add_local_once(glib::clone!(
+            #[weak(rename_to = sidebar)]
+            self,
+            move || {
+                sidebar.child_focus(gtk::DirectionType::TabForward);
+            }
+        ));
+    }
+
     pub fn connect_view_changed(&self, callback: impl Fn(AssetView) + 'static) {
         self.imp().on_view_changed.replace(Some(Box::new(callback)));
     }

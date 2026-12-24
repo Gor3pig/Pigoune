@@ -3538,7 +3538,31 @@ fn the_editor_has_the_keyboard_as_soon_as_it_opens() {
     );
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 112] = [
+fn a_dialog_closed_over_the_open_sidebar_leaves_the_keyboard_there() {
+    let folder = Folder::new("sidebar-keyboard");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.set_default_size(440, 700);
+    window.present();
+    pump(LONG);
+    let split = window.imp().sidebar_split.get();
+    split.set_collapsed(true);
+    split.set_show_sidebar(true);
+    pump(LONG);
+    gtk::prelude::GtkWindowExt::set_focus(window, None::<&gtk::Widget>);
+
+    open_and_close_a_dialog(window);
+
+    let sidebar = window.imp().sidebar.get();
+    pump_until(|| focus_is_in(window, &sidebar));
+    assert!(
+        focus_is_in(window, &sidebar),
+        "{:?}",
+        gtk::prelude::GtkWindowExt::focus(window)
+    );
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 113] = [
     (
         "a_wallpaper_asks_before_showing_what_a_hidden_mask_covered",
         a_wallpaper_asks_before_showing_what_a_hidden_mask_covered,
@@ -3986,6 +4010,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 112] = [
     (
         "the_editor_has_the_keyboard_as_soon_as_it_opens",
         the_editor_has_the_keyboard_as_soon_as_it_opens,
+    ),
+    (
+        "a_dialog_closed_over_the_open_sidebar_leaves_the_keyboard_there",
+        a_dialog_closed_over_the_open_sidebar_leaves_the_keyboard_there,
     ),
 ];
 
