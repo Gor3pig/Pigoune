@@ -3769,7 +3769,10 @@ impl PigouneWindow {
             return;
         };
         let loaded = annotated_files::load_source(&source).await;
-        if self.is_editing() || !self.still_holds(id, generation) {
+        let is_still_wanted = self
+            .annotation_target()
+            .is_some_and(|target| target.id() == id);
+        if self.is_editing() || !is_still_wanted || !self.still_holds(id, generation) {
             return;
         }
         let Some(image) = loaded else {

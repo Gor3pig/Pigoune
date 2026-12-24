@@ -3882,7 +3882,34 @@ fn a_cropped_drawing_is_compared_with_the_right_place() {
     );
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 124] = [
+fn another_image_chosen_meanwhile_is_not_annotated_in_its_place() {
+    let folder = Folder::new("annotate-then-move");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let all = ids(window);
+    let grid = window.imp().asset_grid.get();
+    grid.select_asset(all[0]);
+    let asking = window.clone();
+    let done = Rc::new(Cell::new(false));
+    let finished = Rc::clone(&done);
+    gtk::glib::spawn_future_local(async move {
+        let asked = asking.annotate_selected();
+        let mut asked = std::pin::pin!(asked);
+        let started = std::future::poll_fn(|context| {
+            std::task::Poll::Ready(asked.as_mut().poll(context).is_pending())
+        });
+        assert!(started.await, "the image is being read");
+        asking.imp().asset_grid.select_asset(ids(&asking)[1]);
+        asked.await;
+        finished.set(true);
+    });
+    pump_until(|| done.get());
+
+    assert!(done.get());
+    assert!(!window.is_editing(), "the image left behind is edited");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 125] = [
     (
         "a_wallpaper_asks_before_showing_what_a_hidden_mask_covered",
         a_wallpaper_asks_before_showing_what_a_hidden_mask_covered,
@@ -4378,6 +4405,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 124] = [
     (
         "a_cropped_drawing_is_compared_with_the_right_place",
         a_cropped_drawing_is_compared_with_the_right_place,
+    ),
+    (
+        "another_image_chosen_meanwhile_is_not_annotated_in_its_place",
+        another_image_chosen_meanwhile_is_not_annotated_in_its_place,
     ),
 ];
 
