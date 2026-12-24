@@ -1249,26 +1249,38 @@ impl PigouneWindow {
         Ok((file, false, natural))
     }
 
-    fn exposed_mask_names(&self, ids: &[AssetId]) -> Vec<String> {
+    fn exposed_mask_names(&self, ids: &[AssetId]) -> Result<Vec<String>, LibraryError> {
         let library = self.imp().library.borrow();
         let Some(library) = library.as_ref() else {
-            return Vec::new();
+            return Ok(Vec::new());
         };
-        ids.iter()
-            .filter_map(|id| {
-                let document = library.annotation_document(*id).ok().flatten()?;
-                let hidden = document.exposed_masks();
-                let asset = library.asset(*id).ok().flatten()?;
-                (!hidden.is_empty()).then_some(asset.display_name)
-            })
-            .collect()
+        let mut names = Vec::new();
+        for id in ids {
+            let exposed = match library.annotation_document(*id) {
+                Ok(document) => {
+                    document.is_some_and(|document| !document.exposed_masks().is_empty())
+                }
+                Err(AnnotatedError::Library(error)) => return Err(error),
+                Err(_) => false,
+            };
+            if exposed && let Some(asset) = library.asset(*id)? {
+                names.push(asset.display_name);
+            }
+        }
+        Ok(names)
     }
 
     async fn output_is_allowed(&self, ids: &[AssetId], operation: Operation) -> bool {
         if self.imp().library.borrow().is_none() {
             return false;
         }
-        let names = self.exposed_mask_names(ids);
+        let names = match self.exposed_mask_names(ids) {
+            Ok(names) => names,
+            Err(error) => {
+                self.show_library_error(&error);
+                return false;
+            }
+        };
         names.is_empty()
             || mask_alert::ask(self, &Scope::Images(names), operation, false).await
                 == MaskChoice::Continue

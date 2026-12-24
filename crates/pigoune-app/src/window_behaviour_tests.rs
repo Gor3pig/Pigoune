@@ -3105,7 +3105,34 @@ fn lose_the_database(library: &std::path::Path) {
     }
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 99] = [
+fn nothing_leaves_when_the_masks_cannot_be_read() {
+    let folder = Folder::new("unread-masks");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let shown = ids(window);
+    let root = window
+        .imp()
+        .library
+        .borrow()
+        .as_ref()
+        .map(|library| library.root().to_path_buf())
+        .expect("open");
+    let allowed = || {
+        gtk::glib::MainContext::default()
+            .block_on(window.output_is_allowed(&shown, super::Operation::Copy))
+    };
+    assert!(allowed());
+
+    lose_the_database(&root);
+
+    assert!(!allowed());
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 100] = [
+    (
+        "nothing_leaves_when_the_masks_cannot_be_read",
+        nothing_leaves_when_the_masks_cannot_be_read,
+    ),
     (
         "an_annotated_image_stays_annotated_when_the_library_cannot_be_read",
         an_annotated_image_stays_annotated_when_the_library_cannot_be_read,
