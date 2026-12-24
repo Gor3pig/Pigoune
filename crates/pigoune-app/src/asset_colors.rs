@@ -57,11 +57,11 @@ pub fn rgba_pixels(texture: &gdk::Texture) -> Vec<u8> {
     if stride == 0 || row_bytes == 0 {
         return Vec::new();
     }
-    bytes
-        .chunks(stride)
-        .flat_map(|row| row.iter().take(row_bytes))
-        .copied()
-        .collect()
+    let mut pixels = Vec::with_capacity(bytes.len());
+    for row in bytes.chunks(stride) {
+        pixels.extend_from_slice(&row[..row_bytes.min(row.len())]);
+    }
+    pixels
 }
 
 #[cfg(test)]
