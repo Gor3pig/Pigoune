@@ -1,7 +1,9 @@
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::io::Write;
-use std::process::Command;
+use std::net::TcpListener;
+use std::path::PathBuf;
+use std::process::{Child, Command, Stdio};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -22,6 +24,8 @@ use crate::tag_editor::{PigouneTagEditor, SharedTag};
 
 const ISOLATED_CACHE: &str = "XDG_CACHE_HOME";
 const ISOLATED_DATA: &str = "XDG_DATA_HOME";
+const SHARED_DISPLAY: &str = "BROADWAY_DISPLAY";
+const FIRST_DISPLAY_PORT: u16 = 8080;
 const CHILD_FLAG: &str = "PIGOUNE_BEHAVIOUR_TESTS_CHILD";
 const CHOSEN_TEST: &str = "PIGOUNE_BEHAVIOUR_TEST";
 const PROOF: &str = "BEHAVIOUR TEST RAN:";
@@ -3303,9 +3307,49 @@ fn the_behaviour_tests_in_the_isolated_process() {
     }
 }
 
+struct PrivateDisplay {
+    name: String,
+    server: Child,
+}
+
+impl PrivateDisplay {
+    fn start() -> Option<Self> {
+        std::env::var_os(SHARED_DISPLAY)?;
+        let runtime = PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR")?);
+        let free_port = TcpListener::bind(("127.0.0.1", 0))
+            .and_then(|listener| listener.local_addr())
+            .expect("a free port")
+            .port();
+        let number = free_port.checked_sub(FIRST_DISPLAY_PORT)?;
+        let name = format!(":{number}");
+        let server = Command::new("gtk4-broadwayd")
+            .arg(&name)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("a display of its own");
+        let display = Self { name, server };
+        let socket = runtime.join(format!("broadway{}.socket", number + 1));
+        let started = std::time::Instant::now();
+        while !socket.exists() {
+            assert!(started.elapsed() < LONGEST_WAIT, "the display is not ready");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        Some(display)
+    }
+}
+
+impl Drop for PrivateDisplay {
+    fn drop(&mut self) {
+        let _ = self.server.kill();
+        let _ = self.server.wait();
+    }
+}
+
 #[test]
 fn the_behaviour_tests_all_run_with_an_isolated_cache() {
     let cache = Folder::new("behaviour-cache");
+    let display = PrivateDisplay::start();
     let output = Command::new(std::env::current_exe().expect("the test binary is known"))
         .args([
             "--exact",
@@ -3316,6 +3360,11 @@ fn the_behaviour_tests_all_run_with_an_isolated_cache() {
         .env(ISOLATED_CACHE, &cache.0)
         .env(ISOLATED_DATA, cache.0.join("data"))
         .env(CHILD_FLAG, "1")
+        .envs(
+            display
+                .iter()
+                .map(|display| (SHARED_DISPLAY, &display.name)),
+        )
         .output()
         .expect("the test binary starts again");
     let report = format!(
