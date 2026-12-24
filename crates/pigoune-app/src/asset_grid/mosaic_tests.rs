@@ -93,16 +93,23 @@ pub fn the_mosaic_rows_fill_the_width_and_scrolling_brings_other_tiles() {
     let gaps = crate::mosaic_view::GAP * (i32::try_from(first.widths.len()).expect("small") - 1);
     assert_eq!(first.widths.iter().sum::<i32>() + gaps, layout.width);
 
+    let shows = |position: u32| {
+        let tiles = panel.view.tiles();
+        tiles.iter().any(|tile| tile.position() == position)
+    };
+    let bar = panel.scrolled_window.vadjustment();
+    wait_until(|| bar.page_size() > 0.0 && bar.upper() > bar.page_size());
+    wait_until(|| shows(0) && !shows(299));
     let before: Vec<u32> = panel
         .view
         .tiles()
         .iter()
         .map(crate::mosaic_view::MosaicTile::position)
         .collect();
-    let bar = panel.scrolled_window.vadjustment();
-    wait_until(|| bar.page_size() > 0.0 && bar.upper() > bar.page_size());
-    bar.set_value(bar.upper() - bar.page_size());
-    wait_until(|| panel.view.tiles().iter().any(|tile| tile.position() == 299));
+    wait_until(|| {
+        bar.set_value(bar.upper() - bar.page_size());
+        shows(299)
+    });
     let after: Vec<u32> = panel
         .view
         .tiles()
