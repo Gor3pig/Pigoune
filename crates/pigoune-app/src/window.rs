@@ -5362,6 +5362,7 @@ impl PigouneWindow {
         if selected.is_empty() {
             return;
         }
+        let had_the_keyboard_in_details = self.imp().asset_details.holds_focus();
         let linked = selected.len() - self.assets_without_tag(tag, &selected).len();
         let command = TagCommand::Unlink {
             tag,
@@ -5374,6 +5375,9 @@ impl PigouneWindow {
         self.refresh_selected_tags();
         self.schedule_counts_refresh();
         self.drop_assets_leaving_view(&selected);
+        if had_the_keyboard_in_details && !self.is_previewing() && self.targeted_ids().is_empty() {
+            self.give_the_keyboard_to_the_images();
+        }
         if linked > 0 {
             self.show_undoable_toast(
                 &ngettext(

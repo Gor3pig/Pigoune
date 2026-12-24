@@ -3476,7 +3476,44 @@ fn a_renaming_ended_by_the_keyboard_comes_back_to_the_images() {
     assert!(!grid.holds_focus(), "it was not in the images before");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 110] = [
+fn focus_is_in(window: &PigouneWindow, place: &impl gtk::prelude::IsA<gtk::Widget>) -> bool {
+    gtk::prelude::GtkWindowExt::focus(window).is_some_and(|focus| focus.is_ancestor(place))
+}
+
+fn removing_the_shown_tag_gives_the_keyboard_to_the_images() {
+    let folder = Folder::new("remove-shown-tag");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    put_the_details_beside_the_images(window);
+    let all = ids(window);
+    window.imp().asset_grid.select_assets(&all);
+    window.add_tags_to_selected(vec!["shown".to_owned()]);
+    let tag = {
+        let library = window.imp().library.borrow();
+        library.as_ref().expect("open").tags().expect("tags")[0].id
+    };
+    window.go_to_view(AssetView::Tag(tag), Vec::new());
+    window.imp().asset_grid.select_assets(&all[..1]);
+    pump(LONG);
+    let details = window.imp().asset_details.get();
+    details.focus_tag_entry();
+    pump(LONG);
+    pump_until(|| focus_is_in(window, &details));
+    assert!(focus_is_in(window, &details));
+
+    window.remove_tag_from_selected(tag);
+
+    let grid = window.imp().asset_grid.get();
+    pump_until(|| focus_is_in(window, &grid));
+    pump(LONG);
+    assert!(
+        focus_is_in(window, &grid),
+        "{:?}",
+        gtk::prelude::GtkWindowExt::focus(window)
+    );
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 111] = [
     (
         "a_wallpaper_asks_before_showing_what_a_hidden_mask_covered",
         a_wallpaper_asks_before_showing_what_a_hidden_mask_covered,
@@ -3916,6 +3953,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 110] = [
     (
         "a_renaming_ended_by_the_keyboard_comes_back_to_the_images",
         a_renaming_ended_by_the_keyboard_comes_back_to_the_images,
+    ),
+    (
+        "removing_the_shown_tag_gives_the_keyboard_to_the_images",
+        removing_the_shown_tag_gives_the_keyboard_to_the_images,
     ),
 ];
 
