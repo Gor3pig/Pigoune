@@ -7000,6 +7000,15 @@ impl PigouneWindow {
         imp.window_stack.set_visible_child_name(EDITOR_PAGE);
         self.refresh_actions_behind_the_editor();
         self.refresh_import_availability();
+        glib::idle_add_local_once(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move || {
+                if window.is_editing() && window.visible_dialog().is_none() {
+                    window.imp().editor.take_the_keyboard();
+                }
+            }
+        ));
     }
 
     async fn settle_waiting_capture(&self) -> bool {

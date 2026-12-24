@@ -2244,6 +2244,16 @@ impl PigouneEditor {
         true
     }
 
+    pub fn take_the_keyboard(&self) {
+        let is_inside = self
+            .root()
+            .and_then(|root| root.focus())
+            .is_some_and(|focus| focus.is_ancestor(self) && focus.is_mapped());
+        if self.is_mapped() && !is_inside {
+            self.imp().zoom_view.grab_focus();
+        }
+    }
+
     fn keep_keyboard_focus(&self) {
         if !self.is_mapped() {
             return;

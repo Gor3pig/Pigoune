@@ -3513,7 +3513,32 @@ fn removing_the_shown_tag_gives_the_keyboard_to_the_images() {
     );
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 111] = [
+fn the_editor_has_the_keyboard_as_soon_as_it_opens() {
+    let folder = Folder::new("editor-keyboard");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    put_the_details_beside_the_images(window);
+    window.imp().asset_grid.select_asset(ids(window)[1]);
+    pump(LONG);
+    let details = window.imp().asset_details.get();
+    let button = first_of::<gtk::Button>(&details).expect("a button beside the image");
+    button.grab_focus();
+    assert!(details.holds_focus());
+
+    let asking = window.clone();
+    gtk::glib::spawn_future_local(async move { asking.annotate_selected().await });
+    pump_until(|| window.is_editing());
+    pump(LONG);
+
+    let editor = window.imp().editor.get();
+    assert!(
+        focus_is_in(window, &editor),
+        "{:?}",
+        gtk::prelude::GtkWindowExt::focus(window)
+    );
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 112] = [
     (
         "a_wallpaper_asks_before_showing_what_a_hidden_mask_covered",
         a_wallpaper_asks_before_showing_what_a_hidden_mask_covered,
@@ -3957,6 +3982,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 111] = [
     (
         "removing_the_shown_tag_gives_the_keyboard_to_the_images",
         removing_the_shown_tag_gives_the_keyboard_to_the_images,
+    ),
+    (
+        "the_editor_has_the_keyboard_as_soon_as_it_opens",
+        the_editor_has_the_keyboard_as_soon_as_it_opens,
     ),
 ];
 
