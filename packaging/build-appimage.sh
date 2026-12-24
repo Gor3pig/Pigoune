@@ -178,7 +178,7 @@ exec "$here/usr/bin/pigoune" "$@"
 APPRUN
 chmod +x "$app/AppRun"
 
-sed "/^\[Desktop Entry\]/a X-AppImage-Name=Pigoune\nX-AppImage-Version=$version\nX-AppImage-Arch=$arch\nX-AppImage-Homepage=$homepage\nX-AppImage-UpdateURL=$homepage" \
+sed -e '/^DBusActivatable=/d' -e "/^\[Desktop Entry\]/a X-AppImage-Name=Pigoune\nX-AppImage-Version=$version\nX-AppImage-Arch=$arch\nX-AppImage-Homepage=$homepage\nX-AppImage-UpdateURL=$homepage" \
     "$app/usr/share/applications/io.github.gor3pig.Pigoune.desktop" > "$app/io.github.gor3pig.Pigoune.desktop"
 cp "$app/usr/share/icons/hicolor/256x256/apps/io.github.gor3pig.Pigoune.png" "$app/"
 ln -s io.github.gor3pig.Pigoune.png "$app/.DirIcon"
