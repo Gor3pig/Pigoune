@@ -2198,6 +2198,15 @@ impl PigouneWindow {
             .unwrap_or_default()
     }
 
+    fn close_library_info(&self) {
+        if let Some(dialog) = self
+            .visible_dialog()
+            .and_downcast::<PigouneLibraryInfoDialog>()
+        {
+            dialog.close();
+        }
+    }
+
     fn refresh_open_library_info(&self) {
         if let Some(dialog) = self
             .visible_dialog()
@@ -2578,6 +2587,7 @@ impl PigouneWindow {
     fn show_library(&self, library: Library) {
         self.keep_draft();
         self.close_editor();
+        self.close_library_info();
         let imp = self.imp();
         imp.window_title.set_title(&library.name());
         let path = library.root().to_string_lossy().into_owned();

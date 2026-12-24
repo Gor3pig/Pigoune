@@ -3662,7 +3662,25 @@ fn the_same_opening_failure_is_explained_once() {
     );
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 117] = [
+fn the_details_of_a_library_close_with_it() {
+    let folder = Folder::new("info-one");
+    let other_folder = Folder::new("info-two");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.show_library_info();
+    pump(SHORT);
+    assert!(window.visible_dialog().is_some());
+
+    window.show_library(library_with(&other_folder, "Two", "Beta", &PICTURES));
+
+    pump_until(|| window.visible_dialog().is_none());
+    assert!(
+        window.visible_dialog().is_none(),
+        "the figures of the other library stay"
+    );
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 118] = [
     (
         "a_wallpaper_asks_before_showing_what_a_hidden_mask_covered",
         a_wallpaper_asks_before_showing_what_a_hidden_mask_covered,
@@ -4130,6 +4148,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 117] = [
     (
         "the_same_opening_failure_is_explained_once",
         the_same_opening_failure_is_explained_once,
+    ),
+    (
+        "the_details_of_a_library_close_with_it",
+        the_details_of_a_library_close_with_it,
     ),
 ];
 
