@@ -15,8 +15,10 @@ const REMEMBERED_THUMBNAILS: usize = 600;
 const MOST_CONCURRENT_LOADS: usize = 4;
 const MOST_CONCURRENT_DECODES: usize = 4;
 const MOST_CONCURRENT_FULL_IMAGES: usize = 2;
+const MOST_CONCURRENT_DRAWINGS: usize = 2;
 const MOST_CONCURRENT_HUGE_IMAGES: usize = 2;
 const HUGE_IMAGE_PIXELS: u64 = 32_000_000;
+const VECTOR_EXTENSIONS: [&str; 2] = ["svg", "svgz"];
 const VECTOR_MIME_TYPES: [&str; 2] = ["image/svg+xml", "image/svg+xml-compressed"];
 const RGBA_CHANNELS: usize = 4;
 const SMALLEST_PROBE_PIXELS: u32 = 64;
@@ -26,6 +28,7 @@ thread_local! {
     static DECODE_SLOTS: LoadSlots = LoadSlots::new(MOST_CONCURRENT_DECODES);
     static REDUCED_IMAGE_SLOTS: LoadSlots = LoadSlots::new(MOST_CONCURRENT_LOADS);
     static FULL_IMAGE_SLOTS: LoadSlots = LoadSlots::new(MOST_CONCURRENT_FULL_IMAGES);
+    static DRAWING_SLOTS: LoadSlots = LoadSlots::new(MOST_CONCURRENT_DRAWINGS);
     static HUGE_IMAGE_SLOTS: LoadSlots = LoadSlots::new(MOST_CONCURRENT_HUGE_IMAGES);
 }
 
@@ -347,8 +350,20 @@ pub async fn load_detailed(file: &Path, vector_pixels: u32) -> Option<DetailedIm
             approximate,
         });
     }
-    let slots = FULL_IMAGE_SLOTS.with(Clone::clone);
+    let slots = if is_drawing(file) {
+        DRAWING_SLOTS.with(Clone::clone)
+    } else {
+        FULL_IMAGE_SLOTS.with(Clone::clone)
+    };
     until_its_end(slots, full_image(file.to_path_buf(), vector_pixels)).await
+}
+
+fn is_drawing(file: &Path) -> bool {
+    file.extension().is_some_and(|extension| {
+        VECTOR_EXTENSIONS
+            .iter()
+            .any(|vector| extension.eq_ignore_ascii_case(vector))
+    })
 }
 
 async fn full_image(file: PathBuf, vector_pixels: u32) -> Option<DetailedImage> {
@@ -873,6 +888,33 @@ mod tests {
 
         assert_eq!(last, Some("the last one"));
         assert_eq!(started.get(), 2, "in all");
+    }
+
+    #[test]
+    fn slow_drawings_left_behind_never_delay_a_photo() {
+        let context = glib::MainContext::new();
+        let folder = std::env::temp_dir().join(format!("pigoune-turns-{}", std::process::id()));
+        fs::create_dir_all(&folder).expect("a folder");
+        let (photo, drawing) = (folder.join("photo.png"), folder.join("drawing.SVG"));
+        fs::write(&photo, one_pixel().save_to_png_bytes()).expect("written");
+        fs::write(
+            &drawing,
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>"#,
+        )
+        .expect("written");
+        let held: Vec<_> =
+            super::DRAWING_SLOTS.with(|slots| std::iter::from_fn(|| slots.try_acquire()).collect());
+
+        let (waited, shown) = context.block_on(async {
+            let patience = Duration::from_secs(1);
+            let waited = glib::future_with_timeout(patience, load_detailed(&drawing, 64)).await;
+            (waited.is_err(), load_detailed(&photo, 64).await)
+        });
+        drop(held);
+
+        let _ = fs::remove_dir_all(&folder);
+        assert!(waited, "drawings take turns");
+        assert!(shown.is_some(), "the photo is shown at once");
     }
 
     #[test]
