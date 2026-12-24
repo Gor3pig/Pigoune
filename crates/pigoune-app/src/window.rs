@@ -5853,19 +5853,27 @@ impl PigouneWindow {
         let name = self.collection_name(to).unwrap_or_default();
         let (command, message, count) = match self.dragged_from_view() {
             AssetView::Collection(from) if from == to && !keep_source => return,
-            AssetView::Collection(from) if !keep_source => (
-                CollectionCommand::MoveAssets {
-                    from,
-                    to,
-                    assets: assets.to_vec(),
-                },
-                ngettext(
-                    "{count} asset moved to “{name}”",
-                    "{count} assets moved to “{name}”",
-                    u32::try_from(assets.len()).unwrap_or(u32::MAX),
-                ),
-                assets.len(),
-            ),
+            AssetView::Collection(from) if !keep_source => {
+                let moved = self.assets_changed_by_moving(from, to, assets);
+                if moved.is_empty() {
+                    self.show_already_in_toast(&name, assets.len());
+                    return;
+                }
+                let count = moved.len();
+                (
+                    CollectionCommand::MoveAssets {
+                        from,
+                        to,
+                        assets: moved,
+                    },
+                    ngettext(
+                        "{count} asset moved to “{name}”",
+                        "{count} assets moved to “{name}”",
+                        u32::try_from(count).unwrap_or(u32::MAX),
+                    ),
+                    count,
+                )
+            }
             AssetView::All | AssetView::Unclassified if !keep_source => {
                 let Some(command) = self.move_to_collection_command(to, assets) else {
                     self.show_already_in_toast(&name, assets.len());
@@ -5941,6 +5949,27 @@ impl PigouneWindow {
             .replace("{count}", &count.to_string())
             .replace("{name}", name),
         );
+    }
+
+    fn assets_changed_by_moving(
+        &self,
+        from: CollectionId,
+        to: CollectionId,
+        assets: &[AssetId],
+    ) -> Vec<AssetId> {
+        let library = self.imp().library.borrow();
+        let Some(library) = library.as_ref() else {
+            return assets.to_vec();
+        };
+        assets
+            .iter()
+            .copied()
+            .filter(|asset| {
+                library
+                    .collections_of(*asset)
+                    .is_ok_and(|held| held.contains(&from) || !held.contains(&to))
+            })
+            .collect()
     }
 
     fn assets_outside_collection(

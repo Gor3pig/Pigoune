@@ -3680,7 +3680,51 @@ fn the_details_of_a_library_close_with_it() {
     );
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 118] = [
+fn last_toast() -> String {
+    super::import_tests::TOASTS.with(|shown| shown.borrow().last().cloned().unwrap_or_default())
+}
+
+fn an_image_already_in_the_sub_collection_is_not_said_to_move() {
+    let folder = Folder::new("already-there");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let all = ids(window);
+    let (parent, child) = {
+        let mut library = window.imp().library.borrow_mut();
+        let library = library.as_mut().expect("open");
+        let parent = library.create_collection("Parent", None).expect("created");
+        let child = library
+            .create_collection("Child", Some(parent))
+            .expect("created");
+        for (collection, asset) in [(child, all[0]), (parent, all[1])] {
+            library
+                .apply_collection_command(&pigoune_core::CollectionCommand::AddAssets {
+                    collection,
+                    assets: vec![asset],
+                })
+                .expect("added");
+        }
+        (parent, child)
+    };
+    window.go_to_view(AssetView::Collection(parent), Vec::new());
+
+    window.drop_assets_on_collection(child, &all[..1], false);
+    assert!(last_toast().contains("already"), "{}", last_toast());
+
+    window.drop_assets_on_collection(child, &all[..2], false);
+    let library = window.imp().library.borrow();
+    let held = library
+        .as_ref()
+        .expect("open")
+        .collections_of(all[1])
+        .expect("collections");
+    assert!(
+        held.contains(&child) && !held.contains(&parent),
+        "the other one still moves"
+    );
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 119] = [
     (
         "a_wallpaper_asks_before_showing_what_a_hidden_mask_covered",
         a_wallpaper_asks_before_showing_what_a_hidden_mask_covered,
@@ -4152,6 +4196,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 118] = [
     (
         "the_details_of_a_library_close_with_it",
         the_details_of_a_library_close_with_it,
+    ),
+    (
+        "an_image_already_in_the_sub_collection_is_not_said_to_move",
+        an_image_already_in_the_sub_collection_is_not_said_to_move,
     ),
 ];
 
