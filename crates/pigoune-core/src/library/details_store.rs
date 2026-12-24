@@ -126,13 +126,14 @@ fn analyse_empty_images_once_more(connection: &Connection) {
     if is_done {
         return;
     }
-    let forgotten = connection.execute(
-        "UPDATE main.assets SET colors = NULL, visual_hash = NULL
-         WHERE colors = '' AND length(visual_hash) = 0",
-        [],
-    );
-    if forgotten.is_ok() {
-        let _ = connection.pragma_update(Some("details"), "user_version", EMPTY_IMAGES_LOOKED_AT);
+    let is_noted =
+        connection.pragma_update(Some("details"), "user_version", EMPTY_IMAGES_LOOKED_AT);
+    if is_noted.is_ok() {
+        let _ = connection.execute(
+            "UPDATE main.assets SET colors = NULL, visual_hash = NULL
+             WHERE colors = '' AND length(visual_hash) = 0",
+            [],
+        );
     }
 }
 

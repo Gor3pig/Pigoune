@@ -301,3 +301,23 @@ fn an_image_recorded_empty_by_a_former_version_is_analysed_once_more() {
         "an image that is really empty is left alone"
     );
 }
+
+#[test]
+fn an_empty_image_is_not_analysed_at_every_opening_when_it_cannot_be_noted() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (_workspace, mut library) = library_of(1);
+    let root = library.root().to_path_buf();
+    empty_the_analysis_of(&mut library, 1);
+    drop(library);
+    let file = details_file(&root);
+    Connection::open(&file)
+        .expect("details file opens")
+        .pragma_update(None, "user_version", 0)
+        .expect("a former version never wrote it");
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o444)).expect("made read-only");
+
+    let library = Library::open(&root).expect("library opens");
+
+    assert_eq!(awaiting(&library), (Vec::new(), Vec::new()));
+}
