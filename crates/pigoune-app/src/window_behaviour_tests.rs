@@ -2914,7 +2914,55 @@ fn a_question_in_a_small_window_starts_on_its_default_answer() {
     assert!(default_is_focused(440), "Enter would discard the drawing");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 94] = [
+fn deleting_a_tag_or_a_saved_search_starts_on_cancel_in_a_small_window() {
+    let folder = Folder::new("small-deletions");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.set_default_size(440, 700);
+    window.present();
+    pump(LONG);
+    let asset = ids(window)[0];
+    let (tag, search) = {
+        let mut library = window.imp().library.borrow_mut();
+        let library = library.as_mut().expect("open");
+        library
+            .apply_tag_command(&TagCommand::Add {
+                assets: vec![asset],
+                name: "Logos".to_owned(),
+            })
+            .expect("tagged");
+        let tag = library.tags().expect("read")[0].id;
+        let search = library
+            .create_smart_collection("Red", &AssetFilter::text("red"))
+            .expect("created");
+        (tag, search)
+    };
+    let focused_answer = || {
+        pump_until(|| gtk::prelude::RootExt::focus(window).is_some());
+        pump(LONG);
+        let question = window
+            .visible_dialog()
+            .and_downcast::<adw::AlertDialog>()
+            .expect("a question");
+        let answer = gtk::prelude::RootExt::focus(window)
+            .and_downcast::<gtk::Button>()
+            .and_then(|button| button.label());
+        question.force_close();
+        pump(LONG);
+        answer
+    };
+
+    window.ask_tag_deletion(tag);
+    assert_eq!(focused_answer().as_deref(), Some("_Cancel"));
+    window.ask_smart_collection_deletion(search);
+    assert_eq!(focused_answer().as_deref(), Some("_Cancel"));
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 95] = [
+    (
+        "deleting_a_tag_or_a_saved_search_starts_on_cancel_in_a_small_window",
+        deleting_a_tag_or_a_saved_search_starts_on_cancel_in_a_small_window,
+    ),
     (
         "a_question_in_a_small_window_starts_on_its_default_answer",
         a_question_in_a_small_window_starts_on_its_default_answer,

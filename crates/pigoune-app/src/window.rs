@@ -6433,6 +6433,7 @@ impl PigouneWindow {
             (DELETE_RESPONSE, &gettext("_Delete")),
         ]);
         alert.set_response_appearance(DELETE_RESPONSE, adw::ResponseAppearance::Destructive);
+        alert.set_default_response(Some(CLOSE_RESPONSE));
         alert.set_close_response(CLOSE_RESPONSE);
         alert.connect_response(
             Some(DELETE_RESPONSE),
@@ -6518,6 +6519,7 @@ impl PigouneWindow {
             },
         );
         alert.set_response_appearance(DELETE_RESPONSE, adw::ResponseAppearance::Destructive);
+        alert.set_default_response(Some(CLOSE_RESPONSE));
         alert.set_close_response(CLOSE_RESPONSE);
         for (response, dissolve) in [(DELETE_RESPONSE, false), (KEEP_SUB_TAGS_RESPONSE, true)] {
             alert.connect_response(
