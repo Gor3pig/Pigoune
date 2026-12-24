@@ -11,6 +11,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use pigoune_core::{AssetFormat, Dimensions, PageFile};
 
+use crate::annotated_files::VECTOR_PIXELS;
+
 const PROGRAM: &str = "gs";
 const TIME_LIMIT: Duration = Duration::from_secs(30);
 const POLL_INTERVAL: Duration = Duration::from_millis(15);
@@ -19,7 +21,7 @@ const MOST_AT_ONCE: usize = 2;
 const MOST_MESSAGE_BYTES: u64 = 256 * 1024;
 const MOST_PNG_BYTES: u64 = 256 * 1024 * 1024;
 const LARGEST_RENDER_SIDE: u32 = 4096;
-const LARGEST_DRAWN_SIDE: u32 = 8000;
+const LARGEST_EDITED_SIDE: u32 = 8000;
 const DRAWN_SIDE_TOLERANCE: u32 = 125;
 const DEFAULT_PAGE_SIDE: u32 = 842;
 const POINTS_PER_INCH: f64 = 72.0;
@@ -108,9 +110,10 @@ pub fn render_first_page(
     if file.is_pdf {
         return draw(path, file, size, target);
     }
-    let cautious = target.min(target_of_a_whole_page(size));
+    let limit = largest_drawn_side(target);
+    let cautious = target.min(target_of_a_whole_page(size, limit));
     let png = draw(path, file, size, cautious)?;
-    let chosen = largest_target(longest_drawn_side(&png), cautious, target);
+    let chosen = largest_target(longest_drawn_side(&png), cautious, target, limit);
     if chosen == cautious {
         Ok(png)
     } else {
@@ -118,18 +121,26 @@ pub fn render_first_page(
     }
 }
 
-fn target_of_a_whole_page(size: Dimensions) -> u32 {
-    let longest = size.width().max(size.height()).max(1);
-    (LARGEST_DRAWN_SIDE.saturating_mul(longest) / DEFAULT_PAGE_SIDE).max(1)
+fn largest_drawn_side(target: u32) -> u32 {
+    if target == VECTOR_PIXELS {
+        LARGEST_EDITED_SIDE
+    } else {
+        LARGEST_RENDER_SIDE
+    }
 }
 
-fn largest_target(drawn_side: u32, drawn_for: u32, wanted: u32) -> u32 {
+fn target_of_a_whole_page(size: Dimensions, limit: u32) -> u32 {
+    let longest = size.width().max(size.height()).max(1);
+    (limit.saturating_mul(longest) / DEFAULT_PAGE_SIDE).max(1)
+}
+
+fn largest_target(drawn_side: u32, drawn_for: u32, wanted: u32, limit: u32) -> u32 {
     let drawn_side = u64::from(drawn_side.max(1));
     let expected = drawn_side * u64::from(wanted) / u64::from(drawn_for.max(1));
-    if expected <= u64::from(LARGEST_DRAWN_SIDE + DRAWN_SIDE_TOLERANCE) {
+    if expected <= u64::from(limit + DRAWN_SIDE_TOLERANCE) {
         return wanted;
     }
-    let bounded = u64::from(LARGEST_DRAWN_SIDE) * u64::from(drawn_for) / drawn_side;
+    let bounded = u64::from(limit) * u64::from(drawn_for) / drawn_side;
     u32::try_from(bounded).unwrap_or(wanted).clamp(1, wanted)
 }
 
@@ -423,8 +434,8 @@ mod tests {
     use pigoune_core::page_file;
 
     use super::{
-        PageProblem, bounding_box_size, fitted, largest_target, media_box_size, path_argument,
-        render_first_page, temporary_file,
+        PageProblem, bounding_box_size, fitted, largest_drawn_side, largest_target, media_box_size,
+        path_argument, render_first_page, temporary_file,
     };
 
     fn fixture(name: &str) -> PathBuf {
@@ -561,20 +572,21 @@ mod tests {
             let (width, height) = png_size(&png.expect("the page is drawn"));
             width.max(height)
         };
-        for target in [256, 2048] {
-            assert!(longest("undeclared", &undeclared, target) <= 8125);
-            assert!(longest("deferred", &deferred, target) <= 8125);
+        for (target, limit) in [(256, 4096), (2048, 8000)] {
+            assert!(longest("undeclared", &undeclared, target) <= limit + 125);
+            assert!(longest("deferred", &deferred, target) <= limit + 125);
             assert_eq!(longest("declared", &declared, target), target);
         }
     }
 
     #[test]
     fn a_page_small_enough_for_the_editor_keeps_its_size() {
-        assert_eq!(largest_target(8000, 2048, 2048), 2048);
-        assert_eq!(largest_target(8125, 2048, 2048), 2048);
-        assert_eq!(largest_target(16000, 2048, 2048), 1024);
-        assert_eq!(largest_target(500, 128, 2048), 2048);
-        assert_eq!(largest_target(8000, 76, 2048), 76);
+        let limit = largest_drawn_side(crate::annotated_files::VECTOR_PIXELS);
+        assert_eq!(largest_target(8000, 2048, 2048, limit), 2048);
+        assert_eq!(largest_target(8125, 2048, 2048, limit), 2048);
+        assert_eq!(largest_target(16000, 2048, 2048, limit), 1024);
+        assert_eq!(largest_target(500, 128, 2048, limit), 2048);
+        assert_eq!(largest_target(8000, 76, 2048, limit), 76);
     }
 
     #[test]
