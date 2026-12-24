@@ -158,7 +158,7 @@ mod tests {
     )]
     fn cramped(_: &Path) -> Option<VolumeSpace> {
         Some(VolumeSpace {
-            free: GIB / 2,
+            free: GIB / 32,
             total: 100 * GIB,
         })
     }

@@ -776,7 +776,7 @@ mod operations {
         let before = entries(&library);
         let cramped = |_: &Path| {
             Some(VolumeSpace {
-                free: GIB / 2,
+                free: GIB / 32,
                 total: 100 * GIB,
             })
         };
@@ -843,7 +843,7 @@ mod operations {
         flats.insert(png, flat);
         let tight = |_: &Path| {
             Some(VolumeSpace {
-                free: GIB + 1024 * 1024,
+                free: 66 * 1024 * 1024,
                 total: 10 * GIB,
             })
         };

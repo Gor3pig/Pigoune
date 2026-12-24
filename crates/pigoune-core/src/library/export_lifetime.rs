@@ -11,6 +11,9 @@ pub const NORMAL_KEEP_MS: u64 = 24 * 60 * 60 * 1000;
 pub const BUDGET_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 const RESERVE_FLOOR_BYTES: u64 = 1024 * 1024 * 1024;
 const RESERVE_PERCENT_DENOMINATOR: u64 = 20;
+const LARGEST_SMALL_COPY_BYTES: u64 = 100 * 1024 * 1024;
+const SMALL_COPY_RESERVE_BYTES: u64 = 64 * 1024 * 1024;
+const SMALL_COPY_MARGIN: u64 = 10;
 const TIME_DIGITS: usize = 13;
 const RANDOM_DIGITS: usize = 16;
 const PRIVATE_FOLDER_MODE: u32 = 0o700;
@@ -109,6 +112,14 @@ fn fits(protected_bytes: u64, needed: u64, space: Option<VolumeSpace>) -> bool {
     space.is_none_or(|space| space.free >= needed.saturating_add(reserve_for(space.total)))
 }
 
+fn is_small_enough(needed: u64, space: Option<VolumeSpace>) -> bool {
+    needed <= LARGEST_SMALL_COPY_BYTES
+        && space.is_some_and(|space| {
+            space.free >= needed.saturating_add(SMALL_COPY_RESERVE_BYTES)
+                && space.free >= needed.saturating_mul(SMALL_COPY_MARGIN)
+        })
+}
+
 pub fn make_room(
     entries: &[Entry],
     now_ms: u64,
@@ -144,7 +155,12 @@ pub fn make_room(
             return Ok(());
         }
         let Some(entry) = oldest_first.next() else {
-            return Err(Shortage);
+            let within_budget = protected.saturating_add(needed) <= BUDGET_BYTES;
+            return if within_budget && is_small_enough(needed, probe()) {
+                Ok(())
+            } else {
+                Err(Shortage)
+            };
         };
         if remove(entry).is_ok() {
             protected = protected.saturating_sub(entry.bytes);
@@ -509,6 +525,52 @@ mod tests {
         );
         assert_eq!(result, Err(Shortage));
         assert_eq!(*removed.borrow(), [NOW - 9 * HOUR, NOW - 8 * HOUR]);
+    }
+
+    #[test]
+    fn a_small_copy_is_allowed_on_a_nearly_full_disk_but_a_large_one_is_not() {
+        const MIB: u64 = 1024 * 1024;
+        let room = |needed: u64, free: u64| {
+            let mut probe = || {
+                Some(VolumeSpace {
+                    free,
+                    total: 1000 * GIB,
+                })
+            };
+            make_room(&[], NOW, needed, &mut probe, &mut |_| Ok(()))
+        };
+
+        assert_eq!(room(20 * 1024, 30 * GIB), Ok(()));
+        assert_eq!(room(20 * 1024, 65 * MIB), Ok(()));
+        assert_eq!(room(20 * 1024, 64 * MIB), Err(Shortage));
+        assert_eq!(room(50 * MIB, 500 * MIB), Ok(()));
+        assert_eq!(room(50 * MIB, 499 * MIB), Err(Shortage));
+        assert_eq!(room(100 * MIB, 30 * GIB), Ok(()));
+        assert_eq!(room(101 * MIB, 30 * GIB), Err(Shortage));
+        assert_eq!(room(101 * MIB, 60 * GIB), Ok(()));
+    }
+
+    #[test]
+    fn older_exports_are_still_removed_before_a_small_copy_uses_the_reserve() {
+        let entries = [operation(8, GIB)];
+        let removed = Cell::new(0);
+        let result = make_room(
+            &entries,
+            NOW,
+            1024,
+            &mut || {
+                Some(VolumeSpace {
+                    free: GIB / 2,
+                    total: 100 * GIB,
+                })
+            },
+            &mut |_| {
+                removed.set(removed.get() + 1);
+                Ok(())
+            },
+        );
+        assert_eq!(result, Ok(()));
+        assert_eq!(removed.get(), 1);
     }
 
     #[test]
