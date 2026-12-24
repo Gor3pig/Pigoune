@@ -3655,7 +3655,9 @@ impl PigouneWindow {
 
     fn is_annotated(&self, asset: &PigouneAssetObject) -> bool {
         match self.imp().library.borrow().as_ref() {
-            Some(library) => library.annotations(asset.id()).ok().flatten().is_some(),
+            Some(library) => library
+                .annotations(asset.id())
+                .map_or_else(|_| asset.annotation().is_some(), |found| found.is_some()),
             None => asset.annotation().is_some(),
         }
     }

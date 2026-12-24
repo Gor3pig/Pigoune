@@ -3058,7 +3058,58 @@ fn an_annotated_image_stays_annotated_while_an_import_holds_the_library() {
     window.imp().library.replace(held);
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 98] = [
+fn an_annotated_image_stays_annotated_when_the_library_cannot_be_read() {
+    let folder = Folder::new("annotated-unread");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let id = ids(window)[1];
+    let annotated = || {
+        let asset = window
+            .imp()
+            .asset_grid
+            .visible_assets()
+            .into_iter()
+            .find(|asset| asset.id() == id)
+            .expect("shown");
+        window.is_annotated(&asset)
+    };
+    let root = {
+        let mut library = window.imp().library.borrow_mut();
+        let library = library.as_mut().expect("open");
+        library
+            .save_annotations(id, &blurred_everywhere())
+            .expect("saved");
+        library.root().to_path_buf()
+    };
+    window.refresh_assets();
+    pump(SHORT);
+    assert!(annotated());
+
+    lose_the_database(&root);
+    let library = window.imp().library.borrow();
+    assert!(library.as_ref().expect("open").annotations(id).is_err());
+    drop(library);
+
+    assert!(annotated(), "Files would open on the original image");
+}
+
+fn lose_the_database(library: &std::path::Path) {
+    for entry in std::fs::read_dir(library).expect("listed").flatten() {
+        if entry
+            .file_name()
+            .to_string_lossy()
+            .starts_with("library.db")
+        {
+            std::fs::write(entry.path(), []).expect("emptied");
+        }
+    }
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 99] = [
+    (
+        "an_annotated_image_stays_annotated_when_the_library_cannot_be_read",
+        an_annotated_image_stays_annotated_when_the_library_cannot_be_read,
+    ),
     (
         "an_annotated_image_stays_annotated_while_an_import_holds_the_library",
         an_annotated_image_stays_annotated_while_an_import_holds_the_library,
