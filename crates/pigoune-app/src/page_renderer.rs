@@ -34,6 +34,8 @@ const MEDIA_BOX_MARK: &str = "Page 1 MediaBox:";
 const PRECISE_BOX_MARK: &str = "%%HiResBoundingBox:";
 const BOX_MARK: &str = "%%BoundingBox:";
 const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
+const PNG_ENDING: &[u8] = b"IEND\xAE\x42\x60\x82";
+const FULL_DISK_BYTES: u64 = 1024 * 1024;
 const INHERITED_VARIABLES: [&str; 3] = ["GS_OPTIONS", "GS_LIB", "GS_DEVICE"];
 
 static RENDER_COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -163,15 +165,31 @@ fn draw(
     let arguments = render_arguments(path, file, size, target, &output);
     let outcome = run(&arguments, MOST_MESSAGE_BYTES);
     let png = read_png(&output);
+    let is_whole = is_whole_png(&png);
+    let has_no_room = !is_whole && has_no_room_left(&output);
     let _ = std::fs::remove_file(&output);
     let outcome = outcome?;
     if outcome.mentions_password {
         return Err(PageProblem::Protected);
     }
-    if !outcome.succeeded || !png.starts_with(PNG_SIGNATURE) {
-        return Err(PageProblem::Damaged);
+    if outcome.succeeded && is_whole {
+        Ok(png)
+    } else if has_no_room {
+        Err(PageProblem::Unavailable)
+    } else {
+        Err(PageProblem::Damaged)
     }
-    Ok(png)
+}
+
+fn is_whole_png(png: &[u8]) -> bool {
+    png.starts_with(PNG_SIGNATURE) && png.ends_with(PNG_ENDING)
+}
+
+fn has_no_room_left(output: &Path) -> bool {
+    output
+        .parent()
+        .and_then(crate::drag_export::volume_space)
+        .is_some_and(|space| space.free < FULL_DISK_BYTES)
 }
 
 fn read_png(path: &Path) -> Vec<u8> {
@@ -688,6 +706,14 @@ mod tests {
             std::time::Duration::from_secs(1),
         );
         assert!(matches!(outcome, Err(PageProblem::Unavailable)));
+    }
+
+    #[test]
+    fn a_page_cut_while_it_was_written_is_not_a_whole_one() {
+        let whole = [super::PNG_SIGNATURE, b"pixels", super::PNG_ENDING].concat();
+        assert!(super::is_whole_png(&whole));
+        assert!(!super::is_whole_png(&whole[..whole.len() - 1]));
+        assert!(!super::is_whole_png(&[]));
     }
 
     #[test]
