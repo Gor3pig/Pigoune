@@ -13,6 +13,7 @@ pub enum Operation {
     Copy,
     Export,
     Open,
+    Wallpaper,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -65,6 +66,9 @@ fn consequence_text(operation: Operation, several: bool) -> String {
         (Operation::Open, true) => {
             gettext("The opened images could reveal information you meant to hide.")
         }
+        (Operation::Wallpaper, _) => {
+            gettext("The wallpaper could reveal information you meant to hide.")
+        }
     }
 }
 
@@ -81,6 +85,7 @@ fn anyway_label(operation: Operation) -> String {
         Operation::Copy => gettext("Cop_y Anyway"),
         Operation::Export => gettext("_Export Anyway"),
         Operation::Open => gettext("_Open Anyway"),
+        Operation::Wallpaper => gettext("_Set as Wallpaper Anyway"),
     }
 }
 

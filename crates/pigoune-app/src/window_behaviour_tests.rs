@@ -3325,7 +3325,61 @@ fn a_closed_dialog_gives_the_keyboard_back_to_the_images() {
     );
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 106] = [
+fn a_wallpaper_asks_before_showing_what_a_hidden_mask_covered() {
+    let folder = Folder::new("wallpaper-masks");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let mut masked = blurred_everywhere();
+    masked.objects[0].state.hidden = true;
+    let id = {
+        let file = folder.0.join("secret.png");
+        std::fs::write(&file, stripes().save_to_png_bytes()).expect("written");
+        let mut library = window.imp().library.borrow_mut();
+        let library = library.as_mut().expect("open");
+        library
+            .import_with_annotations(&file, &masked)
+            .expect("imported")
+    };
+    window.refresh_grid();
+    window.imp().asset_grid.select_asset(id);
+    pump(LONG);
+    let ask = || {
+        let asking = window.clone();
+        gtk::glib::spawn_future_local(async move {
+            asking.prepare_selected_as_wallpaper().await;
+        });
+        pump(LONG);
+        window.visible_dialog().expect("something is shown")
+    };
+
+    let question = ask()
+        .downcast::<adw::AlertDialog>()
+        .expect("the hidden mask is asked about first");
+    question.close();
+    pump(LONG);
+    pump(LONG);
+    assert!(window.visible_dialog().is_none(), "nothing is prepared");
+
+    window
+        .imp()
+        .library
+        .borrow_mut()
+        .as_mut()
+        .expect("open")
+        .save_annotations(id, &blurred_everywhere())
+        .expect("shown again");
+    assert!(
+        !ask().is::<adw::AlertDialog>(),
+        "a shown mask needs no question"
+    );
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 107] = [
+    (
+        "a_wallpaper_asks_before_showing_what_a_hidden_mask_covered",
+        a_wallpaper_asks_before_showing_what_a_hidden_mask_covered,
+    ),
     (
         "a_note_being_typed_in_the_preview_keeps_the_keyboard_after_a_dialog",
         a_note_being_typed_in_the_preview_keeps_the_keyboard_after_a_dialog,

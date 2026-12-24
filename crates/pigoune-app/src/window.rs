@@ -4938,7 +4938,11 @@ impl PigouneWindow {
         let [asset] = targeted.as_slice() else {
             return;
         };
-        if self.is_showing_trash() {
+        if self.is_showing_trash()
+            || !self
+                .output_is_allowed(&[asset.id()], Operation::Wallpaper)
+                .await
+        {
             return;
         }
         let (file, is_vector, natural) = match self.output_source(asset).await {

@@ -807,7 +807,7 @@ A **Blur** or a **Pixelate** annotation hides what is under it, annotations incl
 
 Pigoune takes this into account:
 
-- If a blur or a pixelation is hidden (with the eye of its layer), some information may be visible again in the result. Pigoune warns you before you **copy**, **export** or **open with another application** an image that has one, and offers to show it first when you are in the editor.
+- If a blur or a pixelation is hidden (with the eye of its layer), some information may be visible again in the result. Pigoune warns you before you **copy**, **export**, **open with another application** or set as **wallpaper** an image that has one, and offers to show it first when you are in the editor.
 - Dragging such an image out of Pigoune is refused until you show the hidden effects again, with no option to continue anyway.
 - Exporting the whole library gives every original **and** a copy of each annotated image, so the originals may contain things that are no longer visible on the annotated copies. Pigoune asks whether you want the originals too before it exports.
 - **Show in Files** does not ask this question: it reveals a copy of the annotated image in your file manager, where it can then be opened or copied. Check the hidden effects first if that matters.

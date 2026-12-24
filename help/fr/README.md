@@ -807,7 +807,7 @@ Une annotation **Flou** ou **Pixelisation** cache ce qui est dessous, annotation
 
 Pigoune en tient compte :
 
-- Si un flou ou une pixelisation est masqué (avec l’œil de son calque), certaines informations peuvent redevenir visibles dans le résultat. Pigoune vous avertit avant de **copier**, d’**exporter** ou d’**ouvrir avec une autre application** une image qui en a un, et propose de l’afficher d’abord quand vous êtes dans l’éditeur.
+- Si un flou ou une pixelisation est masqué (avec l’œil de son calque), certaines informations peuvent redevenir visibles dans le résultat. Pigoune vous avertit avant de **copier**, d’**exporter**, d’**ouvrir avec une autre application** ou de mettre en **fond d’écran** une image qui en a un, et propose de l’afficher d’abord quand vous êtes dans l’éditeur.
 - Glisser une telle image hors de Pigoune est refusé tant que vous n’avez pas réaffiché les effets masqués, sans possibilité de continuer malgré tout.
 - L’export de toute la bibliothèque donne chaque original **et** une copie de chaque image annotée : les originaux peuvent donc contenir des choses qui ne sont plus visibles sur les copies annotées. Pigoune vous demande si vous voulez aussi les originaux avant d’exporter.
 - **Afficher dans Fichiers** ne pose pas cette question : il montre une copie de l’image annotée dans votre gestionnaire de fichiers, où elle peut ensuite être ouverte ou copiée. Vérifiez d’abord les effets masqués si cela compte pour vous.
