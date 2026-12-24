@@ -3375,7 +3375,28 @@ fn a_wallpaper_asks_before_showing_what_a_hidden_mask_covered() {
     );
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 107] = [
+fn escape_closes_the_choosers_while_searching() {
+    let folder = Folder::new("chooser-escape");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let closes = || {
+        pump(SHORT);
+        let dialog = window.visible_dialog().expect("the choices are offered");
+        let search = first_of::<gtk::SearchEntry>(&dialog).expect("a search");
+        search.emit_by_name::<()>("stop-search", &[]);
+        pump_until(|| window.visible_dialog().is_none());
+        assert!(window.visible_dialog().is_none(), "still open");
+    };
+
+    crate::tag_chooser::present(window, "Tags", Vec::new(), |_| panic!("nothing is chosen"));
+    closes();
+    crate::collection_chooser::present(window, "Collections", Vec::new(), Vec::new(), |_| {
+        panic!("nothing is chosen")
+    });
+    closes();
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 108] = [
     (
         "a_wallpaper_asks_before_showing_what_a_hidden_mask_covered",
         a_wallpaper_asks_before_showing_what_a_hidden_mask_covered,
@@ -3803,6 +3824,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 107] = [
     (
         "a_turned_photo_is_copied_upright_and_the_last_copy_wins",
         a_turned_photo_is_copied_upright_and_the_last_copy_wins,
+    ),
+    (
+        "escape_closes_the_choosers_while_searching",
+        escape_closes_the_choosers_while_searching,
     ),
 ];
 

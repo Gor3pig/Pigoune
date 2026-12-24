@@ -122,6 +122,15 @@ fn connect(chooser: &Rc<Chooser>) {
             }
         }
     ));
+    chooser.search.connect_stop_search(glib::clone!(
+        #[strong]
+        weak,
+        move |_| {
+            if let Some(chooser) = weak.upgrade() {
+                chooser.dialog.close();
+            }
+        }
+    ));
     chooser.choices.connect_row_activated(glib::clone!(
         #[strong]
         weak,
