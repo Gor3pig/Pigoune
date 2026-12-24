@@ -3257,7 +3257,45 @@ fn the_keyboard_reaches_the_preview_even_when_the_clicked_row_takes_it_back() {
     assert!(preview.is_focus(), "the keyboard is elsewhere");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 104] = [
+fn a_closed_dialog_gives_the_keyboard_back_to_the_images() {
+    let folder = Folder::new("keyboard-after-dialog");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    pump(LONG);
+    let grid = &window.imp().asset_grid;
+    grid.select_assets(&ids(window)[..1]);
+    let ask = || {
+        let question = adw::AlertDialog::new(Some("Rename"), None);
+        question.add_response("cancel", "Cancel");
+        question.present(Some(window));
+        pump(LONG);
+        question.force_close();
+        pump(LONG);
+        pump(LONG);
+        gtk::prelude::GtkWindowExt::focus(window)
+    };
+
+    window.imp().import_button.grab_focus();
+    let after_a_menu = ask();
+    window.imp().grid_header.search_entry().grab_focus();
+    let after_a_search = ask();
+
+    assert!(
+        after_a_menu.is_some_and(|focus| focus.is_ancestor(&grid.get())),
+        "the keyboard is on a button"
+    );
+    assert!(
+        after_a_search.is_some_and(|focus| focus.is::<gtk::Text>()),
+        "the search lost the keyboard"
+    );
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 105] = [
+    (
+        "a_closed_dialog_gives_the_keyboard_back_to_the_images",
+        a_closed_dialog_gives_the_keyboard_back_to_the_images,
+    ),
     (
         "the_keyboard_reaches_the_preview_even_when_the_clicked_row_takes_it_back",
         the_keyboard_reaches_the_preview_even_when_the_clicked_row_takes_it_back,

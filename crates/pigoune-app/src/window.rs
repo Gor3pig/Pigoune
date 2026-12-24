@@ -176,6 +176,7 @@ const COPY_SELECTED_ACTION: &str = "win.copy-selected";
 const PASTE_ACTION: &str = "win.paste";
 const PASTE_AND_ANNOTATE_ACTION: &str = "win.paste-and-annotate";
 const CAPTURE_ACTION: &str = "win.capture";
+const AFTER_A_DIALOG: std::time::Duration = std::time::Duration::from_millis(100);
 const TYPING_CHECK_DELAY: std::time::Duration = std::time::Duration::from_millis(400);
 const CAPTURE_SETTLE: std::time::Duration = std::time::Duration::from_millis(350);
 const LONGEST_WALLPAPER_NAME: usize = 200;
@@ -794,6 +795,7 @@ mod imp {
             self.obj().connect_history_buttons();
             self.obj().install_theme_selectors();
             crate::default_answer::hold_the_keyboard(&*self.obj());
+            self.obj().take_the_keyboard_back_from_dialogs();
         }
     }
 
@@ -7304,6 +7306,62 @@ impl PigouneWindow {
         if let (Some(start), Some(texture)) = (flight_start, thumbnail) {
             self.fly_into_preview(start, texture);
         }
+    }
+
+    fn take_the_keyboard_back_from_dialogs(&self) {
+        self.connect_visible_dialog_notify(|window| {
+            let Some(dialog) = window.visible_dialog() else {
+                return;
+            };
+            dialog.connect_closed(glib::clone!(
+                #[weak]
+                window,
+                move |_| {
+                    glib::timeout_add_local_once(
+                        AFTER_A_DIALOG,
+                        glib::clone!(
+                            #[weak]
+                            window,
+                            move || window.recover_a_lost_keyboard()
+                        ),
+                    );
+                }
+            ));
+        });
+    }
+
+    fn recover_a_lost_keyboard(&self) {
+        let imp = self.imp();
+        if self.visible_dialog().is_some() || self.is_editing() {
+            return;
+        }
+        let focus = GtkWindowExt::focus(self);
+        if self.is_previewing() {
+            if !focus.is_some_and(|focus| focus.is::<gtk::Text>()) {
+                imp.asset_preview.grab_focus();
+            }
+            return;
+        }
+        let first_buttons: [gtk::Widget; 3] = [
+            imp.history_buttons.get().upcast(),
+            imp.import_button.get().upcast(),
+            imp.grid_header.sidebar_button().upcast(),
+        ];
+        let is_lost = focus.is_none_or(|focus| {
+            !focus.is_mapped()
+                || focus.ancestor(adw::Dialog::static_type()).is_some()
+                || first_buttons
+                    .iter()
+                    .any(|button| focus == *button || focus.is_ancestor(button))
+        });
+        if is_lost && imp.asset_grid.is_mapped() {
+            self.give_the_keyboard_to_the_images();
+        }
+    }
+
+    fn give_the_keyboard_to_the_images(&self) {
+        GtkWindowExt::set_focus(self, None::<&gtk::Widget>);
+        self.imp().asset_grid.focus_selected_later();
     }
 
     fn give_the_keyboard_to_the_preview(&self) {
