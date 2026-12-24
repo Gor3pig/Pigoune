@@ -4012,7 +4012,33 @@ fn the_automatic_cleaning_says_nothing_during_an_import() {
     window.imp().library.replace(library);
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 129] = [
+fn tab_after_a_new_name_goes_where_it_should() {
+    let folder = Folder::new("renamed-then-tab");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    put_the_details_beside_the_images(window);
+    let grid = window.imp().asset_grid.get();
+    grid.select_asset(ids(window)[1]);
+    grid.focus_selected_later();
+    pump_until(|| grid.holds_focus());
+    pump(LONG);
+    window.start_renaming_selected();
+    let details = window.imp().asset_details.get();
+    pump_until(|| details.holds_focus());
+    pump(SHORT);
+    let name = details.imp().name_label.get();
+    name.set_text("holiday");
+    press_with_caps_lock(name.upcast_ref(), gtk::gdk::Key::Tab);
+
+    window.emit_by_name::<()>("move-focus", &[&gtk::DirectionType::TabForward]);
+    pump(LONG);
+    pump(LONG);
+
+    assert!(!name.is_editing());
+    assert!(details.holds_focus(), "the images were not asked for");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 130] = [
     (
         "a_wallpaper_asks_before_showing_what_a_hidden_mask_covered",
         a_wallpaper_asks_before_showing_what_a_hidden_mask_covered,
@@ -4528,6 +4554,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 129] = [
     (
         "the_automatic_cleaning_says_nothing_during_an_import",
         the_automatic_cleaning_says_nothing_during_an_import,
+    ),
+    (
+        "tab_after_a_new_name_goes_where_it_should",
+        tab_after_a_new_name_goes_where_it_should,
     ),
 ];
 

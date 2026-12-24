@@ -160,6 +160,7 @@ mod imp {
         pub animated: RefCell<Option<std::path::PathBuf>>,
         pub outside_clicks: RefCell<Option<gtk::GestureClick>>,
         pub ended_by_click: Cell<bool>,
+        pub left_with_tab: Cell<bool>,
         pub loading: RefCell<Option<glib::JoinHandle<()>>>,
     }
 
@@ -189,6 +190,7 @@ mod imp {
             self.obj().shorten_long_names();
             self.obj().show_full_name_on_hover();
             self.obj().finish_renaming_on_outside_clicks();
+            self.obj().watch_tab_in_the_name();
             self.obj().play_only_while_visible();
         }
     }
@@ -287,6 +289,23 @@ impl PigouneAssetDetails {
         });
     }
 
+    fn watch_tab_in_the_name(&self) {
+        let keys = gtk::EventControllerKey::new();
+        keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+        keys.connect_key_pressed(glib::clone!(
+            #[weak(rename_to = details)]
+            self,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, key, _, _| {
+                let is_tab = matches!(key, gdk::Key::Tab | gdk::Key::ISO_Left_Tab);
+                details.imp().left_with_tab.set(is_tab);
+                glib::Propagation::Proceed
+            }
+        ));
+        self.imp().name_label.add_controller(keys);
+    }
+
     pub(crate) fn is_ended_by_click(&self) -> bool {
         self.imp().ended_by_click.get()
     }
@@ -349,7 +368,7 @@ impl PigouneAssetDetails {
                 if let Some(id) = registered.take() {
                     name_label.disconnect(id);
                 }
-                if !details.is_ended_by_click() {
+                if !details.is_ended_by_click() && !details.imp().left_with_tab.get() {
                     when_finished_by_the_keyboard();
                 }
             }
