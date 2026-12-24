@@ -3837,7 +3837,52 @@ fn leaving_a_capture_asks_before_losing_it() {
     );
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 123] = [
+fn a_cropped_drawing_is_compared_with_the_right_place() {
+    let folder = Folder::new("cropped-drawing");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let drawing = folder.0.join("halves.svg");
+    std::fs::write(
+        &drawing,
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\">\
+         <rect width=\"50\" height=\"50\" fill=\"red\"/>\
+         <rect x=\"50\" width=\"50\" height=\"50\" fill=\"blue\"/></svg>",
+    )
+    .expect("written");
+    let mut document = pigoune_core::annotations::AnnotationDocument::default();
+    document.crop = Some(pigoune_core::annotations::Crop {
+        x: 1024,
+        y: 0,
+        width: 1024,
+        height: 1024,
+    });
+    let id = window
+        .imp()
+        .library
+        .borrow_mut()
+        .as_mut()
+        .expect("open")
+        .import_with_annotations(&drawing, &document)
+        .expect("imported");
+    window.refresh_grid();
+    window.imp().asset_grid.select_asset(id);
+    window.open_preview(None);
+    let preview = window.imp().asset_preview.get();
+    pump_until(|| preview.imp().zoom_view.comparison_region().is_some());
+
+    let region = preview
+        .imp()
+        .zoom_view
+        .comparison_region()
+        .expect("the original can be seen");
+    assert_eq!(
+        (region.x, region.y, region.width, region.height),
+        (0.5, 0.0, 0.5, 1.0)
+    );
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 124] = [
     (
         "a_wallpaper_asks_before_showing_what_a_hidden_mask_covered",
         a_wallpaper_asks_before_showing_what_a_hidden_mask_covered,
@@ -4329,6 +4374,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 123] = [
     (
         "leaving_a_capture_asks_before_losing_it",
         leaving_a_capture_asks_before_losing_it,
+    ),
+    (
+        "a_cropped_drawing_is_compared_with_the_right_place",
+        a_cropped_drawing_is_compared_with_the_right_place,
     ),
 ];
 

@@ -241,6 +241,12 @@ impl PigouneZoomView {
         self.queue_draw();
     }
 
+    #[cfg(test)]
+    pub fn comparison_region(&self) -> Option<Region> {
+        let layer = self.imp().comparison.borrow();
+        layer.as_ref().map(|(_, region)| *region)
+    }
+
     pub fn set_comparison_progress(&self, progress: f64) {
         let imp = self.imp();
         let progress = if imp.comparison.borrow().is_some() {
