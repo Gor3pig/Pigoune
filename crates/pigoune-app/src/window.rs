@@ -3402,9 +3402,35 @@ impl PigouneWindow {
         } else if selected > 1 {
             self.open_batch_rename();
         } else if imp.asset_grid.selected_asset().is_some() {
+            let was_in_the_images = imp.asset_grid.holds_focus();
             imp.grid_header.details_button().set_active(true);
-            imp.asset_details.start_renaming();
+            if was_in_the_images && !imp.details_split.is_collapsed() {
+                self.rename_and_come_back_to_the_images();
+            } else {
+                imp.asset_details.start_renaming();
+            }
         }
+    }
+
+    fn rename_and_come_back_to_the_images(&self) {
+        self.imp().asset_details.start_renaming_then(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move || {
+                glib::idle_add_local_once(glib::clone!(
+                    #[weak]
+                    window,
+                    move || {
+                        let imp = window.imp();
+                        let is_left_there = imp.asset_details.holds_focus()
+                            || GtkWindowExt::focus(&window).is_none();
+                        if is_left_there && !window.is_previewing() && !window.is_editing() {
+                            imp.asset_grid.focus_selected_later();
+                        }
+                    }
+                ));
+            }
+        ));
     }
 
     fn open_batch_rename(&self) {

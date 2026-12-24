@@ -3439,7 +3439,44 @@ fn another_view_keeps_the_keyboard_on_the_selected_image() {
     }
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 109] = [
+fn put_the_details_beside_the_images(window: &PigouneWindow) {
+    window.present();
+    pump(LONG);
+    window.imp().details_split.set_collapsed(false);
+    window.imp().grid_header.details_button().set_active(true);
+    pump(LONG);
+}
+
+fn a_renaming_ended_by_the_keyboard_comes_back_to_the_images() {
+    let folder = Folder::new("rename-back");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    put_the_details_beside_the_images(window);
+    let grid = window.imp().asset_grid.get();
+    let details = window.imp().asset_details.get();
+    let rename = |name: &str| {
+        pump(LONG);
+        window.start_renaming_selected();
+        pump(SHORT);
+        details.imp().name_label.set_text(name);
+        details.imp().name_label.stop_editing(true);
+        pump(LONG);
+    };
+    grid.select_asset(ids(window)[1]);
+    grid.focus_selected_later();
+    pump_until(|| grid.holds_focus());
+
+    rename("holiday");
+    pump_until(|| grid.holds_focus());
+    assert!(grid.holds_focus(), "the keyboard stays beside the name");
+
+    details.focus_tag_entry();
+    pump_until(|| details.holds_focus());
+    rename("winter");
+    assert!(!grid.holds_focus(), "it was not in the images before");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 110] = [
     (
         "a_wallpaper_asks_before_showing_what_a_hidden_mask_covered",
         a_wallpaper_asks_before_showing_what_a_hidden_mask_covered,
@@ -3875,6 +3912,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 109] = [
     (
         "another_view_keeps_the_keyboard_on_the_selected_image",
         another_view_keeps_the_keyboard_on_the_selected_image,
+    ),
+    (
+        "a_renaming_ended_by_the_keyboard_comes_back_to_the_images",
+        a_renaming_ended_by_the_keyboard_comes_back_to_the_images,
     ),
 ];
 

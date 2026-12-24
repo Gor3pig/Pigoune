@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -332,6 +333,34 @@ impl PigouneAssetDetails {
         let name_label = &self.imp().name_label;
         name_label.start_editing();
         name_label.grab_focus();
+    }
+
+    pub fn start_renaming_then(&self, when_finished_by_the_keyboard: impl Fn() + 'static) {
+        self.start_renaming();
+        let handler = Rc::new(Cell::new(None));
+        let registered = Rc::clone(&handler);
+        let id = self.imp().name_label.connect_editing_notify(glib::clone!(
+            #[weak(rename_to = details)]
+            self,
+            move |name_label| {
+                if name_label.is_editing() {
+                    return;
+                }
+                if let Some(id) = registered.take() {
+                    name_label.disconnect(id);
+                }
+                if !details.is_ended_by_click() {
+                    when_finished_by_the_keyboard();
+                }
+            }
+        ));
+        handler.set(Some(id));
+    }
+
+    pub(crate) fn holds_focus(&self) -> bool {
+        self.root()
+            .and_then(|root| root.focus())
+            .is_some_and(|focus| focus.is_ancestor(self))
     }
 
     #[template_callback]
