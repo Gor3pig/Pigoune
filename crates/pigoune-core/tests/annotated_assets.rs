@@ -330,6 +330,30 @@ fn a_capture_whose_annotations_cannot_be_saved_is_not_left_in_the_library() {
 }
 
 #[test]
+fn a_capture_never_enters_the_library_before_its_masks() {
+    let mut fixture = Fixture::new();
+    let capture = fixture.png("capture.png", 3);
+    let connection = Connection::open(fixture.library.root().join("library.db")).expect("opens");
+    connection
+        .execute_batch(
+            "CREATE TRIGGER stop_before_the_masks BEFORE INSERT ON asset_annotations
+             BEGIN SELECT RAISE(ABORT, 'stopped'); END;
+             CREATE TRIGGER nothing_after_the_stop BEFORE DELETE ON assets
+             BEGIN SELECT RAISE(ABORT, 'stopped'); END;",
+        )
+        .expect("triggers");
+    drop(connection);
+
+    let stopped = fixture
+        .library
+        .import_with_annotations(&capture, &document_with_a_blur(1.0));
+
+    assert!(stopped.is_err());
+    assert_eq!(fixture.asset_count(), 0, "the image is there without them");
+    assert!(fixture.files_on_disk().is_empty());
+}
+
+#[test]
 fn a_document_that_cannot_be_written_is_refused_without_a_trace() {
     let mut fixture = Fixture::new();
     let capture = fixture.png("capture.png", 1);

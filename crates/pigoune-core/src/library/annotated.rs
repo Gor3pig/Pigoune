@@ -2,12 +2,14 @@ use std::collections::HashMap;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use rusqlite::{OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, params};
 
 use super::collection::{id_batches, ids_as_json};
+use super::import_batch::ImportBatch;
 use super::trash::forget_thumbnails;
 use super::{
-    AnnotatedError, AssetId, ImportOutcome, Library, LibraryError, clock, details_store, layout,
+    AnnotatedError, AssetId, ImportOutcome, Library, LibraryError, clock, details_store, import,
+    layout,
 };
 use crate::annotations::AnnotationDocument;
 
@@ -87,17 +89,9 @@ impl Library {
     ) -> Result<(), AnnotatedError> {
         let stored_document = document.to_json()?;
         self.asset(id)?.ok_or(AnnotatedError::AssetNotFound(id))?;
-        let has_any = !document.objects.is_empty() || document.crop.is_some();
         let transaction = self.connection.transaction()?;
-        if has_any {
-            transaction.execute(
-                "INSERT INTO asset_annotations (asset_id, document, updated_at_unix_ms)
-                 VALUES (?1, ?2, ?3)
-                 ON CONFLICT (asset_id) DO UPDATE SET
-                    document = excluded.document,
-                    updated_at_unix_ms = excluded.updated_at_unix_ms",
-                params![id, stored_document, clock::now_unix_ms()],
-            )?;
+        if has_any(document) {
+            write_document(&transaction, id, &stored_document)?;
         } else {
             transaction.execute("DELETE FROM asset_annotations WHERE asset_id = ?1", [id])?;
         }
@@ -112,30 +106,33 @@ impl Library {
         source: &Path,
         document: &AnnotationDocument,
     ) -> Result<AssetId, AnnotatedError> {
-        document.to_json()?;
-        match self.import_file(source, None)? {
-            ImportOutcome::Imported(id) => match self.save_annotations(id, document) {
-                Ok(()) => Ok(id),
-                Err(error) => {
-                    self.forget_imported(id);
-                    Err(error)
+        let stored_document = document.to_json()?;
+        let prepared = import::prepare(source)?;
+        let mut batch = ImportBatch::begin(&self.connection)?;
+        let stored = self
+            .store_prepared(&prepared, |_| Ok(None), &mut batch)
+            .map_err(AnnotatedError::from)
+            .and_then(|outcome| {
+                if let ImportOutcome::Imported(id) = outcome
+                    && has_any(document)
+                {
+                    write_document(&self.connection, id, &stored_document)?;
                 }
-            },
+                Ok(outcome)
+            });
+        let outcome = match stored {
+            Ok(outcome) => outcome,
+            Err(error) => {
+                batch.abandon(&self.connection);
+                return Err(error);
+            }
+        };
+        batch.commit(&self.connection)?;
+        match outcome {
+            ImportOutcome::Imported(id) => Ok(id),
             ImportOutcome::AlreadyPresent(id)
             | ImportOutcome::AddedToCollection(id)
             | ImportOutcome::RestoredFromTrash(id) => Err(AnnotatedError::AlreadyPresent(id)),
-        }
-    }
-
-    fn forget_imported(&mut self, id: AssetId) {
-        let deleted = self
-            .connection
-            .execute("DELETE FROM assets WHERE id = ?1", [id])
-            .is_ok();
-        if deleted {
-            details_store::forget(&mut self.connection, &[id]);
-            let _ = super::storage_guard::remove_asset_folder(&self.root, id);
-            forget_thumbnails(&self.root, id);
         }
     }
 
@@ -180,6 +177,26 @@ impl Library {
             document,
         }
     }
+}
+
+fn has_any(document: &AnnotationDocument) -> bool {
+    !document.objects.is_empty() || document.crop.is_some()
+}
+
+fn write_document(
+    connection: &Connection,
+    id: AssetId,
+    stored_document: &str,
+) -> Result<(), LibraryError> {
+    connection.execute(
+        "INSERT INTO asset_annotations (asset_id, document, updated_at_unix_ms)
+         VALUES (?1, ?2, ?3)
+         ON CONFLICT (asset_id) DO UPDATE SET
+            document = excluded.document,
+            updated_at_unix_ms = excluded.updated_at_unix_ms",
+        params![id, stored_document, clock::now_unix_ms()],
+    )?;
+    Ok(())
 }
 
 fn render_key(content_hash: &str, document: &str, version: u32) -> String {
