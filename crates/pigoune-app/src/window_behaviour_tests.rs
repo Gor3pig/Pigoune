@@ -3232,7 +3232,36 @@ fn an_annotated_image_is_flattened_once_whatever_is_selected_meanwhile() {
     assert!(flat.exists(), "the selected image is ready");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 103] = [
+fn the_keyboard_reaches_the_preview_even_when_the_clicked_row_takes_it_back() {
+    let folder = Folder::new("keyboard-in-preview");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    pump(LONG);
+    let preview = window.imp().asset_preview.get();
+
+    let row = window
+        .imp()
+        .asset_grid
+        .imp()
+        .grid_view
+        .first_child()
+        .expect("a thumbnail");
+
+    window.activate_asset(Some(1));
+    assert!(row.grab_focus(), "the clicked row takes the keyboard");
+    assert!(!preview.is_focus());
+    pump(LONG);
+
+    assert!(window.is_previewing());
+    assert!(preview.is_focus(), "the keyboard is elsewhere");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 104] = [
+    (
+        "the_keyboard_reaches_the_preview_even_when_the_clicked_row_takes_it_back",
+        the_keyboard_reaches_the_preview_even_when_the_clicked_row_takes_it_back,
+    ),
     (
         "an_annotated_image_is_flattened_once_whatever_is_selected_meanwhile",
         an_annotated_image_is_flattened_once_whatever_is_selected_meanwhile,

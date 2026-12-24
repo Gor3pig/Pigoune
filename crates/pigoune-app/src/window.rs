@@ -7299,9 +7299,22 @@ impl PigouneWindow {
         imp.asset_preview.set_actionable(!self.is_showing_trash());
         imp.asset_preview
             .open(items, position, imp.asset_grid.thumbnails());
+        self.give_the_keyboard_to_the_preview();
         if let (Some(start), Some(texture)) = (flight_start, thumbnail) {
             self.fly_into_preview(start, texture);
         }
+    }
+
+    fn give_the_keyboard_to_the_preview(&self) {
+        glib::idle_add_local_once(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move || {
+                if window.is_previewing() {
+                    window.imp().asset_preview.grab_focus();
+                }
+            }
+        ));
     }
 
     fn fly_into_preview(&self, start: graphene::Rect, texture: gdk::Texture) {
