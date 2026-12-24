@@ -3024,7 +3024,45 @@ fn the_library_is_not_exported_while_the_masks_cannot_be_checked() {
     window.imp().library.replace(library);
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 97] = [
+fn an_annotated_image_stays_annotated_while_an_import_holds_the_library() {
+    let folder = Folder::new("annotated-held");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let shown = ids(window);
+    window
+        .imp()
+        .library
+        .borrow_mut()
+        .as_mut()
+        .expect("open")
+        .save_annotations(shown[1], &blurred_everywhere())
+        .expect("saved");
+    window.refresh_assets();
+    pump(SHORT);
+    let grid = window.imp().asset_grid.get();
+    let held = window.imp().library.take();
+    let annotated = |id| {
+        let asset = grid
+            .visible_assets()
+            .into_iter()
+            .find(|asset| asset.id() == id)
+            .expect("shown");
+        window.is_annotated(&asset)
+    };
+
+    assert!(
+        annotated(shown[1]),
+        "Files would open on the original image"
+    );
+    assert!(!annotated(shown[0]));
+    window.imp().library.replace(held);
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 98] = [
+    (
+        "an_annotated_image_stays_annotated_while_an_import_holds_the_library",
+        an_annotated_image_stays_annotated_while_an_import_holds_the_library,
+    ),
     (
         "the_library_is_not_exported_while_the_masks_cannot_be_checked",
         the_library_is_not_exported_while_the_masks_cannot_be_checked,

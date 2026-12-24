@@ -3645,7 +3645,7 @@ impl PigouneWindow {
             &gettext("Annotate…"),
             ANNOTATE_ACTION,
         ));
-        if self.is_annotated(asset.id()) {
+        if self.is_annotated(&asset) {
             menu.append_item(&shortcuts::menu_item(
                 &gettext("Show Original"),
                 SHOW_ORIGINAL_ACTION,
@@ -3653,12 +3653,11 @@ impl PigouneWindow {
         }
     }
 
-    fn is_annotated(&self, id: AssetId) -> bool {
-        self.imp()
-            .library
-            .borrow()
-            .as_ref()
-            .is_some_and(|library| library.annotations(id).ok().flatten().is_some())
+    fn is_annotated(&self, asset: &PigouneAssetObject) -> bool {
+        match self.imp().library.borrow().as_ref() {
+            Some(library) => library.annotations(asset.id()).ok().flatten().is_some(),
+            None => asset.annotation().is_some(),
+        }
     }
 
     fn annotation_target(&self) -> Option<PigouneAssetObject> {
@@ -3678,7 +3677,7 @@ impl PigouneWindow {
             AnnotationAccess::Unavailable(gettext("Animated images cannot be annotated yet"))
         } else {
             AnnotationAccess::Allowed {
-                annotated: self.is_annotated(asset.id()),
+                annotated: self.is_annotated(asset),
             }
         }
     }
@@ -4853,7 +4852,7 @@ impl PigouneWindow {
             return;
         };
         let failure = gettext("The file could not be shown in Files");
-        let path = if self.is_annotated(asset.id()) {
+        let path = if self.is_annotated(asset) {
             self.annotated_copy_to_show(asset.id()).await
         } else {
             asset.readable_source().ok_or_else(|| failure.clone())
