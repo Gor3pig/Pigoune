@@ -800,7 +800,7 @@ Pigoune retient l’état du panneau. Rien de cela ne change vos annotations, l�
 
 ### Cacher ce qui est privé
 
-Une annotation **Flou** ou **Pixelisation** cache ce qui est dessous, annotations comprises. Comme toute annotation, elle ne détruit rien : le fichier d’origine reste tel qu’il a été importé. Elle est enregistrée avec les autres annotations et reste modifiable : vous pouvez la déplacer, la redimensionner ou la masquer plus tard.
+Une annotation **Flou** ou **Pixelisation** cache ce qui est dessous, annotations comprises. Comme toute annotation, elle ne détruit rien : le fichier d’origine reste tel qu’il a été importé. Elle est enregistrée avec les autres annotations et reste modifiable : vous pouvez la déplacer, la redimensionner ou la masquer plus tard. Sa force de départ suit la taille de l’image, pour cacher autant sur une grande photo que sur une petite ; augmentez-la si vous devinez encore ce qu’il y a dessous.
 
 > [!WARNING]
 > L’image d’origine reste dans votre bibliothèque, avec ce que vous aviez caché. Une pixelisation à gros blocs supprime les détails qu’elle recouvre, mais un flou léger n’est pas une anonymisation et peut rester en partie récupérable. Pour tout ce qui est sensible, préférez une pixelisation ou un flou fort, et ne partagez pas le fichier d’origine.

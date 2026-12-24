@@ -79,6 +79,7 @@ mod imp {
         pub session: EditSession,
         pub interaction: Interaction,
         pub tool_options: HashMap<&'static str, Options>,
+        pub shortest_side: u32,
         pub crop_editor: Option<CropEditor>,
     }
 
@@ -88,6 +89,7 @@ mod imp {
                 session: EditSession::new(AnnotationDocument::default()),
                 interaction: Interaction::new(),
                 tool_options: HashMap::new(),
+                shortest_side: 0,
                 crop_editor: None,
             }
         }
@@ -385,7 +387,10 @@ impl PigouneEditor {
             self.choose_tool(EditorTool::Select);
         }
         imp.pixel_cache.clear();
-        let mut drawing = imp::Drawing::default();
+        let mut drawing = imp::Drawing {
+            shortest_side: width.min(height),
+            ..imp::Drawing::default()
+        };
         if let Some(session) = session {
             drawing.session = session;
         }
@@ -2471,11 +2476,8 @@ impl PigouneEditor {
             if selected_kind.as_deref() == Some(kind) {
                 drawing.session.set_option_on_selected(id, value.clone());
             } else {
-                drawing
-                    .tool_options
-                    .entry(definition.kind)
-                    .or_insert_with(|| Options::defaults(definition.options))
-                    .set(id, value.clone());
+                let options = remembered_options(drawing, definition).with(id, value.clone());
+                drawing.tool_options.insert(definition.kind, options);
             }
         }
         let options = self.target_options(definition);
@@ -2630,7 +2632,7 @@ fn remembered_options(drawing: &mut imp::Drawing, definition: &'static ToolDefin
     drawing
         .tool_options
         .entry(definition.kind)
-        .or_insert_with(|| Options::defaults(definition.options))
+        .or_insert_with(|| definition.starting_options(drawing.shortest_side))
         .clone()
 }
 

@@ -533,3 +533,46 @@ fn a_blur_radius_is_kept_up_to_one_hundred_and_fifty_and_no_further() {
     ));
     assert!(near(blur.number("radius"), 12.0));
 }
+
+#[test]
+fn a_new_mask_hides_as_much_on_a_large_photo_as_on_a_small_image() {
+    let starts_at = |shortest_side: u32, radius: f32, cell: f32| {
+        for (kind, option, expected) in [("blur", "radius", radius), ("pixelate", "cell", cell)] {
+            let mut shape = boxed(kind, 0.0, 0.0, 10.0, 10.0);
+            shape.options = definition(kind)
+                .expect("tool")
+                .starting_options(shortest_side);
+            assert!(
+                near(shape.number(option), expected),
+                "{kind} {shortest_side}"
+            );
+        }
+    };
+
+    starts_at(0, 12.0, 12.0);
+    starts_at(600, 12.0, 12.0);
+    starts_at(800, 12.0, 12.0);
+    starts_at(1080, 16.0, 16.0);
+    starts_at(3024, 45.0, 45.0);
+    starts_at(8000, 120.0, 80.0);
+    starts_at(u32::MAX, 150.0, 80.0);
+}
+
+#[test]
+fn a_tool_that_hides_nothing_starts_with_its_usual_options() {
+    for kind in ["rectangle", "arrow", "text", "highlight"] {
+        let Some(tool) = definition(kind) else {
+            continue;
+        };
+        assert_eq!(tool.starting_options(6000), Options::defaults(tool.options));
+    }
+}
+
+#[test]
+fn a_mask_saved_without_a_size_keeps_the_size_it_always_had() {
+    for (kind, option) in [("blur", "radius"), ("pixelate", "cell")] {
+        let mut shape = boxed(kind, 0.0, 0.0, 10.0, 10.0);
+        shape.options = Options::new();
+        assert!(near(shape.number(option), 12.0));
+    }
+}

@@ -368,3 +368,36 @@ pub fn a_text_being_typed_needs_saving(editor: &PigouneEditor) {
 
     assert!(editor.needs_saving(), "the text would be lost");
 }
+
+fn plain_texture(width: i32, height: i32) -> gdk::Texture {
+    let pixels = usize::try_from(width * height).expect("a size");
+    let stride = usize::try_from(width).expect("a width") * 4;
+    let bytes = glib::Bytes::from_owned(vec![255_u8; pixels * 4]);
+    gdk::MemoryTexture::new(width, height, gdk::MemoryFormat::R8g8b8a8, &bytes, stride).upcast()
+}
+
+pub fn a_new_mask_follows_the_size_of_the_image_until_it_is_chosen() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let editor: PigouneEditor = glib::Object::new();
+    let pixelate = definition("pixelate").expect("tool");
+    let cell = || {
+        editor
+            .target_options(pixelate)
+            .get("cell")
+            .and_then(pigoune_core::annotations::Value::as_f64)
+            .expect("a size")
+    };
+    let near = |left: f64, right: f64| (left - right).abs() < 1e-6;
+
+    editor.open_texture(&plain_texture(2000, 1600));
+    editor.choose_tool(EditorTool::Pixelate);
+    assert!(near(cell(), 24.0), "a large image: {}", cell());
+
+    editor.apply_option("cell", &pigoune_core::annotations::Value::from(9.0));
+    assert!(near(cell(), 9.0), "the chosen size is kept");
+
+    editor.open_texture(&plain_texture(300, 200));
+    editor.choose_tool(EditorTool::Pixelate);
+    assert!(near(cell(), 12.0), "a small image: {}", cell());
+}

@@ -1,5 +1,7 @@
+use serde_json::Value;
+
 use super::Color;
-use super::options::{DefaultValue, OptionKind, OptionSpec};
+use super::options::{DefaultValue, OptionKind, OptionSpec, Options};
 use super::sketch::ROUGHNESS_CHOICES;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,7 +38,25 @@ impl ToolDefinition {
     pub fn spec(&self, id: &str) -> Option<&'static OptionSpec> {
         self.options.iter().find(|spec| spec.id == id)
     }
+
+    #[must_use]
+    pub fn starting_options(&self, shortest_side: u32) -> Options {
+        let mut options = Options::defaults(self.options);
+        for spec in [&RADIUS, &CELL] {
+            if self.spec(spec.id).is_some()
+                && let (DefaultValue::Number(usual), OptionKind::Number { max, .. }) =
+                    (spec.default, spec.kind)
+            {
+                let growth = f64::from(shortest_side) / SIDE_HIDDEN_BY_THE_DEFAULTS;
+                let hiding = (f64::from(usual) * growth.max(1.0)).round();
+                options.set(spec.id, Value::from(hiding.min(f64::from(max))));
+            }
+        }
+        options
+    }
 }
+
+const SIDE_HIDDEN_BY_THE_DEFAULTS: f64 = 800.0;
 
 const RED: Color = Color {
     r: 0xe0,
