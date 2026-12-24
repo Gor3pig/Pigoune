@@ -14,6 +14,7 @@ pub const THUMBNAIL_PIXELS: u32 = 256;
 const REMEMBERED_THUMBNAILS: usize = 600;
 const MOST_CONCURRENT_LOADS: usize = 4;
 const MOST_CONCURRENT_DECODES: usize = 4;
+const MOST_CONCURRENT_FULL_IMAGES: usize = 2;
 const MOST_CONCURRENT_HUGE_IMAGES: usize = 2;
 const HUGE_IMAGE_PIXELS: u64 = 32_000_000;
 const VECTOR_MIME_TYPES: [&str; 2] = ["image/svg+xml", "image/svg+xml-compressed"];
@@ -23,6 +24,8 @@ const SMALLEST_PROBE_PIXELS: u32 = 64;
 thread_local! {
     static LOAD_SLOTS: LoadSlots = LoadSlots::new(MOST_CONCURRENT_LOADS);
     static DECODE_SLOTS: LoadSlots = LoadSlots::new(MOST_CONCURRENT_DECODES);
+    static REDUCED_IMAGE_SLOTS: LoadSlots = LoadSlots::new(MOST_CONCURRENT_LOADS);
+    static FULL_IMAGE_SLOTS: LoadSlots = LoadSlots::new(MOST_CONCURRENT_FULL_IMAGES);
     static HUGE_IMAGE_SLOTS: LoadSlots = LoadSlots::new(MOST_CONCURRENT_HUGE_IMAGES);
 }
 
@@ -175,7 +178,26 @@ pub async fn render(file: &Path, pixels: u32) -> Option<gdk::Texture> {
     if let Some(page) = page_file_of(file).await {
         return pages_texture(file, page, pixels).await.ok();
     }
-    let mut image = source_loader(file).await?.load().await.ok()?;
+    let slots = REDUCED_IMAGE_SLOTS.with(Clone::clone);
+    until_its_end(slots, reduced_image(file.to_path_buf(), pixels)).await
+}
+
+async fn until_its_end<T: 'static>(
+    slots: LoadSlots,
+    load: impl Future<Output = Option<T>> + 'static,
+) -> Option<T> {
+    let slot = slots.acquire().await;
+    glib::spawn_future_local(async move {
+        let _slot = slot;
+        load.await
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+async fn reduced_image(file: PathBuf, pixels: u32) -> Option<gdk::Texture> {
+    let mut image = source_loader(&file).await?.load().await.ok()?;
     let details = image.details();
     let is_vector = VECTOR_MIME_TYPES.contains(&image.mime_type().as_str());
     let (width, height) = if is_vector {
@@ -325,7 +347,12 @@ pub async fn load_detailed(file: &Path, vector_pixels: u32) -> Option<DetailedIm
             approximate,
         });
     }
-    let mut image = source_loader(file).await?.load().await.ok()?;
+    let slots = FULL_IMAGE_SLOTS.with(Clone::clone);
+    until_its_end(slots, full_image(file.to_path_buf(), vector_pixels)).await
+}
+
+async fn full_image(file: PathBuf, vector_pixels: u32) -> Option<DetailedImage> {
+    let mut image = source_loader(&file).await?.load().await.ok()?;
     let details = image.details();
     let (width, height) = (details.width(), details.height());
     let is_vector = VECTOR_MIME_TYPES.contains(&image.mime_type().as_str());
@@ -561,7 +588,9 @@ fn scaled_to(width: u32, height: u32, pixels: u32) -> (u32, u32) {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
     use std::fs;
+    use std::rc::Rc;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
@@ -815,6 +844,35 @@ mod tests {
         assert_eq!(last, Some("the last one"));
         assert!(while_closed <= 4, "{while_closed} at once");
         assert!(started.load(Ordering::SeqCst) <= 4, "{started:?} in all");
+    }
+
+    #[test]
+    fn loads_left_behind_keep_their_slot_until_their_end() {
+        const REQUESTS: usize = 12;
+        let context = glib::MainContext::new();
+        let slots = crate::load_slots::LoadSlots::new(2);
+        let started = Rc::new(Cell::new(0));
+        let (open_gate, gate) = async_channel::bounded::<()>(1);
+
+        let last = context.block_on(async {
+            for _ in 0..REQUESTS {
+                let (started, gate) = (started.clone(), gate.clone());
+                let load = super::until_its_end(slots.clone(), async move {
+                    started.set(started.get() + 1);
+                    let _ = gate.recv().await;
+                    Some(())
+                });
+                let left_behind = context.spawn_local(load);
+                glib::timeout_future(Duration::from_millis(5)).await;
+                left_behind.abort();
+            }
+            assert_eq!(started.get(), 2, "at once");
+            drop(open_gate);
+            super::until_its_end(slots.clone(), async { Some("the last one") }).await
+        });
+
+        assert_eq!(last, Some("the last one"));
+        assert_eq!(started.get(), 2, "in all");
     }
 
     #[test]
