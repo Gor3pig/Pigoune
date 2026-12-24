@@ -3909,7 +3909,32 @@ fn another_image_chosen_meanwhile_is_not_annotated_in_its_place() {
     assert!(!window.is_editing(), "the image left behind is edited");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 125] = [
+fn an_image_is_never_trashed_for_one_whose_file_is_missing() {
+    let folder = Folder::new("duplicate-missing");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let all = ids(window);
+    let (kept, other) = (all[0], all[1]);
+    let file = {
+        let library = window.imp().library.borrow();
+        let library = library.as_ref().expect("a library is open");
+        let asset = library.asset(kept).expect("read").expect("there");
+        let original = library.original_of(&asset).expect("a place");
+        original.path().to_path_buf()
+    };
+    let removal = pigoune_core::ConfirmedRemoval::new(kept, vec![other]).expect("a valid choice");
+    std::fs::remove_file(&file).expect("the file disappears");
+
+    let refused = window.remove_duplicates(&removal);
+
+    let Err(crate::duplicates_page::RemovalFailure::Refused(refusal)) = refused else {
+        panic!("the good copy stays");
+    };
+    assert!(refusal.body.contains("file"), "{}", refusal.body);
+    assert_eq!(trashed(window), 0);
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 126] = [
     (
         "a_wallpaper_asks_before_showing_what_a_hidden_mask_covered",
         a_wallpaper_asks_before_showing_what_a_hidden_mask_covered,
@@ -4409,6 +4434,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 125] = [
     (
         "another_image_chosen_meanwhile_is_not_annotated_in_its_place",
         another_image_chosen_meanwhile_is_not_annotated_in_its_place,
+    ),
+    (
+        "an_image_is_never_trashed_for_one_whose_file_is_missing",
+        an_image_is_never_trashed_for_one_whose_file_is_missing,
     ),
 ];
 

@@ -2225,7 +2225,25 @@ impl PigouneWindow {
             .flatten()
     }
 
+    fn can_read_the_file_of(&self, id: AssetId) -> bool {
+        let library = self.imp().library.borrow();
+        library.as_ref().is_none_or(|library| {
+            library.asset(id).ok().flatten().is_none_or(|asset| {
+                library
+                    .original_of(&asset)
+                    .is_ok_and(|original| original.read().is_ok())
+            })
+        })
+    }
+
     fn remove_duplicates(&self, removal: &ConfirmedRemoval) -> Removed {
+        if !self.can_read_the_file_of(removal.kept()) {
+            return Err(RemovalFailure::Refused(Refusal {
+                title: gettext("Unable to Change the Asset"),
+                body: gettext("This image could not be loaded: its file may be missing or damaged"),
+                try_again: false,
+            }));
+        }
         let outcome = self.change_library(|library| library.trash_confirmed_duplicates(removal));
         match outcome {
             Some(Ok(stamp)) => Ok(stamp),
