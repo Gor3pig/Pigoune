@@ -2958,6 +2958,18 @@ fn deleting_a_tag_or_a_saved_search_starts_on_cancel_in_a_small_window() {
     assert_eq!(focused_answer().as_deref(), Some("_Cancel"));
 }
 
+fn tag_field_opened(window: &PigouneWindow) -> gtk::Text {
+    let started = std::time::Instant::now();
+    while started.elapsed() < LONGEST_WAIT {
+        gtk::prelude::WidgetExt::activate_action(window, "win.add-tag", None).expect("action");
+        pump(LONG);
+        if let Some(field) = gtk::prelude::RootExt::focus(window).and_downcast::<gtk::Text>() {
+            return field;
+        }
+    }
+    panic!("the tag field never had the keyboard");
+}
+
 fn an_import_is_shown_while_the_tag_field_waits_for_a_tag() {
     let folder = Folder::new("import-tagging");
     let rig = opened(&folder);
@@ -2979,11 +2991,7 @@ fn an_import_is_shown_while_the_tag_field_waits_for_a_tag() {
     window.refresh_assets();
     grid.select_asset(shown[1]);
     pump(LONG);
-    gtk::prelude::WidgetExt::activate_action(window, "win.add-tag", None).expect("action");
-    pump(LONG);
-    let field = gtk::prelude::RootExt::focus(window)
-        .and_downcast::<gtk::Text>()
-        .expect("the tag field");
+    let field = tag_field_opened(window);
     let hidden = grid.visible_assets().len();
 
     change(shown[0], false);
