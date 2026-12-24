@@ -261,7 +261,43 @@ pub fn an_ordinary_analysis_still_records_colors_and_hashes() {
     assert_eq!(colors_of(window, &libraries.second_root).len(), 2);
 }
 
-const ANALYSIS_TESTS: [(&str, fn()); 7] = [
+pub fn an_image_that_could_not_be_drawn_once_is_analysed_later() {
+    let rig = rig();
+    let window = &rig.window;
+    let libraries = libraries(&TWO_FILES);
+    let context = glib::MainContext::default();
+    let analyse = || {
+        let colors = context.block_on(start(window, Analysis::Colors));
+        let hashes = context.block_on(start(window, Analysis::Hashes));
+        assert_eq!((colors.ok(), hashes.ok()), (Some(true), Some(true)));
+    };
+    open_in(window, &libraries.first_root);
+    let file = {
+        let library = window.imp().library.borrow();
+        let library = library.as_ref().expect("open");
+        let waiting = library.assets_awaiting_visual_hash(1).expect("read");
+        let asset = library.asset(waiting[0]).expect("read").expect("an image");
+        library.root().join(asset.stored_path)
+    };
+    let image = std::fs::read(&file).expect("the image is read");
+    std::fs::write(&file, "out of order").expect("the image is damaged");
+
+    analyse();
+
+    assert_eq!(awaiting_hash(window, &libraries.first_root), 1);
+    assert_eq!(window.analysis_backlog(), (0, 2));
+
+    std::fs::write(&file, image).expect("the image is back");
+    open_in(window, &libraries.second_root);
+    open_in(window, &libraries.first_root);
+    analyse();
+
+    assert_eq!(awaiting_hash(window, &libraries.first_root), 0);
+    let colors = colors_of(window, &libraries.first_root);
+    assert!(colors.iter().all(|(_, colors)| colors != "[]"));
+}
+
+const ANALYSIS_TESTS: [(&str, fn()); 8] = [
     (
         "colors_waiting_for_a_thumbnail_are_dropped_after_a_library_change",
         colors_waiting_for_a_thumbnail_are_dropped_after_a_library_change,
@@ -289,6 +325,10 @@ const ANALYSIS_TESTS: [(&str, fn()); 7] = [
     (
         "an_ordinary_analysis_still_records_colors_and_hashes",
         an_ordinary_analysis_still_records_colors_and_hashes,
+    ),
+    (
+        "an_image_that_could_not_be_drawn_once_is_analysed_later",
+        an_image_that_could_not_be_drawn_once_is_analysed_later,
     ),
 ];
 

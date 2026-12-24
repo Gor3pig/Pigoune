@@ -31,7 +31,7 @@ enum Reading {
     Text(String),
     Failed,
     FileAway,
-    TooSlow,
+    PutOff,
     ReaderBroken,
 }
 
@@ -157,7 +157,7 @@ async fn read_one(
         return if !file.is_file() || thumbnails::pages_are_out_of_reach(&file).await {
             Reading::FileAway
         } else if image_check::decoder_works().await {
-            Reading::Failed
+            Reading::PutOff
         } else {
             Reading::ReaderBroken
         };
@@ -172,7 +172,7 @@ async fn read_one(
     .await;
     match outcome {
         Ok(Some(Ok(text))) => Reading::Text(text),
-        Ok(Some(Err(OcrError::TooSlow(_)))) => Reading::TooSlow,
+        Ok(Some(Err(OcrError::TooSlow(_)))) => Reading::PutOff,
         Ok(Some(Err(OcrError::Unavailable(problem)))) => {
             glib::g_warning!("pigoune", "The text of images is not read: {problem}");
             Reading::ReaderBroken
@@ -215,8 +215,8 @@ async fn read_waiting_images(window: &glib::WeakRef<PigouneWindow>) -> Option<()
             match read_with_a_second_chance(image, &batch.languages, window).await {
                 Reading::Text(text) => read.push(image.read_as(text).await),
                 Reading::Failed => read.push(image.read_as(String::new()).await),
-                reading @ (Reading::FileAway | Reading::TooSlow) => {
-                    if matches!(reading, Reading::TooSlow) {
+                reading @ (Reading::FileAway | Reading::PutOff) => {
+                    if matches!(reading, Reading::PutOff) {
                         let window = window.upgrade()?;
                         window.imp().slow_image_texts.borrow_mut().insert(image.id);
                     }
@@ -432,6 +432,7 @@ impl PigouneWindow {
 
     pub(crate) fn forget_unread_images(&self) {
         self.imp().slow_image_texts.borrow_mut().clear();
+        self.imp().images_not_drawn.borrow_mut().clear();
         self.count_out_of_reach(0);
     }
 
@@ -441,8 +442,10 @@ impl PigouneWindow {
             .set(u64::try_from(count).unwrap_or(u64::MAX));
     }
 
-    pub(crate) fn without_texts_out_of_reach(&self, (waiting, total): (u64, u64)) -> (u64, u64) {
-        let out_of_reach = self.imp().image_texts_out_of_reach.get();
+    pub(crate) fn without_images_out_of_reach(&self, (waiting, total): (u64, u64)) -> (u64, u64) {
+        let not_drawn = self.imp().images_not_drawn.borrow().len();
+        let not_drawn = u64::try_from(not_drawn).unwrap_or(u64::MAX);
+        let out_of_reach = not_drawn.max(self.imp().image_texts_out_of_reach.get());
         (waiting.saturating_sub(out_of_reach), total)
     }
 

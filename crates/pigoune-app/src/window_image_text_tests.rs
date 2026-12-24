@@ -509,7 +509,7 @@ fn an_image_that_cannot_be_reached_does_not_hold_the_analysis() {
         || found(window, "secours") == 1 && !window.imp().reading_image_text.get()
     ));
     assert_eq!(waiting(window), 1, "a missing file was marked as read");
-    assert_eq!(window.without_texts_out_of_reach((1, 2)), (0, 2));
+    assert_eq!(window.without_images_out_of_reach((1, 2)), (0, 2));
     assert!(matches!(
         window.image_text_progress(),
         Some(ImageTextProgress::Read {
@@ -739,6 +739,40 @@ fn an_image_whose_reading_failed_once_is_read_again() {
     assert_eq!(found(window, "secours"), 2);
 }
 
+fn an_image_that_could_not_be_drawn_is_read_when_the_library_opens_again() {
+    let rig = rig();
+    let window = &rig.window;
+    let folder = Folder::new("image-text-not-drawn");
+    let root = library(&folder, "Texts");
+    let file = {
+        let library = Library::open(&root).expect("the library opens");
+        let recipe = "tesseract";
+        let waiting = library
+            .assets_awaiting_image_text(recipe, 1)
+            .expect("the waiting images are listed");
+        let asset = library.asset(waiting[0]).expect("read").expect("an image");
+        root.join(asset.stored_path)
+    };
+    let image = std::fs::read(&file).expect("the image is read");
+    std::fs::write(&file, "out of order").expect("the image is damaged");
+    open(window, &root);
+
+    turn(window, true);
+
+    assert!(pump_until(
+        || found(window, "secours") == 1 && !window.imp().reading_image_text.get()
+    ));
+    assert_eq!(waiting(window), 1);
+    assert!(pump_until(|| window.analysis_backlog().0 == 0));
+
+    std::fs::write(&file, image).expect("the image is back");
+    window.close_library();
+    open(window, &root);
+
+    assert!(all_read(window));
+    assert_eq!(found(window, "secours"), 2);
+}
+
 fn a_closed_window_is_not_kept_alive_by_the_reading() {
     let rig = rig();
     let folder = Folder::new("image-text-closed");
@@ -776,7 +810,7 @@ const fn case(name: &'static str, reader: &'static [&'static str], test: fn()) -
     Case { name, reader, test }
 }
 
-const CASES: [Case; 25] = [
+const CASES: [Case; 26] = [
     case(
         "desktop",
         &[SETUP, WORDS],
@@ -886,6 +920,11 @@ const CASES: [Case; 25] = [
         "failed-once",
         &[SETUP, FAILING_ONCE, WORDS],
         an_image_whose_reading_failed_once_is_read_again,
+    ),
+    case(
+        "not-drawn",
+        &[SETUP, WORDS],
+        an_image_that_could_not_be_drawn_is_read_when_the_library_opens_again,
     ),
     case(
         "missing",

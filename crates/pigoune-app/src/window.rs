@@ -410,6 +410,7 @@ mod imp {
         pub search_notice: OnceCell<crate::image_text_invitation::NoticeWidgets>,
         pub image_texts_out_of_reach: Cell<u64>,
         pub slow_image_texts: RefCell<std::collections::HashSet<pigoune_core::AssetId>>,
+        pub images_not_drawn: RefCell<std::collections::HashSet<pigoune_core::AssetId>>,
         pub rebuilding_thumbnails: Cell<Option<u32>>,
         pub activity: crate::analysis_pace::Activity,
         pub library_generation: Cell<u32>,
@@ -2606,6 +2607,7 @@ impl PigouneWindow {
         if self.imp().analysing_colors.replace(true) {
             return;
         }
+        self.imp().images_not_drawn.borrow_mut().clear();
         let window = self.clone();
         glib::spawn_future_local(async move {
             loop {
@@ -2695,15 +2697,14 @@ impl PigouneWindow {
                 if !self.wait_for_calm_in(generation).await {
                     return false;
                 }
-                let colors = match thumbnails::thumbnail(&file, &thumbnail_file).await {
-                    Some(texture) => {
-                        let pixels = asset_colors::rgba_pixels(&texture);
-                        gio::spawn_blocking(move || dominant_colors(&pixels))
-                            .await
-                            .unwrap_or_default()
-                    }
-                    None => Vec::new(),
+                let Some(texture) = thumbnails::thumbnail(&file, &thumbnail_file).await else {
+                    self.imp().images_not_drawn.borrow_mut().insert(id);
+                    continue;
                 };
+                let pixels = asset_colors::rgba_pixels(&texture);
+                let colors = gio::spawn_blocking(move || dominant_colors(&pixels))
+                    .await
+                    .unwrap_or_default();
                 analysed.push((id, colors));
             }
             if !self.record_colors(generation, &analysed) {
@@ -2729,8 +2730,12 @@ impl PigouneWindow {
                 if !self.wait_for_calm_in(generation).await {
                     return false;
                 }
-                let analysis = analyse_drawing(&file, &thumbnail_file).await.flatten();
-                analysed.push((id, analysis));
+                match analyse_drawing(&file, &thumbnail_file).await {
+                    Some(analysis) => analysed.push((id, analysis)),
+                    None => {
+                        self.imp().images_not_drawn.borrow_mut().insert(id);
+                    }
+                }
             }
             if !self.record_analyses(generation, &analysed) {
                 return false;
@@ -2840,18 +2845,33 @@ impl PigouneWindow {
                 Some(recipe) => library
                     .analysis_backlog_with_text(&recipe)
                     .ok()
-                    .map(|backlog| self.without_texts_out_of_reach(backlog)),
-                None => library.analysis_backlog().ok(),
+                    .map(|backlog| self.without_images_out_of_reach(backlog)),
+                None => library
+                    .analysis_backlog()
+                    .ok()
+                    .map(|backlog| self.without_images_out_of_reach(backlog)),
             })
             .unwrap_or_default()
     }
 
     fn files_awaiting_colors(&self) -> Option<Vec<(AssetId, PathBuf, PathBuf)>> {
-        self.files_awaiting(|library| library.assets_awaiting_colors(COLOR_BATCH))
+        self.drawable_files_awaiting(Library::assets_awaiting_colors)
     }
 
     fn files_awaiting_visual_hashes(&self) -> Option<Vec<(AssetId, PathBuf, PathBuf)>> {
-        self.files_awaiting(|library| library.assets_awaiting_visual_hash(COLOR_BATCH))
+        self.drawable_files_awaiting(Library::assets_awaiting_visual_hash)
+    }
+
+    fn drawable_files_awaiting(
+        &self,
+        awaiting: impl Fn(&Library, usize) -> Result<Vec<AssetId>, LibraryError>,
+    ) -> Option<Vec<(AssetId, PathBuf, PathBuf)>> {
+        let not_drawn = self.imp().images_not_drawn.borrow();
+        self.files_awaiting(|library| {
+            let mut ids = awaiting(library, COLOR_BATCH + not_drawn.len())?;
+            ids.retain(|id| !not_drawn.contains(id));
+            Ok(ids)
+        })
     }
 
     fn files_awaiting(
