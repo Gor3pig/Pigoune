@@ -690,9 +690,7 @@ mod imp {
                 window.choose_library_to_open().await;
             });
             class.install_action(SEARCH_ACTION, None, |window, _, _| {
-                if !window.is_previewing() {
-                    window.imp().grid_header.focus_search();
-                }
+                window.start_searching();
             });
             class.install_action(PREFERENCES_ACTION, None, |window, _, _| {
                 window.show_preferences();
@@ -3390,6 +3388,13 @@ impl PigouneWindow {
                 ));
             }
             _ => {}
+        }
+    }
+
+    fn start_searching(&self) {
+        if !self.is_previewing() {
+            self.imp().asset_details.finish_renaming();
+            self.imp().grid_header.focus_search();
         }
     }
 

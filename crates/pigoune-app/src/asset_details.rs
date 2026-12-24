@@ -291,7 +291,7 @@ impl PigouneAssetDetails {
         self.imp().ended_by_click.get()
     }
 
-    fn finish_renaming(&self) {
+    pub(crate) fn finish_renaming(&self) {
         let name_label = &self.imp().name_label;
         if name_label.is_editing() {
             name_label.stop_editing(true);

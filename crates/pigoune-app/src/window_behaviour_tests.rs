@@ -3600,7 +3600,34 @@ fn a_held_key_acts_only_once_on_the_window() {
     );
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 114] = [
+fn the_search_keeps_the_keyboard_it_took_during_a_renaming() {
+    let folder = Folder::new("rename-then-search");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    put_the_details_beside_the_images(window);
+    let grid = window.imp().asset_grid.get();
+    grid.select_asset(ids(window)[1]);
+    grid.focus_selected_later();
+    pump_until(|| grid.holds_focus());
+    window.start_renaming_selected();
+    pump(SHORT);
+    let name = window.imp().asset_details.imp().name_label.get();
+    name.set_text("holiday");
+
+    gtk::prelude::WidgetExt::activate_action(window, super::SEARCH_ACTION, None)
+        .expect("the search answers");
+    pump(LONG);
+    pump(LONG);
+
+    assert!(focus_is_in(
+        window,
+        &window.imp().grid_header.search_entry()
+    ));
+    assert!(!name.is_editing(), "the name is still being typed");
+    assert!(grid_names(window).contains(&"holiday".to_owned()));
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 115] = [
     (
         "a_wallpaper_asks_before_showing_what_a_hidden_mask_covered",
         a_wallpaper_asks_before_showing_what_a_hidden_mask_covered,
@@ -4056,6 +4083,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 114] = [
     (
         "a_held_key_acts_only_once_on_the_window",
         a_held_key_acts_only_once_on_the_window,
+    ),
+    (
+        "the_search_keeps_the_keyboard_it_took_during_a_renaming",
+        the_search_keeps_the_keyboard_it_took_during_a_renaming,
     ),
 ];
 
