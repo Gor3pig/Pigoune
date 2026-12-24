@@ -3160,18 +3160,7 @@ impl PigouneWindow {
         }
         match Library::open(&root) {
             Ok(library) => self.show_library(library),
-            Err(error) => {
-                if matches!(
-                    error,
-                    LibraryError::NotFound(_) | LibraryError::NotALibrary(_)
-                ) {
-                    self.store_recent_libraries(&recent_libraries::without(
-                        &self.recent_library_paths(),
-                        path,
-                    ));
-                }
-                self.show_opening_error(&root, &error);
-            }
+            Err(error) => self.show_opening_error(&root, &error),
         }
     }
 

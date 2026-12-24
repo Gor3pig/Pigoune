@@ -54,7 +54,7 @@ Quand une bibliothèque est ouverte, le menu principal permet de :
 
 #### Bibliothèques récentes
 
-**Bibliothèques récentes**, dans le menu principal, liste les dernières bibliothèques ouvertes, cinq par défaut. La page d’accueil les affiche aussi, pour en rouvrir une d’un clic.
+**Bibliothèques récentes**, dans le menu principal, liste les dernières bibliothèques ouvertes, cinq par défaut. La page d’accueil les affiche aussi, pour en rouvrir une d’un clic. Une bibliothèque dont le dossier est absent, sur un disque débranché par exemple, reste dans la liste.
 
 Pour nettoyer la liste, retirez une bibliothèque avec sa croix sur la page d’accueil, ou choisissez **Effacer la liste**, là ou dans le menu. Seule la liste change : les bibliothèques elles-mêmes sont conservées.
 

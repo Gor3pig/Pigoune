@@ -54,7 +54,7 @@ While a library is open, the main menu lets you:
 
 #### Recent libraries
 
-**Recent Libraries** in the main menu lists the last libraries you opened, five by default. The welcome page shows them too, so you can reopen one in a click.
+**Recent Libraries** in the main menu lists the last libraries you opened, five by default. The welcome page shows them too, so you can reopen one in a click. A library whose folder is away, on an unplugged drive for example, stays in the list.
 
 To clean the list, remove a library with its cross on the welcome page, or choose **Clear the List** there or in the menu. Only the list changes: the libraries themselves are kept.
 

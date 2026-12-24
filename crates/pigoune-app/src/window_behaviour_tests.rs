@@ -3627,7 +3627,23 @@ fn the_search_keeps_the_keyboard_it_took_during_a_renaming() {
     assert!(grid_names(window).contains(&"holiday".to_owned()));
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 115] = [
+fn a_recent_library_that_is_away_stays_in_the_list() {
+    let folder = Folder::new("recent-away");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let away = folder.0.join("Away.pigoune").to_string_lossy().into_owned();
+    window.store_recent_libraries(std::slice::from_ref(&away));
+
+    window.open_recent_library(&away);
+
+    assert!(
+        window.visible_dialog().is_some(),
+        "the failure is explained"
+    );
+    assert_eq!(window.recent_library_paths(), [away]);
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 116] = [
     (
         "a_wallpaper_asks_before_showing_what_a_hidden_mask_covered",
         a_wallpaper_asks_before_showing_what_a_hidden_mask_covered,
@@ -4087,6 +4103,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 115] = [
     (
         "the_search_keeps_the_keyboard_it_took_during_a_renaming",
         the_search_keeps_the_keyboard_it_took_during_a_renaming,
+    ),
+    (
+        "a_recent_library_that_is_away_stays_in_the_list",
+        a_recent_library_that_is_away_stays_in_the_list,
     ),
 ];
 
