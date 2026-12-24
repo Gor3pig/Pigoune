@@ -13,12 +13,14 @@ use crate::page_renderer::{self, PageProblem};
 pub const THUMBNAIL_PIXELS: u32 = 256;
 const REMEMBERED_THUMBNAILS: usize = 600;
 const MOST_CONCURRENT_LOADS: usize = 4;
+const MOST_CONCURRENT_DECODES: usize = 4;
 const VECTOR_MIME_TYPES: [&str; 2] = ["image/svg+xml", "image/svg+xml-compressed"];
 const RGBA_CHANNELS: usize = 4;
 const SMALLEST_PROBE_PIXELS: u32 = 64;
 
 thread_local! {
     static LOAD_SLOTS: LoadSlots = LoadSlots::new(MOST_CONCURRENT_LOADS);
+    static DECODE_SLOTS: LoadSlots = LoadSlots::new(MOST_CONCURRENT_DECODES);
 }
 
 #[derive(Default)]
@@ -398,10 +400,21 @@ fn texture_of(image: RgbaImage) -> Option<gdk::Texture> {
 
 async fn photoshop_texture(file: &Path, longest_side: Option<u32>) -> Option<gdk::Texture> {
     let file = file.to_path_buf();
-    gio::spawn_blocking(move || photoshop_picture(&file, longest_side))
-        .await
-        .ok()
-        .flatten()
+    decoded(move || photoshop_picture(&file, longest_side)).await
+}
+
+async fn decoded<T: Send + 'static>(
+    decode: impl FnOnce() -> Option<T> + Send + 'static,
+) -> Option<T> {
+    let slots = DECODE_SLOTS.with(Clone::clone);
+    let slot = slots.acquire().await;
+    gio::spawn_blocking(move || {
+        let _slot = slot;
+        decode()
+    })
+    .await
+    .ok()
+    .flatten()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -475,10 +488,7 @@ fn drawn_page(
 
 async fn gimp_texture(file: &Path, longest_side: Option<u32>) -> Option<(gdk::Texture, bool)> {
     let file = file.to_path_buf();
-    gio::spawn_blocking(move || gimp_picture(&file, longest_side))
-        .await
-        .ok()
-        .flatten()
+    decoded(move || gimp_picture(&file, longest_side)).await
 }
 
 pub fn gimp_picture(file: &Path, longest_side: Option<u32>) -> Option<(gdk::Texture, bool)> {
@@ -530,6 +540,9 @@ fn scaled_to(width: u32, height: u32, pixels: u32) -> (u32, u32) {
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::{Arc, Mutex};
+    use std::time::Duration;
 
     use gtk::prelude::*;
     use gtk::{gdk, glib};
@@ -751,6 +764,35 @@ mod tests {
         assert_eq!(thumbnail.width().max(thumbnail.height()), 256);
         let read = read.expect("the page is drawn");
         assert!(read.height() > 4000, "its text must stay readable");
+    }
+
+    #[test]
+    fn decodes_left_behind_never_pile_up() {
+        const REQUESTS: usize = 12;
+        let context = glib::MainContext::new();
+        let started = Arc::new(AtomicUsize::new(0));
+        let gate = Arc::new(Mutex::new(()));
+        let closed = gate.lock().expect("the gate");
+
+        context.block_on(async {
+            for _ in 0..REQUESTS {
+                let (started, gate) = (started.clone(), gate.clone());
+                let left_behind = context.spawn_local(super::decoded(move || {
+                    started.fetch_add(1, Ordering::SeqCst);
+                    drop(gate.lock());
+                    Some(())
+                }));
+                glib::timeout_future(Duration::from_millis(10)).await;
+                left_behind.abort();
+            }
+        });
+        let while_closed = started.load(Ordering::SeqCst);
+        drop(closed);
+        let last = context.block_on(super::decoded(|| Some("the last one")));
+
+        assert_eq!(last, Some("the last one"));
+        assert!(while_closed <= 4, "{while_closed} at once");
+        assert!(started.load(Ordering::SeqCst) <= 4, "{started:?} in all");
     }
 
     #[test]
