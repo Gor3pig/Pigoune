@@ -96,7 +96,7 @@ pub async fn thumbnail_from(
         return Some(stored);
     }
     let file = source.await?;
-    let texture = render(&file, THUMBNAIL_PIXELS).await?;
+    let texture = within(render(&file, THUMBNAIL_PIXELS).await?, THUMBNAIL_PIXELS).await;
     store(&texture, thumbnail_file);
     Some(texture)
 }
@@ -349,6 +349,15 @@ pub async fn load_icon_size(file: &Path, size: Dimensions) -> Option<DetailedIma
 fn fits_within(texture: &gdk::Texture, pixels: u32) -> bool {
     u32::try_from(texture.width()).is_ok_and(|width| width <= pixels)
         && u32::try_from(texture.height()).is_ok_and(|height| height <= pixels)
+}
+
+async fn within(texture: gdk::Texture, pixels: u32) -> gdk::Texture {
+    if fits_within(&texture, pixels) {
+        return texture;
+    }
+    let side = |length: i32| u32::try_from(length).unwrap_or(1);
+    let (width, height) = fit_within(side(texture.width()), side(texture.height()), pixels);
+    downscaled(texture, width, height).await
 }
 
 async fn downscaled(texture: gdk::Texture, width: u32, height: u32) -> gdk::Texture {
@@ -714,6 +723,34 @@ mod tests {
                 "{name}"
             );
         }
+    }
+
+    #[test]
+    fn the_thumbnail_of_a_page_without_a_box_in_its_header_is_small_and_kept() {
+        if !ghostscript_is_installed() {
+            return;
+        }
+        let context = glib::MainContext::new();
+        let folder = std::env::temp_dir().join(format!("pigoune-late-box-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("a folder");
+        let file = folder.join("late.eps");
+        std::fs::write(
+            &file,
+            "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: (atend)\n%%EndComments\n0 0 moveto 100 0 lineto 100 50 lineto 0 50 lineto fill\nshowpage\n%%Trailer\n%%BoundingBox: 0 0 100 50\n%%EOF\n",
+        )
+        .expect("written");
+
+        let thumbnail = context.block_on(super::thumbnail_from(
+            std::future::ready(Some(file.clone())),
+            &folder.join("thumbnail.png"),
+        ));
+        let read = context.block_on(render(&file, 1600));
+
+        let _ = std::fs::remove_dir_all(&folder);
+        let thumbnail = thumbnail.expect("the thumbnail is drawn");
+        assert_eq!(thumbnail.width().max(thumbnail.height()), 256);
+        let read = read.expect("the page is drawn");
+        assert!(read.height() > 4000, "its text must stay readable");
     }
 
     #[test]
