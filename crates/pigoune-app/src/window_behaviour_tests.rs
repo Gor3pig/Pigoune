@@ -3010,7 +3010,25 @@ fn an_import_is_shown_while_the_tag_field_waits_for_a_tag() {
     assert_eq!(grid.visible_assets().len(), hidden + 1);
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 96] = [
+fn the_library_is_not_exported_while_the_masks_cannot_be_checked() {
+    let folder = Folder::new("unknown-library-masks");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let allowed = |window: &PigouneWindow| {
+        gtk::glib::MainContext::default().block_on(window.confirm_library_export())
+    };
+    assert!(allowed(window));
+
+    let library = window.imp().library.take();
+    assert!(!allowed(window));
+    window.imp().library.replace(library);
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 97] = [
+    (
+        "the_library_is_not_exported_while_the_masks_cannot_be_checked",
+        the_library_is_not_exported_while_the_masks_cannot_be_checked,
+    ),
     (
         "an_import_is_shown_while_the_tag_field_waits_for_a_tag",
         an_import_is_shown_while_the_tag_field_waits_for_a_tag,

@@ -4649,10 +4649,20 @@ impl PigouneWindow {
             .library
             .borrow()
             .as_ref()
-            .and_then(|library| library.annotated_ids().ok())
-            .map_or(0, |ids| ids.len());
-        if annotated == 0 {
-            return true;
+            .map(pigoune_core::Library::annotated_ids);
+        match annotated {
+            Some(Ok(ids)) if ids.is_empty() => return true,
+            Some(Ok(_)) => {}
+            Some(Err(error)) => {
+                self.show_export_error(&error);
+                return false;
+            }
+            None => {
+                self.show_toast(&gettext(
+                    "An import is already in progress. Wait for it to finish, then try again.",
+                ));
+                return false;
+            }
         }
         let dialog = adw::AlertDialog::new(
             Some(&gettext("Export the Original Images Too?")),
