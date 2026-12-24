@@ -4244,10 +4244,10 @@ impl PigouneWindow {
         self.refresh_sidebar();
         self.refresh_grid();
         self.refresh_selected_tags();
-        self.refresh_selected_favorites();
+        self.refresh_previewed_asset();
     }
 
-    fn refresh_selected_favorites(&self) {
+    fn refresh_previewed_asset(&self) {
         let targeted = self.targeted_assets();
         if self.is_previewing()
             && let [asset] = &targeted[..]
@@ -4260,6 +4260,19 @@ impl PigouneWindow {
                 .and_then(|library| library.asset(asset.id()).ok().flatten());
             if let Some(stored) = stored {
                 asset.set_favorite(stored.is_favorite);
+                if asset.display_name() != stored.display_name {
+                    asset.set_display_name(stored.display_name);
+                }
+                for (field, value) in [
+                    (TextField::Note, &stored.note),
+                    (TextField::SourceUrl, &stored.source_url),
+                    (TextField::License, &stored.license),
+                    (TextField::Author, &stored.author),
+                ] {
+                    if asset.text(field) != *value {
+                        asset.set_text(field, value);
+                    }
+                }
             }
         }
         if targeted.len() > 1 {
@@ -6097,7 +6110,7 @@ impl PigouneWindow {
                     }
                 }
                 imp.asset_grid.resort_after_favorites_changed();
-                self.refresh_selected_favorites();
+                self.refresh_previewed_asset();
                 self.schedule_counts_refresh();
                 self.show_favorite_toast(true, &fresh_ids);
             }
@@ -8263,7 +8276,7 @@ impl PigouneWindow {
                         selected.iter().map(PigouneAssetObject::id).collect();
                     self.remove_from_grid(&leaving);
                 } else {
-                    self.refresh_selected_favorites();
+                    self.refresh_previewed_asset();
                     self.drop_assets_leaving_view(&changed);
                     if showing_favorites && !changed.is_empty() {
                         self.refresh_grid_in_place();

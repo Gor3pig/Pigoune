@@ -4038,7 +4038,50 @@ fn tab_after_a_new_name_goes_where_it_should() {
     assert!(details.holds_focus(), "the images were not asked for");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 130] = [
+fn the_preview_follows_a_redone_name_and_note() {
+    let folder = Folder::new("preview-redone");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let chosen = ids(window)[0];
+    let first_name = stored_name(window, chosen);
+    window.search(&first_name);
+    pump(SHORT);
+    window.imp().asset_grid.select_asset(chosen);
+    window.open_preview(None);
+    pump(SHORT);
+    let shown = window.imp().asset_preview.shown_asset().expect("previewed");
+
+    window.rename_asset(&shown, "holiday");
+    window.undo();
+    pump(SHORT);
+    assert_eq!(shown_name_and_note(window).0, first_name);
+    window.redo();
+    pump(SHORT);
+    assert_eq!(shown_name_and_note(window).0, "holiday");
+
+    let shown = window.imp().asset_preview.shown_asset().expect("previewed");
+    window.change_asset_text(&shown, TextField::Note, "lion");
+    window.undo();
+    pump(SHORT);
+    assert_eq!(shown_name_and_note(window).1, "");
+    window.redo();
+    pump(SHORT);
+    assert_eq!(shown_name_and_note(window).1, "lion");
+}
+
+fn stored_name(window: &PigouneWindow, id: AssetId) -> String {
+    let library = window.imp().library.borrow();
+    let library = library.as_ref().expect("a library is open");
+    let asset = library.asset(id).expect("read").expect("there");
+    asset.display_name
+}
+
+fn shown_name_and_note(window: &PigouneWindow) -> (String, String) {
+    let shown = window.imp().asset_preview.shown_asset().expect("previewed");
+    (shown.display_name(), shown.note())
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 131] = [
     (
         "a_wallpaper_asks_before_showing_what_a_hidden_mask_covered",
         a_wallpaper_asks_before_showing_what_a_hidden_mask_covered,
@@ -4558,6 +4601,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 130] = [
     (
         "tab_after_a_new_name_goes_where_it_should",
         tab_after_a_new_name_goes_where_it_should,
+    ),
+    (
+        "the_preview_follows_a_redone_name_and_note",
+        the_preview_follows_a_redone_name_and_note,
     ),
 ];
 
