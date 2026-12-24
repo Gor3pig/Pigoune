@@ -4114,7 +4114,34 @@ fn the_keyboard_stays_in_details_that_cover_the_images() {
     assert!(details.holds_focus(), "the keyboard went nowhere");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 132] = [
+fn a_question_about_the_trash_only_concerns_its_own_library() {
+    let folder = Folder::new("trash-one");
+    let second = Folder::new("trash-two");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.set_trashed(&ids(window)[..1], true);
+    window.ask_to_empty_trash();
+    let question = window
+        .visible_dialog()
+        .and_downcast::<adw::AlertDialog>()
+        .expect("the question is asked");
+    let answer = || {
+        question.emit_by_name_with_details::<()>(
+            "response",
+            gtk::glib::Quark::from_str(super::EMPTY_TRASH_RESPONSE),
+            &[&super::EMPTY_TRASH_RESPONSE],
+        );
+    };
+
+    window.show_library(library_with(&second, "Other", "Beta", &PICTURES));
+    pump(SHORT);
+    window.set_trashed(&ids(window)[..1], true);
+    answer();
+    assert_eq!(trashed(window), 1, "the other trash is left alone");
+    question.force_close();
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 133] = [
     (
         "a_wallpaper_asks_before_showing_what_a_hidden_mask_covered",
         a_wallpaper_asks_before_showing_what_a_hidden_mask_covered,
@@ -4642,6 +4669,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 132] = [
     (
         "the_keyboard_stays_in_details_that_cover_the_images",
         the_keyboard_stays_in_details_that_cover_the_images,
+    ),
+    (
+        "a_question_about_the_trash_only_concerns_its_own_library",
+        a_question_about_the_trash_only_concerns_its_own_library,
     ),
 ];
 

@@ -3944,12 +3944,17 @@ impl PigouneWindow {
         alert.set_response_appearance(EMPTY_TRASH_RESPONSE, adw::ResponseAppearance::Destructive);
         alert.set_default_response(Some(CLOSE_RESPONSE));
         alert.set_close_response(CLOSE_RESPONSE);
+        let generation = self.imp().library_generation.get();
         alert.connect_response(
             Some(EMPTY_TRASH_RESPONSE),
             glib::clone!(
                 #[weak(rename_to = window)]
                 self,
-                move |_, _| window.empty_trash()
+                move |_, _| {
+                    if window.is_library_generation(generation) {
+                        window.empty_trash();
+                    }
+                }
             ),
         );
         alert.present(Some(self));
