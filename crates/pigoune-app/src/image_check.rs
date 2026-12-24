@@ -1,6 +1,8 @@
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
 
-use gtk::{gio, glib};
+use gtk::{gdk, gio, glib};
+use pigoune_core::JpegEnd;
 
 const PROBE_PIXELS: u32 = 64;
 const SAMPLE_PNG: [u8; 70] = [
@@ -68,9 +70,31 @@ impl ImageCheck {
         let mut loader = glycin::Loader::new(gio::File::for_path(path));
         loader.use_expose_base_dir(false);
         match self.context.block_on(decode(loader)) {
-            Ok(()) => true,
+            Ok(()) => self.has_all_its_pixels(path),
             Err(error) => error.is_out_of_memory() || error.is_timeout(),
         }
+    }
+
+    fn has_all_its_pixels(&self, path: &Path) -> bool {
+        match pigoune_core::jpeg_end(path) {
+            JpegEnd::Marked => true,
+            JpegEnd::Cut => false,
+            JpegEnd::Unsure([one_ending, another_ending]) => {
+                let one = self.picture_of(one_ending);
+                one.is_some() && one == self.picture_of(another_ending)
+            }
+        }
+    }
+
+    fn picture_of(&self, bytes: Vec<u8>) -> Option<u64> {
+        self.context.block_on(async {
+            let mut image = glycin::Loader::new_vec(bytes).load().await.ok()?;
+            let texture = image.next_frame().await.ok()?.texture();
+            let (pixels, stride) = gdk::TextureDownloader::new(&texture).download_bytes();
+            let mut hasher = DefaultHasher::new();
+            (pixels.as_ref(), stride).hash(&mut hasher);
+            Some(hasher.finish())
+        })
     }
 }
 
@@ -147,6 +171,30 @@ mod tests {
         ] {
             assert!(check.is_intact(&fixture(name)), "{name}");
         }
+    }
+
+    #[test]
+    fn a_photo_cut_while_it_was_downloaded_is_not_intact_wherever_it_was_cut() {
+        let bytes = fs::read(fixture("woven-photo.jpg")).expect("fixture exists");
+        let file = std::env::temp_dir().join(format!("pigoune-woven-{}.jpg", std::process::id()));
+        let check = ImageCheck::start();
+        let is_intact = |bytes: &[u8]| {
+            fs::write(&file, bytes).expect("written");
+            check.is_intact(&file)
+        };
+        let end = bytes.len() - 2;
+
+        assert!(is_intact(&bytes));
+        assert!(is_intact(&bytes[..end]), "only the end marker is missing");
+        assert!(is_intact(&[&bytes[..], b"added by a site"].concat()));
+        for percent in [40, 60, 80, 97] {
+            let cut = &bytes[..bytes.len() * percent / 100];
+            assert!(!is_intact(cut), "cut at {percent}%");
+            let reserved = [cut, &vec![0; bytes.len() - cut.len()]].concat();
+            assert!(!is_intact(&reserved), "never filled after {percent}%");
+        }
+
+        fs::remove_file(&file).expect("removed");
     }
 
     #[test]

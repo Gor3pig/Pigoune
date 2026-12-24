@@ -7,6 +7,7 @@ mod frame_timing;
 mod gif;
 mod icns;
 mod ico;
+mod jpeg;
 mod layered;
 mod orientation;
 mod pages;
@@ -60,6 +61,7 @@ pub fn container_preview(path: &Path) -> Option<Vec<u8>> {
         _ => layered::layered_preview_png(path),
     }
 }
+pub use jpeg::{JpegEnd, jpeg_end};
 pub use psd::{
     PsdError, is_photoshop_file, photoshop_file_is_intact, photoshop_problem, read_merged_image,
     read_merged_image_file, read_merged_image_from,
