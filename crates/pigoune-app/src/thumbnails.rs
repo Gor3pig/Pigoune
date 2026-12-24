@@ -398,9 +398,6 @@ fn is_needlessly_deep(texture: &gdk::Texture) -> bool {
         Format::R16g16b16,
         Format::R16g16b16a16,
         Format::R16g16b16a16Premultiplied,
-        Format::G16,
-        Format::G16a16,
-        Format::G16a16Premultiplied,
     ];
     sixteen_bits.contains(&texture.format()) && texture.color_state() == gdk::ColorState::srgb()
 }
@@ -1109,6 +1106,17 @@ mod tests {
             .set_bytes(Some(&glib::Bytes::from_static(&[0; 6])))
             .build();
         assert!(!super::is_needlessly_deep(&wide), "its shades need them");
+        let gray = gdk::MemoryTexture::new(
+            1,
+            1,
+            gdk::MemoryFormat::G16,
+            &glib::Bytes::from_static(&[0; 2]),
+            2,
+        );
+        assert!(
+            !super::is_needlessly_deep(gray.upcast_ref()),
+            "two bytes are already less"
+        );
         assert_eq!(huge.format(), gdk::MemoryFormat::R8g8b8a8);
         assert_eq!((huge.width(), huge.height()), (8000, 4100));
         let mut downloader = gdk::TextureDownloader::new(&huge);
