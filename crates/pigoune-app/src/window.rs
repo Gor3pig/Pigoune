@@ -6900,7 +6900,7 @@ impl PigouneWindow {
                 std::io::ErrorKind::NotFound => Ok(()),
                 _ => Err(error),
             })
-            .and_then(|()| fs::create_dir_all(&folder))
+            .and_then(|()| capture_draft::create_private_folder(&folder))
             .and_then(|()| fs::write(&image, &capture.source_png));
         let stored = match written {
             Ok(()) => self

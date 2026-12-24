@@ -1,8 +1,7 @@
 use std::fs;
 use std::io::{self, Write};
-#[cfg(test)]
-use std::path::Path;
-use std::path::PathBuf;
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+use std::path::{Path, PathBuf};
 
 use gtk::glib;
 use pigoune_core::annotations::AnnotationDocument;
@@ -12,6 +11,14 @@ const ORIGINAL_NAME: &str = "original.png";
 const DOCUMENT_NAME: &str = "document.json";
 const UNFINISHED_NAME: &str = "document.json.unfinished";
 const UNFINISHED_ORIGINAL_NAME: &str = "original.png.unfinished";
+const OWNER_ONLY: u32 = 0o700;
+
+pub fn create_private_folder(folder: &Path) -> io::Result<()> {
+    if let Some(parent) = folder.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::DirBuilder::new().mode(OWNER_ONLY).create(folder)
+}
 
 #[derive(Debug, Clone)]
 pub struct Draft {
@@ -49,7 +56,12 @@ impl Draft {
     }
 
     fn write_atomically(&self, unfinished: &str, name: &str, content: &[u8]) -> io::Result<()> {
-        fs::create_dir_all(&self.folder)?;
+        match create_private_folder(&self.folder) {
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                fs::set_permissions(&self.folder, fs::Permissions::from_mode(OWNER_ONLY))?;
+            }
+            created => created?,
+        }
         let partial = self.folder.join(unfinished);
         let mut file = fs::File::create(&partial)?;
         file.write_all(content)?;
@@ -80,6 +92,7 @@ impl Draft {
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::fs::PermissionsExt;
     use std::sync::atomic::{AtomicU32, Ordering};
 
     use pigoune_core::annotations::{
@@ -151,6 +164,27 @@ mod tests {
         assert!(draft.has_content());
         draft.clear();
         assert!(!draft.has_content());
+    }
+
+    #[test]
+    fn only_the_owner_can_look_into_a_draft_even_an_older_one() {
+        let mode = |draft: &Draft| {
+            let metadata = std::fs::metadata(draft.folder()).expect("a folder");
+            metadata.permissions().mode() & 0o777
+        };
+        let new = fresh();
+        new.store_original(b"png").expect("stored");
+        assert_eq!(mode(&new), 0o700);
+
+        let older = fresh();
+        std::fs::create_dir_all(older.folder()).expect("created");
+        std::fs::set_permissions(older.folder(), std::fs::Permissions::from_mode(0o755))
+            .expect("opened to everyone");
+        older.store_document(&document()).expect("stored");
+        assert_eq!(mode(&older), 0o700);
+
+        new.clear();
+        older.clear();
     }
 
     #[test]
