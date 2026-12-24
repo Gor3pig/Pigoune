@@ -18,6 +18,8 @@ const MOST_CONCURRENT_FULL_IMAGES: usize = 2;
 const MOST_CONCURRENT_DRAWINGS: usize = 2;
 const MOST_CONCURRENT_HUGE_IMAGES: usize = 2;
 const HUGE_IMAGE_PIXELS: u64 = 32_000_000;
+const MOST_CONCURRENT_HEAVY_FILES: usize = 1;
+const HEAVY_FILE_BYTES: u64 = 256 * 1024 * 1024;
 const VECTOR_EXTENSIONS: [&str; 2] = ["svg", "svgz"];
 const VECTOR_MIME_TYPES: [&str; 2] = ["image/svg+xml", "image/svg+xml-compressed"];
 const RGBA_CHANNELS: usize = 4;
@@ -30,6 +32,7 @@ thread_local! {
     static FULL_IMAGE_SLOTS: LoadSlots = LoadSlots::new(MOST_CONCURRENT_FULL_IMAGES);
     static DRAWING_SLOTS: LoadSlots = LoadSlots::new(MOST_CONCURRENT_DRAWINGS);
     static HUGE_IMAGE_SLOTS: LoadSlots = LoadSlots::new(MOST_CONCURRENT_HUGE_IMAGES);
+    static HEAVY_FILE_SLOTS: LoadSlots = LoadSlots::new(MOST_CONCURRENT_HEAVY_FILES);
 }
 
 #[derive(Default)]
@@ -182,7 +185,22 @@ pub async fn render(file: &Path, pixels: u32) -> Option<gdk::Texture> {
         return pages_texture(file, page, pixels).await.ok();
     }
     let slots = REDUCED_IMAGE_SLOTS.with(Clone::clone);
-    until_its_end(slots, reduced_image(file.to_path_buf(), pixels)).await
+    let turn = turn_of_a_heavy_file(file).await;
+    let file = file.to_path_buf();
+    until_its_end(slots, async move {
+        let _turn = turn;
+        reduced_image(file, pixels).await
+    })
+    .await
+}
+
+async fn turn_of_a_heavy_file(file: &Path) -> Option<Slot> {
+    let size = std::fs::metadata(file).ok()?.len();
+    if size <= HEAVY_FILE_BYTES {
+        return None;
+    }
+    let slots = HEAVY_FILE_SLOTS.with(Clone::clone);
+    Some(slots.acquire().await)
 }
 
 pub async fn until_its_end<T: 'static>(
@@ -355,7 +373,13 @@ pub async fn load_detailed(file: &Path, vector_pixels: u32) -> Option<DetailedIm
     } else {
         FULL_IMAGE_SLOTS.with(Clone::clone)
     };
-    until_its_end(slots, full_image(file.to_path_buf(), vector_pixels)).await
+    let turn = turn_of_a_heavy_file(file).await;
+    let file = file.to_path_buf();
+    until_its_end(slots, async move {
+        let _turn = turn;
+        full_image(file, vector_pixels).await
+    })
+    .await
 }
 
 fn is_drawing(file: &Path) -> bool {
@@ -958,6 +982,45 @@ mod tests {
         assert_eq!(small.map(|small| small.width()), Some(256));
         assert!(waited.is_err(), "it did not wait");
         assert_eq!(shown.map(|shown| shown.width()), Some(256));
+    }
+
+    #[test]
+    fn very_heavy_files_are_read_one_at_a_time() {
+        let context = glib::MainContext::new();
+        let folder = std::env::temp_dir().join(format!("pigoune-heavy-{}", std::process::id()));
+        fs::create_dir_all(&folder).expect("a folder");
+        let picture = one_pixel();
+        let (heavy, ordinary) = (folder.join("heavy.png"), folder.join("ordinary.png"));
+        for file in [&heavy, &ordinary] {
+            picture.save_to_png(file).expect("written");
+        }
+        fs::File::options()
+            .write(true)
+            .open(&heavy)
+            .and_then(|file| file.set_len(super::HEAVY_FILE_BYTES + 1))
+            .expect("made longer");
+        let held = super::HEAVY_FILE_SLOTS.with(super::LoadSlots::try_acquire);
+        assert!(held.is_some(), "nothing heavy is being read");
+
+        let patience = Duration::from_secs(1);
+        let (small, thumbnail, full) = context.block_on(async {
+            (
+                load_detailed(&ordinary, 64).await,
+                glib::future_with_timeout(patience, render(&heavy, 64)).await,
+                glib::future_with_timeout(patience, load_detailed(&heavy, 64)).await,
+            )
+        });
+        drop(held);
+        let next = context.block_on(glib::future_with_timeout(
+            Duration::from_secs(20),
+            render(&heavy, 64),
+        ));
+
+        let _ = fs::remove_dir_all(&folder);
+        assert!(small.is_some(), "an ordinary file does not wait");
+        assert!(thumbnail.is_err(), "the thumbnail did not wait");
+        assert!(full.is_err(), "the full image did not wait");
+        assert!(next.is_ok(), "the turn was never given back");
     }
 
     #[test]
