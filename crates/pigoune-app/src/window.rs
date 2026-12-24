@@ -2239,6 +2239,9 @@ impl PigouneWindow {
         let pending = library
             .count_awaiting_visual_hash()
             .map_err(|error| error_messages::describe(&error))?;
+        let not_drawn = self.imp().images_not_drawn.borrow().len();
+        let not_drawn = u64::try_from(not_drawn).unwrap_or(u64::MAX);
+        let pending = pending.saturating_sub(not_drawn);
         Ok(PlannedSearch { plan, pending })
     }
 
@@ -2260,6 +2263,8 @@ impl PigouneWindow {
 
     fn replace_stored_file(&self, id: AssetId, copy: &Path) -> Replaced {
         self.put_back_stored_file(id, copy)?;
+        self.imp().images_not_drawn.borrow_mut().remove(&id);
+        self.imp().slow_image_texts.borrow_mut().remove(&id);
         self.imp().asset_grid.forget_thumbnails();
         self.imp().asset_grid.remove_assets(&[id]);
         self.analyse_colors();
@@ -2852,6 +2857,10 @@ impl PigouneWindow {
                     .map(|backlog| self.without_images_out_of_reach(backlog)),
             })
             .unwrap_or_default()
+    }
+
+    fn could_not_be_drawn(&self, id: AssetId) -> bool {
+        self.imp().images_not_drawn.borrow().contains(&id)
     }
 
     fn files_awaiting_colors(&self) -> Option<Vec<(AssetId, PathBuf, PathBuf)>> {
@@ -5410,6 +5419,7 @@ impl PigouneWindow {
         let library = library.as_ref()?;
         let asset = library.asset(id).ok().flatten()?;
         let outcome = match library.similar_assets(id, SIMILAR_DISTANCE).ok()? {
+            SimilarSearch::Pending if self.could_not_be_drawn(id) => SimilarOutcome::NoFingerprint,
             SimilarSearch::Pending => SimilarOutcome::Pending,
             SimilarSearch::NoFingerprint => SimilarOutcome::NoFingerprint,
             SimilarSearch::Found(similar) if similar.is_empty() => SimilarOutcome::NothingSimilar,

@@ -11,6 +11,7 @@ use pigoune_core::{AssetColor, DominantColor, Library, Rgb, RgbaImage, visual_an
 
 use super::PigouneWindow;
 use super::opening_tests::{Folder, library_with, rig};
+use crate::similar_dialog::SimilarOutcome;
 
 const ISOLATED_CACHE: &str = "XDG_CACHE_HOME";
 const CHILD_FLAG: &str = "PIGOUNE_ANALYSIS_TESTS_CHILD";
@@ -297,7 +298,40 @@ pub fn an_image_that_could_not_be_drawn_once_is_analysed_later() {
     assert!(colors.iter().all(|(_, colors)| colors != "[]"));
 }
 
-const ANALYSIS_TESTS: [(&str, fn()); 8] = [
+pub fn an_image_that_cannot_be_drawn_is_not_announced_as_being_analysed() {
+    let rig = rig();
+    let window = &rig.window;
+    let libraries = libraries(&ONE_FILE);
+    let context = glib::MainContext::default();
+    open_in(window, &libraries.first_root);
+    let (id, file) = {
+        let library = window.imp().library.borrow();
+        let library = library.as_ref().expect("open");
+        let waiting = library.assets_awaiting_visual_hash(1).expect("read");
+        let asset = library.asset(waiting[0]).expect("read").expect("an image");
+        (asset.id, library.root().join(asset.stored_path))
+    };
+    let repaired = libraries.first.0.join("repaired.jpg");
+    std::fs::copy(&file, &repaired).expect("the image is kept");
+    std::fs::write(&file, "out of order").expect("the image is damaged");
+    let outcome = || window.similar_outcome(id).expect("an outcome").1;
+    let pending = || window.duplicate_plan().map(|search| search.pending);
+    assert!(matches!(outcome(), SimilarOutcome::Pending));
+    assert_eq!(pending(), Ok(1));
+
+    assert_eq!(
+        context.block_on(start(window, Analysis::Hashes)).ok(),
+        Some(true)
+    );
+
+    assert!(matches!(outcome(), SimilarOutcome::NoFingerprint));
+    assert_eq!(pending(), Ok(0));
+
+    assert!(window.replace_stored_file(id, &repaired).is_ok());
+    assert!(matches!(outcome(), SimilarOutcome::Pending));
+}
+
+const ANALYSIS_TESTS: [(&str, fn()); 9] = [
     (
         "colors_waiting_for_a_thumbnail_are_dropped_after_a_library_change",
         colors_waiting_for_a_thumbnail_are_dropped_after_a_library_change,
@@ -329,6 +363,10 @@ const ANALYSIS_TESTS: [(&str, fn()); 8] = [
     (
         "an_image_that_could_not_be_drawn_once_is_analysed_later",
         an_image_that_could_not_be_drawn_once_is_analysed_later,
+    ),
+    (
+        "an_image_that_cannot_be_drawn_is_not_announced_as_being_analysed",
+        an_image_that_cannot_be_drawn_is_not_announced_as_being_analysed,
     ),
 ];
 
