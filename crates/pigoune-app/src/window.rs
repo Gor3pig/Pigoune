@@ -8692,7 +8692,14 @@ impl PigouneWindow {
     }
 
     fn show_opening_error(&self, root: &Path, error: &LibraryError) {
-        opening_error_alert(root, error).present(Some(self));
+        let alert = opening_error_alert(root, error);
+        let is_shown_already = self
+            .visible_dialog()
+            .and_downcast::<adw::AlertDialog>()
+            .is_some_and(|shown| shown.heading() == alert.heading());
+        if !is_shown_already {
+            alert.present(Some(self));
+        }
     }
 
     fn restore_window_state(&self, settings: &gio::Settings) {

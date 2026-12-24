@@ -3643,7 +3643,26 @@ fn a_recent_library_that_is_away_stays_in_the_list() {
     assert_eq!(window.recent_library_paths(), [away]);
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 116] = [
+fn the_same_opening_failure_is_explained_once() {
+    let folder = Folder::new("explained-once");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let away = folder.0.join("Away.pigoune").to_string_lossy().into_owned();
+
+    window.open_recent_library(&away);
+    let shown = window.visible_dialog().expect("the failure is explained");
+    window.open_recent_library(&away);
+
+    assert_eq!(window.visible_dialog(), Some(shown.clone()));
+    shown.close();
+    pump_until(|| window.visible_dialog().is_none());
+    assert!(
+        window.visible_dialog().is_none(),
+        "one explanation is enough"
+    );
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 117] = [
     (
         "a_wallpaper_asks_before_showing_what_a_hidden_mask_covered",
         a_wallpaper_asks_before_showing_what_a_hidden_mask_covered,
@@ -4107,6 +4126,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 116] = [
     (
         "a_recent_library_that_is_away_stays_in_the_list",
         a_recent_library_that_is_away_stays_in_the_list,
+    ),
+    (
+        "the_same_opening_failure_is_explained_once",
+        the_same_opening_failure_is_explained_once,
     ),
 ];
 
