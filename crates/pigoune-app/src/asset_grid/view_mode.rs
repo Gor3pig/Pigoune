@@ -224,17 +224,25 @@ impl PigouneAssetGrid {
             #[weak(rename_to = grid)]
             self,
             move || {
+                if had_focus {
+                    grid.focus_active_view();
+                    grid.focus_the_selection();
+                }
                 let adjustment = grid.active_scrolled_window().vadjustment();
                 let scrollable = adjustment.upper() - adjustment.page_size();
                 adjustment.set_value(fraction * scrollable.max(0.0));
-                if had_focus {
-                    grid.focus_active_view();
-                }
             }
         ));
     }
 
-    fn holds_focus(&self) -> bool {
+    fn focus_the_selection(&self) {
+        let chosen = self.selection().map(|selection| selection.selection());
+        if let Some(chosen) = chosen.filter(|chosen| !chosen.is_empty()) {
+            self.scroll_to_row(chosen.minimum(), gtk::ListScrollFlags::FOCUS);
+        }
+    }
+
+    pub(crate) fn holds_focus(&self) -> bool {
         self.root()
             .and_then(|root| root.focus())
             .is_some_and(|focus| focus.is_ancestor(&*self.imp().view_stack))

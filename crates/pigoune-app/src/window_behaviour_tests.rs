@@ -3396,7 +3396,50 @@ fn escape_closes_the_choosers_while_searching() {
     closes();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 108] = [
+fn asset_with_the_keyboard(window: &PigouneWindow) -> Option<AssetId> {
+    let focus = gtk::prelude::GtkWindowExt::focus(window)?;
+    if let Some(mosaic) = focus.downcast_ref::<crate::mosaic_view::PigouneMosaicView>() {
+        let shown = window.imp().asset_grid.visible_assets();
+        return shown
+            .get(mosaic.cursor()? as usize)
+            .map(crate::asset_object::PigouneAssetObject::id);
+    }
+    let shown = first_of::<crate::asset_tile::PigouneAssetTile>(&focus)
+        .and_then(|tile| tile.asset())
+        .or_else(|| {
+            first_of::<crate::list_thumbnail::PigouneListThumbnail>(&focus)
+                .and_then(|thumbnail| thumbnail.asset())
+        });
+    shown.map(|asset| asset.id())
+}
+
+fn another_view_keeps_the_keyboard_on_the_selected_image() {
+    let folder = Folder::new("view-focus");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    pump(LONG);
+    let grid = window.imp().asset_grid.get();
+    let last = *grid
+        .visible_assets()
+        .iter()
+        .map(crate::asset_object::PigouneAssetObject::id)
+        .collect::<Vec<_>>()
+        .last()
+        .expect("an image");
+    grid.select_asset(last);
+    grid.focus_selected_later();
+    pump_until(|| grid.holds_focus());
+
+    for mode in ["list", "grid", "mosaic", "grid"] {
+        window.choose_view_mode(mode);
+        pump(LONG);
+        pump_until(|| grid.holds_focus());
+        assert_eq!(asset_with_the_keyboard(window), Some(last), "{mode}");
+    }
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 109] = [
     (
         "a_wallpaper_asks_before_showing_what_a_hidden_mask_covered",
         a_wallpaper_asks_before_showing_what_a_hidden_mask_covered,
@@ -3828,6 +3871,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 108] = [
     (
         "escape_closes_the_choosers_while_searching",
         escape_closes_the_choosers_while_searching,
+    ),
+    (
+        "another_view_keeps_the_keyboard_on_the_selected_image",
+        another_view_keeps_the_keyboard_on_the_selected_image,
     ),
 ];
 
