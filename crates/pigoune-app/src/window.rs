@@ -4450,7 +4450,7 @@ impl PigouneWindow {
                     return;
                 };
                 if self.annotate_texture(&texture) {
-                    let _ = fs::remove_file(&path);
+                    self.imp().editor.remove_once_kept(path);
                 }
             }
             ScreenshotOutcome::Failed => self.show_screenshot_failure(),

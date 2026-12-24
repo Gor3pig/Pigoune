@@ -1,5 +1,6 @@
 use std::cell::{Cell, RefCell};
-use std::path::Path;
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -197,6 +198,7 @@ mod imp {
         pub draft_pending: Cell<bool>,
         pub draft_generation: Cell<u64>,
         pub original_in_draft: Cell<bool>,
+        pub taken_file: RefCell<Option<std::path::PathBuf>>,
         pub replaced_asset: Cell<Option<AssetId>>,
         pub saving: Cell<bool>,
         pub picking_color: Cell<Option<&'static str>>,
@@ -310,9 +312,20 @@ impl PigouneEditor {
                 .is_ok()
             {
                 imp.original_in_draft.set(true);
+                self.remove_taken_file();
             }
         }
         self.flush_draft();
+    }
+
+    pub fn remove_once_kept(&self, taken: PathBuf) {
+        self.imp().taken_file.replace(Some(taken));
+    }
+
+    fn remove_taken_file(&self) {
+        if let Some(taken) = self.imp().taken_file.take() {
+            let _ = fs::remove_file(taken);
+        }
     }
 
     fn keep_original_in_draft(&self) {
@@ -340,6 +353,7 @@ impl PigouneEditor {
                     .is_ok()
                 {
                     imp.original_in_draft.set(true);
+                    editor.remove_taken_file();
                     editor.flush_draft();
                 }
             }
@@ -411,6 +425,7 @@ impl PigouneEditor {
     pub fn close(&self) {
         let imp = self.imp();
         imp.draft_generation.set(imp.draft_generation.get() + 1);
+        self.remove_taken_file();
         self.cancel_text();
         self.stop_picking();
         imp.drawing.borrow_mut().crop_editor = None;

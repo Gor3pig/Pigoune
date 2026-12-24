@@ -1215,8 +1215,20 @@ fn a_screenshot_that_cannot_be_opened_stays_on_the_disk() {
     let accepted = shot("fine.png", 40);
     window.annotate_screenshot(ScreenshotOutcome::Taken(accepted.clone()));
     assert!(window.is_editing());
+    assert!(
+        accepted.exists(),
+        "it is the only copy until a draft exists"
+    );
+    let draft = crate::capture_draft::Draft::standard();
+    pump_until(|| !accepted.exists());
     assert!(!accepted.exists(), "nothing is left behind");
+    assert!(draft.load().is_some(), "the draft took over");
     window.leave_editor();
+
+    let left_at_once = shot("quick.png", 40);
+    window.annotate_screenshot(ScreenshotOutcome::Taken(left_at_once.clone()));
+    window.leave_editor();
+    assert!(!left_at_once.exists(), "nothing is left behind either");
 }
 
 fn a_copy_offered_by_its_real_path_is_pasted_as_a_file_not_as_a_picture() {
