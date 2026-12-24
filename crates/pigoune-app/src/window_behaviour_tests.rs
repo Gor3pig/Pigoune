@@ -3724,7 +3724,39 @@ fn an_image_already_in_the_sub_collection_is_not_said_to_move() {
     );
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 119] = [
+fn the_choosers_say_when_nothing_is_found() {
+    let folder = Folder::new("nothing-found");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let says_so = |text: &str| {
+        pump(SHORT);
+        let dialog = window.visible_dialog().expect("the choices are offered");
+        let search = first_of::<gtk::SearchEntry>(&dialog).expect("a search");
+        search.set_text("nowhere");
+        pump(LONG);
+        let list = first_of::<gtk::ListBox>(&dialog).expect("a list");
+        let label = first_of::<gtk::Label>(&list).expect("an explanation");
+        assert_eq!(label.label(), text);
+        assert!(label.is_child_visible());
+        dialog.close();
+        pump(LONG);
+    };
+
+    crate::tag_chooser::present(window, "Tags", Vec::new(), |_| {});
+    says_so("No tag found");
+    crate::collection_chooser::present_with_top_level(
+        window,
+        "Collections",
+        Vec::new(),
+        Vec::new(),
+        Some("Top".to_owned()),
+        |_| {},
+    );
+    says_so("No collection found");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 120] = [
     (
         "a_wallpaper_asks_before_showing_what_a_hidden_mask_covered",
         a_wallpaper_asks_before_showing_what_a_hidden_mask_covered,
@@ -4200,6 +4232,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 119] = [
     (
         "an_image_already_in_the_sub_collection_is_not_said_to_move",
         an_image_already_in_the_sub_collection_is_not_said_to_move,
+    ),
+    (
+        "the_choosers_say_when_nothing_is_found",
+        the_choosers_say_when_nothing_is_found,
     ),
 ];
 

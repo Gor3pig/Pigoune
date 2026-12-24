@@ -162,7 +162,9 @@ fn connect(chooser: &Rc<Chooser>) {
 
 impl Chooser {
     fn refresh(&self) {
-        self.choices.remove_all();
+        while let Some(row) = self.choices.row_at_index(0) {
+            self.choices.remove(&row);
+        }
         self.no_choice_label
             .set_label(&if self.all.is_empty() && self.top_level.is_none() {
                 gettext("No collections yet. Create one with the “+” button in the sidebar.")

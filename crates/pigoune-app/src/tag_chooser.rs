@@ -181,7 +181,9 @@ fn connect(chooser: &Rc<Chooser>) {
 
 impl Chooser {
     fn refresh(&self) {
-        self.choices.remove_all();
+        while let Some(row) = self.choices.row_at_index(0) {
+            self.choices.remove(&row);
+        }
         let found = matching(&self.all, &self.search.text());
         for choice in &found {
             let label = gtk::Label::builder()
