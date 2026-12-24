@@ -25,7 +25,7 @@ const LARGEST_EDITED_SIDE: u32 = 8000;
 const DRAWN_SIDE_TOLERANCE: u32 = 125;
 const DEFAULT_PAGE_SIDE: u32 = 842;
 const POINTS_PER_INCH: f64 = 72.0;
-const SMALLEST_RESOLUTION: f64 = 0.01;
+const SMALLEST_RESOLUTION: f64 = 2.0;
 const LEFTOVER_PREFIX: &str = "pigoune-page-";
 const LEFTOVER_AGE: Duration = Duration::from_secs(600);
 const FREE_NAME_ATTEMPTS: usize = 16;
@@ -312,7 +312,13 @@ fn fitted(size: Dimensions, target: u32) -> (u32, u32) {
 
 fn resolution(size: Dimensions, target: u32) -> String {
     let longest = f64::from(size.width().max(size.height()).max(1));
-    let dpi = (POINTS_PER_INCH * f64::from(target) / longest).max(SMALLEST_RESOLUTION);
+    let wanted = POINTS_PER_INCH * f64::from(target) / longest;
+    let smallest_drawing = SMALLEST_RESOLUTION * longest / POINTS_PER_INCH;
+    let dpi = if smallest_drawing <= f64::from(LARGEST_RENDER_SIDE) {
+        wanted.max(SMALLEST_RESOLUTION)
+    } else {
+        wanted
+    };
     format!("{dpi:.4}")
 }
 
@@ -576,6 +582,36 @@ mod tests {
             assert!(longest("undeclared", &undeclared, target) <= limit + 125);
             assert!(longest("deferred", &deferred, target) <= limit + 125);
             assert_eq!(longest("declared", &declared, target), target);
+        }
+    }
+
+    #[test]
+    fn a_poster_is_drawn_even_very_small() {
+        if !ghostscript_is_installed() {
+            return;
+        }
+        for (label, width, height) in [("a0", 2384, 3370), ("banner", 14000, 2000)] {
+            let path = std::env::temp_dir()
+                .join(format!("pigoune-poster-{label}-{}.eps", std::process::id()));
+            std::fs::write(
+                &path,
+                format!(
+                    "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 {width} {height}\n%%EndComments\n100 100 1000 1000 rectfill\nshowpage\n%%EOF\n"
+                ),
+            )
+            .expect("written");
+            let file = pigoune_core::page_file(&path).expect("a page file");
+
+            let drawn = [64, 256, 2048].map(|target| render_first_page(&path, &file, target));
+
+            let _ = std::fs::remove_file(&path);
+            let sides = drawn.map(|png| png.map(|png| super::longest_drawn_side(&png)));
+            assert!(sides[0].is_ok_and(|side| side < 500), "{label}: {sides:?}");
+            assert!(sides[1].is_ok_and(|side| side < 500), "{label}: {sides:?}");
+            assert!(
+                sides[2].is_ok_and(|side| side.abs_diff(2048) <= 2),
+                "{label}: {sides:?}"
+            );
         }
     }
 
