@@ -61,7 +61,7 @@ impl CustomSize {
                 (whole(self.width), whole(self.height))
             }
             (SizeUnit::Pixels, true) => {
-                let scale = (self.width / width).min(self.height / height);
+                let scale = self.width.max(self.height) / width.max(height);
                 (whole(width * scale), whole(height * scale))
             }
             (SizeUnit::Pixels, false) => (whole(self.width), whole(self.height)),
@@ -245,11 +245,11 @@ mod tests {
     }
 
     #[test]
-    fn linked_pixels_fit_other_images_inside_the_same_frame() {
+    fn linked_pixels_give_other_images_the_same_longest_side() {
         let size = pixels(512.0, 384.0, true);
         assert_eq!(size.target(PHOTO), (512, 384));
-        assert_eq!(size.target((100, 100)), (384, 384));
-        assert_eq!(size.target((300, 900)), (128, 384));
+        assert_eq!(size.target((100, 100)), (512, 512));
+        assert_eq!(size.target((300, 900)), (171, 512));
     }
 
     #[test]

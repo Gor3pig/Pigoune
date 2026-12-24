@@ -336,7 +336,7 @@ fn several_text(custom: CustomSize) -> String {
     match (custom.unit, custom.linked) {
         (SizeUnit::Percent, _) => gettext("Each asset is resized by this percentage"),
         (SizeUnit::Pixels, true) => {
-            gettext("Each asset fits inside this frame, without being stretched")
+            gettext("All assets get the same longest side, without being stretched")
         }
         (SizeUnit::Pixels, false) => gettext("Each asset takes exactly this size"),
     }

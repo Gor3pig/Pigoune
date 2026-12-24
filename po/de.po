@@ -8622,8 +8622,8 @@ msgid "Each asset is resized by this percentage"
 msgstr "Jedes Element wird um diesen Prozentsatz skaliert"
 
 #: crates/pigoune-app/src/export_as_dialog.rs:339
-msgid "Each asset fits inside this frame, without being stretched"
-msgstr "Jedes Element passt in diesen Rahmen, ohne verzerrt zu werden"
+msgid "All assets get the same longest side, without being stretched"
+msgstr "Alle Elemente erhalten dieselbe längste Seite, ohne verzerrt zu werden"
 
 #: crates/pigoune-app/src/export_as_dialog.rs:341
 msgid "Each asset takes exactly this size"

@@ -560,7 +560,7 @@ Les autres formats gardent la transparence, sauf si vous désactivez **Garder la
 | **Remplir l’écran** | Centre l’image, couvre tout l’écran et coupe ce qui dépasse. |
 | **Image entière** | Garde toute l’image et remplit les bandes avec la couleur de fond, ou les laisse transparentes quand la transparence est gardée. |
 
-Cadenas fermé, chaque image garde ses proportions et tient dans la largeur et la hauteur indiquées, même si les images n’ont pas toutes la même forme.
+Cadenas fermé, chaque image garde ses proportions. Quand vous exportez plusieurs images, elles prennent toutes le même grand côté, même si elles n’ont pas toutes la même forme.
 
 <details>
 <summary>À savoir</summary>

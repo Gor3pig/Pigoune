@@ -560,7 +560,7 @@ The other formats keep transparency, unless you turn off **Keep Transparency** t
 | **Fill the Screen** | Centers the image, covers the whole screen and cuts what overflows. |
 | **Whole Image** | Keeps the whole image and fills the empty bands with the background color, or leaves them transparent when transparency is kept. |
 
-With the padlock closed, each image keeps its proportions and fits inside the given width and height, even when the images do not all have the same shape.
+With the padlock closed, each image keeps its proportions. When you export several images, they all get the same longest side, even when they do not all have the same shape.
 
 <details>
 <summary>Good to know</summary>

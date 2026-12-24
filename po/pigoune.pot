@@ -8368,7 +8368,7 @@ msgid "Each asset is resized by this percentage"
 msgstr ""
 
 #: crates/pigoune-app/src/export_as_dialog.rs:339
-msgid "Each asset fits inside this frame, without being stretched"
+msgid "All assets get the same longest side, without being stretched"
 msgstr ""
 
 #: crates/pigoune-app/src/export_as_dialog.rs:341
