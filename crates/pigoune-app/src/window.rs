@@ -4114,7 +4114,9 @@ impl PigouneWindow {
     }
 
     fn empty_expired_trash(&self) {
-        if !self.settings().boolean(settings::AUTO_EMPTY_TRASH) {
+        if !self.settings().boolean(settings::AUTO_EMPTY_TRASH)
+            || self.imp().library.borrow().is_none()
+        {
             return;
         }
         match self.change_library(Library::empty_expired_trash) {

@@ -3995,7 +3995,24 @@ fn a_draft_whose_image_cannot_be_drawn_is_kept_until_it_is_discarded() {
     draft.clear();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 128] = [
+fn the_automatic_cleaning_says_nothing_during_an_import() {
+    let folder = Folder::new("quiet-cleaning");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    settings::store_bool(window.settings(), settings::AUTO_EMPTY_TRASH, true);
+    let library = window.imp().library.take();
+    window.imp().importing.set(true);
+    super::import_tests::TOASTS.with(|toasts| toasts.borrow_mut().clear());
+
+    window.empty_expired_trash();
+
+    let told = super::import_tests::TOASTS.with(|toasts| toasts.borrow().clone());
+    assert!(told.is_empty(), "nobody asked for anything: {told:?}");
+    window.imp().importing.set(false);
+    window.imp().library.replace(library);
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 129] = [
     (
         "a_wallpaper_asks_before_showing_what_a_hidden_mask_covered",
         a_wallpaper_asks_before_showing_what_a_hidden_mask_covered,
@@ -4507,6 +4524,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 128] = [
     (
         "a_draft_whose_image_cannot_be_drawn_is_kept_until_it_is_discarded",
         a_draft_whose_image_cannot_be_drawn_is_kept_until_it_is_discarded,
+    ),
+    (
+        "the_automatic_cleaning_says_nothing_during_an_import",
+        the_automatic_cleaning_says_nothing_during_an_import,
     ),
 ];
 
