@@ -230,12 +230,21 @@ fn all_query_groups(query: &str) -> Vec<Vec<String>> {
         .map(|group| {
             group
                 .split_whitespace()
-                .filter(|word| word.chars().any(char::is_alphanumeric))
+                .filter(|word| word.chars().any(is_worth_searching))
                 .map(str::to_owned)
                 .collect::<Vec<_>>()
         })
         .filter(|words| !words.is_empty())
         .collect()
+}
+
+fn is_worth_searching(character: char) -> bool {
+    let is_punctuation = character.is_ascii_punctuation()
+        || matches!(
+            character,
+            '\u{2000}'..='\u{206f}' | '«' | '»' | '¡' | '¿' | '·' | '\u{feff}'
+        );
+    !is_punctuation && !character.is_control() && !is_combining_mark(character)
 }
 
 #[must_use]
@@ -316,6 +325,13 @@ mod tests {
         MAX_QUERY_WORDS, comparable, query_groups, query_text, query_word_count, search_groups,
         search_words,
     };
+
+    #[test]
+    fn a_symbol_is_searched_and_a_lone_punctuation_mark_is_not() {
+        assert_eq!(search_words("🎉 © €"), ["🎉", "©", "€"]);
+        assert_eq!(search_words("❤\u{fe0f}"), search_words("❤"));
+        assert!(search_words("- \u{2013} … « » + \u{200d} \u{fe0f}").is_empty());
+    }
 
     #[test]
     fn every_apostrophe_is_the_same() {
