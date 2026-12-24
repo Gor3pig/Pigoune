@@ -71,6 +71,12 @@ impl PigounePreviewStrip {
         }
     }
 
+    pub fn clear(&self) {
+        if let Some(selection) = self.imp().selection.get() {
+            selection.set_model(None::<&gio::ListStore>);
+        }
+    }
+
     pub fn count(&self) -> u32 {
         self.imp()
             .selection

@@ -3154,7 +3154,50 @@ fn stopping_the_import_to_quit_closes_the_window_despite_its_summary() {
     assert!(!window.is_visible(), "the window is still open");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 101] = [
+fn a_closed_preview_no_longer_remembers_the_thumbnails_it_was_loading() {
+    let folder = Folder::new("strip-late-thumbnail");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    window
+        .settings()
+        .set_boolean(crate::settings::PREVIEW_STRIP, true)
+        .expect("the strip is shown");
+    pump(LONG);
+    let assets = window.imp().asset_grid.visible_assets();
+    let first = assets[0].id();
+    let preview = window.imp().asset_preview.get();
+    window.open_preview(None);
+    pump(SHORT);
+    let cache = Rc::new(crate::thumbnails::ThumbnailCache::default());
+    let slots = crate::thumbnails::hold_every_load_slot();
+    preview.open(assets.clone(), 0, Rc::clone(&cache));
+    pump(LONG);
+    let strip = preview.imp().strip.get();
+    let loading = strip.imp().loading.borrow().len();
+    assert!(loading > 0, "the strip is loading its thumbnails");
+
+    preview.close();
+    drop(slots);
+    pump(LONG);
+
+    assert!(
+        cache.remembered(first).is_none(),
+        "an old thumbnail came back"
+    );
+    preview.open(assets, 0, Rc::clone(&cache));
+    pump(LONG);
+    assert!(
+        cache.remembered(first).is_some(),
+        "the strip stays empty when it is opened again"
+    );
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 102] = [
+    (
+        "a_closed_preview_no_longer_remembers_the_thumbnails_it_was_loading",
+        a_closed_preview_no_longer_remembers_the_thumbnails_it_was_loading,
+    ),
     (
         "stopping_the_import_to_quit_closes_the_window_despite_its_summary",
         stopping_the_import_to_quit_closes_the_window_despite_its_summary,

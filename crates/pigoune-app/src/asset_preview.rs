@@ -984,6 +984,7 @@ impl PigouneAssetPreview {
         if let Some(loading) = imp.loading.take() {
             loading.abort();
         }
+        imp.strip.clear();
         self.stop_animation();
         imp.items.replace(Vec::new());
         self.forget_sharpening();
