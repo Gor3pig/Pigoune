@@ -1175,7 +1175,7 @@ impl PigouneAssetPreview {
             async move {
                 let file = shown.display_file(&preview).await;
                 let detailed = match &file {
-                    Some(file) => thumbnails::load_detailed(file, vector_pixels).await,
+                    Some(file) => thumbnails::load_shown(file, vector_pixels).await,
                     None => None,
                 };
                 let Some(detailed) = detailed else {
@@ -1370,7 +1370,7 @@ impl PigouneAssetPreview {
             #[weak(rename_to = preview)]
             self,
             async move {
-                let detailed = thumbnails::load_detailed(&file, pixels).await;
+                let detailed = thumbnails::load_shown(&file, pixels).await;
                 preview.original_loaded(generation, detailed.map(|detailed| detailed.texture));
             }
         ));

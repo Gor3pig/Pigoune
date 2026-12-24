@@ -382,6 +382,45 @@ pub async fn load_detailed(file: &Path, vector_pixels: u32) -> Option<DetailedIm
     .await
 }
 
+pub async fn load_shown(file: &Path, vector_pixels: u32) -> Option<DetailedImage> {
+    let mut image = load_detailed(file, vector_pixels).await?;
+    if is_huge(image.width, image.height) && is_needlessly_deep(&image.texture) {
+        let deep = image.texture.clone();
+        let light = gio::spawn_blocking(move || eight_bits(&deep)).await;
+        image.texture = light.unwrap_or(image.texture);
+    }
+    Some(image)
+}
+
+fn is_needlessly_deep(texture: &gdk::Texture) -> bool {
+    use gdk::MemoryFormat as Format;
+    let sixteen_bits = [
+        Format::R16g16b16,
+        Format::R16g16b16a16,
+        Format::R16g16b16a16Premultiplied,
+        Format::G16,
+        Format::G16a16,
+        Format::G16a16Premultiplied,
+    ];
+    sixteen_bits.contains(&texture.format()) && texture.color_state() == gdk::ColorState::srgb()
+}
+
+fn eight_bits(texture: &gdk::Texture) -> gdk::Texture {
+    let colors = texture.color_state();
+    let mut downloader = gdk::TextureDownloader::new(texture);
+    downloader.set_format(gdk::MemoryFormat::R8g8b8a8);
+    downloader.set_color_state(&colors);
+    let (bytes, stride) = downloader.download_bytes();
+    gdk::MemoryTextureBuilder::new()
+        .set_width(texture.width())
+        .set_height(texture.height())
+        .set_format(gdk::MemoryFormat::R8g8b8a8)
+        .set_color_state(&colors)
+        .set_stride(stride)
+        .set_bytes(Some(&bytes))
+        .build()
+}
+
 fn is_drawing(file: &Path) -> bool {
     file.extension().is_some_and(|extension| {
         VECTOR_EXTENSIONS
@@ -1021,6 +1060,61 @@ mod tests {
         assert!(thumbnail.is_err(), "the thumbnail did not wait");
         assert!(full.is_err(), "the full image did not wait");
         assert!(next.is_ok(), "the turn was never given back");
+    }
+
+    #[test]
+    fn a_huge_deep_image_is_shown_in_eight_bits_with_its_colors() {
+        let context = glib::MainContext::new();
+        let folder = std::env::temp_dir().join(format!("pigoune-deep-{}", std::process::id()));
+        fs::create_dir_all(&folder).expect("a folder");
+        let written = |name: &str, width: i32, height: i32| {
+            let row = usize::try_from(width).expect("a width") * 6;
+            let rows = usize::try_from(height).expect("a height");
+            let color: Vec<u8> = [0xC8C8_u16, 0x6464, 0x1414]
+                .into_iter()
+                .flat_map(u16::to_ne_bytes)
+                .collect();
+            let picture = gdk::MemoryTexture::new(
+                width,
+                height,
+                gdk::MemoryFormat::R16g16b16,
+                &glib::Bytes::from_owned(color.repeat(row / 6 * rows)),
+                row,
+            );
+            let file = folder.join(name);
+            picture.save_to_png(&file).expect("written");
+            file
+        };
+        let (huge, ordinary) = (
+            written("huge.png", 8000, 4100),
+            written("small.png", 60, 30),
+        );
+
+        let (huge, ordinary) = context.block_on(async {
+            (
+                super::load_shown(&huge, 64).await,
+                super::load_shown(&ordinary, 64).await,
+            )
+        });
+
+        let _ = fs::remove_dir_all(&folder);
+        let (huge, ordinary) = (huge.expect("read").texture, ordinary.expect("read").texture);
+        assert!(super::is_needlessly_deep(&ordinary), "left as it was");
+        let wide = gdk::MemoryTextureBuilder::new()
+            .set_width(1)
+            .set_height(1)
+            .set_format(gdk::MemoryFormat::R16g16b16)
+            .set_color_state(&gdk::ColorState::srgb_linear())
+            .set_stride(6)
+            .set_bytes(Some(&glib::Bytes::from_static(&[0; 6])))
+            .build();
+        assert!(!super::is_needlessly_deep(&wide), "its shades need them");
+        assert_eq!(huge.format(), gdk::MemoryFormat::R8g8b8a8);
+        assert_eq!((huge.width(), huge.height()), (8000, 4100));
+        let mut downloader = gdk::TextureDownloader::new(&huge);
+        downloader.set_format(gdk::MemoryFormat::R8g8b8a8);
+        let (bytes, _) = downloader.download_bytes();
+        assert_eq!(&bytes[..4], &[200, 100, 20, 255]);
     }
 
     #[test]

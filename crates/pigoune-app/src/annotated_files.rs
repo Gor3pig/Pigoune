@@ -24,7 +24,7 @@ pub fn hold_the_flattening_slot() -> Option<crate::load_slots::Slot> {
 }
 
 pub async fn load_source(file: &Path) -> Option<gdk::Texture> {
-    thumbnails::load_detailed(file, VECTOR_PIXELS)
+    thumbnails::load_shown(file, VECTOR_PIXELS)
         .await
         .map(|image| image.texture)
 }
