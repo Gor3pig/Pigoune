@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 21:49+0100\n"
+"POT-Creation-Date: 2026-12-24 21:55+0100\n"
 "PO-Revision-Date: 2026-10-06 10:06+0200\n"
 "Last-Translator: Gor3pig\n"
 "Language-Team: Dutch\n"
@@ -2321,9 +2321,9 @@ msgstr "De afbeelding kon niet worden gemaakt of opgeslagen."
 #: crates/pigoune-app/src/window.rs:7191 crates/pigoune-app/src/window.rs:7679
 #: crates/pigoune-app/src/window.rs:7730 crates/pigoune-app/src/window.rs:8251
 #: crates/pigoune-app/src/window.rs:8267 crates/pigoune-app/src/window.rs:8797
-#: crates/pigoune-app/src/import_report.rs:50
-#: crates/pigoune-app/src/import_report.rs:62
-#: crates/pigoune-app/src/import_report.rs:73
+#: crates/pigoune-app/src/import_report.rs:51
+#: crates/pigoune-app/src/import_report.rs:63
+#: crates/pigoune-app/src/import_report.rs:74
 #: crates/pigoune-app/src/launch_failure.rs:23
 #: crates/pigoune-app/src/backup_dialog.rs:338
 #: crates/pigoune-app/src/restore_dialog.rs:300
@@ -3160,7 +3160,7 @@ msgstr ""
 "en open dan de kopie."
 
 #: crates/pigoune-app/src/error_messages.rs:135
-#: crates/pigoune-app/src/import_report.rs:190
+#: crates/pigoune-app/src/import_report.rs:199
 #, rust-format
 msgid "An unexpected error occurred: {error}"
 msgstr "Er is een onverwachte fout opgetreden: {error}"
@@ -4635,15 +4635,15 @@ msgstr[1] "{done} bestanden geëxporteerd van {total}"
 msgid "Canceling…"
 msgstr "Annuleren…"
 
-#: crates/pigoune-app/src/import_report.rs:23
+#: crates/pigoune-app/src/import_report.rs:24
 msgid "No images to import were found"
 msgstr "Geen afbeeldingen gevonden om te importeren"
 
-#: crates/pigoune-app/src/import_report.rs:37
+#: crates/pigoune-app/src/import_report.rs:38
 msgid "Nothing was imported."
 msgstr "Er is niets geïmporteerd."
 
-#: crates/pigoune-app/src/import_report.rs:41
+#: crates/pigoune-app/src/import_report.rs:42
 msgid ""
 "HEIC photos can only be imported when your system can decode them: the "
 "Flatpak package can."
@@ -4651,15 +4651,15 @@ msgstr ""
 "HEIC-foto’s kunnen alleen worden geïmporteerd als uw systeem ze kan "
 "decoderen: het Flatpak-pakket kan dat."
 
-#: crates/pigoune-app/src/import_report.rs:59
+#: crates/pigoune-app/src/import_report.rs:60
 msgid "Unable to Import"
 msgstr "Kan niet importeren"
 
-#: crates/pigoune-app/src/import_report.rs:68
+#: crates/pigoune-app/src/import_report.rs:69
 msgid "Import Stopped Unexpectedly"
 msgstr "Het importeren is onverwacht gestopt"
 
-#: crates/pigoune-app/src/import_report.rs:70
+#: crates/pigoune-app/src/import_report.rs:71
 msgid ""
 "The library was closed as a precaution. Open it again: everything imported "
 "so far is safe."
@@ -4667,40 +4667,40 @@ msgstr ""
 "De bibliotheek is uit voorzorg gesloten. Open haar opnieuw: alles wat tot nu "
 "toe is geïmporteerd, is veilig."
 
-#: crates/pigoune-app/src/import_report.rs:79
+#: crates/pigoune-app/src/import_report.rs:80
 msgid "Import Finished"
 msgstr "Importeren voltooid"
 
-#: crates/pigoune-app/src/import_report.rs:80
+#: crates/pigoune-app/src/import_report.rs:81
 msgid "Import Canceled"
 msgstr "Importeren geannuleerd"
 
-#: crates/pigoune-app/src/import_report.rs:81
+#: crates/pigoune-app/src/import_report.rs:82
 msgid "Import Interrupted"
 msgstr "Importeren onderbroken"
 
-#: crates/pigoune-app/src/import_report.rs:89
+#: crates/pigoune-app/src/import_report.rs:90
 #, rust-format
 msgid "{count} asset imported into “{collection}”"
 msgid_plural "{count} assets imported into “{collection}”"
 msgstr[0] "{count} item geïmporteerd in ‘{collection}’"
 msgstr[1] "{count} items geïmporteerd in ‘{collection}’"
 
-#: crates/pigoune-app/src/import_report.rs:95
+#: crates/pigoune-app/src/import_report.rs:96
 #, rust-format
 msgid "{count} asset imported"
 msgid_plural "{count} assets imported"
 msgstr[0] "{count} item geïmporteerd"
 msgstr[1] "{count} items geïmporteerd"
 
-#: crates/pigoune-app/src/import_report.rs:105
+#: crates/pigoune-app/src/import_report.rs:106
 #, rust-format
 msgid "{count} asset already in the library"
 msgid_plural "{count} assets already in the library"
 msgstr[0] "{count} item staat al in de bibliotheek"
 msgstr[1] "{count} items staan al in de bibliotheek"
 
-#: crates/pigoune-app/src/import_report.rs:113
+#: crates/pigoune-app/src/import_report.rs:114
 #, rust-format
 msgid "{count} asset already in the library, added to its collection"
 msgid_plural ""
@@ -4710,14 +4710,29 @@ msgstr[0] ""
 msgstr[1] ""
 "{count} items staan al in de bibliotheek, toegevoegd aan hun verzamelingen"
 
-#: crates/pigoune-app/src/import_report.rs:121
+#: crates/pigoune-app/src/import_report.rs:122
 #, rust-format
 msgid "{count} asset restored from the trash"
 msgid_plural "{count} assets restored from the trash"
 msgstr[0] "{count} item uit de prullenbak hersteld"
 msgstr[1] "{count} items uit de prullenbak hersteld"
 
-#: crates/pigoune-app/src/import_report.rs:139
+#: crates/pigoune-app/src/import_report.rs:140
+#, rust-format
+msgid ""
+"{count} of them has lost its file: use “Replace…” in the Health tab of "
+"Manage Library to put it back"
+msgid_plural ""
+"{count} of them have lost their files: use “Replace…” in the Health tab of "
+"Manage Library to put them back"
+msgstr[0] ""
+"{count} daarvan is het bestand kwijt: gebruik ‘Vervangen…’ op het tabblad "
+"Gezondheid van Bibliotheek beheren om het terug te zetten"
+msgstr[1] ""
+"{count} daarvan zijn hun bestanden kwijt: gebruik ‘Vervangen…’ op het "
+"tabblad Gezondheid van Bibliotheek beheren om ze terug te zetten"
+
+#: crates/pigoune-app/src/import_report.rs:148
 #, rust-format
 msgid ""
 "{count} large asset imported (over 50 MB): it takes up more disk space and "
@@ -4732,14 +4747,14 @@ msgstr[1] ""
 "{count} grote items geïmporteerd (meer dan 50 MB): ze nemen meer "
 "schijfruimte in en de voorbeelden kunnen langer duren"
 
-#: crates/pigoune-app/src/import_report.rs:147
+#: crates/pigoune-app/src/import_report.rs:156
 #, rust-format
 msgid "{count} file ignored: not a supported image format"
 msgid_plural "{count} files ignored: not a supported image format"
 msgstr[0] "{count} bestand genegeerd: geen ondersteunde afbeeldingsindeling"
 msgstr[1] "{count} bestanden genegeerd: geen ondersteunde afbeeldingsindeling"
 
-#: crates/pigoune-app/src/import_report.rs:155
+#: crates/pigoune-app/src/import_report.rs:164
 #, rust-format
 msgid "{count} link ignored: links to other files or folders are not followed"
 msgid_plural ""
@@ -4751,18 +4766,18 @@ msgstr[1] ""
 "{count} koppelingen genegeerd: koppelingen naar andere bestanden of mappen "
 "worden niet gevolgd"
 
-#: crates/pigoune-app/src/import_report.rs:163
+#: crates/pigoune-app/src/import_report.rs:172
 #, rust-format
 msgid "{count} file ignored: damaged or unreadable image"
 msgid_plural "{count} files ignored: damaged or unreadable images"
 msgstr[0] "{count} bestand genegeerd: beschadigde of onleesbare afbeelding"
 msgstr[1] "{count} bestanden genegeerd: beschadigde of onleesbare afbeeldingen"
 
-#: crates/pigoune-app/src/import_report.rs:187
+#: crates/pigoune-app/src/import_report.rs:196
 msgid "The destination collection no longer exists."
 msgstr "De doelverzameling bestaat niet meer."
 
-#: crates/pigoune-app/src/import_report.rs:214
+#: crates/pigoune-app/src/import_report.rs:223
 msgid "Show Unreadable Files"
 msgstr "Onleesbare bestanden tonen"
 

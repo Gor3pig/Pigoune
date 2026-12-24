@@ -38,6 +38,7 @@ pub struct ImportSummary {
     pub already_present: usize,
     pub added_to_collection: usize,
     pub restored_from_trash: usize,
+    pub known_without_file: usize,
     pub unsupported: usize,
     pub unreadable: Vec<PathBuf>,
     pub ignored_links: usize,
@@ -119,7 +120,10 @@ impl Library {
     ) -> Result<ImportSummary, ImportError> {
         let outside_transaction = self.connection.is_autocommit();
         let before = self.connection.total_changes();
-        let result = self.import_in_batches(paths, target, is_intact, on_progress);
+        let mut result = self.import_in_batches(paths, target, is_intact, on_progress);
+        if let Ok(summary) = &mut result {
+            summary.known_without_file = self.count_without_file(&summary.already_known);
+        }
         if outside_transaction
             && let Ok(summary) = &result
             && summary.leaves_cached_assets_complete()
@@ -127,6 +131,19 @@ impl Library {
             self.keep_queries_cached_after_import(before, &summary.imported);
         }
         result
+    }
+
+    fn count_without_file(&self, known: &[AssetId]) -> usize {
+        if known.is_empty() {
+            return 0;
+        }
+        self.assets_among(known).map_or(0, |found| {
+            found
+                .values()
+                .filter_map(|asset| self.original_of(asset).ok())
+                .filter(|original| matches!(original.path().try_exists(), Ok(false)))
+                .count()
+        })
     }
 
     fn keep_queries_cached_after_import(&self, before: u64, imported: &[AssetId]) {
@@ -542,6 +559,26 @@ mod cache_tests {
             *shown,
             fixture.library.load_assets(AssetView::All).expect("fresh")
         );
+    }
+
+    #[test]
+    fn an_image_already_there_whose_file_is_lost_is_counted() {
+        let mut fixture = fixture();
+        let sources = [fixture.variant(), fixture.variant()];
+        let imported = fixture.import(&sources).imported;
+        assert_eq!(fixture.import(&sources).known_without_file, 0);
+        let lost = fixture
+            .library
+            .asset(imported[1])
+            .expect("read")
+            .expect("present");
+        let file = fixture.library.original_of(&lost).expect("its place");
+        fs::remove_file(file.path()).expect("lost");
+
+        let summary = fixture.import(&sources);
+
+        assert_eq!(summary.already_present, 2);
+        assert_eq!(summary.known_without_file, 1);
     }
 
     #[test]

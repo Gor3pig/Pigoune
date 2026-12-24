@@ -13,6 +13,7 @@ pub fn needs_attention(summary: &ImportSummary) -> bool {
     summary.unsupported > 0
         || summary.large_imported > 0
         || !summary.unreadable.is_empty()
+        || summary.known_without_file > 0
         || summary.ignored_links > 0
         || !matches!(summary.ending, ImportEnding::Completed)
 }
@@ -134,6 +135,14 @@ fn problem_lines(summary: &ImportSummary) -> Vec<String> {
     let unreadable = summary.unreadable.len();
     [
         (
+            summary.known_without_file,
+            ngettext(
+                "{count} of them has lost its file: use “Replace…” in the Health tab of Manage Library to put it back",
+                "{count} of them have lost their files: use “Replace…” in the Health tab of Manage Library to put them back",
+                count_for_plural(summary.known_without_file),
+            ),
+        ),
+        (
             summary.large_imported,
             ngettext(
                 "{count} large asset imported (over 50 MB): it takes up more disk space and its preview may take longer to appear",
@@ -245,7 +254,23 @@ fn count_for_plural(count: usize) -> u32 {
 mod tests {
     use std::path::PathBuf;
 
-    use super::{display_path, is_heic_path};
+    use pigoune_core::ImportSummary;
+
+    use super::{display_path, is_heic_path, needs_attention, problem_lines};
+
+    #[test]
+    fn an_image_already_there_without_its_file_is_told_with_the_way_to_repair_it() {
+        let mut summary = ImportSummary {
+            already_present: 3,
+            ..ImportSummary::default()
+        };
+        assert!(!needs_attention(&summary));
+        summary.known_without_file = 1;
+        assert!(needs_attention(&summary));
+        let lines = problem_lines(&summary);
+        assert_eq!(lines.len(), 1);
+        assert!(lines[0].starts_with("1 of them") && lines[0].contains("Health"));
+    }
 
     #[test]
     fn heic_files_are_recognized_by_their_extension() {
