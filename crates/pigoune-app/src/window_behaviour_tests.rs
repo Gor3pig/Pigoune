@@ -4081,7 +4081,40 @@ fn shown_name_and_note(window: &PigouneWindow) -> (String, String) {
     (shown.display_name(), shown.note())
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 131] = [
+fn the_keyboard_stays_in_details_that_cover_the_images() {
+    let folder = Folder::new("covering-details");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.set_default_size(440, 700);
+    window.present();
+    pump(LONG);
+    window.imp().details_split.set_collapsed(true);
+    window.imp().sidebar_split.set_collapsed(true);
+    let all = ids(window);
+    window.imp().asset_grid.select_assets(&all);
+    window.add_tags_to_selected(vec!["shown".to_owned()]);
+    let tag = {
+        let library = window.imp().library.borrow();
+        let library = library.as_ref().expect("a library is open");
+        library.tags().expect("tags are read")[0].id
+    };
+    window.go_to_view(AssetView::Tag(tag), Vec::new());
+    window.imp().asset_grid.select_assets(&all[..1]);
+    window.imp().grid_header.details_button().set_active(true);
+    let details = window.imp().asset_details.get();
+    pump_until(|| details.is_mapped());
+    details.focus_tag_entry();
+    pump_until(|| details.holds_focus());
+
+    window.remove_tag_from_selected(tag);
+    pump(LONG);
+    pump(LONG);
+
+    assert!(window.do_the_details_cover_the_images());
+    assert!(details.holds_focus(), "the keyboard went nowhere");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 132] = [
     (
         "a_wallpaper_asks_before_showing_what_a_hidden_mask_covered",
         a_wallpaper_asks_before_showing_what_a_hidden_mask_covered,
@@ -4605,6 +4638,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 131] = [
     (
         "the_preview_follows_a_redone_name_and_note",
         the_preview_follows_a_redone_name_and_note,
+    ),
+    (
+        "the_keyboard_stays_in_details_that_cover_the_images",
+        the_keyboard_stays_in_details_that_cover_the_images,
     ),
 ];
 

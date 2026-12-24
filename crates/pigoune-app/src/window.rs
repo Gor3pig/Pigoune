@@ -5418,6 +5418,11 @@ impl PigouneWindow {
             .collect()
     }
 
+    fn do_the_details_cover_the_images(&self) -> bool {
+        let split = &self.imp().details_split;
+        split.is_collapsed() && split.shows_sidebar()
+    }
+
     fn remove_tag_from_selected(&self, tag: TagId) {
         let selected = self.targeted_ids();
         if selected.is_empty() {
@@ -5436,7 +5441,11 @@ impl PigouneWindow {
         self.refresh_selected_tags();
         self.schedule_counts_refresh();
         self.drop_assets_leaving_view(&selected);
-        if had_the_keyboard_in_details && !self.is_previewing() && self.targeted_ids().is_empty() {
+        if had_the_keyboard_in_details
+            && !self.is_previewing()
+            && !self.do_the_details_cover_the_images()
+            && self.targeted_ids().is_empty()
+        {
             self.give_the_keyboard_to_the_images();
         }
         if linked > 0 {
