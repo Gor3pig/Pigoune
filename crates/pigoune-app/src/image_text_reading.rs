@@ -25,9 +25,11 @@ const FLATPAK_MARKER: &str = "/.flatpak-info";
 const FLATPAK_DATA_FOLDER: &str = "/app/share/tessdata";
 const ENGLISH: &str = "eng";
 const TIME_TO_CHANGE_ONES_MIND: Duration = Duration::from_secs(10);
+const BEFORE_TRYING_AGAIN: Duration = Duration::from_secs(2);
 
 enum Reading {
     Text(String),
+    Failed,
     FileAway,
     TooSlow,
     ReaderBroken,
@@ -155,7 +157,7 @@ async fn read_one(
         return if !file.is_file() || thumbnails::pages_are_out_of_reach(&file).await {
             Reading::FileAway
         } else if image_check::decoder_works().await {
-            Reading::Text(String::new())
+            Reading::Failed
         } else {
             Reading::ReaderBroken
         };
@@ -175,8 +177,22 @@ async fn read_one(
             glib::g_warning!("pigoune", "The text of images is not read: {problem}");
             Reading::ReaderBroken
         }
-        _ => Reading::Text(String::new()),
+        Ok(None) => Reading::Text(String::new()),
+        Ok(Some(Err(OcrError::Unreadable(_)))) | Err(_) => Reading::Failed,
     }
+}
+
+async fn read_with_a_second_chance(
+    image: &WaitingImage,
+    languages: &[&'static str],
+    window: &glib::WeakRef<PigouneWindow>,
+) -> Reading {
+    let reading = read_one(image, languages, window).await;
+    if !matches!(reading, Reading::Failed) {
+        return reading;
+    }
+    glib::timeout_future(BEFORE_TRYING_AGAIN).await;
+    read_one(image, languages, window).await
 }
 
 async fn read_waiting_images(window: &glib::WeakRef<PigouneWindow>) -> Option<()> {
@@ -196,8 +212,9 @@ async fn read_waiting_images(window: &glib::WeakRef<PigouneWindow>) -> Option<()
             if !window.upgrade()?.still_wants(&batch) {
                 break;
             }
-            match read_one(image, &batch.languages, window).await {
+            match read_with_a_second_chance(image, &batch.languages, window).await {
                 Reading::Text(text) => read.push(image.read_as(text).await),
+                Reading::Failed => read.push(image.read_as(String::new()).await),
                 reading @ (Reading::FileAway | Reading::TooSlow) => {
                     if matches!(reading, Reading::TooSlow) {
                         let window = window.upgrade()?;

@@ -48,6 +48,8 @@ const VERY_SLOWLY: &str = "sleep 8\n";
 const CLOSING_TIME: Duration = Duration::from_secs(3);
 const ALWAYS_FAILING: &str = "exit 1\n";
 const FAILING_ON_IMAGES: &str = "[ \"$size\" -lt 4200 ] || exit 1\n";
+const FAILING_ONCE: &str =
+    "[ \"$size\" -lt 4200 ] || [ -e \"$0.failed\" ] || { : > \"$0.failed\"; exit 1; }\n";
 const MISSING: &str = "#!/bin/sh\nexit 127\n";
 
 fn power_monitor(window: &PigouneWindow) -> &gtk::gio::PowerProfileMonitor {
@@ -725,6 +727,18 @@ fn an_image_the_reader_cannot_read_does_not_stop_the_others() {
     assert_eq!(found(window, "secours"), 0);
 }
 
+fn an_image_whose_reading_failed_once_is_read_again() {
+    let rig = rig();
+    let window = &rig.window;
+    let folder = Folder::new("image-text-failed-once");
+    open(window, &library(&folder, "Texts"));
+
+    turn(window, true);
+
+    assert!(all_read(window));
+    assert_eq!(found(window, "secours"), 2);
+}
+
 fn a_closed_window_is_not_kept_alive_by_the_reading() {
     let rig = rig();
     let folder = Folder::new("image-text-closed");
@@ -762,7 +776,7 @@ const fn case(name: &'static str, reader: &'static [&'static str], test: fn()) -
     Case { name, reader, test }
 }
 
-const CASES: [Case; 24] = [
+const CASES: [Case; 25] = [
     case(
         "desktop",
         &[SETUP, WORDS],
@@ -867,6 +881,11 @@ const CASES: [Case; 24] = [
         "crash",
         &[SETUP, FAILING_ON_IMAGES],
         an_image_the_reader_cannot_read_does_not_stop_the_others,
+    ),
+    case(
+        "failed-once",
+        &[SETUP, FAILING_ONCE, WORDS],
+        an_image_whose_reading_failed_once_is_read_again,
     ),
     case(
         "missing",
