@@ -176,7 +176,6 @@ const COPY_SELECTED_ACTION: &str = "win.copy-selected";
 const PASTE_ACTION: &str = "win.paste";
 const PASTE_AND_ANNOTATE_ACTION: &str = "win.paste-and-annotate";
 const CAPTURE_ACTION: &str = "win.capture";
-const AFTER_A_DIALOG: std::time::Duration = std::time::Duration::from_millis(100);
 const TYPING_CHECK_DELAY: std::time::Duration = std::time::Duration::from_millis(400);
 const CAPTURE_SETTLE: std::time::Duration = std::time::Duration::from_millis(350);
 const LONGEST_WALLPAPER_NAME: usize = 200;
@@ -7313,18 +7312,15 @@ impl PigouneWindow {
             let Some(dialog) = window.visible_dialog() else {
                 return;
             };
-            dialog.connect_closed(glib::clone!(
+            dialog.connect_unmap(glib::clone!(
                 #[weak]
                 window,
                 move |_| {
-                    glib::timeout_add_local_once(
-                        AFTER_A_DIALOG,
-                        glib::clone!(
-                            #[weak]
-                            window,
-                            move || window.recover_a_lost_keyboard()
-                        ),
-                    );
+                    glib::idle_add_local_once(glib::clone!(
+                        #[weak]
+                        window,
+                        move || window.recover_a_lost_keyboard()
+                    ));
                 }
             ));
         });
@@ -7337,7 +7333,9 @@ impl PigouneWindow {
         }
         let focus = GtkWindowExt::focus(self);
         if self.is_previewing() {
-            if !focus.is_some_and(|focus| focus.is::<gtk::Text>()) {
+            let is_typing =
+                focus.is_some_and(|focus| focus.is::<gtk::Text>() || focus.is::<gtk::TextView>());
+            if !is_typing {
                 imp.asset_preview.grab_focus();
             }
             return;
@@ -7361,7 +7359,7 @@ impl PigouneWindow {
 
     fn give_the_keyboard_to_the_images(&self) {
         GtkWindowExt::set_focus(self, None::<&gtk::Widget>);
-        self.imp().asset_grid.focus_selected_later();
+        self.imp().asset_grid.focus_later();
     }
 
     fn give_the_keyboard_to_the_preview(&self) {

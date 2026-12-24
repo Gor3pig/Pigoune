@@ -2529,6 +2529,10 @@ fn closing_a_menu_or_the_search_leaves_the_view_where_it_is() {
             (bar.value() - before).abs() < 1.0,
             "{mode}: after the search"
         );
+
+        window.imp().import_button.grab_focus();
+        open_and_close_a_dialog(window);
+        assert!((bar.value() - before).abs() < 1.0, "{mode}: after a dialog");
     }
 }
 
@@ -3257,6 +3261,42 @@ fn the_keyboard_reaches_the_preview_even_when_the_clicked_row_takes_it_back() {
     assert!(preview.is_focus(), "the keyboard is elsewhere");
 }
 
+fn open_and_close_a_dialog(window: &PigouneWindow) {
+    let dialog = adw::PreferencesDialog::new();
+    dialog.present(Some(window));
+    pump(LONG);
+    dialog.close();
+    pump(LONG);
+    pump(LONG);
+}
+
+fn a_note_being_typed_in_the_preview_keeps_the_keyboard_after_a_dialog() {
+    let folder = Folder::new("note-after-dialog");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.set_default_size(1500, 900);
+    window.present();
+    pump(LONG);
+    window.imp().asset_grid.select_assets(&ids(window)[..1]);
+    window.activate_asset(Some(0));
+    window.imp().asset_preview.set_show_details(true);
+    let details = window.imp().asset_details.get();
+    details.imp().credits_row.set_expanded(true);
+    let note = details.imp().note_view.get();
+    for _ in 0..10 {
+        pump(LONG);
+        if note.is_mapped() {
+            break;
+        }
+    }
+    assert!(note.is_mapped() && note.grab_focus(), "the note is shown");
+
+    open_and_close_a_dialog(window);
+
+    assert!(window.is_previewing());
+    assert!(note.is_focus(), "the note lost the keyboard");
+}
+
 fn a_closed_dialog_gives_the_keyboard_back_to_the_images() {
     let folder = Folder::new("keyboard-after-dialog");
     let rig = opened(&folder);
@@ -3266,13 +3306,7 @@ fn a_closed_dialog_gives_the_keyboard_back_to_the_images() {
     let grid = &window.imp().asset_grid;
     grid.select_assets(&ids(window)[..1]);
     let ask = || {
-        let question = adw::AlertDialog::new(Some("Rename"), None);
-        question.add_response("cancel", "Cancel");
-        question.present(Some(window));
-        pump(LONG);
-        question.force_close();
-        pump(LONG);
-        pump(LONG);
+        open_and_close_a_dialog(window);
         gtk::prelude::GtkWindowExt::focus(window)
     };
 
@@ -3291,7 +3325,11 @@ fn a_closed_dialog_gives_the_keyboard_back_to_the_images() {
     );
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 105] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 106] = [
+    (
+        "a_note_being_typed_in_the_preview_keeps_the_keyboard_after_a_dialog",
+        a_note_being_typed_in_the_preview_keeps_the_keyboard_after_a_dialog,
+    ),
     (
         "a_closed_dialog_gives_the_keyboard_back_to_the_images",
         a_closed_dialog_gives_the_keyboard_back_to_the_images,
