@@ -2869,7 +2869,52 @@ fn the_next_name_is_not_interrupted_when_a_click_ended_the_previous_one() {
     assert!(names.is_sorted(), "{names:?}");
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 93] = [
+fn a_question_in_a_small_window_starts_on_its_default_answer() {
+    let folder = Folder::new("small-question");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let id = ids(window)[0];
+    let editor = window.imp().editor.get();
+    let default_is_focused = |width: i32| {
+        window.set_default_size(width, 700);
+        pump(LONG);
+        window.imp().asset_grid.select_asset(id);
+        window
+            .imp()
+            .window_stack
+            .set_visible_child_name(super::EDITOR_PAGE);
+        editor.open_item(
+            id,
+            &stripes(),
+            pigoune_core::annotations::AnnotationDocument::default(),
+        );
+        frame_a_corner(&editor);
+        editor.go_back();
+        pump(LONG);
+        pump_until(|| gtk::prelude::RootExt::focus(window).is_some());
+        pump(LONG);
+        let question = window
+            .visible_dialog()
+            .and_downcast::<adw::AlertDialog>()
+            .expect("a question");
+        let focus = gtk::prelude::RootExt::focus(window);
+        let default = adw::prelude::AdwDialogExt::default_widget(&question);
+        question.force_close();
+        editor.close();
+        pump(SHORT);
+        default.is_some() && focus == default
+    };
+
+    assert!(default_is_focused(1200));
+    assert!(default_is_focused(440), "Enter would discard the drawing");
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 94] = [
+    (
+        "a_question_in_a_small_window_starts_on_its_default_answer",
+        a_question_in_a_small_window_starts_on_its_default_answer,
+    ),
     (
         "the_next_name_is_not_interrupted_when_a_click_ended_the_previous_one",
         the_next_name_is_not_interrupted_when_a_click_ended_the_previous_one,

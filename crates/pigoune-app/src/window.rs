@@ -790,6 +790,7 @@ mod imp {
             self.obj().follow_screen();
             self.obj().connect_history_buttons();
             self.obj().install_theme_selectors();
+            crate::default_answer::hold_the_keyboard(&*self.obj());
         }
     }
 
