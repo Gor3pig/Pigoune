@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS details.image_texts (
     text TEXT NOT NULL,
     words TEXT NOT NULL
 );";
+const EMPTY_IMAGES_LOOKED_AT: i64 = 1;
 const DETAILS_CACHE_KIB: i64 = 65_536;
 const FILE_SETTINGS: &str = "PRAGMA details.journal_mode = DELETE;
     PRAGMA details.synchronous = NORMAL;
@@ -28,6 +29,7 @@ pub fn attach(connection: &Connection, root: &Path) -> Result<(), LibraryError> 
     match open_attached(connection, &path).and_then(|()| check_intact(connection)) {
         Ok(()) => {
             forget_orphans(connection);
+            analyse_empty_images_once_more(connection);
             return Ok(());
         }
         Err(error) if is_damage(&error) => {}
@@ -41,6 +43,7 @@ pub fn attach(connection: &Connection, root: &Path) -> Result<(), LibraryError> 
     if open_attached(connection, &path).is_err() {
         return keep_in_memory(connection);
     }
+    analyse_empty_images_once_more(connection);
     Ok(())
 }
 
@@ -114,6 +117,23 @@ fn forget_orphans(connection: &Connection) {
          DELETE FROM details.image_texts
          WHERE asset_id NOT IN (SELECT id FROM main.assets);",
     );
+}
+
+fn analyse_empty_images_once_more(connection: &Connection) {
+    let is_done = connection
+        .pragma_query_value(Some("details"), "user_version", |row| row.get::<_, i64>(0))
+        .is_ok_and(|version| version >= EMPTY_IMAGES_LOOKED_AT);
+    if is_done {
+        return;
+    }
+    let forgotten = connection.execute(
+        "UPDATE main.assets SET colors = NULL, visual_hash = NULL
+         WHERE colors = '' AND length(visual_hash) = 0",
+        [],
+    );
+    if forgotten.is_ok() {
+        let _ = connection.pragma_update(Some("details"), "user_version", EMPTY_IMAGES_LOOKED_AT);
+    }
 }
 
 pub fn move_out_of_assets(connection: &Connection, root: &Path) -> Result<(), LibraryError> {

@@ -260,3 +260,44 @@ fn a_library_opens_and_keeps_details_for_the_session_when_the_details_file_canno
     }
     fs::set_permissions(&cache, fs::Permissions::from_mode(0o755)).expect("cache unlocked");
 }
+
+fn empty_the_analysis_of(library: &mut Library, number: usize) {
+    library
+        .record_visual_analysis_batch(&[(id(number), None)])
+        .expect("nothing was drawn");
+    library
+        .record_colors_batch(&[(id(number), Vec::new())])
+        .expect("nothing was drawn");
+}
+
+fn awaiting(library: &Library) -> (Vec<AssetId>, Vec<AssetId>) {
+    let mut colors = library.assets_awaiting_colors(100).expect("listed");
+    colors.retain(|asset| *asset == id(1));
+    let hashes = library.assets_awaiting_visual_hash(100).expect("listed");
+    (colors, hashes)
+}
+
+#[test]
+fn an_image_recorded_empty_by_a_former_version_is_analysed_once_more() {
+    let (_workspace, mut library) = library_of(2);
+    let root = library.root().to_path_buf();
+    empty_the_analysis_of(&mut library, 1);
+    assert_eq!(awaiting(&library), (Vec::new(), Vec::new()));
+    drop(library);
+    Connection::open(details_file(&root))
+        .expect("details file opens")
+        .pragma_update(None, "user_version", 0)
+        .expect("a former version never wrote it");
+
+    let mut library = Library::open(&root).expect("library opens");
+    assert_eq!(awaiting(&library), (vec![id(1)], vec![id(1)]));
+
+    empty_the_analysis_of(&mut library, 1);
+    drop(library);
+    let library = Library::open(&root).expect("library opens");
+    assert_eq!(
+        awaiting(&library),
+        (Vec::new(), Vec::new()),
+        "an image that is really empty is left alone"
+    );
+}
