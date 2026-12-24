@@ -1210,7 +1210,7 @@ This describes the Flatpak version, the recommended one. If you installed the RP
 
 ### Can I go back to Pigoune 3 after updating?
 
-Pigoune 4.0 upgrades the library to a new format the first time it opens it, so that it can keep the dates of your files. Pigoune 3.x cannot open a library upgraded this way. Before you update, make a backup with **Back Up Library…** (see [Back up and restore](#back-up-and-restore)), or copy the library folder. To go back, restore the backup or open the copy with Pigoune 3.
+Pigoune 4.0 upgrades the library to a new format the first time it opens it, so that it can keep the dates of your files. Pigoune 3.x cannot open a library upgraded this way. Before you update, close Pigoune and copy the library folder. To go back, open the copy with Pigoune 3. A backup made with Pigoune 4 cannot be opened by Pigoune 3.
 
 ### Why does Pigoune say a file is unreadable?
 

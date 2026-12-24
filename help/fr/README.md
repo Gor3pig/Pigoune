@@ -1210,7 +1210,7 @@ Cela décrit la version Flatpak, la recommandée. Si vous avez installé le paqu
 
 ### Puis-je revenir à Pigoune 3 après la mise à jour ?
 
-Pigoune 4.0 met la bibliothèque au nouveau format la première fois qu’il l’ouvre, afin de garder les dates de vos fichiers. Pigoune 3.x ne peut pas ouvrir une bibliothèque mise à niveau ainsi. Avant de mettre à jour, faites une sauvegarde avec **Sauvegarder la bibliothèque…** (voir [La sauvegarder et la restaurer](#la-sauvegarder-et-la-restaurer)), ou copiez le dossier de la bibliothèque. Pour revenir en arrière, restaurez la sauvegarde ou ouvrez la copie avec Pigoune 3.
+Pigoune 4.0 met la bibliothèque au nouveau format la première fois qu’il l’ouvre, afin de garder les dates de vos fichiers. Pigoune 3.x ne peut pas ouvrir une bibliothèque mise à niveau ainsi. Avant de mettre à jour, fermez Pigoune et copiez le dossier de la bibliothèque. Pour revenir en arrière, ouvrez la copie avec Pigoune 3. Une sauvegarde faite avec Pigoune 4 ne peut pas être ouverte par Pigoune 3.
 
 ### Pourquoi Pigoune dit-il qu’un fichier est illisible ?
 
