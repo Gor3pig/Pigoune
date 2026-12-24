@@ -231,7 +231,7 @@ fn a_markup_file_beyond_the_size_limit_is_refused() {
     let mut fixture = Fixture::new();
     let mut svg =
         b"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"8\" height=\"8\"><!--".to_vec();
-    svg.resize(17 * 1024 * 1024, b' ');
+    svg.resize(33 * 1024 * 1024, b' ');
     svg.extend_from_slice(b"--></svg>");
     let huge = fixture.source("huge.svg", &svg);
 

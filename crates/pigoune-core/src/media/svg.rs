@@ -8,7 +8,7 @@ use super::{AssetFormat, Dimensions, InspectError, LARGEST_SIDE, MediaInfo};
 
 const SVG_NAMESPACE: &str = "http://www.w3.org/2000/svg";
 const PIXELS_PER_INCH: f64 = 96.0;
-const LARGEST_FILE: u64 = 16 * 1024 * 1024;
+const LARGEST_FILE: u64 = 32 * 1024 * 1024;
 const ENTITY_DECLARATION: &str = "<!ENTITY";
 
 pub fn inspect(path: &Path) -> Result<MediaInfo, InspectError> {
@@ -113,6 +113,24 @@ mod tests {
 
     fn dimensions(width: u32, height: u32) -> Option<Dimensions> {
         Dimensions::new(width, height)
+    }
+
+    #[test]
+    fn a_detailed_drawing_is_read_and_a_giant_one_is_refused() {
+        let file = std::env::temp_dir().join(format!("pigoune-map-{}.svg", std::process::id()));
+        let read = |mebibytes: usize| {
+            let detail = " ".repeat(mebibytes * 1024 * 1024);
+            let svg = format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="16">{detail}</svg>"#
+            );
+            std::fs::write(&file, svg).expect("written");
+            super::inspect(&file).map(|media| media.dimensions)
+        };
+
+        assert_eq!(read(31), Ok(dimensions(24, 16)));
+        assert_eq!(read(32), Err(InspectError::Unreadable));
+
+        std::fs::remove_file(&file).expect("removed");
     }
 
     #[test]

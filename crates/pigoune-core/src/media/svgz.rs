@@ -14,7 +14,7 @@ const HEADER_CRC_FLAG: u8 = 2;
 const EXTRA_FLAG: u8 = 4;
 const NAME_FLAG: u8 = 8;
 const COMMENT_FLAG: u8 = 16;
-const LARGEST_FILE: u64 = 16 * 1024 * 1024;
+const LARGEST_FILE: u64 = 32 * 1024 * 1024;
 const SNIFFED_BYTES: usize = 512;
 
 #[must_use]
