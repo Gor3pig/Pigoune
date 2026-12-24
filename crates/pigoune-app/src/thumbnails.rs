@@ -7,13 +7,15 @@ use gtk::{gdk, gio, glib};
 use pigoune_core::{AssetId, Dimensions, PageFile, RgbaImage};
 
 use crate::asset_colors;
-use crate::load_slots::LoadSlots;
+use crate::load_slots::{LoadSlots, Slot};
 use crate::page_renderer::{self, PageProblem};
 
 pub const THUMBNAIL_PIXELS: u32 = 256;
 const REMEMBERED_THUMBNAILS: usize = 600;
 const MOST_CONCURRENT_LOADS: usize = 4;
 const MOST_CONCURRENT_DECODES: usize = 4;
+const MOST_CONCURRENT_HUGE_IMAGES: usize = 2;
+const HUGE_IMAGE_PIXELS: u64 = 32_000_000;
 const VECTOR_MIME_TYPES: [&str; 2] = ["image/svg+xml", "image/svg+xml-compressed"];
 const RGBA_CHANNELS: usize = 4;
 const SMALLEST_PROBE_PIXELS: u32 = 64;
@@ -21,6 +23,7 @@ const SMALLEST_PROBE_PIXELS: u32 = 64;
 thread_local! {
     static LOAD_SLOTS: LoadSlots = LoadSlots::new(MOST_CONCURRENT_LOADS);
     static DECODE_SLOTS: LoadSlots = LoadSlots::new(MOST_CONCURRENT_DECODES);
+    static HUGE_IMAGE_SLOTS: LoadSlots = LoadSlots::new(MOST_CONCURRENT_HUGE_IMAGES);
 }
 
 #[derive(Default)]
@@ -174,10 +177,17 @@ pub async fn render(file: &Path, pixels: u32) -> Option<gdk::Texture> {
     }
     let mut image = source_loader(file).await?.load().await.ok()?;
     let details = image.details();
-    let (width, height) = if VECTOR_MIME_TYPES.contains(&image.mime_type().as_str()) {
+    let is_vector = VECTOR_MIME_TYPES.contains(&image.mime_type().as_str());
+    let (width, height) = if is_vector {
         scaled_to(details.width(), details.height(), pixels)
     } else {
         fit_within(details.width(), details.height(), pixels)
+    };
+    let slot = if !is_vector && is_huge(details.width(), details.height()) {
+        let slots = HUGE_IMAGE_SLOTS.with(Clone::clone);
+        Some(slots.acquire().await)
+    } else {
+        None
     };
     let frame = image
         .specific_frame(glycin::FrameRequest::new().scale(width, height))
@@ -187,7 +197,11 @@ pub async fn render(file: &Path, pixels: u32) -> Option<gdk::Texture> {
     if fits_within(&texture, pixels) {
         return Some(texture);
     }
-    Some(downscaled(texture, width, height).await)
+    Some(downscaled(texture, width, height, slot).await)
+}
+
+fn is_huge(width: u32, height: u32) -> bool {
+    u64::from(width) * u64::from(height) > HUGE_IMAGE_PIXELS
 }
 
 pub struct DetailedImage {
@@ -359,16 +373,24 @@ async fn within(texture: gdk::Texture, pixels: u32) -> gdk::Texture {
     }
     let side = |length: i32| u32::try_from(length).unwrap_or(1);
     let (width, height) = fit_within(side(texture.width()), side(texture.height()), pixels);
-    downscaled(texture, width, height).await
+    downscaled(texture, width, height, None).await
 }
 
-async fn downscaled(texture: gdk::Texture, width: u32, height: u32) -> gdk::Texture {
+async fn downscaled(
+    texture: gdk::Texture,
+    width: u32,
+    height: u32,
+    slot: Option<Slot>,
+) -> gdk::Texture {
     let source = texture.clone();
-    gio::spawn_blocking(move || shrink(&source, width, height))
-        .await
-        .ok()
-        .flatten()
-        .unwrap_or(texture)
+    gio::spawn_blocking(move || {
+        let _slot = slot;
+        shrink(&source, width, height)
+    })
+    .await
+    .ok()
+    .flatten()
+    .unwrap_or(texture)
 }
 
 fn shrink(texture: &gdk::Texture, width: u32, height: u32) -> Option<gdk::Texture> {
@@ -793,6 +815,49 @@ mod tests {
         assert_eq!(last, Some("the last one"));
         assert!(while_closed <= 4, "{while_closed} at once");
         assert!(started.load(Ordering::SeqCst) <= 4, "{started:?} in all");
+    }
+
+    #[test]
+    fn huge_images_wait_for_their_turn() {
+        let context = glib::MainContext::new();
+        let folder = std::env::temp_dir().join(format!("pigoune-huge-{}", std::process::id()));
+        fs::create_dir_all(&folder).expect("a folder");
+        let written = |name: &str, width: i32, height: i32| {
+            let row = usize::try_from(width).expect("a width");
+            let pixels = vec![90_u8; row * usize::try_from(height).expect("a height")];
+            let picture = gdk::MemoryTexture::new(
+                width,
+                height,
+                gdk::MemoryFormat::G8,
+                &glib::Bytes::from_owned(pixels),
+                row,
+            );
+            let file = folder.join(name);
+            picture.save_to_png(&file).expect("written");
+            file
+        };
+        let (huge, ordinary) = (
+            written("huge.png", 8000, 4100),
+            written("small.png", 600, 300),
+        );
+        let held: Vec<_> = super::HUGE_IMAGE_SLOTS
+            .with(|slots| std::iter::from_fn(|| slots.try_acquire()).collect());
+
+        let (waited, small) = context.block_on(async {
+            let small = render(&ordinary, 256).await;
+            let patience = Duration::from_secs(2);
+            (
+                glib::future_with_timeout(patience, render(&huge, 256)).await,
+                small,
+            )
+        });
+        drop(held);
+        let shown = context.block_on(render(&huge, 256));
+
+        let _ = fs::remove_dir_all(&folder);
+        assert_eq!(small.map(|small| small.width()), Some(256));
+        assert!(waited.is_err(), "it did not wait");
+        assert_eq!(shown.map(|shown| shown.width()), Some(256));
     }
 
     #[test]
