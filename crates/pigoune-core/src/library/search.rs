@@ -228,13 +228,22 @@ fn all_query_groups(query: &str) -> Vec<Vec<String>> {
     query
         .split(ALTERNATIVE_SEPARATOR)
         .map(|group| {
-            group
-                .split_whitespace()
-                .filter(|word| word.chars().any(is_worth_searching))
-                .map(str::to_owned)
-                .collect::<Vec<_>>()
+            let words = words_with(group, char::is_alphanumeric);
+            if words.is_empty() {
+                words_with(group, is_worth_searching)
+            } else {
+                words
+            }
         })
         .filter(|words| !words.is_empty())
+        .collect()
+}
+
+fn words_with(group: &str, is_expected: impl Fn(char) -> bool) -> Vec<String> {
+    group
+        .split_whitespace()
+        .filter(|word| word.chars().any(&is_expected))
+        .map(str::to_owned)
         .collect()
 }
 
@@ -325,6 +334,20 @@ mod tests {
         MAX_QUERY_WORDS, comparable, query_groups, query_text, query_word_count, search_groups,
         search_words,
     };
+
+    #[test]
+    fn a_symbol_beside_words_is_left_out_of_the_search() {
+        assert_eq!(search_words("1920 \u{d7} 1080"), ["1920", "1080"]);
+        assert_eq!(search_words("facture 25 €"), ["facture", "25"]);
+        assert_eq!(search_words("total → 2024 ✓"), ["total", "2024"]);
+        assert_eq!(
+            search_groups("facture 25 €, 🎉"),
+            [
+                vec!["facture".to_owned(), "25".to_owned()],
+                vec!["🎉".to_owned()]
+            ]
+        );
+    }
 
     #[test]
     fn a_symbol_is_searched_and_a_lone_punctuation_mark_is_not() {
