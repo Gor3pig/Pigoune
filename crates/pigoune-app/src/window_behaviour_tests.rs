@@ -3562,7 +3562,45 @@ fn a_dialog_closed_over_the_open_sidebar_leaves_the_keyboard_there() {
     );
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 113] = [
+fn a_held_key_acts_only_once_on_the_window() {
+    let folder = Folder::new("held-key");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    put_the_details_beside_the_images(window);
+    let delete_keycode = 119_u32;
+    let stops = |key: gtk::gdk::Key| {
+        window
+            .observe_controllers()
+            .iter::<gtk::glib::Object>()
+            .filter_map(|found| found.ok().and_downcast::<gtk::EventControllerKey>())
+            .filter(|keys| keys.propagation_phase() == gtk::PropagationPhase::Capture)
+            .any(|keys| {
+                keys.emit_by_name::<bool>(
+                    "key-pressed",
+                    &[
+                        &gtk::glib::translate::IntoGlib::into_glib(key),
+                        &delete_keycode,
+                        &gtk::gdk::ModifierType::empty(),
+                    ],
+                )
+            })
+    };
+
+    assert!(!stops(gtk::gdk::Key::Delete), "the first press acts");
+    assert!(stops(gtk::gdk::Key::Delete), "the repeated one does not");
+    assert!(!stops(gtk::gdk::Key::Right), "a held arrow goes on");
+
+    window.imp().grid_header.focus_search();
+    pump_until(|| {
+        gtk::prelude::GtkWindowExt::focus(window).is_some_and(|focus| focus.is::<gtk::Text>())
+    });
+    assert!(
+        !stops(gtk::gdk::Key::Delete),
+        "a held key goes on in a text"
+    );
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 114] = [
     (
         "a_wallpaper_asks_before_showing_what_a_hidden_mask_covered",
         a_wallpaper_asks_before_showing_what_a_hidden_mask_covered,
@@ -4014,6 +4052,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 113] = [
     (
         "a_dialog_closed_over_the_open_sidebar_leaves_the_keyboard_there",
         a_dialog_closed_over_the_open_sidebar_leaves_the_keyboard_there,
+    ),
+    (
+        "a_held_key_acts_only_once_on_the_window",
+        a_held_key_acts_only_once_on_the_window,
     ),
 ];
 

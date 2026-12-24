@@ -795,6 +795,7 @@ mod imp {
             self.obj().install_theme_selectors();
             crate::default_answer::hold_the_keyboard(&*self.obj());
             self.obj().take_the_keyboard_back_from_dialogs();
+            crate::held_keys::act_once_when_held(self.obj().upcast_ref());
         }
     }
 
