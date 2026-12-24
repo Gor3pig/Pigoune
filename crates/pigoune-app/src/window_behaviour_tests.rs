@@ -3946,7 +3946,56 @@ fn an_image_is_never_trashed_for_one_whose_file_is_missing() {
     assert_eq!(trashed(window), 0);
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 126] = [
+fn a_draft_out_of_reach_for_a_moment_is_kept() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let folder = Folder::new("draft-unreachable");
+    let draft = a_waiting_capture();
+    let document = draft.folder().join("document.json");
+    let allow = |mode: u32| {
+        std::fs::set_permissions(&document, std::fs::Permissions::from_mode(mode))
+            .expect("the access changes");
+    };
+    allow(0o000);
+    let rig = opened(&folder);
+    assert!(
+        rig.window.visible_dialog().is_none(),
+        "nothing to offer yet"
+    );
+
+    allow(0o600);
+    assert!(draft.load().is_some(), "the capture is still there");
+
+    std::fs::write(&document, "not json").expect("damaged for good");
+    rig.window.offer_draft();
+    assert!(
+        !draft.has_content(),
+        "a damaged draft is not offered for ever"
+    );
+}
+
+fn a_draft_whose_image_cannot_be_drawn_is_kept_until_it_is_discarded() {
+    let folder = Folder::new("draft-undrawable");
+    let draft = a_waiting_capture();
+    draft
+        .store_original(b"not an image")
+        .expect("the image is stored");
+    let rig = opened(&folder);
+    let question = rig
+        .window
+        .visible_dialog()
+        .and_downcast::<adw::AlertDialog>()
+        .expect("the capture is offered");
+
+    question.emit_by_name::<()>("response", &[&"resume"]);
+    question.force_close();
+
+    assert!(!rig.window.is_editing());
+    assert!(draft.load().is_some(), "only discarding erases a capture");
+    draft.clear();
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 128] = [
     (
         "a_wallpaper_asks_before_showing_what_a_hidden_mask_covered",
         a_wallpaper_asks_before_showing_what_a_hidden_mask_covered,
@@ -4450,6 +4499,14 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 126] = [
     (
         "an_image_is_never_trashed_for_one_whose_file_is_missing",
         an_image_is_never_trashed_for_one_whose_file_is_missing,
+    ),
+    (
+        "a_draft_out_of_reach_for_a_moment_is_kept",
+        a_draft_out_of_reach_for_a_moment_is_kept,
+    ),
+    (
+        "a_draft_whose_image_cannot_be_drawn_is_kept_until_it_is_discarded",
+        a_draft_whose_image_cannot_be_drawn_is_kept_until_it_is_discarded,
     ),
 ];
 

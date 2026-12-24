@@ -7122,7 +7122,9 @@ impl PigouneWindow {
             if draft.has_content() {
                 self.show_toast(&gettext("An unsaved capture could not be recovered"));
             }
-            draft.clear();
+            if !draft.is_out_of_reach() {
+                draft.clear();
+            }
             return None;
         };
         let alert = adw::AlertDialog::new(
@@ -7146,16 +7148,17 @@ impl PigouneWindow {
                     if response == "later" {
                         return;
                     }
-                    if response == "resume"
-                        && window
-                            .imp()
-                            .editor
-                            .resume(&original, document.clone())
-                            .is_ok()
-                    {
-                        window.show_editor();
-                    } else {
+                    if response != "resume" {
                         capture_draft::Draft::standard().clear();
+                        return;
+                    }
+                    let resumed = window.imp().editor.resume(&original, document.clone());
+                    match resumed {
+                        Ok(()) => window.show_editor(),
+                        Err(_) => {
+                            window
+                                .show_toast(&gettext("An unsaved capture could not be recovered"));
+                        }
                     }
                 }
             ),

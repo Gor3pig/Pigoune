@@ -74,6 +74,13 @@ impl Draft {
         Ok(())
     }
 
+    pub fn is_out_of_reach(&self) -> bool {
+        [ORIGINAL_NAME, DOCUMENT_NAME].iter().any(|name| {
+            fs::File::open(self.folder.join(name))
+                .is_err_and(|error| error.kind() != io::ErrorKind::NotFound)
+        })
+    }
+
     pub fn load(&self) -> Option<(PathBuf, AnnotationDocument)> {
         let original = self.folder.join(ORIGINAL_NAME);
         if !original.is_file() {
