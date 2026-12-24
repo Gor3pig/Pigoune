@@ -428,16 +428,24 @@ impl PigouneEditor {
             return;
         }
         self.commit_text();
-        if !self.imp().drawing.borrow().session.is_modified() && !self.has_a_pending_crop() {
+        let is_modified =
+            self.imp().drawing.borrow().session.is_modified() || self.has_a_pending_crop();
+        if !is_modified && self.is_editing_an_item() {
             self.leave();
             return;
         }
-        let dialog = adw::AlertDialog::new(
-            Some(&gettext("Discard the Changes?")),
-            Some(&gettext(
-                "The annotations and changes made to this image will be lost.",
-            )),
-        );
+        let (heading, body) = if is_modified {
+            (
+                gettext("Discard the Changes?"),
+                gettext("The annotations and changes made to this image will be lost."),
+            )
+        } else {
+            (
+                gettext("Discard the Capture?"),
+                gettext("This capture is not saved in the library and will be lost."),
+            )
+        };
+        let dialog = adw::AlertDialog::new(Some(&heading), Some(&body));
         dialog.add_response("cancel", &gettext("_Cancel"));
         dialog.add_response("discard", &gettext("_Discard"));
         dialog.set_response_appearance("discard", adw::ResponseAppearance::Destructive);

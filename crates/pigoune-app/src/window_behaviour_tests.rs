@@ -3798,7 +3798,46 @@ fn a_change_refused_by_an_import_is_said() {
     window.imp().library.replace(library);
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 122] = [
+fn leaving_a_capture_asks_before_losing_it() {
+    let folder = Folder::new("lost-capture");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let editor = window.imp().editor.get();
+    window.annotate_texture(&stripes());
+    pump(SHORT);
+
+    editor.go_back();
+    pump(SHORT);
+
+    let question = window
+        .visible_dialog()
+        .and_downcast::<adw::AlertDialog>()
+        .expect("a question is asked");
+    assert!(window.is_editing(), "the capture is still there");
+    question.emit_by_name_with_details::<()>(
+        "response",
+        gtk::glib::Quark::from_str("discard"),
+        &[&"discard"],
+    );
+    question.force_close();
+    pump_until(|| !window.is_editing());
+    assert!(!window.is_editing());
+
+    let first = ids(window)[0];
+    window.imp().editor.open_item(
+        first,
+        &stripes(),
+        pigoune_core::annotations::AnnotationDocument::default(),
+    );
+    window.show_editor();
+    editor.go_back();
+    assert!(
+        !window.is_editing(),
+        "an untouched image is still in the library"
+    );
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 123] = [
     (
         "a_wallpaper_asks_before_showing_what_a_hidden_mask_covered",
         a_wallpaper_asks_before_showing_what_a_hidden_mask_covered,
@@ -4286,6 +4325,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 122] = [
     (
         "a_change_refused_by_an_import_is_said",
         a_change_refused_by_an_import_is_said,
+    ),
+    (
+        "leaving_a_capture_asks_before_losing_it",
+        leaving_a_capture_asks_before_losing_it,
     ),
 ];
 
