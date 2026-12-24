@@ -19,6 +19,9 @@ const MOST_AT_ONCE: usize = 2;
 const MOST_MESSAGE_BYTES: u64 = 256 * 1024;
 const MOST_PNG_BYTES: u64 = 256 * 1024 * 1024;
 const LARGEST_RENDER_SIDE: u32 = 4096;
+const LARGEST_DRAWN_SIDE: u32 = 8000;
+const DRAWN_SIDE_TOLERANCE: u32 = 125;
+const DEFAULT_PAGE_SIDE: u32 = 842;
 const POINTS_PER_INCH: f64 = 72.0;
 const SMALLEST_RESOLUTION: f64 = 0.01;
 const LEFTOVER_PREFIX: &str = "pigoune-page-";
@@ -102,6 +105,49 @@ pub fn render_first_page(
         Some(size) => size,
         None => measured_size(path, file)?,
     };
+    if file.is_pdf {
+        return draw(path, file, size, target);
+    }
+    let cautious = target.min(target_of_a_whole_page(size));
+    let png = draw(path, file, size, cautious)?;
+    let chosen = largest_target(longest_drawn_side(&png), cautious, target);
+    if chosen == cautious {
+        Ok(png)
+    } else {
+        draw(path, file, size, chosen)
+    }
+}
+
+fn target_of_a_whole_page(size: Dimensions) -> u32 {
+    let longest = size.width().max(size.height()).max(1);
+    (LARGEST_DRAWN_SIDE.saturating_mul(longest) / DEFAULT_PAGE_SIDE).max(1)
+}
+
+fn largest_target(drawn_side: u32, drawn_for: u32, wanted: u32) -> u32 {
+    let drawn_side = u64::from(drawn_side.max(1));
+    let expected = drawn_side * u64::from(wanted) / u64::from(drawn_for.max(1));
+    if expected <= u64::from(LARGEST_DRAWN_SIDE + DRAWN_SIDE_TOLERANCE) {
+        return wanted;
+    }
+    let bounded = u64::from(LARGEST_DRAWN_SIDE) * u64::from(drawn_for) / drawn_side;
+    u32::try_from(bounded).unwrap_or(wanted).clamp(1, wanted)
+}
+
+fn longest_drawn_side(png: &[u8]) -> u32 {
+    let side = |start: usize| {
+        png.get(start..start + 4)
+            .and_then(|bytes| bytes.try_into().ok())
+            .map_or(0, u32::from_be_bytes)
+    };
+    side(16).max(side(20))
+}
+
+fn draw(
+    path: &Path,
+    file: &PageFile,
+    size: Dimensions,
+    target: u32,
+) -> Result<Vec<u8>, PageProblem> {
     let output = temporary_file().ok_or(PageProblem::Unavailable)?;
     let arguments = render_arguments(path, file, size, target, &output);
     let outcome = run(&arguments, MOST_MESSAGE_BYTES);
@@ -377,8 +423,8 @@ mod tests {
     use pigoune_core::page_file;
 
     use super::{
-        PageProblem, bounding_box_size, fitted, media_box_size, path_argument, render_first_page,
-        temporary_file,
+        PageProblem, bounding_box_size, fitted, largest_target, media_box_size, path_argument,
+        render_first_page, temporary_file,
     };
 
     fn fixture(name: &str) -> PathBuf {
@@ -491,6 +537,44 @@ mod tests {
         let _ = std::fs::remove_file(&path);
         let (width, height) = png_size(&png.expect("the page is drawn"));
         assert!(width >= 120 && height >= 60, "{width}x{height}");
+    }
+
+    #[test]
+    fn a_tiny_drawing_without_a_box_in_its_header_never_makes_a_giant_picture() {
+        if !ghostscript_is_installed() {
+            return;
+        }
+        let drawing = "0 0 moveto 8 0 lineto 8 8 lineto 0 8 lineto fill\nshowpage\n";
+        let undeclared = format!("%!PS-Adobe-3.0 EPSF-3.0\n{drawing}");
+        let deferred = format!(
+            "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: (atend)\n%%EndComments\n{drawing}%%Trailer\n%%BoundingBox: 0 0 8 8\n%%EOF\n"
+        );
+        let declared =
+            format!("%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 8 8\n%%EndComments\n{drawing}");
+        let longest = |label: &str, text: &str, target: u32| {
+            let path = std::env::temp_dir()
+                .join(format!("pigoune-tiny-{label}-{}.eps", std::process::id()));
+            std::fs::write(&path, text).unwrap();
+            let file = page_file(&path).expect("a page file");
+            let png = render_first_page(&path, &file, target);
+            let _ = std::fs::remove_file(&path);
+            let (width, height) = png_size(&png.expect("the page is drawn"));
+            width.max(height)
+        };
+        for target in [256, 2048] {
+            assert!(longest("undeclared", &undeclared, target) <= 8125);
+            assert!(longest("deferred", &deferred, target) <= 8125);
+            assert_eq!(longest("declared", &declared, target), target);
+        }
+    }
+
+    #[test]
+    fn a_page_small_enough_for_the_editor_keeps_its_size() {
+        assert_eq!(largest_target(8000, 2048, 2048), 2048);
+        assert_eq!(largest_target(8125, 2048, 2048), 2048);
+        assert_eq!(largest_target(16000, 2048, 2048), 1024);
+        assert_eq!(largest_target(500, 128, 2048), 2048);
+        assert_eq!(largest_target(8000, 76, 2048), 76);
     }
 
     #[test]
