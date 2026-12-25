@@ -3797,6 +3797,88 @@ fn last_toast() -> String {
     super::import_tests::TOASTS.with(|shown| shown.borrow().last().cloned().unwrap_or_default())
 }
 
+mod silent_source {
+    use gtk::subclass::prelude::*;
+    use gtk::{gdk, gio, glib};
+
+    mod imp {
+        use std::pin::Pin;
+
+        use super::*;
+
+        #[derive(Default)]
+        pub struct SilentSource;
+
+        #[glib::object_subclass]
+        impl ObjectSubclass for SilentSource {
+            const NAME: &'static str = "PigouneSilentSource";
+            type Type = super::SilentSource;
+            type ParentType = gdk::ContentProvider;
+        }
+
+        impl ObjectImpl for SilentSource {}
+
+        impl ContentProviderImpl for SilentSource {
+            fn formats(&self) -> gdk::ContentFormats {
+                gdk::ContentFormats::new(&["image/png"])
+            }
+
+            fn write_mime_type_future(
+                &self,
+                _mime_type: &str,
+                _stream: &gio::OutputStream,
+                _priority: glib::Priority,
+            ) -> Pin<Box<dyn Future<Output = Result<(), glib::Error>> + 'static>> {
+                Box::pin(std::future::pending())
+            }
+        }
+    }
+
+    glib::wrapper! {
+        pub struct SilentSource(ObjectSubclass<imp::SilentSource>)
+            @extends gdk::ContentProvider;
+    }
+}
+
+fn paste_from_a_silent_application(window: &PigouneWindow) {
+    let source: silent_source::SilentSource = gtk::glib::Object::new();
+    window
+        .clipboard()
+        .set_content(Some(&source))
+        .expect("offered");
+    let pasting = window.clone();
+    gtk::glib::spawn_future_local(async move { pasting.paste().await });
+    pump(SHORT);
+    assert!(window.imp().importing.get(), "the paste waits");
+}
+
+fn a_paste_from_an_application_that_does_not_answer_is_given_up() {
+    let folder = Folder::new("silent-paste");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    paste_from_a_silent_application(window);
+
+    pump_until(|| !window.imp().importing.get());
+
+    assert!(!window.imp().importing.get(), "the window is free again");
+    assert!(last_toast().contains("does not answer"), "{}", last_toast());
+}
+
+fn stopping_an_import_ends_a_paste_that_still_waits() {
+    let folder = Folder::new("silent-paste-stopped");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    paste_from_a_silent_application(window);
+
+    window
+        .imp()
+        .import_cancel
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    pump(Duration::from_millis(200));
+
+    assert!(!window.imp().importing.get(), "the window can close");
+}
+
 fn an_image_already_in_the_sub_collection_is_not_said_to_move() {
     let folder = Folder::new("already-there");
     let rig = opened(&folder);
@@ -4242,7 +4324,15 @@ fn a_question_about_the_trash_only_concerns_its_own_library() {
     question.force_close();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 137] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 139] = [
+    (
+        "a_paste_from_an_application_that_does_not_answer_is_given_up",
+        a_paste_from_an_application_that_does_not_answer_is_given_up,
+    ),
+    (
+        "stopping_an_import_ends_a_paste_that_still_waits",
+        stopping_an_import_ends_a_paste_that_still_waits,
+    ),
     (
         "a_capture_that_cannot_be_kept_asks_before_the_window_closes",
         a_capture_that_cannot_be_kept_asks_before_the_window_closes,

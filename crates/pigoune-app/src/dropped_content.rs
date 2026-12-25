@@ -3,6 +3,8 @@ use std::path::{Path, PathBuf};
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 
+use crate::patience::{Unanswered, answered};
+
 const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 const PNG_MIME_TYPE: &str = "image/png";
 const ORIGINAL_FILE_PREFIX: &str = "application/octet-stream;name=";
@@ -21,6 +23,7 @@ pub enum Dropped {
     Files(Vec<PathBuf>),
     Image(DroppedImage),
     Nothing,
+    Unanswered,
 }
 
 pub fn formats() -> gdk::ContentFormats {
@@ -41,20 +44,26 @@ pub fn may_hold_an_image(available: &gdk::ContentFormats) -> bool {
 }
 
 pub async fn read(drop: &gdk::Drop) -> Dropped {
+    read_what_is_given(drop)
+        .await
+        .unwrap_or(Dropped::Unanswered)
+}
+
+async fn read_what_is_given(drop: &gdk::Drop) -> Result<Dropped, Unanswered> {
     let available = drop.formats();
     if available.contains_type(gdk::FileList::static_type()) {
-        let paths = local_files(drop).await;
+        let paths = local_files(drop).await?;
         if !paths.is_empty() {
-            return Dropped::Files(paths);
+            return Ok(Dropped::Files(paths));
         }
     }
-    if let Some(image) = original_file(drop, &available).await {
-        return Dropped::Image(image);
+    if let Some(image) = original_file(drop, &available).await? {
+        return Ok(Dropped::Image(image));
     }
-    if let Some(image) = png_copy(drop, &available).await {
-        return Dropped::Image(image);
+    if let Some(image) = png_copy(drop, &available).await? {
+        return Ok(Dropped::Image(image));
     }
-    Dropped::Nothing
+    Ok(Dropped::Nothing)
 }
 
 fn original_file_mime_type(available: &gdk::ContentFormats) -> Option<String> {
@@ -65,71 +74,88 @@ fn original_file_mime_type(available: &gdk::ContentFormats) -> Option<String> {
         .find(|mime| mime.starts_with(ORIGINAL_FILE_PREFIX))
 }
 
-async fn original_file(drop: &gdk::Drop, available: &gdk::ContentFormats) -> Option<DroppedImage> {
-    let mime = original_file_mime_type(available)?;
-    let bytes = read_all(drop, &mime)
-        .await
-        .filter(|bytes| !bytes.is_empty())?;
-    let (name, extension) = split_file_name(&file_name_of(&mime)?);
-    Some(DroppedImage {
-        bytes,
-        name,
-        extension,
-    })
+async fn original_file(
+    drop: &gdk::Drop,
+    available: &gdk::ContentFormats,
+) -> Result<Option<DroppedImage>, Unanswered> {
+    let Some(mime) = original_file_mime_type(available) else {
+        return Ok(None);
+    };
+    let Some(bytes) = read_all(drop, &mime)
+        .await?
+        .filter(|bytes| !bytes.is_empty())
+    else {
+        return Ok(None);
+    };
+    Ok(file_name_of(&mime).map(|file_name| {
+        let (name, extension) = split_file_name(&file_name);
+        DroppedImage {
+            bytes,
+            name,
+            extension,
+        }
+    }))
 }
 
-async fn png_copy(drop: &gdk::Drop, available: &gdk::ContentFormats) -> Option<DroppedImage> {
+async fn png_copy(
+    drop: &gdk::Drop,
+    available: &gdk::ContentFormats,
+) -> Result<Option<DroppedImage>, Unanswered> {
     if !available.contain_mime_type(PNG_MIME_TYPE) {
-        return None;
+        return Ok(None);
     }
-    let bytes = read_all(drop, PNG_MIME_TYPE).await?;
-    if !bytes.starts_with(PNG_SIGNATURE) {
-        return None;
-    }
+    let Some(bytes) = read_all(drop, PNG_MIME_TYPE)
+        .await?
+        .filter(|bytes| bytes.starts_with(PNG_SIGNATURE))
+    else {
+        return Ok(None);
+    };
     let name = if available.contain_mime_type(SUGGESTED_NAME_MIME_TYPE) {
         read_all(drop, SUGGESTED_NAME_MIME_TYPE)
             .await
+            .ok()
+            .flatten()
             .and_then(|bytes| suggested_name(&bytes))
     } else {
         None
     };
-    Some(DroppedImage {
+    Ok(Some(DroppedImage {
         bytes,
         name,
         extension: PNG_EXTENSION.to_owned(),
-    })
+    }))
 }
 
-async fn local_files(drop: &gdk::Drop) -> Vec<PathBuf> {
-    let Ok(value) = drop
-        .read_value_future(gdk::FileList::static_type(), glib::Priority::DEFAULT)
-        .await
+async fn local_files(drop: &gdk::Drop) -> Result<Vec<PathBuf>, Unanswered> {
+    let value =
+        answered(drop.read_value_future(gdk::FileList::static_type(), glib::Priority::DEFAULT))
+            .await?;
+    let Some(files) = value
+        .ok()
+        .and_then(|value| value.get::<gdk::FileList>().ok())
     else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
-    let Ok(files) = value.get::<gdk::FileList>() else {
-        return Vec::new();
-    };
-    files.files().iter().filter_map(gio::File::path).collect()
+    Ok(files.files().iter().filter_map(gio::File::path).collect())
 }
 
-async fn read_all(drop: &gdk::Drop, mime_type: &str) -> Option<Vec<u8>> {
-    let (stream, _) = drop
-        .read_future(&[mime_type], glib::Priority::DEFAULT)
-        .await
-        .ok()?;
+async fn read_all(drop: &gdk::Drop, mime_type: &str) -> Result<Option<Vec<u8>>, Unanswered> {
+    let opening = drop.read_future(&[mime_type], glib::Priority::DEFAULT);
+    let Ok((stream, _)) = answered(opening).await? else {
+        return Ok(None);
+    };
     let mut bytes = Vec::new();
     loop {
-        let chunk = stream
-            .read_bytes_future(CHUNK_BYTES, glib::Priority::DEFAULT)
-            .await
-            .ok()?;
+        let reading = stream.read_bytes_future(CHUNK_BYTES, glib::Priority::DEFAULT);
+        let Ok(chunk) = answered(reading).await? else {
+            return Ok(None);
+        };
         if chunk.is_empty() {
-            return Some(bytes);
+            return Ok(Some(bytes));
         }
         bytes.extend_from_slice(&chunk);
         if bytes.len() > LARGEST_IMAGE_BYTES {
-            return None;
+            return Ok(None);
         }
     }
 }

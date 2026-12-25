@@ -4,33 +4,43 @@ use gettextrs::gettext;
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 
+use crate::patience::{Unanswered, answered};
+
 const NAME_TIME_FORMAT: &str = "%Y-%m-%d %H.%M.%S";
 
 pub enum Pasted {
     Files(Vec<PathBuf>),
     Image(gdk::Texture),
     Nothing,
+    Unanswered,
 }
 
 pub async fn read(clipboard: &gdk::Clipboard) -> Pasted {
+    read_what_is_given(clipboard)
+        .await
+        .unwrap_or(Pasted::Unanswered)
+}
+
+async fn read_what_is_given(clipboard: &gdk::Clipboard) -> Result<Pasted, Unanswered> {
     let formats = clipboard.formats();
     if formats.contains_type(gdk::FileList::static_type())
-        && let Ok(value) = clipboard
-            .read_value_future(gdk::FileList::static_type(), glib::Priority::DEFAULT)
-            .await
+        && let Ok(value) = answered(
+            clipboard.read_value_future(gdk::FileList::static_type(), glib::Priority::DEFAULT),
+        )
+        .await?
         && let Ok(list) = value.get::<gdk::FileList>()
     {
         let paths: Vec<PathBuf> = list.files().iter().filter_map(gio::File::path).collect();
         if !paths.is_empty() {
-            return Pasted::Files(paths);
+            return Ok(Pasted::Files(paths));
         }
     }
     if formats.contains_type(gdk::Texture::static_type())
-        && let Ok(Some(texture)) = clipboard.read_texture_future().await
+        && let Ok(Some(texture)) = answered(clipboard.read_texture_future()).await?
     {
-        return Pasted::Image(texture);
+        return Ok(Pasted::Image(texture));
     }
-    Pasted::Nothing
+    Ok(Pasted::Nothing)
 }
 
 pub fn capture_name() -> String {

@@ -118,6 +118,7 @@ mod mosaic_view;
 mod new_library_dialog;
 mod page_renderer;
 mod pasted_content;
+mod patience;
 mod portal_request;
 mod preferences_dialog;
 #[cfg(test)]

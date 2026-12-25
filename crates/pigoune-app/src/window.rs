@@ -70,6 +70,7 @@ use crate::library_info_dialog::{LibraryReport, PigouneLibraryInfoDialog};
 use crate::mask_alert::{self, MaskChoice, Operation, Scope};
 use crate::new_library_dialog::PigouneNewLibraryDialog;
 use crate::pasted_content::{self, Pasted};
+use crate::patience;
 use crate::preferences_dialog;
 use crate::preview_flight::Flight;
 use crate::recent_libraries;
@@ -4410,12 +4411,19 @@ impl PigouneWindow {
             return;
         };
         let collection = self.target_collection();
-        match pasted_content::read(&self.clipboard()).await {
+        let clipboard = self.clipboard();
+        let reading = pasted_content::read(&clipboard);
+        let Some(pasted) = patience::until_stopped(|| self.import_is_stopped(), reading).await
+        else {
+            return;
+        };
+        match pasted {
             Pasted::Files(paths) => self.import_paths_into(&guard, paths, collection).await,
             Pasted::Image(texture) => {
                 self.import_pasted_image(&guard, &texture, collection).await;
             }
             Pasted::Nothing => self.show_toast(&gettext("Nothing to paste")),
+            Pasted::Unanswered => self.show_toast(&patience::unanswered_text()),
         }
     }
 
@@ -4525,6 +4533,10 @@ impl PigouneWindow {
                 _ => None,
             },
             Pasted::Nothing => None,
+            Pasted::Unanswered => {
+                self.show_toast(&patience::unanswered_text());
+                return;
+            }
         };
         match texture {
             Some(texture) => self.annotate_new_picture(&texture).await,
@@ -8583,6 +8595,7 @@ impl PigouneWindow {
         }
         let token = self.library_token()?;
         imp.importing.set(true);
+        imp.import_cancel.store(false, Ordering::Relaxed);
         self.set_importing(true);
         Some(ImportGuard {
             window: self.clone(),
@@ -8614,6 +8627,10 @@ impl PigouneWindow {
 
     fn begin_import_or_explain(&self) -> Option<ImportGuard> {
         self.begin_import_expecting(None)
+    }
+
+    fn import_is_stopped(&self) -> bool {
+        self.imp().import_cancel.load(Ordering::Relaxed)
     }
 
     fn is_current(&self, token: &LibraryToken) -> bool {
@@ -8693,9 +8710,12 @@ impl PigouneWindow {
             return;
         };
         let collection = self.target_collection();
-        let dropped = dropped_content::read(drop).await;
+        let reading = dropped_content::read(drop);
+        let dropped = patience::until_stopped(|| self.import_is_stopped(), reading).await;
         drop.finish(gdk::DragAction::COPY);
-        self.import_content(&guard, dropped, collection).await;
+        if let Some(dropped) = dropped {
+            self.import_content(&guard, dropped, collection).await;
+        }
     }
 
     async fn import_content(
@@ -8723,6 +8743,7 @@ impl PigouneWindow {
                 .await;
             }
             Dropped::Nothing => self.show_toast(&nothing_to_import_text()),
+            Dropped::Unanswered => self.show_toast(&patience::unanswered_text()),
         }
     }
 
@@ -8798,7 +8819,6 @@ impl PigouneWindow {
         };
 
         let cancel = Arc::clone(&self.imp().import_cancel);
-        cancel.store(false, Ordering::Relaxed);
         let finished =
             background_import::run(self, library, paths.clone(), collection, cancel).await;
 
