@@ -27,6 +27,7 @@ const CHILD_TEST: &str = "window::image_text_tests::the_image_text_tests_in_the_
 const SHADES: [u8; 2] = [90, 180];
 const SIDE: i32 = 64;
 const LONGEST_WAIT: Duration = Duration::from_secs(60);
+const SETTLING: Duration = Duration::from_millis(600);
 const NOTHING_HAPPENS: Duration = Duration::from_secs(4);
 const BEFORE_ERASING: Duration = Duration::from_secs(5);
 const AFTER_ERASING: Duration = Duration::from_secs(14);
@@ -853,6 +854,93 @@ fn a_closed_window_is_not_kept_alive_by_the_reading() {
     assert!(Library::open(&root.expect("a root")).is_ok());
 }
 
+fn is_analysis_shown(window: &PigouneWindow) -> bool {
+    window.imp().sidebar.imp().analysis_revealer.reveals_child()
+}
+
+fn height_of_the_trash(window: &PigouneWindow) -> f32 {
+    window
+        .imp()
+        .sidebar
+        .imp()
+        .trash_view
+        .compute_point(window, &gtk::graphene::Point::zero())
+        .expect("the trash is in the window")
+        .y()
+}
+
+fn the_sidebar_and_the_library_window_show_the_same_progress() {
+    let rig = rig();
+    let window = &rig.window;
+    let folder = Folder::new("image-text-same-progress");
+    open(window, &library(&folder, "Texts"));
+    window.present();
+    pump_for(SETTLING);
+    let trash = height_of_the_trash(window);
+    assert!(!is_analysis_shown(window), "nothing is analysed yet");
+
+    turn(window, true);
+    assert!(pump_until(|| is_analysis_shown(window)));
+    window.show_library_info();
+    pump_for(SETTLING);
+
+    let library_info = window
+        .imp()
+        .library_info
+        .upgrade()
+        .expect("the window about the library is open");
+    let sidebar = window.imp().sidebar.imp();
+    let progress = window.analysis_progress();
+    assert!(progress.waiting > 0, "the reading is over too early");
+    let whole = sidebar.analysis_bar.fraction();
+    assert!((whole - library_info.imp().analysis_bar.fraction()).abs() < f64::EPSILON);
+    assert!((whole - progress.fraction()).abs() < f64::EPSILON);
+    assert_eq!(sidebar.analysis_percent.label(), progress.percent_text());
+    assert!((height_of_the_trash(window) - trash).abs() < f32::EPSILON);
+
+    assert!(all_read(window));
+    assert!(!is_analysis_shown(window), "the end is shown at once");
+    pump_for(SETTLING);
+    assert!((height_of_the_trash(window) - trash).abs() < f32::EPSILON);
+    assert!(pump_until(|| !window.imp().analysis_is_followed.get()));
+    assert!(!library_info.imp().analysis_box.is_visible());
+}
+
+fn the_sidebar_hides_an_analysis_that_the_power_saver_stops() {
+    let rig = rig();
+    let window = &rig.window;
+    let _unaware_of_this_computer = power_monitor(window).freeze_notify();
+    let folder = Folder::new("image-text-hidden-by-power");
+    open(window, &library(&folder, "Texts"));
+    turn(window, true);
+    assert!(pump_until(|| is_analysis_shown(window)));
+
+    window.save_power(true);
+
+    assert!(pump_until(|| !window.imp().reading_image_text.get()));
+    assert!(!is_analysis_shown(window));
+    assert!(waiting(window) > 0, "the reading is over too early");
+    window.save_power(false);
+    assert!(pump_until(|| is_analysis_shown(window)));
+    window.close_library();
+    assert!(!is_analysis_shown(window), "no library is open any more");
+}
+
+fn a_very_short_analysis_is_not_shown() {
+    let rig = rig();
+    let window = &rig.window;
+    let folder = Folder::new("image-text-short");
+    open(window, &library(&folder, "Texts"));
+    assert!(pump_until(|| window.imp().analysing_colors.get()));
+    let mut was_shown = false;
+    let is_over = pump_until(|| {
+        was_shown |= is_analysis_shown(window);
+        !window.imp().analysis_is_followed.get()
+    });
+
+    assert!(is_over && !was_shown);
+}
+
 struct Case {
     name: &'static str,
     reader: &'static [&'static str],
@@ -863,7 +951,18 @@ const fn case(name: &'static str, reader: &'static [&'static str], test: fn()) -
     Case { name, reader, test }
 }
 
-const CASES: [Case; 28] = [
+const CASES: [Case; 31] = [
+    case(
+        "same-progress",
+        &[SETUP, VERY_SLOWLY, WORDS],
+        the_sidebar_and_the_library_window_show_the_same_progress,
+    ),
+    case(
+        "hidden-by-power",
+        &[SETUP, VERY_SLOWLY, WORDS],
+        the_sidebar_hides_an_analysis_that_the_power_saver_stops,
+    ),
+    case("short", &[SETUP, WORDS], a_very_short_analysis_is_not_shown),
     case(
         "desktop",
         &[SETUP, WORDS],

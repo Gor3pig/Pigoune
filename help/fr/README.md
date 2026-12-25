@@ -972,7 +972,7 @@ La vérification se fait en arrière-plan et peut être annulée. Elle ne modifi
 
 L’onglet **Doublons** regroupe les éléments qui se ressemblent, comme le même logo en PNG et en SVG, ou en deux tailles.
 
-Pigoune analyse discrètement l’image de chaque élément en arrière-plan, seulement quand vous ne l’utilisez pas. L’onglet Résumé montre où il en est, et l’onglet Doublons indique combien d’éléments attendent encore.
+Pigoune analyse discrètement l’image de chaque élément en arrière-plan, seulement quand vous ne l’utilisez pas. Une petite barre d’avancement au-dessus de la Corbeille, dans la barre latérale, et l’onglet Résumé montrent où il en est, et l’onglet Doublons indique combien d’éléments attendent encore.
 
 #### Lancer la recherche
 

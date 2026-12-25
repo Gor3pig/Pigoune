@@ -399,6 +399,8 @@ mod imp {
         pub reopening_given_up: Cell<bool>,
         pub pending_import: RefCell<Vec<std::path::PathBuf>>,
         pub analysing_colors: Cell<bool>,
+        pub analysis_is_followed: Cell<bool>,
+        pub library_info: glib::WeakRef<super::PigouneLibraryInfoDialog>,
         pub reading_image_text: Cell<bool>,
         pub refreshes_after_typing: Cell<bool>,
         pub image_text_requested: Cell<bool>,
@@ -2604,7 +2606,12 @@ impl PigouneWindow {
             })
         });
         match shown {
-            Some(Ok(dialog)) => dialog.present_fitting(self),
+            Some(Ok(dialog)) => {
+                self.imp().library_info.set(Some(&dialog));
+                self.show_analysis_in_library_info();
+                self.follow_analysis();
+                dialog.present_fitting(self);
+            }
             Some(Err(error)) => {
                 let alert = adw::AlertDialog::new(
                     Some(&gettext("Unable to Read the Library")),
@@ -2692,6 +2699,7 @@ impl PigouneWindow {
         imp.library.replace(Some(library));
         imp.reopening_given_up.set(false);
         self.apply_image_text_setting();
+        imp.sidebar.show_analysis(None);
         imp.library_generation
             .set(imp.library_generation.get().wrapping_add(1));
         self.forget_unread_images();
@@ -2732,6 +2740,7 @@ impl PigouneWindow {
         if self.imp().analysing_colors.replace(true) {
             return;
         }
+        self.follow_analysis();
         self.imp().images_not_drawn.borrow_mut().clear();
         let window = self.clone();
         glib::spawn_future_local(async move {
@@ -2747,6 +2756,7 @@ impl PigouneWindow {
             }
             window.imp().analysing_colors.set(false);
             window.read_image_texts();
+            window.hide_a_finished_analysis();
         });
     }
 
@@ -3272,6 +3282,7 @@ impl PigouneWindow {
 
     fn release_library(&self) {
         let imp = self.imp();
+        imp.sidebar.show_analysis(None);
         imp.library.replace(None);
         imp.library_generation
             .set(imp.library_generation.get().wrapping_add(1));

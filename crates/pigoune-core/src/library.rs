@@ -32,6 +32,7 @@ mod image_text;
 mod import;
 mod import_batch;
 mod import_plan;
+mod known_backlog;
 mod layout;
 mod library_export;
 mod live_transfer;
@@ -144,6 +145,7 @@ pub struct Library {
     screen: Option<Dimensions>,
     searches_image_text: bool,
     query_cache: query_cache::SharedQueryCache,
+    known_backlog: known_backlog::KnownBacklog,
     _exclusive_access: Option<File>,
 }
 
@@ -228,6 +230,7 @@ impl Library {
             screen: None,
             searches_image_text: false,
             query_cache: query_cache::SharedQueryCache::default(),
+            known_backlog: known_backlog::KnownBacklog::default(),
             _exclusive_access: exclusive_access,
         };
         library.forget_stale_annotated_renders();

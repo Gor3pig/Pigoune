@@ -1,4 +1,5 @@
 mod analysis_pace;
+mod analysis_progress;
 mod animation;
 mod animation_player;
 mod annotated_files;

@@ -972,7 +972,7 @@ The check runs in the background and can be canceled. It never changes or delete
 
 The **Duplicates** tab groups the assets that look alike, such as the same logo as a PNG and an SVG, or in two sizes.
 
-Pigoune analyzes the image of every asset quietly in the background, only while you are not using it. The Overview tab shows how far it has got, and the Duplicates tab says how many assets are still waiting.
+Pigoune analyzes the image of every asset quietly in the background, only while you are not using it. A small progress bar above the Trash, in the sidebar, and the Overview tab show how far it has got, and the Duplicates tab says how many assets are still waiting.
 
 #### Run the search
 

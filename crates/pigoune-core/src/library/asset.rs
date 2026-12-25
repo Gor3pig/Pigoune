@@ -324,6 +324,13 @@ impl Library {
     }
 
     pub fn analysis_backlog(&self) -> Result<(u64, u64), LibraryError> {
+        self.known_backlog
+            .or_count(self.connection.total_changes(), None, || {
+                self.count_analysis_backlog()
+            })
+    }
+
+    fn count_analysis_backlog(&self) -> Result<(u64, u64), LibraryError> {
         Ok(self.connection.query_row(
             "SELECT COUNT(CASE WHEN colors IS NULL OR visual_hash IS NULL THEN 1 END), COUNT(*)
              FROM assets WHERE trashed_at_unix_ms IS NULL",

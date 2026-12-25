@@ -358,6 +358,7 @@ impl PigouneWindow {
         if imp.reading_image_text.replace(true) {
             return;
         }
+        self.follow_analysis();
         let window = self.downgrade();
         glib::spawn_future_local(async move {
             while window
@@ -376,6 +377,7 @@ impl PigouneWindow {
             }
             if let Some(window) = window.upgrade() {
                 window.imp().reading_image_text.set(false);
+                window.hide_a_finished_analysis();
                 window.refresh_a_search_without_results();
             }
         });
@@ -419,7 +421,11 @@ impl PigouneWindow {
         self.imp().image_text_reader_checked.set(true);
     }
 
-    fn check_reader(&self) {
+    pub(crate) fn knows_what_to_read(&self) -> bool {
+        !self.image_text_is_wanted() || self.imp().image_text_reader_checked.get()
+    }
+
+    pub(crate) fn check_reader(&self) {
         if self.image_text_is_wanted() {
             self.check_reader_for_search();
         }
@@ -473,12 +479,6 @@ impl PigouneWindow {
     pub(crate) fn analysis_actions(&self) -> AnalysisActions {
         self.check_reader();
         AnalysisActions {
-            backlog: Box::new(glib::clone!(
-                #[weak(rename_to = window)]
-                self,
-                #[upgrade_or_default]
-                move || window.analysis_backlog()
-            )),
             image_text: Box::new(glib::clone!(
                 #[weak(rename_to = window)]
                 self,
@@ -524,6 +524,8 @@ impl PigouneWindow {
                 .map_err(|error| error_messages::describe(&error))?;
         }
         self.read_image_texts();
+        self.follow_analysis();
+        self.show_analysis_in_library_info();
         Ok(())
     }
 

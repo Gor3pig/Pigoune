@@ -8,6 +8,7 @@ use pigoune_core::{
     AssetId, AssetView, CollectionId, SmartCollection, SmartCollectionId, Tag, TagId, ViewCounts,
 };
 
+use crate::analysis_progress::AnalysisProgress;
 use crate::asset_grid::MENU_KEYS;
 use crate::collection_drop::{self, CollectionDrop};
 use crate::collection_looks;
@@ -82,6 +83,12 @@ mod imp {
         pub list_view: TemplateChild<gtk::ListView>,
         #[template_child]
         pub trash_view: TemplateChild<gtk::ListView>,
+        #[template_child]
+        pub analysis_revealer: TemplateChild<gtk::Revealer>,
+        #[template_child]
+        pub analysis_percent: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub analysis_bar: TemplateChild<gtk::ProgressBar>,
         pub on_section_toggled: RefCell<Option<SectionToggledCallback>>,
         pub refocused_header: Cell<Option<super::SidebarEntry>>,
         pub chosen_tag: Cell<Option<pigoune_core::TagId>>,
@@ -142,6 +149,15 @@ glib::wrapper! {
 }
 
 impl PigouneSidebar {
+    pub fn show_analysis(&self, progress: Option<AnalysisProgress>) {
+        let imp = self.imp();
+        if let Some(progress) = progress {
+            imp.analysis_percent.set_label(&progress.percent_text());
+            imp.analysis_bar.set_fraction(progress.fraction());
+        }
+        imp.analysis_revealer.set_reveal_child(progress.is_some());
+    }
+
     pub fn focus_later(&self) {
         glib::idle_add_local_once(glib::clone!(
             #[weak(rename_to = sidebar)]

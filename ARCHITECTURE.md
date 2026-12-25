@@ -210,7 +210,7 @@ My logos.pigoune/
   when it is close to an average as the eye sees it (OKLab distance). The app analyzes assets
   with no colors yet in the background, one asset at a time, starting two seconds after a library
   opens and after each import, and only while the user is calm: `analysis_pace` pauses the pass
-  while keys, pointer or scrolling are active, and a library change stops a pass in progress. Format 8 lets a smart collection save shapes (landscape, portrait, square) and
+  while keys, pointer or scrolling are active, and a library change stops a pass in progress. `analysis_progress` follows a running pass every two seconds and gives one count to both progress bars, above the trash in the sidebar and in Manage Library; the core counts again only when the library has changed. Format 8 lets a smart collection save shapes (landscape, portrait, square) and
   "fits my screen", and turns every older smart collection into a search of the whole library
   (one limited to Favorites keeps "favorites only"); the screen size itself is never saved: the app gives the library the size
   of the monitor showing its window, in real pixels, and refreshes when it changes. Format 9

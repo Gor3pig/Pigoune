@@ -11,9 +11,9 @@ use pigoune_core::{
     StorageUse, oldest_compatible_version,
 };
 
+use crate::analysis_progress::AnalysisProgress;
 use crate::asset_colors;
 use crate::asset_facts;
-use crate::chart_slices::ratio;
 use crate::color_chips;
 use crate::config::VERSION;
 use crate::duplicates_page::DuplicateActions;
@@ -48,14 +48,12 @@ pub enum ImageTextProgress {
 }
 
 pub struct AnalysisActions {
-    pub backlog: Box<dyn Fn() -> (u64, u64)>,
     pub image_text: Box<dyn Fn() -> Option<ImageTextProgress>>,
     pub read_text_again: Box<dyn Fn() -> Result<(), String>>,
 }
 
 const CANCEL_RESPONSE: &str = "cancel";
 const READ_AGAIN_RESPONSE: &str = "read-again";
-const ANALYSIS_REFRESH_SECONDS: u32 = 2;
 
 pub struct LibraryReport {
     pub name: String,
@@ -70,7 +68,7 @@ pub struct LibraryReport {
 }
 
 mod imp {
-    use std::cell::{Cell, RefCell};
+    use std::cell::RefCell;
     use std::path::PathBuf;
 
     use adw::subclass::prelude::*;
@@ -99,7 +97,6 @@ mod imp {
         #[template_child]
         pub analysis_bar: TemplateChild<gtk::ProgressBar>,
         pub analysis: RefCell<Option<super::AnalysisActions>>,
-        pub analysis_is_followed: Cell<bool>,
         #[template_child]
         pub figures_list: TemplateChild<gtk::ListBox>,
         #[template_child]
@@ -232,7 +229,6 @@ impl PigouneLibraryInfoDialog {
             .replace(Some(Box::new(clear_thumbnails)));
         imp.export_library.replace(Some(Box::new(export_library)));
         imp.analysis.replace(Some(analysis));
-        dialog.follow_analysis();
         imp.export_button.set_sensitive(overview.resources > 0);
         dialog.show_export_outline(&export_outline);
         imp.health_page.connect_actions(health);
@@ -269,46 +265,14 @@ impl PigouneLibraryInfoDialog {
         dialog
     }
 
-    fn follow_analysis(&self) {
-        let is_followed = &self.imp().analysis_is_followed;
-        if self.show_analysis() && !is_followed.replace(true) {
-            self.keep_analysis_current();
-        }
-    }
-
-    fn keep_analysis_current(&self) {
-        glib::timeout_add_seconds_local(
-            ANALYSIS_REFRESH_SECONDS,
-            glib::clone!(
-                #[weak(rename_to = dialog)]
-                self,
-                #[upgrade_or]
-                glib::ControlFlow::Break,
-                move || {
-                    if dialog.show_analysis() {
-                        glib::ControlFlow::Continue
-                    } else {
-                        dialog.imp().analysis_is_followed.set(false);
-                        glib::ControlFlow::Break
-                    }
-                }
-            ),
-        );
-    }
-
-    fn show_analysis(&self) -> bool {
+    pub fn show_analysis(&self, progress: AnalysisProgress) -> bool {
         let is_checking = self.show_image_text_progress();
         let imp = self.imp();
-        let (waiting, total) = imp
-            .analysis
-            .borrow()
-            .as_ref()
-            .map_or((0, 0), |actions| (actions.backlog)());
-        imp.analysis_box.set_visible(waiting > 0);
-        if waiting == 0 {
+        imp.analysis_box.set_visible(progress.waiting > 0);
+        if progress.waiting == 0 {
             return is_checking;
         }
-        let done = total.saturating_sub(waiting);
+        let (done, total) = (progress.done(), progress.total);
         let is_paused = matches!(
             self.image_text_progress(),
             Some(ImageTextProgress::Read {
@@ -327,7 +291,7 @@ impl PigouneLibraryInfoDialog {
             .replace("{done}", &done.to_string())
             .replace("{total}", &total.to_string())
         });
-        imp.analysis_bar.set_fraction(ratio(done, total));
+        imp.analysis_bar.set_fraction(progress.fraction());
         true
     }
 
@@ -793,7 +757,6 @@ impl PigouneLibraryInfoDialog {
             Err(reason) => gettext("The text of the images cannot be read again: {reason}")
                 .replace("{reason}", &reason),
         };
-        self.follow_analysis();
         toasts::announce(&self.imp().toast_overlay, &adw::Toast::new(&message));
     }
 

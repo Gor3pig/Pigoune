@@ -96,6 +96,18 @@
   background-color: rgb(0 0 0 / 60%);
 }
 
+.analysis-card {
+  margin: 6px 6px 0;
+  padding: 8px 9px 10px;
+  border-radius: 6px;
+  background-color: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.analysis-card trough,
+.analysis-card progress {
+  min-height: 4px;
+}
+
 .sidebar-row {
   margin: 0 -8px 0 -4px;
   padding: 0 8px 0 4px;

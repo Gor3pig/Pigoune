@@ -20,6 +20,49 @@ template $PigouneSidebar: Adw.Bin {
 
     Separator {}
 
+    Revealer analysis_revealer {
+      transition-type: slide_up;
+
+      child: Box {
+        orientation: vertical;
+        spacing: 6;
+
+        Box {
+          spacing: 6;
+
+          Label analysis_title {
+            label: _("Analysis in progress");
+            hexpand: true;
+            xalign: 0;
+            ellipsize: end;
+
+            styles [
+              "caption",
+              "dim-label",
+            ]
+          }
+
+          Label analysis_percent {
+            styles [
+              "caption",
+              "dim-label",
+              "numeric",
+            ]
+          }
+        }
+
+        ProgressBar analysis_bar {
+          accessibility {
+            labelled-by: analysis_title;
+          }
+        }
+
+        styles [
+          "analysis-card",
+        ]
+      };
+    }
+
     ListView trash_view {
       tab-behavior: item;
 

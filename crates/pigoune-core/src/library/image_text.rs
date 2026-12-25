@@ -142,6 +142,13 @@ impl Library {
     }
 
     pub fn analysis_backlog_with_text(&self, recipe: &str) -> Result<(u64, u64), LibraryError> {
+        self.known_backlog
+            .or_count(self.connection.total_changes(), Some(recipe), || {
+                self.count_analysis_backlog_with_text(recipe)
+            })
+    }
+
+    fn count_analysis_backlog_with_text(&self, recipe: &str) -> Result<(u64, u64), LibraryError> {
         Ok(self.connection.query_row(
             &format!(
                 "SELECT COUNT(CASE WHEN a.colors IS NULL OR a.visual_hash IS NULL
