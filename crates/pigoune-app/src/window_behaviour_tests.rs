@@ -3911,6 +3911,36 @@ fn stopping_an_import_ends_a_paste_that_still_waits() {
     assert!(!window.imp().importing.get(), "the window can close");
 }
 
+fn saving_annotations_without_a_library_is_never_silent() {
+    let folder = Folder::new("save-nowhere");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let id = ids(window)[0];
+    let capture_of = |item| crate::editor::EditedCapture {
+        item,
+        source_png: picture().save_to_png_bytes().to_vec(),
+        document: blurred_everywhere(),
+    };
+    let library = window.imp().library.take();
+
+    for item in [None, Some(id)] {
+        assert!(!window.save_capture(&capture_of(item)));
+        pump(SHORT);
+        window
+            .visible_dialog()
+            .expect("the failure is told")
+            .force_close();
+        pump(SHORT);
+    }
+    window.imp().importing.set(true);
+    super::import_tests::TOASTS.with(|toasts| toasts.borrow_mut().clear());
+    assert!(!window.save_capture(&capture_of(None)));
+    let told = super::import_tests::TOASTS.with(|toasts| toasts.borrow().len());
+    assert_eq!(told, 1, "the import is named");
+    window.imp().importing.set(false);
+    window.imp().library.replace(library);
+}
+
 fn a_late_screenshot_asks_before_it_replaces_annotations() {
     let folder = Folder::new("late-screenshot");
     let rig = opened(&folder);
@@ -4437,7 +4467,11 @@ fn a_question_about_the_trash_only_concerns_its_own_library() {
     question.force_close();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 142] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 143] = [
+    (
+        "saving_annotations_without_a_library_is_never_silent",
+        saving_annotations_without_a_library_is_never_silent,
+    ),
     (
         "a_slow_paste_is_not_given_up_like_a_silent_one",
         a_slow_paste_is_not_given_up_like_a_silent_one,

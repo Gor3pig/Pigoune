@@ -7090,7 +7090,18 @@ impl PigouneWindow {
                 self.show_capture_not_saved();
                 false
             }
-            None => false,
+            None => {
+                self.tell_that_no_library_can_save();
+                false
+            }
+        }
+    }
+
+    fn tell_that_no_library_can_save(&self) {
+        if self.imp().importing.get() {
+            self.show_toast(&import_in_progress());
+        } else {
+            self.show_capture_not_saved();
         }
     }
 
@@ -7139,7 +7150,10 @@ impl PigouneWindow {
                 self.show_capture_not_saved();
                 false
             }
-            None => false,
+            None => {
+                self.tell_that_no_library_can_save();
+                false
+            }
         }
     }
 
