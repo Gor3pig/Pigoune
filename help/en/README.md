@@ -459,7 +459,7 @@ Press <kbd>Space</kbd> or double-click an asset to open the detailed preview. A 
 | **Zoom** | Use the mouse wheel, or <kbd>+</kbd> and <kbd>-</kbd>. |
 | **Fit the window** | Press <kbd>0</kbd>. |
 | **Show the actual size** | Press <kbd>1</kbd>. |
-| **Move a zoomed image** | Drag it to examine any part of it, even a corner brought to the middle of the screen, or use <kbd>Shift</kbd> and the arrow keys. |
+| **Move a zoomed image** | Drag it to examine any part of it, or use <kbd>Shift</kbd> and the arrow keys. |
 | **Change the background** | Use the **Background** button of the top bar. |
 
 #### Go from one asset to the next
@@ -732,7 +732,7 @@ The tools are in the editor panel, on the right (in a narrow window, in the pane
 
 #### Settings of a tool
 
-Every tool remembers its last settings until Pigoune is closed: color (with an eyedropper to take one from the image), opacity, thickness, shadow and more. The text tool also has font, size, bold, italic, background, bubble and outline.
+While you annotate an image, every tool keeps the settings chosen before drawing: color (with an eyedropper to take one from the image), opacity, thickness, shadow and more. A setting changed while an annotation is selected applies to that annotation only. The text tool also has font, size, bold, italic, background, bubble and outline.
 
 - **Line Type** chooses a solid, dashed or dotted stroke, for rectangles, ellipses, lines, arrows and the pen.
 - **Hand-Drawn Look** (Precise, Sketchy or Very Sketchy) gives rectangles, ellipses, lines and arrows the slightly wobbly look of a drawing made by hand.

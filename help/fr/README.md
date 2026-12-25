@@ -459,7 +459,7 @@ Appuyez sur <kbd>Espace</kbd> ou double-cliquez sur un élément pour ouvrir l�
 | **Zoomer** | Utilisez la molette, ou <kbd>+</kbd> et <kbd>-</kbd>. |
 | **Ajuster à la fenêtre** | Appuyez sur <kbd>0</kbd>. |
 | **Voir la taille réelle** | Appuyez sur <kbd>1</kbd>. |
-| **Déplacer une image zoomée** | Faites-la glisser pour en examiner n’importe quelle partie, même un coin amené au milieu de l’écran, ou utilisez <kbd>Maj</kbd> et les flèches. |
+| **Déplacer une image zoomée** | Faites-la glisser pour en examiner n’importe quelle partie, ou utilisez <kbd>Maj</kbd> et les flèches. |
 | **Changer le fond** | Utilisez le bouton **Fond** de la barre du haut. |
 
 #### Passer d’un élément à l’autre
@@ -732,7 +732,7 @@ Les outils sont dans le panneau de l’éditeur, à droite (dans une fenêtre é
 
 #### Les réglages d’un outil
 
-Chaque outil retient ses derniers réglages jusqu’à la fermeture de Pigoune : couleur (avec une pipette pour en prélever une dans l’image), opacité, épaisseur, ombre et d’autres réglages. L’outil Texte a aussi la police, la taille, le gras, l’italique, le fond, la bulle et le contour.
+Tant que vous annotez une image, chaque outil garde les réglages choisis avant de dessiner : couleur (avec une pipette pour en prélever une dans l’image), opacité, épaisseur, ombre et d’autres réglages. Un réglage changé pendant qu’une annotation est sélectionnée ne s’applique qu’à elle. L’outil Texte a aussi la police, la taille, le gras, l’italique, le fond, la bulle et le contour.
 
 - **Type de trait** choisit un trait continu, en tirets ou pointillé, pour les rectangles, ellipses, lignes, flèches et le crayon.
 - **Aspect du tracé** (Précis, Esquissé ou Très esquissé) donne aux rectangles, ellipses, lignes et flèches l’allure légèrement tremblée d’un dessin fait à la main.
