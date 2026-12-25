@@ -74,6 +74,26 @@ fn a_long_image_is_read_piece_by_piece() {
 }
 
 #[test]
+fn a_word_too_wide_for_a_piece_is_read_on_the_whole_image() {
+    let folder = tempfile::tempdir().expect("folder");
+    let program = script(
+        &folder,
+        "size=$(head -c 14 | sed -n 2p)\ncat >/dev/null\n\
+         case \"$size\" in\n\
+         '3200 35') printf '5\\t1\\t1\\t1\\t1\\t1\\t100\\t0\\t1400\\t30\\t95\\tgigantic\\n' ;;\n\
+         *) printf '5\\t1\\t1\\t1\\t1\\t1\\t1000\\t40\\t50\\t20\\t95\\tletters\\n' ;;\n\
+         esac",
+    );
+    let image = RgbaImage::new(9000, 100, vec![255; 9000 * 100 * 4]).expect("the image is valid");
+
+    let text = OcrEngine::new(program, None)
+        .read_text(&image, &["eng"])
+        .expect("text is read");
+
+    assert_eq!(text, "gigantic\nletters\nletters");
+}
+
+#[test]
 fn the_reader_receives_the_page_the_languages_and_the_data_folder() {
     let folder = tempfile::tempdir().expect("folder");
     let program = script(

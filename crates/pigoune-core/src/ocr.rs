@@ -10,7 +10,7 @@ use thiserror::Error;
 
 use crate::ocr_bands::rows_of_letters;
 use crate::ocr_lines::{LinePicture, to_tiff};
-use crate::ocr_page::{LONGEST_PAGE_SIDE, Page, PreparedPages, prepare};
+use crate::ocr_page::{LONGEST_PAGE_SIDE, Page, PreparedPages, prepare, to_index};
 use crate::ocr_pieces::pieces;
 use crate::ocr_spots::{FoundText, written_out};
 use crate::ocr_words::{ReadLine, Word, are_hard_to_read, are_tall, lines_from_tsv};
@@ -21,6 +21,7 @@ const WAIT_STEP: Duration = Duration::from_millis(10);
 const LONGEST_STOP: Duration = Duration::from_secs(2);
 const LOWEST_PRIORITY: &str = "19";
 const READING_METHOD: u32 = 5;
+const WIDEST_WORD_IN_A_PIECE: i64 = 700;
 
 type ReadPage = (PreparedPages, Vec<Vec<Word>>);
 const CONFIDENCE: f32 = 70.0;
@@ -137,15 +138,20 @@ impl OcrEngine {
             return Ok(read.map_or_else(String::new, |(_, lines)| written_out(lines)));
         }
         let mut texts = Vec::new();
+        let large = self.words_too_wide_for_a_piece(image, languages)?;
+        texts.extend(large.iter().map(|word| word.text.clone()));
         for piece in pieces(image) {
             let Some((pages, mut lines)) = self.read_page(&piece.image, languages)? else {
                 continue;
             };
             for line in &mut lines {
                 line.retain(|word| {
-                    pages
-                        .place_in_image(&word.area)
-                        .is_centered_in(&piece.own_part)
+                    let area = pages.place_in_image(&word.area);
+                    let in_the_whole = area.moved(piece.start.0, piece.start.1);
+                    area.is_centered_in(&piece.own_part)
+                        && !large
+                            .iter()
+                            .any(|word| in_the_whole.is_centered_in(&word.area))
                 });
             }
             lines.retain(|line| !line.is_empty());
@@ -153,6 +159,34 @@ impl OcrEngine {
         }
         texts.retain(|text| !text.is_empty());
         Ok(texts.join("\n"))
+    }
+
+    fn words_too_wide_for_a_piece(
+        &self,
+        image: &RgbaImage,
+        languages: &[&str],
+    ) -> Result<Vec<Word>, OcrError> {
+        if image.height() >= image.width() {
+            return Ok(Vec::new());
+        }
+        let height = u64::from(image.height()) * u64::from(LONGEST_PAGE_SIDE);
+        let height = u32::try_from(height / u64::from(image.width())).unwrap_or(1);
+        let reduced = image.shrunk_to(LONGEST_PAGE_SIDE, height);
+        let Some((pages, lines)) = self.read_page(&reduced, languages)? else {
+            return Ok(Vec::new());
+        };
+        let place = |word: Word| Word {
+            area: pages
+                .place_in_image(&word.area)
+                .resized(to_index(LONGEST_PAGE_SIDE), to_index(image.width())),
+            ..word
+        };
+        Ok(lines
+            .into_iter()
+            .flatten()
+            .map(place)
+            .filter(|word| word.area.width() > WIDEST_WORD_IN_A_PIECE)
+            .collect())
     }
 
     fn read_page(

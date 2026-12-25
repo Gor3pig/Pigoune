@@ -13,6 +13,7 @@ const CHANNELS: usize = 4;
 #[derive(Debug, PartialEq)]
 pub struct Piece {
     pub image: RgbaImage,
+    pub start: (i64, i64),
     pub own_part: Area,
 }
 
@@ -51,6 +52,7 @@ fn piece(image: &RgbaImage, is_tall: bool, seen: Range<u32>, own: Range<u32>) ->
     if is_tall {
         Piece {
             image: image.cropped(0, seen.start, image.width(), length),
+            start: (0, i64::from(seen.start)),
             own_part: Area {
                 left: 0,
                 top: from,
@@ -61,6 +63,7 @@ fn piece(image: &RgbaImage, is_tall: bool, seen: Range<u32>, own: Range<u32>) ->
     } else {
         Piece {
             image: image.cropped(seen.start, 0, length, image.height()),
+            start: (i64::from(seen.start), 0),
             own_part: Area {
                 left: from,
                 top: 0,
