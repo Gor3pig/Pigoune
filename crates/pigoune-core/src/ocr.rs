@@ -10,10 +10,10 @@ use thiserror::Error;
 
 use crate::ocr_bands::rows_of_letters;
 use crate::ocr_lines::{LinePicture, to_tiff};
-use crate::ocr_page::{LONGEST_PAGE_SIDE, Page, prepare, to_index};
+use crate::ocr_page::{LONGEST_PAGE_SIDE, Page, PreparedPages, prepare};
 use crate::ocr_pieces::pieces;
-use crate::ocr_spots::FoundText;
-use crate::ocr_words::{Area, ReadLine, Word, are_hard_to_read, are_tall, lines_from_tsv};
+use crate::ocr_spots::{FoundText, written_out};
+use crate::ocr_words::{ReadLine, Word, are_hard_to_read, are_tall, lines_from_tsv};
 use crate::raster::RgbaImage;
 
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(60);
@@ -21,6 +21,8 @@ const WAIT_STEP: Duration = Duration::from_millis(10);
 const LONGEST_STOP: Duration = Duration::from_secs(2);
 const LOWEST_PRIORITY: &str = "19";
 const READING_METHOD: u32 = 5;
+
+type ReadPage = (PreparedPages, Vec<Vec<Word>>);
 const CONFIDENCE: f32 = 70.0;
 const POSSIBLE_CONFIDENCE: f32 = 45.0;
 const SECOND_LOOK_CONFIDENCE: f32 = 55.0;
@@ -131,24 +133,35 @@ impl OcrEngine {
 
     pub fn read_text(&self, image: &RgbaImage, languages: &[&str]) -> Result<String, OcrError> {
         if image.width().max(image.height()) <= LONGEST_PAGE_SIDE {
-            return self.read_piece(image, None, languages);
+            let read = self.read_page(image, languages)?;
+            return Ok(read.map_or_else(String::new, |(_, lines)| written_out(lines)));
         }
-        let texts = pieces(image)
-            .iter()
-            .map(|piece| self.read_piece(&piece.image, Some(&piece.own_part), languages))
-            .collect::<Result<Vec<_>, _>>()?;
-        let texts: Vec<String> = texts.into_iter().filter(|text| !text.is_empty()).collect();
+        let mut texts = Vec::new();
+        for piece in pieces(image) {
+            let Some((pages, mut lines)) = self.read_page(&piece.image, languages)? else {
+                continue;
+            };
+            for line in &mut lines {
+                line.retain(|word| {
+                    pages
+                        .place_in_image(&word.area)
+                        .is_centered_in(&piece.own_part)
+                });
+            }
+            lines.retain(|line| !line.is_empty());
+            texts.push(written_out(lines));
+        }
+        texts.retain(|text| !text.is_empty());
         Ok(texts.join("\n"))
     }
 
-    fn read_piece(
+    fn read_page(
         &self,
         image: &RgbaImage,
-        own_part: Option<&Area>,
         languages: &[&str],
-    ) -> Result<String, OcrError> {
+    ) -> Result<Option<ReadPage>, OcrError> {
         let Some(pages) = prepare(image) else {
-            return Ok(String::new());
+            return Ok(None);
         };
         let first_look = self.look_at(&pages.whole, languages)?;
         let is_hard_to_read = are_hard_to_read(&first_look, CONFIDENCE);
@@ -180,9 +193,7 @@ impl OcrEngine {
         }
         text.join_pieces_of_lines();
         self.check_lines(&looks, languages, &mut text)?;
-        let own_part =
-            own_part.map(|area| area.resized(to_index(image.width()), pages.whole.width));
-        Ok(text.into_trusted_text(own_part.as_ref()))
+        Ok(Some((pages, text.into_trusted_lines())))
     }
 
     fn look_at(&self, page: &Page, languages: &[&str]) -> Result<Vec<ReadLine>, OcrError> {

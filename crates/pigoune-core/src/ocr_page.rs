@@ -1,3 +1,4 @@
+use crate::ocr_words::Area;
 use crate::raster::RgbaImage;
 
 pub const LONGEST_PAGE_SIDE: u32 = 3200;
@@ -36,6 +37,7 @@ pub struct PreparedPages {
     pub is_unevenly_lit: bool,
     shades: Page,
     tilt: i32,
+    size_before_turning: (usize, usize),
 }
 
 impl PreparedPages {
@@ -52,6 +54,24 @@ impl PreparedPages {
 
     pub fn sharp(&self) -> Page {
         self.shades.sharpened().closely_lit().upright(self.tilt)
+    }
+
+    pub fn place_in_image(&self, area: &Area) -> Area {
+        let (sine, cosine) = fixed_sine_and_cosine(self.tilt);
+        let (width, height) = self.size_before_turning;
+        let across = area.left + area.right - to_fixed(self.whole.width);
+        let down = area.top + area.bottom - to_fixed(self.whole.height);
+        let twice_x = ((across * cosine - down * sine) >> FIXED_BITS) + to_fixed(width);
+        let twice_y = ((across * sine + down * cosine) >> FIXED_BITS) + to_fixed(height);
+        let left = (twice_x - area.width()) / 2;
+        let top = (twice_y - area.height()) / 2;
+        Area {
+            left,
+            top,
+            right: left + area.width(),
+            bottom: top + area.height(),
+        }
+        .resized(width, self.shades.width)
     }
 }
 
@@ -236,11 +256,15 @@ impl Page {
         let (sine, cosine) = fixed_sine_and_cosine(tilt);
         let half_width = to_fixed(self.width) / 2;
         let half_height = to_fixed(self.height) / 2;
-        let mut pixels = Vec::with_capacity(self.pixels.len());
-        for y in 0..self.height {
-            let down = to_fixed(y) - half_height;
-            for x in 0..self.width {
-                let across = to_fixed(x) - half_width;
+        let beside = room_for_corners(self.height, sine);
+        let above = room_for_corners(self.width, sine);
+        let width = self.width + 2 * beside;
+        let height = self.height + 2 * above;
+        let mut pixels = Vec::with_capacity(width * height);
+        for y in 0..height {
+            let down = to_fixed(y) - to_fixed(above) - half_height;
+            for x in 0..width {
+                let across = to_fixed(x) - to_fixed(beside) - half_width;
                 let source_x = across * cosine - down * sine + (half_width << FIXED_BITS);
                 let source_y = across * sine + down * cosine + (half_height << FIXED_BITS);
                 let inside = source_x >= 0
@@ -255,8 +279,8 @@ impl Page {
             }
         }
         Self {
-            width: self.width,
-            height: self.height,
+            width,
+            height,
             pixels,
         }
     }
@@ -300,6 +324,7 @@ pub fn prepare(image: &RgbaImage) -> Option<PreparedPages> {
     let shades = page(shades);
     let whole = shades.clone().with_clear_letters().enlarged();
     let tilt = whole.tilt_in_half_degrees();
+    let size_before_turning = (whole.width, whole.height);
     Some(PreparedPages {
         whole: whole.upright(tilt),
         light_letters: page(darkest).enlarged().upright(tilt).only_light_letters(),
@@ -307,6 +332,7 @@ pub fn prepare(image: &RgbaImage) -> Option<PreparedPages> {
         is_unevenly_lit: shades.is_unevenly_lit(),
         shades,
         tilt,
+        size_before_turning,
     })
 }
 
@@ -377,6 +403,11 @@ fn fixed_sine_and_cosine(tilt: i32) -> (i64, i64) {
     )
 }
 
+fn room_for_corners(length: usize, sine: i64) -> usize {
+    let room = (to_fixed(length) * sine.abs()) >> (FIXED_BITS + 1);
+    usize::try_from(room).unwrap_or_default()
+}
+
 fn whole_and_part(position: i64, length: usize) -> (usize, i64) {
     let position = position.clamp(0, to_fixed(length - 1) << FIXED_BITS);
     (
@@ -399,7 +430,8 @@ fn to_fixed(value: usize) -> i64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{Page, prepare};
+    use super::{FIXED_ONE, Page, fixed_sine_and_cosine, prepare, to_fixed, to_index};
+    use crate::ocr_words::Area;
     use crate::raster::RgbaImage;
 
     fn image(width: u32, height: u32, pixel: impl Fn(u32, u32) -> [u8; 4]) -> RgbaImage {
@@ -469,6 +501,46 @@ mod tests {
     fn an_image_too_small_for_letters_is_not_read() {
         assert!(prepare(&image(1, 1, |_, _| [0, 0, 0, 255])).is_none());
         assert!(prepare(&image(500, 9, |_, _| [0, 0, 0, 255])).is_none());
+    }
+
+    #[test]
+    fn the_corners_of_a_tilted_page_stay_on_the_straightened_page() {
+        let page = stripes(87);
+        let tilt = page.tilt_in_half_degrees();
+        let straight = page.straightened(tilt, 255);
+        let ink = |page: &Page| page.pixels.iter().filter(|pixel| **pixel < 128).count();
+        let (before, after) = (ink(&page), ink(&straight));
+        assert!(
+            before.abs_diff(after) * 100 < before,
+            "{before} then {after}"
+        );
+    }
+
+    #[test]
+    fn a_place_on_the_straightened_page_is_found_again_in_the_image() {
+        let page = stripes(87);
+        let marked = image(1000, 600, |x, y| {
+            let is_ink = page.pixels[to_index(y) * page.width + to_index(x)] < 128;
+            if is_ink { [0, 0, 0, 255] } else { [255; 4] }
+        });
+        let pages = prepare(&marked).expect("prepared");
+        let (sine, cosine) = fixed_sine_and_cosine(pages.tilt);
+        assert!(pages.tilt != 0 && pages.whole.width > 2000);
+        for (x, y) in [(20, 20), (980, 30), (500, 300), (15, 580), (990, 590)] {
+            let (across, down) = (2 * x - 1000, 2 * y - 600);
+            let middle_x = (across * cosine + down * sine) / FIXED_ONE;
+            let middle_y = (down * cosine - across * sine) / FIXED_ONE;
+            let left = middle_x + to_fixed(pages.whole.width) / 2;
+            let top = middle_y + to_fixed(pages.whole.height) / 2;
+            let found = pages.place_in_image(&Area {
+                left: left - 10,
+                top: top - 4,
+                right: left + 10,
+                bottom: top + 4,
+            });
+            assert!((found.left + 5 - x).abs() <= 2, "{x} {y} {found:?}");
+            assert!((found.top + 2 - y).abs() <= 2, "{x} {y} {found:?}");
+        }
     }
 
     #[test]

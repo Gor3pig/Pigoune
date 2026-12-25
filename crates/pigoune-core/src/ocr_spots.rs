@@ -601,29 +601,27 @@ impl FoundText {
             .collect()
     }
 
-    pub fn into_trusted_text(self, own_part: Option<&Area>) -> String {
+    pub fn into_trusted_lines(self) -> Vec<Vec<Word>> {
         let mut lines = without_echoes(self.believed());
         lines.retain(|line| line.iter().any(Word::looks_real));
         if !have_enough_words(&lines) {
             lines.retain(|line| line.iter().any(is_certain_alone));
         }
-        if let Some(own_part) = own_part {
-            for line in &mut lines {
-                line.retain(|word| word.area.is_centered_in(own_part));
-            }
-            lines.retain(|line| !line.is_empty());
-        }
-        column_by_column(lines)
-            .iter()
-            .map(|line| {
-                line.iter()
-                    .map(|word| word.text.as_str())
-                    .collect::<Vec<_>>()
-                    .join(" ")
-            })
-            .collect::<Vec<_>>()
-            .join("\n")
+        lines
     }
+}
+
+pub fn written_out(lines: Vec<Vec<Word>>) -> String {
+    column_by_column(lines)
+        .iter()
+        .map(|line| {
+            line.iter()
+                .map(|word| word.text.as_str())
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 fn without_echoes(mut lines: Vec<Vec<Word>>) -> Vec<Vec<Word>> {
@@ -666,7 +664,7 @@ fn is_certain_alone(word: &Word) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::FoundText;
+    use super::{FoundText, written_out};
     use crate::ocr_words::{Area, ReadLine, Word};
 
     type Seen<'a> = (i64, &'a str, f32);
@@ -698,7 +696,7 @@ mod tests {
         for look in looks {
             text.add(look, 45.0);
         }
-        text.into_trusted_text(None)
+        written_out(text.into_trusted_lines())
     }
 
     #[test]
@@ -770,7 +768,10 @@ mod tests {
             ],
         );
 
-        assert_eq!(text.into_trusted_text(None), "ENTERTAINMENT. ALL RIGHTS");
+        assert_eq!(
+            written_out(text.into_trusted_lines()),
+            "ENTERTAINMENT. ALL RIGHTS"
+        );
     }
 
     #[test]
@@ -870,7 +871,10 @@ mod tests {
         );
         text.check(1, vec![word(40, (0, "vvxqa", 60.0))]);
 
-        assert_eq!(text.into_trusted_text(None), "Grande F\u{ea}te ici");
+        assert_eq!(
+            written_out(text.into_trusted_lines()),
+            "Grande F\u{ea}te ici"
+        );
     }
 
     #[test]
