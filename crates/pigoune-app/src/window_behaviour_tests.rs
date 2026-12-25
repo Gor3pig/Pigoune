@@ -2986,6 +2986,31 @@ fn tag_field_opened(window: &PigouneWindow) -> gtk::Text {
     panic!("the tag field never had the keyboard");
 }
 
+fn tags_closed_over_hidden_details_give_the_keyboard_to_the_preview() {
+    let folder = Folder::new("preview-tags");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    window.imp().asset_grid.select_asset(ids(window)[1]);
+    pump(SHORT);
+    window.open_preview(None);
+    pump(LONG);
+    let preview = window.imp().asset_preview.get();
+    assert!(!preview.imp().details_split.shows_sidebar());
+    let field = tag_field_opened(window);
+
+    field
+        .ancestor(gtk::Popover::static_type())
+        .and_downcast::<gtk::Popover>()
+        .expect("the tags are in a popover")
+        .popdown();
+    pump(LONG);
+
+    let focus = gtk::prelude::RootExt::focus(window).expect("something has the keyboard");
+    assert_eq!(focus, preview.clone().upcast::<gtk::Widget>());
+    preview.close();
+}
+
 fn an_import_is_shown_while_the_tag_field_waits_for_a_tag() {
     let folder = Folder::new("import-tagging");
     let rig = opened(&folder);
@@ -4141,7 +4166,7 @@ fn a_question_about_the_trash_only_concerns_its_own_library() {
     question.force_close();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 133] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 134] = [
     (
         "a_wallpaper_asks_before_showing_what_a_hidden_mask_covered",
         a_wallpaper_asks_before_showing_what_a_hidden_mask_covered,
@@ -4209,6 +4234,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 133] = [
     (
         "a_collection_receives_the_images_it_was_asked_for",
         a_collection_receives_the_images_it_was_asked_for,
+    ),
+    (
+        "tags_closed_over_hidden_details_give_the_keyboard_to_the_preview",
+        tags_closed_over_hidden_details_give_the_keyboard_to_the_preview,
     ),
     (
         "the_tag_shortcut_gives_the_keyboard_to_the_tags_during_a_renaming",

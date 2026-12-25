@@ -84,6 +84,10 @@ impl PigouneTagSummary {
         part(&imp.editor).focus_entry();
     }
 
+    pub fn connect_closed(&self, callback: impl Fn() + 'static) {
+        part(&self.imp().popover).connect_closed(move |_| callback());
+    }
+
     pub fn show_tags(&self, current: Vec<SharedTag>, all: Vec<Tag>) {
         let pills = current
             .iter()

@@ -3289,6 +3289,17 @@ impl PigouneWindow {
                 move |name| window.add_tags_to_selected(vec![name])
             ));
         }
+        imp.asset_details.connect_tags_closed(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move || {
+                glib::idle_add_local_once(glib::clone!(
+                    #[weak]
+                    window,
+                    move || window.imp().asset_preview.leave_hidden_details()
+                ));
+            }
+        ));
         imp.asset_details.connect_collection_opened(glib::clone!(
             #[weak(rename_to = window)]
             self,

@@ -857,6 +857,12 @@ impl PigouneAssetPreview {
         imp.details_split.set_show_sidebar(shown);
     }
 
+    pub fn leave_hidden_details(&self) {
+        if !self.imp().details_split.shows_sidebar() && self.details_hold_focus() {
+            self.grab_focus();
+        }
+    }
+
     fn reveal_strip(&self) {
         let imp = self.imp();
         let shown = imp.show_strip.get()

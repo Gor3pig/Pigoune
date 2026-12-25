@@ -528,6 +528,12 @@ impl PigouneAssetDetails {
         [imp.tag_summary.editor(), imp.group_tag_summary.editor()]
     }
 
+    pub fn connect_tags_closed(&self, callback: impl Fn() + Clone + 'static) {
+        let imp = self.imp();
+        imp.tag_summary.connect_closed(callback.clone());
+        imp.group_tag_summary.connect_closed(callback);
+    }
+
     pub fn focus_tag_entry(&self) {
         self.finish_renaming();
         let imp = self.imp();
