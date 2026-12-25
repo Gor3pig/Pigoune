@@ -11,11 +11,13 @@ use pigoune_core::{AssetColor, Dimensions, Rgb};
 
 use crate::asset_colors;
 use crate::desktop_bars::Desktop;
+use crate::image_conversion;
 use crate::screen_size::{self, ScreenChoice};
 use crate::thumbnails;
 use crate::wallpaper_framing::{ACTUAL_SCALE, Backdrop, Framing, LARGEST_DARKNESS, Look};
 use crate::wallpaper_stage::PigouneWallpaperStage;
 use crate::wallpaper_swatches::ColorSwatches;
+use crate::window::texture_size;
 use crate::zoom_math::Size;
 
 const SHOWN_VECTOR_PIXELS: u32 = 2048;
@@ -223,17 +225,20 @@ impl PigouneWallpaperDialog {
             return;
         };
         let imp = self.imp();
+        let drawing = image.drawing(source.drawn_shape);
+        let (width, height) = match texture_size(&drawing) {
+            Some(decoded) if !source.is_vector => {
+                image_conversion::undistorted_size(source.natural, decoded)
+            }
+            _ => source.natural,
+        };
         let natural = Size {
-            width: f64::from(source.natural.0.max(1)),
-            height: f64::from(source.natural.1.max(1)),
+            width: f64::from(width.max(1)),
+            height: f64::from(height.max(1)),
         };
         let screen = self.chosen_screen();
-        imp.stage.show(
-            &image.drawing(source.drawn_shape),
-            natural,
-            size_of(screen.size),
-            screen.scale,
-        );
+        imp.stage
+            .show(&drawing, natural, size_of(screen.size), screen.scale);
         imp.set_button.set_sensitive(true);
         imp.stage.grab_focus();
     }

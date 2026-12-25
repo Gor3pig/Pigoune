@@ -5176,19 +5176,21 @@ impl PigouneWindow {
             drawn_shape: drawn_shape(asset),
             still: None,
         };
-        let image = choice.framing.image_rect(
-            Size {
-                width: f64::from(natural.0),
-                height: f64::from(natural.1),
-            },
-            Size {
-                width: f64::from(screen.width()),
-                height: f64::from(screen.height()),
-            },
-        );
+        let place = |(width, height): (u32, u32)| {
+            choice.framing.image_rect(
+                Size {
+                    width: f64::from(width),
+                    height: f64::from(height),
+                },
+                Size {
+                    width: f64::from(screen.width()),
+                    height: f64::from(screen.height()),
+                },
+            )
+        };
         let bytes = image_conversion::wallpaper(
             &source,
-            image,
+            place,
             (screen.width(), screen.height()),
             choice.look,
             |step| progress.show_step(step),
@@ -9003,7 +9005,7 @@ fn output_natural_size(asset: &PigouneAssetObject) -> (u32, u32) {
         .unwrap_or_else(|| natural_size(asset))
 }
 
-fn texture_size(texture: &gdk::Texture) -> Option<(u32, u32)> {
+pub fn texture_size(texture: &gdk::Texture) -> Option<(u32, u32)> {
     Some((
         u32::try_from(texture.width()).ok()?,
         u32::try_from(texture.height()).ok()?,

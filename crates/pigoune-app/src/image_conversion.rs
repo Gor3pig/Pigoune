@@ -134,6 +134,18 @@ impl Source<'_> {
     }
 }
 
+pub fn undistorted_size(recorded: (u32, u32), decoded: (u32, u32)) -> (u32, u32) {
+    let across = u64::from(recorded.0) * u64::from(decoded.1);
+    let down = u64::from(recorded.1) * u64::from(decoded.0);
+    let rounding = u64::from(recorded.0) + u64::from(recorded.1);
+    let is_turned = recorded.0 != recorded.1 && decoded == (recorded.1, recorded.0);
+    if is_turned || across.abs_diff(down) > rounding {
+        decoded
+    } else {
+        recorded
+    }
+}
+
 pub struct Converted {
     pub bytes: Vec<u8>,
     pub name_suffix: Option<String>,
@@ -149,13 +161,21 @@ pub async fn convert(
             name_suffix: None,
         });
     }
-    let natural = source.natural_size();
+    let recorded = source.natural_size();
+    let decoded = if source.is_vector {
+        None
+    } else {
+        Some(load(source, recorded.0.max(recorded.1)).await?)
+    };
+    let natural = decoded.as_ref().map_or(recorded, |image| {
+        undistorted_size(recorded, (image.width(), image.height()))
+    });
     let (image, target) = if let Some(screen) = settings.screen {
         if export_size::exceeds_limit(screen.scaled(natural), natural) {
             return Err(ConversionError::TooLarge);
         }
         (
-            framed_image(source, screen, natural).await?,
+            framed_image(source, decoded, screen, natural).await?,
             (screen.width, screen.height),
         )
     } else {
@@ -163,7 +183,7 @@ pub async fn convert(
         if export_size::exceeds_limit(target, natural) {
             return Err(ConversionError::TooLarge);
         }
-        (sized_image(source, target).await?, target)
+        (sized_image(source, decoded, target).await?, target)
     };
     let name_suffix = (target != natural).then(|| format!("{}x{}", target.0, target.1));
     Ok(Converted {
@@ -216,14 +236,23 @@ pub enum WallpaperStep {
 
 pub async fn wallpaper(
     source: &Source<'_>,
-    image: Frame,
+    place: impl Fn((u32, u32)) -> Frame,
     screen: (u32, u32),
     look: Look,
     on_step: impl Fn(WallpaperStep),
 ) -> Result<Vec<u8>, ConversionError> {
     on_step(WallpaperStep::Loading);
-    let vector_side = whole_side(image.width.max(image.height));
+    let planned = place(source.natural);
+    let vector_side = whole_side(planned.width.max(planned.height));
     let loaded = load(source, vector_side).await?;
+    let image = if source.is_vector {
+        planned
+    } else {
+        place(undistorted_size(
+            source.natural,
+            (loaded.width(), loaded.height()),
+        ))
+    };
     let backdrop = look.backdrop;
     let loaded = if look.mirrored {
         gio::spawn_blocking(move || loaded.mirrored())
@@ -402,10 +431,11 @@ fn whole_side(value: f64) -> u32 {
 
 async fn framed_image(
     source: &Source<'_>,
+    decoded: Option<RgbaImage>,
     screen: ScreenSize,
     natural: (u32, u32),
 ) -> Result<RgbaImage, ConversionError> {
-    let image = sized_image(source, screen.scaled(natural)).await?;
+    let image = sized_image(source, decoded, screen.scaled(natural)).await?;
     Ok(match screen.framing {
         Framing::Fill => image.cropped_to_center(screen.width, screen.height),
         Framing::Fit => image.centered_on(screen.width, screen.height),
@@ -414,9 +444,13 @@ async fn framed_image(
 
 async fn sized_image(
     source: &Source<'_>,
+    decoded: Option<RgbaImage>,
     (width, height): (u32, u32),
 ) -> Result<RgbaImage, ConversionError> {
-    let image = load(source, width.max(height)).await?;
+    let image = match decoded {
+        Some(image) => image,
+        None => load(source, width.max(height)).await?,
+    };
     if (image.width(), image.height()) == (width, height) {
         return Ok(image);
     }
@@ -555,11 +589,12 @@ mod tests {
 
     use super::{
         ConversionError, ConversionSettings, Converted, Source, TargetFormat, convert, flattened,
-        mosaic, straight_rgba,
+        mosaic, straight_rgba, undistorted_size, wallpaper,
     };
     use crate::desktop_frame::Frame;
     use crate::export_size::{CustomSize, Framing, ScreenSize, SizeUnit};
     use crate::icon_sides::IconSides;
+    use crate::wallpaper_framing::{Backdrop, Look};
 
     const WHITE: [u8; 3] = [255, 255, 255];
 
@@ -706,6 +741,67 @@ mod tests {
     }
 
     #[test]
+    fn an_image_recorded_lying_on_its_side_is_not_squashed() {
+        let whole = converted("red-dot.png", (2, 3), settings(TargetFormat::Png));
+        let whole = whole.expect("converted");
+        assert_eq!(png_size(&whole.bytes), (3, 2));
+        assert_eq!(whole.name_suffix, None);
+
+        let double = CustomSize::default().with_width(200.0, (2, 3));
+        let double = converted("red-dot.png", (2, 3), sized(TargetFormat::Png, double));
+        assert_eq!(png_size(&double.expect("converted").bytes), (6, 4));
+    }
+
+    #[test]
+    fn a_wallpaper_is_framed_with_the_proportions_that_are_drawn() {
+        let file = fixture("red-dot.png");
+        let source = Source {
+            file: &file,
+            is_vector: false,
+            natural: (2, 3),
+            drawn_shape: None,
+            still: None,
+        };
+        let look = Look {
+            backdrop: Backdrop::Color(WHITE),
+            mirrored: false,
+            darkness: 0.0,
+        };
+        let framed = std::cell::Cell::new((0, 0));
+        let place = |(width, height): (u32, u32)| {
+            framed.set((width, height));
+            Frame {
+                x: 0.0,
+                y: 0.0,
+                width: f64::from(width),
+                height: f64::from(height),
+            }
+        };
+        let context = glib::MainContext::new();
+        context
+            .with_thread_default(|| {
+                context.block_on(wallpaper(&source, place, (16, 9), look, |_| ()))
+            })
+            .expect("context available")
+            .expect("the wallpaper is made");
+        assert_eq!(framed.get(), (3, 2));
+    }
+
+    #[test]
+    fn only_contradictory_proportions_replace_the_recorded_size() {
+        for (recorded, decoded, kept) in [
+            ((4032, 3024), (3024, 4032), (3024, 4032)),
+            ((120, 80), (60, 60), (60, 60)),
+            ((4000, 3000), (1000, 750), (4000, 3000)),
+            ((4001, 3000), (1000, 750), (4001, 3000)),
+            ((9000, 9), (1000, 1), (9000, 9)),
+            ((500, 500), (500, 500), (500, 500)),
+        ] {
+            assert_eq!(undistorted_size(recorded, decoded), kept);
+        }
+    }
+
+    #[test]
     fn a_vector_image_is_drawn_at_the_requested_size() {
         let converted = converted(
             "dark-circle.svg",
@@ -734,7 +830,7 @@ mod tests {
         };
 
         let image = glib::MainContext::new()
-            .block_on(super::sized_image(&source, (300, 60)))
+            .block_on(super::sized_image(&source, None, (300, 60)))
             .expect("drawn");
 
         let _ = std::fs::remove_file(&file);
@@ -772,7 +868,7 @@ mod tests {
         };
 
         let image = glib::MainContext::new()
-            .block_on(super::sized_image(&source, (512, 512)))
+            .block_on(super::sized_image(&source, None, (512, 512)))
             .expect("drawn");
 
         let _ = std::fs::remove_file(&file);
