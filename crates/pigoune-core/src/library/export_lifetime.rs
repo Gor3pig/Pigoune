@@ -182,8 +182,17 @@ pub fn secure_root(root: &Path) -> Result<(), LibraryError> {
         .recursive(true)
         .mode(PRIVATE_FOLDER_MODE)
         .create(root)?;
-    fs::set_permissions(root, fs::Permissions::from_mode(PRIVATE_FOLDER_MODE))?;
-    Ok(())
+    match fs::set_permissions(root, fs::Permissions::from_mode(PRIVATE_FOLDER_MODE)) {
+        Err(error) if !is_refused_by_the_drive(&error) => Err(error.into()),
+        _ => Ok(()),
+    }
+}
+
+fn is_refused_by_the_drive(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        io::ErrorKind::PermissionDenied | io::ErrorKind::Unsupported
+    )
 }
 
 pub fn create_staging(root: &Path, operation: &str) -> io::Result<PathBuf> {
