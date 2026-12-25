@@ -1217,6 +1217,32 @@ fn a_capture_that_cannot_be_kept_stays_on_screen_when_the_library_changes() {
     assert!(window.imp().library_actions_enabled.get());
 }
 
+fn images_dropped_on_a_collection_leave_no_copy_for_other_applications() {
+    let folder = Folder::new("drag-inside");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let exports = open_root(window).join("cache/export");
+    let operations = || {
+        std::fs::read_dir(&exports).map_or(0, |entries| {
+            entries
+                .flatten()
+                .filter(|entry| entry.path().is_dir())
+                .count()
+        })
+    };
+    let dragged = vec![ids(window)[0]];
+
+    let outside = window.imp().asset_grid.drag_content(dragged.clone());
+    assert_eq!(operations(), 1, "a drag outside finds its files");
+    drop(outside);
+    let inside = window.imp().asset_grid.drag_content(dragged.clone());
+    assert_eq!(operations(), 2);
+    window.drop_assets_on(AssetView::Favorites, &dragged, false);
+    drop(inside);
+
+    assert_eq!(operations(), 1, "only the files dragged outside are kept");
+}
+
 fn going_back_while_a_capture_is_being_saved_never_loses_it() {
     let folder = Folder::new("save-then-back");
     let rig = opened(&folder);
@@ -4216,7 +4242,7 @@ fn a_question_about_the_trash_only_concerns_its_own_library() {
     question.force_close();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 136] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 137] = [
     (
         "a_capture_that_cannot_be_kept_asks_before_the_window_closes",
         a_capture_that_cannot_be_kept_asks_before_the_window_closes,
@@ -4224,6 +4250,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 136] = [
     (
         "a_capture_that_cannot_be_kept_stays_on_screen_when_the_library_changes",
         a_capture_that_cannot_be_kept_stays_on_screen_when_the_library_changes,
+    ),
+    (
+        "images_dropped_on_a_collection_leave_no_copy_for_other_applications",
+        images_dropped_on_a_collection_leave_no_copy_for_other_applications,
     ),
     (
         "a_wallpaper_asks_before_showing_what_a_hidden_mask_covered",

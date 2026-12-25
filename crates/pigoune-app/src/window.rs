@@ -1322,8 +1322,10 @@ impl PigouneWindow {
                 });
                 match exported {
                     Some(Ok(copies)) => copies,
-                    Some(Err(LibraryError::StorageFull)) => {
-                        window.show_toast(&drag_export::storage_text());
+                    Some(Err(
+                        error @ (LibraryError::StorageFull | LibraryError::TooManyCopies),
+                    )) => {
+                        window.show_toast(&drag_export::no_room_text(&error));
                         Vec::new()
                     }
                     Some(Err(error)) => {
@@ -1339,6 +1341,13 @@ impl PigouneWindow {
                 }
             }
         ));
+    }
+
+    fn forget_copies_kept_inside(&self) {
+        let copies = self.imp().asset_grid.take_drag_copies();
+        if let Some(library) = self.imp().library.borrow().as_ref() {
+            library.discard_export_copies(&copies);
+        }
     }
 
     fn follow_filters(&self) {
@@ -4385,6 +4394,9 @@ impl PigouneWindow {
             Some(Err(LibraryError::StorageFull)) => {
                 self.show_toast(&clipboard_install::storage_text());
             }
+            Some(Err(LibraryError::TooManyCopies)) => {
+                self.show_toast(&error_messages::too_many_copies());
+            }
             Some(Err(_)) => self.show_toast(&clipboard_install::failure_text()),
             Some(Ok(_)) | None => {}
         }
@@ -5887,6 +5899,7 @@ impl PigouneWindow {
     }
 
     fn drop_assets_on(&self, target: AssetView, assets: &[AssetId], keep_source: bool) {
+        self.forget_copies_kept_inside();
         if self.is_showing_trash() {
             return;
         }

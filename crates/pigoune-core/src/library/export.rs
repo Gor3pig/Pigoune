@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 use super::cache_guard;
 use super::delivery::{Delivery, Refused, at_destination, deliver, delivering};
-use super::export_lifetime::{self, SpaceProbe};
+use super::export_lifetime::{self, EntryKind, Shortage, SpaceProbe};
 use super::library_export::ExportProgress;
 use super::live_transfer;
 use super::portable_name::with_accepted_parts;
@@ -192,6 +192,21 @@ impl Library {
         space: SpaceProbe<'_>,
     ) -> Result<Vec<PathBuf>, LibraryError> {
         self.export_operation(assets, flats, now_ms(), space)
+    }
+
+    pub fn discard_export_copies(&self, copies: &[PathBuf]) {
+        let root = layout::export_dir(&self.root);
+        let operation = copies.first().and_then(|copy| copy.parent());
+        if cache_guard::check_folder(&self.root, &root).is_err() {
+            return;
+        }
+        for entry in export_lifetime::list_entries(&root) {
+            if entry.kind == EntryKind::Operation
+                && operation == Some(root.join(&entry.name).as_path())
+            {
+                let _ = export_lifetime::remove_entry(&root, &entry);
+            }
+        }
     }
 
     pub(super) fn export_operation(
@@ -549,7 +564,10 @@ fn run_operation(
     export_lifetime::make_room_across(&budget_roots, now_ms, needed, protected, &mut || {
         space(root)
     })
-    .map_err(|_| LibraryError::StorageFull)?;
+    .map_err(|shortage| match shortage {
+        Shortage::Disk => LibraryError::StorageFull,
+        Shortage::Copies => LibraryError::TooManyCopies,
+    })?;
     let operation = loop {
         let name = export_lifetime::operation_name(now_ms, random_part());
         match export_lifetime::create_staging(root, &name) {

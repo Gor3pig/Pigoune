@@ -450,7 +450,7 @@ mod tests {
 
         let refused = library.clipboard_operation(&[png], &FlatFiles::new(), NOW + HOUR, &roomy);
 
-        assert!(matches!(refused, Err(LibraryError::StorageFull)));
+        assert!(matches!(refused, Err(LibraryError::TooManyCopies)));
         assert!(export[0].exists());
     }
 
@@ -474,8 +474,8 @@ mod tests {
         let export = library.export_operation(&[png], &FlatFiles::new(), NOW, &roomy);
         let copy = library.clipboard_operation(&[png], &FlatFiles::new(), NOW, &roomy);
 
-        assert!(matches!(export, Err(LibraryError::StorageFull)));
-        assert!(matches!(copy, Err(LibraryError::StorageFull)));
+        assert!(matches!(export, Err(LibraryError::TooManyCopies)));
+        assert!(matches!(copy, Err(LibraryError::TooManyCopies)));
         assert!(opened.exists());
     }
 
@@ -565,7 +565,7 @@ mod tests {
 
         let refused = library.opening_operation(png, &FlatFiles::new(), NOW + HOUR, &roomy);
 
-        assert!(matches!(refused, Err(LibraryError::StorageFull)));
+        assert!(matches!(refused, Err(LibraryError::TooManyCopies)));
         assert!(export[0].exists());
         assert!(
             !layout::opening_dir(library.root())

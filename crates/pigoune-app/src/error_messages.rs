@@ -95,6 +95,12 @@ pub fn describe_removal(error: &RemoveRecordError, asset_name: &str) -> Refusal 
     }
 }
 
+pub fn too_many_copies() -> String {
+    gettext(
+        "These files do not fit in the 8 GB of recent copies kept for other applications. Export them instead",
+    )
+}
+
 pub fn describe(error: &LibraryError) -> String {
     match error {
         LibraryError::InvalidName => {
@@ -114,6 +120,7 @@ pub fn describe(error: &LibraryError) -> String {
         LibraryError::StorageFull => {
             gettext("There is not enough free space on the disk. Free up some space and try again.")
         }
+        LibraryError::TooManyCopies => too_many_copies(),
         LibraryError::PermissionDenied => {
             gettext("Pigoune is not allowed to write to this location. Choose another folder.")
         }

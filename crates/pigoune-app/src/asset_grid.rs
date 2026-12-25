@@ -116,6 +116,7 @@ mod imp {
         pub assets: gio::ListStore,
         pub thumbnails: Rc<ThumbnailCache>,
         pub export_copies: RefCell<Option<super::ExportCopies>>,
+        pub drag_copies: RefCell<Vec<std::path::PathBuf>>,
         pub drag_caption: RefCell<Option<gtk::Label>>,
         pub selection_callback: RefCell<Option<super::SelectionCallback>>,
         pub removing: Cell<bool>,
@@ -167,6 +168,7 @@ mod imp {
                 assets: gio::ListStore::new::<PigouneAssetObject>(),
                 thumbnails: Rc::default(),
                 export_copies: RefCell::default(),
+                drag_copies: RefCell::default(),
                 drag_caption: RefCell::default(),
                 selection_callback: RefCell::default(),
                 removing: Cell::default(),
@@ -1315,10 +1317,17 @@ impl PigouneAssetGrid {
         self.imp().export_copies.replace(Some(Rc::new(export)));
     }
 
-    fn drag_content(&self, dragged: Vec<AssetId>) -> gdk::ContentProvider {
+    pub(crate) fn drag_content(&self, dragged: Vec<AssetId>) -> gdk::ContentProvider {
         let export = self.imp().export_copies.borrow().clone();
         let copies = export.map(|export| export(&dragged)).unwrap_or_default();
-        drag_content::drag_provider(dragged, &copies, &drag_content::documents_mount())
+        let content =
+            drag_content::drag_provider(dragged, &copies, &drag_content::documents_mount());
+        self.imp().drag_copies.replace(copies);
+        content
+    }
+
+    pub fn take_drag_copies(&self) -> Vec<PathBuf> {
+        self.imp().drag_copies.take()
     }
 
     pub fn show_drag_caption(&self, markup: Option<&str>) {

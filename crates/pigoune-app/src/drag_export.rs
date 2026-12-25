@@ -3,7 +3,9 @@ use std::path::Path;
 use gettextrs::gettext;
 use gtk::gio;
 use gtk::prelude::*;
-use pigoune_core::{AssetId, VolumeSpace};
+use pigoune_core::{AssetId, LibraryError, VolumeSpace};
+
+use crate::error_messages;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Refusal {
@@ -53,7 +55,14 @@ pub fn refusal_text(refusal: &Refusal) -> String {
     }
 }
 
-pub fn storage_text() -> String {
+pub fn no_room_text(error: &LibraryError) -> String {
+    match error {
+        LibraryError::TooManyCopies => error_messages::too_many_copies(),
+        _ => storage_text(),
+    }
+}
+
+fn storage_text() -> String {
     gettext(
         "Not enough free space to drag these files out of Pigoune. Dragging inside Pigoune still works",
     )
@@ -129,6 +138,18 @@ mod tests {
     fn hidden_masks_come_before_a_rendering_that_is_not_ready() {
         let plan = plan(&ids(2), vec!["A".to_owned()], 2);
         assert!(matches!(plan.refusal, Some(Refusal::HiddenMasks(_))));
+    }
+
+    #[test]
+    fn a_full_disk_and_too_many_recent_copies_are_told_apart() {
+        let disk = no_room_text(&LibraryError::StorageFull);
+        let copies = no_room_text(&LibraryError::TooManyCopies);
+        assert!(disk.contains("free space"));
+        assert!(!copies.contains("free space") && copies.contains("copies"));
+        assert_eq!(
+            copies,
+            crate::error_messages::describe(&LibraryError::TooManyCopies)
+        );
     }
 
     #[test]

@@ -51,7 +51,10 @@ pub enum Age {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub struct Shortage;
+pub enum Shortage {
+    Disk,
+    Copies,
+}
 
 #[must_use]
 pub fn age_of(started_ms: u64, now_ms: u64) -> Age {
@@ -142,7 +145,7 @@ pub fn make_room(
         .map(|entry| entry.bytes)
         .sum();
     if recent.saturating_add(needed) > BUDGET_BYTES {
-        return Err(Shortage);
+        return Err(Shortage::Copies);
     }
     let mut normal: Vec<&Entry> = kept
         .into_iter()
@@ -155,11 +158,12 @@ pub fn make_room(
             return Ok(());
         }
         let Some(entry) = oldest_first.next() else {
-            let within_budget = protected.saturating_add(needed) <= BUDGET_BYTES;
-            return if within_budget && is_small_enough(needed, probe()) {
+            return if protected.saturating_add(needed) > BUDGET_BYTES {
+                Err(Shortage::Copies)
+            } else if is_small_enough(needed, probe()) {
                 Ok(())
             } else {
-                Err(Shortage)
+                Err(Shortage::Disk)
             };
         };
         if remove(entry).is_ok() {
@@ -487,7 +491,7 @@ mod tests {
             removed.set(removed.get() + 1);
             Ok(())
         });
-        assert_eq!(result, Err(Shortage));
+        assert_eq!(result, Err(Shortage::Copies));
         assert_eq!(removed.get(), 0);
     }
 
@@ -499,7 +503,7 @@ mod tests {
             removed.set(removed.get() + 1);
             Ok(())
         });
-        assert_eq!(result, Err(Shortage));
+        assert_eq!(result, Err(Shortage::Copies));
         assert_eq!(removed.get(), 0);
     }
 
@@ -523,7 +527,7 @@ mod tests {
                 Ok(())
             },
         );
-        assert_eq!(result, Err(Shortage));
+        assert_eq!(result, Err(Shortage::Disk));
         assert_eq!(*removed.borrow(), [NOW - 9 * HOUR, NOW - 8 * HOUR]);
     }
 
@@ -542,11 +546,11 @@ mod tests {
 
         assert_eq!(room(20 * 1024, 30 * GIB), Ok(()));
         assert_eq!(room(20 * 1024, 65 * MIB), Ok(()));
-        assert_eq!(room(20 * 1024, 64 * MIB), Err(Shortage));
+        assert_eq!(room(20 * 1024, 64 * MIB), Err(Shortage::Disk));
         assert_eq!(room(50 * MIB, 500 * MIB), Ok(()));
-        assert_eq!(room(50 * MIB, 499 * MIB), Err(Shortage));
+        assert_eq!(room(50 * MIB, 499 * MIB), Err(Shortage::Disk));
         assert_eq!(room(100 * MIB, 30 * GIB), Ok(()));
-        assert_eq!(room(101 * MIB, 30 * GIB), Err(Shortage));
+        assert_eq!(room(101 * MIB, 30 * GIB), Err(Shortage::Disk));
         assert_eq!(room(101 * MIB, 60 * GIB), Ok(()));
     }
 
@@ -750,7 +754,7 @@ mod tests {
             &mut roomy,
         );
 
-        assert_eq!(result, Err(Shortage));
+        assert_eq!(result, Err(Shortage::Copies));
         assert!(protected_old.exists());
         assert!(normal.exists());
     }
@@ -868,7 +872,7 @@ mod tests {
         assert!(operation.join("sub/b.png").exists());
         assert!(recorded_size_of(&root, &operation).exists());
         assert_eq!(list_entries(&root)[0].bytes, 9 * GIB);
-        assert_eq!(result, Err(Shortage));
+        assert_eq!(result, Err(Shortage::Copies));
         assert_eq!(fs::read(outside.join("keep.txt")).expect("kept"), b"keep");
     }
 
@@ -897,7 +901,7 @@ mod tests {
         let result = make_room_across(&[&root], NOW, 3 * GIB, &|path| path == keep, &mut roomy);
         tidy_except(&root, NOW, &|path| path == keep);
 
-        assert_eq!(result, Err(Shortage));
+        assert_eq!(result, Err(Shortage::Copies));
         assert!(operation.join("a.png").exists());
         assert!(operation.join("sub/b.png").exists());
         assert!(recorded_size_of(&root, &operation).exists());

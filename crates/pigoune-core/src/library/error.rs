@@ -55,6 +55,8 @@ pub enum LibraryError {
     InUse,
     #[error("there is not enough free space on the disk")]
     StorageFull,
+    #[error("the recent copies kept for other applications leave no room for these files")]
+    TooManyCopies,
     #[error("writing to this location is not permitted")]
     PermissionDenied,
     #[error("the library database is damaged")]
