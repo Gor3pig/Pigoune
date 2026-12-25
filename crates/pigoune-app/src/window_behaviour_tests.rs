@@ -3977,6 +3977,57 @@ fn a_late_screenshot_asks_before_it_replaces_annotations() {
     window.leave_editor();
 }
 
+fn a_late_screenshot_never_erases_annotations_kept_aside() {
+    let folder = Folder::new("late-screenshot-kept");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let draft = crate::capture_draft::Draft::standard();
+    window.annotate_texture(&picture());
+    draw_a_rectangle(&window.imp().editor.get());
+    window.show_library(library_with(&folder, "Other", "Beta", &PICTURES));
+    let shot = folder.0.join("late.png");
+    picture()
+        .save_to_png(&shot)
+        .expect("the screenshot is written");
+
+    let receiving = window.clone();
+    let taken = shot.clone();
+    gtk::glib::spawn_future_local(async move {
+        receiving
+            .receive_late_screenshot(ScreenshotOutcome::Taken(taken))
+            .await;
+    });
+    pump(SHORT);
+
+    assert!(!window.is_editing(), "the question comes first");
+    let (_, kept) = draft.load().expect("the annotations are still there");
+    assert!(!kept.objects.is_empty(), "nothing is lost");
+    window
+        .visible_dialog()
+        .expect("the annotations are offered")
+        .force_close();
+    pump(SHORT);
+    assert!(draft.load().is_some());
+    assert!(shot.exists(), "the screenshot is still on the disk");
+    draft.clear();
+}
+
+fn a_closed_window_is_told_from_a_hidden_one() {
+    let folder = Folder::new("closed-window");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    pump(SHORT);
+
+    window.set_visible(false);
+    pump(SHORT);
+    assert!(!window.is_closed(), "it only hides during a screenshot");
+
+    window.set_visible(true);
+    window.close();
+    pump_until(|| window.is_closed());
+}
+
 fn a_move_starts_from_the_collection_where_it_was_asked() {
     let folder = Folder::new("move-asked-in");
     let rig = opened(&folder);
@@ -4467,7 +4518,15 @@ fn a_question_about_the_trash_only_concerns_its_own_library() {
     question.force_close();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 143] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 145] = [
+    (
+        "a_late_screenshot_never_erases_annotations_kept_aside",
+        a_late_screenshot_never_erases_annotations_kept_aside,
+    ),
+    (
+        "a_closed_window_is_told_from_a_hidden_one",
+        a_closed_window_is_told_from_a_hidden_one,
+    ),
     (
         "saving_annotations_without_a_library_is_never_silent",
         saving_annotations_without_a_library_is_never_silent,

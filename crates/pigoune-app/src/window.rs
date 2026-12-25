@@ -4468,6 +4468,9 @@ impl PigouneWindow {
         self.set_visible(false);
         glib::timeout_future(CAPTURE_SETTLE).await;
         let outcome = screenshot::take().await;
+        if self.is_closed() {
+            return;
+        }
         let was_back_during_the_capture = self.is_visible();
         self.set_visible(true);
         self.present();
@@ -4479,15 +4482,25 @@ impl PigouneWindow {
         }
     }
 
+    fn is_closed(&self) -> bool {
+        !gtk::Window::list_toplevels().contains(self.upcast_ref::<gtk::Widget>())
+    }
+
     async fn receive_late_screenshot(&self, outcome: ScreenshotOutcome) {
-        if matches!(outcome, ScreenshotOutcome::Taken(_))
-            && self.is_editing()
-            && self.imp().editor.needs_saving()
-            && !self.settle_editing_before_capture().await
-        {
+        if matches!(outcome, ScreenshotOutcome::Taken(_)) && !self.settle_annotations().await {
             return;
         }
         self.annotate_screenshot(outcome);
+    }
+
+    async fn settle_annotations(&self) -> bool {
+        if self.is_editing()
+            && self.imp().editor.needs_saving()
+            && !self.settle_editing_before_capture().await
+        {
+            return false;
+        }
+        self.settle_waiting_capture().await
     }
 
     async fn settle_editing_before_capture(&self) -> bool {
