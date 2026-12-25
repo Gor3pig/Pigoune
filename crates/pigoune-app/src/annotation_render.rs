@@ -1241,6 +1241,22 @@ fn fill_the_cells_that_stick_out(snapshot: &gtk::Snapshot, scene: &Scene, region
     );
 }
 
+fn part_over_the_image(region: Rect, cell: f32, texture: &gdk::Texture) -> Option<Rect> {
+    let along = |start: f32, length: f32, side: i32| {
+        let cells_before = ((-start / cell).floor() - 1.0).max(0.0);
+        let first = start + cells_before * cell;
+        (first, (start + length).min(pixels(side) + cell) - first)
+    };
+    let (x, width) = along(region.x, region.width, texture.width());
+    let (y, height) = along(region.y, region.height, texture.height());
+    (width > 0.0 && height > 0.0).then_some(Rect {
+        x,
+        y,
+        width,
+        height,
+    })
+}
+
 fn pixel_tile(
     scene: &Scene,
     region: Rect,
@@ -1275,7 +1291,10 @@ fn draw_pixelate(snapshot: &gtk::Snapshot, shape: &Shape, draw: &Draw) {
         return;
     };
     let cell = shape.number("cell").max(1.0);
-    let seen = rotated_bounds(shape, None).unwrap_or(region);
+    let whole = rotated_bounds(shape, None).unwrap_or(region);
+    let Some(seen) = part_over_the_image(whole, cell, scene.backdrop.texture) else {
+        return;
+    };
     let tile = scene
         .backdrop
         .cache

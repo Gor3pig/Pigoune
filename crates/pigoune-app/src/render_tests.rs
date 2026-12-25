@@ -1351,6 +1351,39 @@ fn a_pixelation_hides_everything_up_to_the_edges_of_the_image(rig: &Rig) {
     }
 }
 
+fn a_pixelation_far_larger_than_the_image_still_hides_it(rig: &Rig) {
+    let near = rig.export(&document(vec![boxed(
+        "pixelate",
+        0.0,
+        -24.0,
+        200.0,
+        168.0,
+        &[("cell", Value::from(12))],
+    )]));
+    for overhang in [16_800.0, 1200.0] {
+        let far = rig.export(&document(vec![boxed(
+            "pixelate",
+            0.0,
+            -overhang,
+            200.0,
+            120.0 + overhang * 2.0,
+            &[("cell", Value::from(12))],
+        )]));
+        for row in 0..HEIGHT {
+            for column in 0..WIDTH {
+                assert!(
+                    near_enough(far.at(column, row), near.at(column, row)),
+                    "overhang {overhang} at {column}, {row}"
+                );
+            }
+        }
+    }
+}
+
+fn near_enough(one: [u8; 4], other: [u8; 4]) -> bool {
+    near(one, other, 2)
+}
+
 fn a_blur_being_moved_keeps_no_trace_of_its_former_places(rig: &Rig) {
     let rig = Rig {
         renderer: rig.renderer.clone(),
@@ -1424,6 +1457,7 @@ fn masks_are_opaque_and_cheap(rig: &Rig) {
     a_mask_draws_no_light_outline_on_a_dark_area(rig);
     a_blur_being_moved_keeps_no_trace_of_its_former_places(rig);
     a_pixelation_hides_everything_up_to_the_edges_of_the_image(rig);
+    a_pixelation_far_larger_than_the_image_still_hides_it(rig);
     a_mask_hides_the_strokes_of_a_transparent_image(rig);
     each_new_blur_costs_as_much_as_the_previous_one(rig);
 }
