@@ -426,7 +426,11 @@ impl AnnotationDocument {
         if self.next_id > highest.saturating_add(1) {
             fields.insert("next_id".to_owned(), Value::from(self.next_id));
         }
-        Ok(Value::Object(fields).to_string())
+        let text = Value::Object(fields).to_string();
+        if text.len() > MAX_DOCUMENT_BYTES {
+            return Err(DocumentError::TooLarge);
+        }
+        Ok(text)
     }
 }
 

@@ -237,6 +237,25 @@ fn an_enormous_document_is_refused_before_being_read() {
 }
 
 #[test]
+fn a_document_too_large_to_be_read_again_is_not_written() {
+    let text = format!(
+        r#"{{"version":1,"objects":[],"padding":"{}"}}"#,
+        "x".repeat(MAX_DOCUMENT_BYTES - 40)
+    );
+    let mut document = AnnotationDocument::from_json(&text).expect("it is just small enough");
+    assert!(document.to_json().is_ok());
+
+    document.crop = Some(Crop {
+        x: 5,
+        y: 6,
+        width: 700,
+        height: 400,
+    });
+
+    assert!(matches!(document.to_json(), Err(DocumentError::TooLarge)));
+}
+
+#[test]
 fn only_the_hidden_blur_and_pixelation_are_exposed_masks() {
     let with = |shape: Shape| {
         let mut document = AnnotationDocument::new(None, vec![AnnotationObject::new(1, shape)]);
