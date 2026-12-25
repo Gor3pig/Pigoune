@@ -41,7 +41,9 @@ pub struct ImportSummary {
     pub known_without_file: usize,
     pub unsupported: usize,
     pub unreadable: Vec<PathBuf>,
+    pub unreadable_folders: usize,
     pub ignored_links: usize,
+    pub ignored_libraries: usize,
     pub ending: ImportEnding,
 }
 
@@ -184,7 +186,9 @@ impl Library {
         let total = plan.files.len();
         let mut summary = ImportSummary {
             unreadable: plan.unreadable,
+            unreadable_folders: plan.unreadable_folders,
             ignored_links: plan.ignored_links,
+            ignored_libraries: plan.ignored_libraries,
             ..ImportSummary::default()
         };
         let mut folders = FolderCollections::new(target);

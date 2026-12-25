@@ -15,6 +15,7 @@ pub fn needs_attention(summary: &ImportSummary) -> bool {
         || !summary.unreadable.is_empty()
         || summary.known_without_file > 0
         || summary.ignored_links > 0
+        || summary.ignored_libraries > 0
         || !matches!(summary.ending, ImportEnding::Completed)
 }
 
@@ -132,7 +133,10 @@ fn outcome_lines(summary: &ImportSummary, collection: Option<&str>) -> Vec<Strin
 }
 
 fn problem_lines(summary: &ImportSummary) -> Vec<String> {
-    let unreadable = summary.unreadable.len();
+    let unreadable = summary
+        .unreadable
+        .len()
+        .saturating_sub(summary.unreadable_folders);
     [
         (
             summary.known_without_file,
@@ -164,6 +168,22 @@ fn problem_lines(summary: &ImportSummary) -> Vec<String> {
                 "{count} link ignored: links to other files or folders are not followed",
                 "{count} links ignored: links to other files or folders are not followed",
                 count_for_plural(summary.ignored_links),
+            ),
+        ),
+        (
+            summary.ignored_libraries,
+            ngettext(
+                "{count} Pigoune library ignored: open it to see its assets",
+                "{count} Pigoune libraries ignored: open them to see their assets",
+                count_for_plural(summary.ignored_libraries),
+            ),
+        ),
+        (
+            summary.unreadable_folders,
+            ngettext(
+                "{count} folder could not be read completely: some of its files were not imported",
+                "{count} folders could not be read completely: some of their files were not imported",
+                count_for_plural(summary.unreadable_folders),
             ),
         ),
         (
@@ -270,6 +290,33 @@ mod tests {
         let lines = problem_lines(&summary);
         assert_eq!(lines.len(), 1);
         assert!(lines[0].starts_with("1 of them") && lines[0].contains("Health"));
+    }
+
+    #[test]
+    fn a_folder_read_in_part_is_not_called_a_damaged_image() {
+        let summary = ImportSummary {
+            unreadable: vec![
+                PathBuf::from("/photos/Trip"),
+                PathBuf::from("/photos/a.png"),
+            ],
+            unreadable_folders: 1,
+            ..ImportSummary::default()
+        };
+        assert!(needs_attention(&summary));
+        let lines = problem_lines(&summary);
+        assert_eq!(lines.len(), 2);
+        assert!(lines[0].starts_with("1 folder"));
+        assert!(lines[1].starts_with("1 file"));
+    }
+
+    #[test]
+    fn an_ignored_pigoune_library_is_told() {
+        let summary = ImportSummary {
+            ignored_libraries: 1,
+            ..ImportSummary::default()
+        };
+        assert!(needs_attention(&summary));
+        assert!(problem_lines(&summary)[0].contains("Pigoune library"));
     }
 
     #[test]

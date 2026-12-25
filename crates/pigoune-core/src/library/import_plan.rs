@@ -14,7 +14,9 @@ pub struct PlannedFile {
 pub struct ImportPlan {
     pub files: Vec<PlannedFile>,
     pub unreadable: Vec<PathBuf>,
+    pub unreadable_folders: usize,
     pub ignored_links: usize,
+    pub ignored_libraries: usize,
 }
 
 impl ImportPlan {
@@ -22,7 +24,9 @@ impl ImportPlan {
         let mut plan = Self::default();
         for path in paths {
             match fs::metadata(path) {
-                Ok(metadata) if metadata.is_dir() && is_library_folder(path) => {}
+                Ok(metadata) if metadata.is_dir() && is_library_folder(path) => {
+                    plan.ignored_libraries += 1;
+                }
                 Ok(metadata) if metadata.is_dir() => {
                     plan.add_folder(path, &folder_chain(&[], root_folder_name(path)));
                 }
@@ -38,10 +42,15 @@ impl ImportPlan {
 
     fn add_folder(&mut self, folder: &Path, folders: &[String]) {
         let Ok(entries) = fs::read_dir(folder) else {
-            self.unreadable.push(folder.to_path_buf());
+            self.add_unreadable_folder(folder);
             return;
         };
         self.add_entries(folder, folders, entries);
+    }
+
+    fn add_unreadable_folder(&mut self, folder: &Path) {
+        self.unreadable.push(folder.to_path_buf());
+        self.unreadable_folders += 1;
     }
 
     fn add_entries(
@@ -54,7 +63,7 @@ impl ImportPlan {
         for entry in listing {
             match entry {
                 Ok(entry) => entries.push(entry),
-                Err(_) => self.unreadable.push(folder.to_path_buf()),
+                Err(_) => self.add_unreadable_folder(folder),
             }
         }
         entries.sort_by_key(DirEntry::file_name);
@@ -65,7 +74,9 @@ impl ImportPlan {
                 continue;
             }
             match entry.file_type() {
-                Ok(kind) if kind.is_dir() && is_library_folder(&entry.path()) => {}
+                Ok(kind) if kind.is_dir() && is_library_folder(&entry.path()) => {
+                    self.ignored_libraries += 1;
+                }
                 Ok(kind) if kind.is_dir() => {
                     self.add_folder(&entry.path(), &folder_chain(folders, Some(name)));
                 }
@@ -128,5 +139,6 @@ mod tests {
 
         assert_eq!(plan.files.len(), 2);
         assert_eq!(plan.unreadable, [folder.path()]);
+        assert_eq!(plan.unreadable_folders, 1);
     }
 }
