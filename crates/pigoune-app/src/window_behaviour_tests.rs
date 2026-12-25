@@ -3879,6 +3879,42 @@ fn stopping_an_import_ends_a_paste_that_still_waits() {
     assert!(!window.imp().importing.get(), "the window can close");
 }
 
+fn a_late_screenshot_asks_before_it_replaces_annotations() {
+    let folder = Folder::new("late-screenshot");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.annotate_texture(&picture());
+    draw_a_rectangle(&window.imp().editor.get());
+    let shot = folder.0.join("late.png");
+    picture()
+        .save_to_png(&shot)
+        .expect("the screenshot is written");
+    let drawn = window.imp().editor.imp().draft_generation.get();
+
+    let receiving = window.clone();
+    let taken = shot.clone();
+    gtk::glib::spawn_future_local(async move {
+        receiving
+            .receive_late_screenshot(ScreenshotOutcome::Taken(taken))
+            .await;
+    });
+    pump(SHORT);
+    window
+        .visible_dialog()
+        .expect("a question is asked")
+        .force_close();
+    pump(SHORT);
+
+    let editor = window.imp().editor.get();
+    assert_eq!(
+        editor.imp().draft_generation.get(),
+        drawn,
+        "nothing is lost"
+    );
+    assert!(shot.exists(), "the screenshot is still on the disk");
+    window.leave_editor();
+}
+
 fn an_image_already_in_the_sub_collection_is_not_said_to_move() {
     let folder = Folder::new("already-there");
     let rig = opened(&folder);
@@ -4324,7 +4360,7 @@ fn a_question_about_the_trash_only_concerns_its_own_library() {
     question.force_close();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 139] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 140] = [
     (
         "a_paste_from_an_application_that_does_not_answer_is_given_up",
         a_paste_from_an_application_that_does_not_answer_is_given_up,
@@ -4332,6 +4368,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 139] = [
     (
         "stopping_an_import_ends_a_paste_that_still_waits",
         stopping_an_import_ends_a_paste_that_still_waits,
+    ),
+    (
+        "a_late_screenshot_asks_before_it_replaces_annotations",
+        a_late_screenshot_asks_before_it_replaces_annotations,
     ),
     (
         "a_capture_that_cannot_be_kept_asks_before_the_window_closes",

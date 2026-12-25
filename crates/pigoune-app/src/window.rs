@@ -4468,9 +4468,25 @@ impl PigouneWindow {
         self.set_visible(false);
         glib::timeout_future(CAPTURE_SETTLE).await;
         let outcome = screenshot::take().await;
+        let was_back_during_the_capture = self.is_visible();
         self.set_visible(true);
         self.present();
         drop(hold);
+        if was_back_during_the_capture {
+            self.receive_late_screenshot(outcome).await;
+        } else {
+            self.annotate_screenshot(outcome);
+        }
+    }
+
+    async fn receive_late_screenshot(&self, outcome: ScreenshotOutcome) {
+        if matches!(outcome, ScreenshotOutcome::Taken(_))
+            && self.is_editing()
+            && self.imp().editor.needs_saving()
+            && !self.settle_editing_before_capture().await
+        {
+            return;
+        }
         self.annotate_screenshot(outcome);
     }
 
