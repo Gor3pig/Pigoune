@@ -225,7 +225,7 @@ impl PigouneSidebarTagCloud {
         widget.add_controller(motion);
     }
 
-    fn schedule_peek(&self, level: Option<TagId>) {
+    pub fn schedule_peek(&self, level: Option<TagId>) {
         self.cancel_opening();
         let imp = self.imp();
         if imp.level.get() == level {
@@ -699,6 +699,7 @@ impl PigouneSidebarTagCloud {
     }
 
     fn receive(&self, pill: &gtk::Button, view: AssetView, value: &glib::Value) -> bool {
+        self.end_peek();
         let Some(sidebar) = self.sidebar() else {
             return false;
         };

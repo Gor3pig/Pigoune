@@ -3442,6 +3442,34 @@ fn a_closed_dialog_gives_the_keyboard_back_to_the_images() {
     );
 }
 
+fn dropping_on_a_tag_at_once_leaves_the_sidebar_where_it_was() {
+    let folder = Folder::new("quick-drop");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.set_default_size(1500, 900);
+    window.present();
+    window.imp().asset_grid.select_assets(&ids(window)[..1]);
+    window.add_tags_to_selected(vec!["animals/cat".to_owned()]);
+    pump(LONG);
+    let cloud =
+        first_of::<crate::sidebar_tag_cloud::PigouneSidebarTagCloud>(&window.imp().sidebar.get())
+            .expect("the tags are shown");
+    assert_eq!(cloud.imp().level.get(), None);
+    let (animals, pill) = cloud.imp().pills.borrow()[0].clone();
+    let dragged = crate::drag_content::DraggedAssets(ids(window)[1..2].to_vec());
+    let dropped = gtk::glib::BoxedValue(dragged.to_value());
+
+    cloud.schedule_peek(Some(animals));
+    let targets = pill.observe_controllers();
+    let target = (0..targets.n_items())
+        .filter_map(|position| targets.item(position).and_downcast::<gtk::DropTarget>())
+        .find(|target| target.emit_by_name::<bool>("drop", &[&dropped, &1.0_f64, &1.0_f64]));
+    assert!(target.is_some(), "the images are received");
+    pump(Duration::from_millis(1400));
+
+    assert_eq!(cloud.imp().level.get(), None, "the sub-tags stay open");
+}
+
 fn barely_blurred() -> pigoune_core::annotations::AnnotationDocument {
     blurred(8.0, 2)
 }
@@ -4643,7 +4671,11 @@ fn a_question_about_the_trash_only_concerns_its_own_library() {
     question.force_close();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 148] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 149] = [
+    (
+        "dropping_on_a_tag_at_once_leaves_the_sidebar_where_it_was",
+        dropping_on_a_tag_at_once_leaves_the_sidebar_where_it_was,
+    ),
     (
         "a_copy_that_waits_carries_the_mask_saved_meanwhile",
         a_copy_that_waits_carries_the_mask_saved_meanwhile,
