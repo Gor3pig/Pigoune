@@ -1,4 +1,5 @@
 use std::io::{Read, Write};
+use std::os::unix::process::ExitStatusExt;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -30,6 +31,7 @@ const ENGLISH: &str = "eng";
 const CONTROL_PAGE_SIDE: usize = 64;
 const NOT_RUNNABLE: i32 = 126;
 const NOT_FOUND: i32 = 127;
+const KILLED: i32 = 9;
 const LONGEST_OUTPUT: u64 = 8 * 1024 * 1024;
 
 static STOPPING: AtomicBool = AtomicBool::new(false);
@@ -296,6 +298,9 @@ impl OcrEngine {
                         Some(0) => Ok(()),
                         Some(NOT_RUNNABLE | NOT_FOUND) => {
                             Err(RunProblem::Failed("it is not installed".to_owned()))
+                        }
+                        _ if status.signal() == Some(KILLED) => {
+                            Err(RunProblem::TooSlow("it was stopped".to_owned()))
                         }
                         _ => Err(RunProblem::Failed(status.to_string())),
                     };

@@ -46,6 +46,16 @@ fn the_confident_words_of_the_reader_are_returned() {
 }
 
 #[test]
+fn a_reader_killed_by_the_system_is_only_put_off() {
+    let folder = tempfile::tempdir().expect("folder");
+    let program = script(&folder, &failing_except_on_the_control_page("kill -9 $$"));
+
+    let outcome = read(&OcrEngine::new(program, None));
+
+    assert!(matches!(outcome, Err(OcrError::TooSlow(_))), "{outcome:?}");
+}
+
+#[test]
 fn a_long_image_is_read_piece_by_piece() {
     let folder = tempfile::tempdir().expect("folder");
     let program = script(
