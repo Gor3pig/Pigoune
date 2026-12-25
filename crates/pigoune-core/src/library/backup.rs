@@ -240,7 +240,7 @@ impl BackupPlan {
                 }
             }
         }
-        fs::rename(&partial, &archive).inspect_err(|_| {
+        let archive = publish(&partial, archive).inspect_err(|_| {
             let _ = fs::remove_file(&partial);
         })?;
         Ok(Some(BackupReport {
@@ -401,6 +401,23 @@ fn create_partial_archive(archive: &Path) -> Result<(PathBuf, PathBuf, File), Ba
         Ok((archive, partial, file))
     })?;
     Ok(created)
+}
+
+fn publish(partial: &Path, wanted: PathBuf) -> io::Result<PathBuf> {
+    let mut archive = wanted;
+    while let Err(error) = File::create_new(&archive) {
+        let (Some(folder), Some(stem)) = (archive.parent(), archive.file_stem()) else {
+            return Err(error);
+        };
+        if error.kind() != io::ErrorKind::AlreadyExists {
+            return Err(error);
+        }
+        archive = free_backup_path(folder, &stem.to_string_lossy());
+    }
+    fs::rename(partial, &archive).inspect_err(|_| {
+        let _ = fs::remove_file(&archive);
+    })?;
+    Ok(archive)
 }
 
 #[must_use]

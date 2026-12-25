@@ -49,14 +49,13 @@ impl Setup {
     }
 
     fn back_up(&self, include_trash: bool, verify: bool) -> PathBuf {
-        let archive = self.archive_path();
         self.library
             .backup_plan(include_trash)
             .expect("plan")
-            .run(&archive, verify, keep_going)
+            .run(&self.archive_path(), verify, keep_going)
             .expect("backup succeeds")
-            .expect("not cancelled");
-        archive
+            .expect("not cancelled")
+            .archive
     }
 
     fn restore_folder(&self) -> PathBuf {
@@ -465,6 +464,31 @@ fn an_asset_folder_that_is_a_link_to_elsewhere_is_not_followed() {
     assert_eq!(report.unavailable, 1);
     let names = entries_of(&setup.archive_path());
     assert!(names.iter().all(|name| !name.contains("secret")));
+}
+
+#[test]
+fn a_file_that_appears_during_a_backup_is_never_replaced() {
+    let mut setup = Setup::new();
+    import(&mut setup.library, "navy-tile.bmp");
+    let wanted = setup.archive_path();
+    let report = setup
+        .library
+        .backup_plan(true)
+        .expect("plan")
+        .run(&wanted, true, |_| {
+            fs::write(&wanted, "another backup").expect("file");
+            ControlFlow::Continue(())
+        })
+        .expect("backup")
+        .expect("not cancelled");
+    assert_eq!(fs::read(&wanted).expect("file"), b"another backup");
+    assert_eq!(report.archive, setup.workspace.path().join("Essai (2).zip"));
+    assert!(!entries_of(&report.archive).is_empty());
+    assert!(
+        leftovers(setup.workspace.path())
+            .iter()
+            .all(|name| !name.ends_with(".partial"))
+    );
 }
 
 #[test]
