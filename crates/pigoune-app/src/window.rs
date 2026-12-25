@@ -5327,6 +5327,7 @@ impl PigouneWindow {
     ) {
         let failure = gettext("Unable to set “{name}” as wallpaper").replace("{name}", name);
         let expected = self.library_token();
+        let collection = self.target_collection();
         let result = match prepared {
             Ok(file) => {
                 let window = self.downgrade();
@@ -5344,7 +5345,11 @@ impl PigouneWindow {
                                     if let Some(guard) =
                                         window.begin_import_expecting(expected.as_ref())
                                     {
-                                        window.import_paths(&guard, vec![kept]).await;
+                                        let collection =
+                                            collection.filter(|id| window.has_collection(*id));
+                                        window
+                                            .import_paths_into(&guard, vec![kept], collection)
+                                            .await;
                                     }
                                 });
                             }
@@ -8917,35 +8922,45 @@ impl PigouneWindow {
     }
 
     async fn choose_files_to_import(&self) {
+        let collection = self.target_collection();
         let file_dialog = gtk::FileDialog::builder()
             .title(gettext("Import Files"))
             .accept_label(gettext("_Import"))
             .modal(true)
             .filters(&image_filters())
             .build();
-        if let Ok(files) = file_dialog.open_multiple_future(Some(self)).await
-            && let Some(guard) = self.begin_import_or_explain()
-        {
-            self.import_paths(&guard, paths_of(&files)).await;
+        if let Ok(files) = file_dialog.open_multiple_future(Some(self)).await {
+            self.import_chosen(paths_of(&files), collection).await;
         }
     }
 
     async fn choose_folders_to_import(&self) {
+        let collection = self.target_collection();
         let file_dialog = gtk::FileDialog::builder()
             .title(gettext("Import Folders"))
             .accept_label(gettext("_Import"))
             .modal(true)
             .build();
-        if let Ok(folders) = file_dialog.select_multiple_folders_future(Some(self)).await
-            && let Some(guard) = self.begin_import_or_explain()
-        {
-            self.import_paths(&guard, paths_of(&folders)).await;
+        if let Ok(folders) = file_dialog.select_multiple_folders_future(Some(self)).await {
+            self.import_chosen(paths_of(&folders), collection).await;
         }
     }
 
-    async fn import_paths(&self, guard: &ImportGuard, paths: Vec<PathBuf>) {
-        self.import_paths_into(guard, paths, self.target_collection())
-            .await;
+    async fn import_chosen(&self, paths: Vec<PathBuf>, collection: Option<CollectionId>) {
+        let Some(guard) = self.begin_import_or_explain() else {
+            return;
+        };
+        let collection = collection.filter(|id| self.has_collection(*id));
+        self.import_paths_into(&guard, paths, collection).await;
+    }
+
+    fn has_collection(&self, id: CollectionId) -> bool {
+        self.imp()
+            .library
+            .borrow()
+            .as_ref()
+            .and_then(|library| library.visible_collections().ok())
+            .is_some_and(|collections| collections.iter().any(|known| known.id == id))
     }
 
     async fn import_paths_into(

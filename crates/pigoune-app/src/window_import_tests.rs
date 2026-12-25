@@ -73,7 +73,9 @@ fn start_import(window: &PigouneWindow, file: &str) -> glib::JoinHandle<()> {
     let paths = vec![fixture(file)];
     let handle = glib::spawn_future_local(async move {
         let guard = started.begin_import().expect("the import starts");
-        started.import_paths(&guard, paths).await;
+        started
+            .import_paths_into(&guard, paths, started.target_collection())
+            .await;
     });
     for _ in 0..START_ATTEMPTS {
         if window.imp().library.borrow().is_none() {
@@ -224,7 +226,9 @@ pub fn a_failed_import_gives_the_actions_back() {
     let missing = folders.first.0.join("does-not-exist.png");
     let handle = glib::spawn_future_local(async move {
         let guard = started.begin_import().expect("the import starts");
-        started.import_paths(&guard, vec![missing]).await;
+        started
+            .import_paths_into(&guard, vec![missing], started.target_collection())
+            .await;
     });
     context.block_on(handle).expect("the import ends");
 
@@ -248,7 +252,9 @@ pub fn a_second_import_started_during_an_import_says_so_and_the_first_still_ends
     let refused = context.block_on(async move {
         match second.begin_import_or_explain() {
             Some(guard) => {
-                second.import_paths(&guard, other).await;
+                second
+                    .import_paths_into(&guard, other, second.target_collection())
+                    .await;
                 false
             }
             None => true,
@@ -348,7 +354,9 @@ pub fn the_guard_is_released_on_every_way_out() {
     let started = window.clone();
     glib::MainContext::default().block_on(async move {
         let guard = started.begin_import().expect("the import starts");
-        started.import_paths(&guard, Vec::new()).await;
+        started
+            .import_paths_into(&guard, Vec::new(), started.target_collection())
+            .await;
     });
     assert!(!window.imp().importing.get());
     assert!(actions_enabled(window));

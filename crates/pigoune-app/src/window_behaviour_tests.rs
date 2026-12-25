@@ -3470,6 +3470,62 @@ fn dropping_on_a_tag_at_once_leaves_the_sidebar_where_it_was() {
     assert_eq!(cloud.imp().level.get(), None, "the sub-tags stay open");
 }
 
+fn chosen_files_go_to_the_collection_where_the_import_was_asked() {
+    let folder = Folder::new("import-place");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let [wanted, gone] = {
+        let mut library = window.imp().library.borrow_mut();
+        let library = library.as_mut().expect("open");
+        ["Wanted", "Gone"].map(|name| library.create_collection(name, None).expect("created"))
+    };
+    let held = || {
+        let library = window.imp().library.borrow();
+        let library = library.as_ref().expect("open");
+        let count = |view| library.visible_assets_in(view).expect("read").len();
+        (count(AssetView::Collection(wanted)), count(AssetView::All))
+    };
+    let (_, before) = held();
+    window.show_view(AssetView::Collection(wanted));
+    let place = window.target_collection();
+    window.show_view(AssetView::All);
+    let context = gtk::glib::MainContext::default();
+
+    context.block_on(window.import_chosen(vec![fixture("green-square.webp")], place));
+    assert_eq!(held(), (1, before + 1));
+
+    {
+        let mut library = window.imp().library.borrow_mut();
+        let library = library.as_mut().expect("open");
+        library
+            .apply_collection_command(&pigoune_core::CollectionCommand::Delete { id: gone })
+            .expect("removed");
+    }
+    let other = folder.0.join("other.png");
+    std::fs::write(&other, stripes().save_to_png_bytes()).expect("written");
+    context.block_on(window.import_chosen(vec![other], Some(gone)));
+    assert_eq!(held(), (1, before + 2), "the image is kept all the same");
+}
+
+fn the_place_of_an_import_is_read_before_the_files_are_chosen() {
+    let window = include_str!("window.rs");
+    let choosers = [
+        ("async fn choose_files_to_import(", "open_multiple_future"),
+        (
+            "async fn choose_folders_to_import(",
+            "select_multiple_folders_future",
+        ),
+        ("async fn apply_wallpaper(", "wallpaper::set_wallpaper("),
+    ];
+    for (function, waiting) in choosers {
+        let start = window.find(function).expect("the function is there");
+        let body = &window[start..];
+        let place = body.find("self.target_collection()").expect("a place");
+        let wait = body.find(waiting).expect("a wait");
+        assert!(place < wait, "{function}");
+    }
+}
+
 fn barely_blurred() -> pigoune_core::annotations::AnnotationDocument {
     blurred(8.0, 2)
 }
@@ -4671,7 +4727,15 @@ fn a_question_about_the_trash_only_concerns_its_own_library() {
     question.force_close();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 149] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 151] = [
+    (
+        "chosen_files_go_to_the_collection_where_the_import_was_asked",
+        chosen_files_go_to_the_collection_where_the_import_was_asked,
+    ),
+    (
+        "the_place_of_an_import_is_read_before_the_files_are_chosen",
+        the_place_of_an_import_is_read_before_the_files_are_chosen,
+    ),
     (
         "dropping_on_a_tag_at_once_leaves_the_sidebar_where_it_was",
         dropping_on_a_tag_at_once_leaves_the_sidebar_where_it_was,
