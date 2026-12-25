@@ -20,6 +20,7 @@ const BLACK: [u8; 3] = [0, 0, 0];
 const BLUR_REDUCTION: u32 = 8;
 const LARGEST_TILE_SCREENS: u64 = 4;
 const LARGEST_WALLPAPER_SOURCE: f64 = 8192.0;
+const LONGEST_TILE: f64 = 1_000_000.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TargetFormat {
@@ -300,27 +301,64 @@ async fn mosaic(
     image: Frame,
     screen: (u32, u32),
 ) -> Result<RgbaImage, ConversionError> {
-    let tile_width = whole_side(image.width);
-    let tile_height = whole_side(image.height);
+    let image = on_whole_pixels(image);
+    let (tile_width, tile_height) = (side_of_a_tile(image.width), side_of_a_tile(image.height));
     let screen_area = u64::from(screen.0) * u64::from(screen.1);
     if u64::from(tile_width) * u64::from(tile_height) > screen_area * LARGEST_TILE_SCREENS {
-        return framed_over(loaded, image, screen, &blank(screen)?).await;
+        return repeated(loaded, image, screen).await;
     }
     let tile = resized(loaded.clone(), tile_width, tile_height).await?;
-    let (left, top) = (whole_offset(image.x), whole_offset(image.y));
+    let (left, top) = (offset_of_a_tile(image.x), offset_of_a_tile(image.y));
     gio::spawn_blocking(move || tile.tiled(screen.0, screen.1, left, top))
         .await
         .map_err(|_| ConversionError::EncodingFailed)
 }
 
+fn on_whole_pixels(image: Frame) -> Frame {
+    Frame {
+        x: image.x.round().clamp(-LONGEST_TILE, LONGEST_TILE),
+        y: image.y.round().clamp(-LONGEST_TILE, LONGEST_TILE),
+        width: image.width.round().clamp(1.0, LONGEST_TILE),
+        height: image.height.round().clamp(1.0, LONGEST_TILE),
+    }
+}
+
+async fn repeated(
+    loaded: &RgbaImage,
+    image: Frame,
+    screen: (u32, u32),
+) -> Result<RgbaImage, ConversionError> {
+    let mut canvas = blank(screen)?;
+    for y in starts_on_the_screen(image.y, image.height, screen.1) {
+        for x in starts_on_the_screen(image.x, image.width, screen.0) {
+            canvas = framed_over(loaded, Frame { x, y, ..image }, screen, &canvas).await?;
+        }
+    }
+    Ok(canvas)
+}
+
+fn starts_on_the_screen(origin: f64, length: f64, screen: u32) -> impl Iterator<Item = f64> {
+    let first = origin.rem_euclid(length) - length;
+    std::iter::successors(Some(first), move |start| Some(start + length))
+        .skip_while(move |start| start + length <= 0.0)
+        .take_while(move |start| *start < f64::from(screen))
+}
+
 #[expect(
     clippy::cast_possible_truncation,
-    reason = "the offset is rounded and clamped to a drawn position"
+    reason = "the offset is already whole and within the longest tile"
 )]
-fn whole_offset(value: f64) -> i64 {
-    value
-        .round()
-        .clamp(-LARGEST_WALLPAPER_SOURCE, LARGEST_WALLPAPER_SOURCE) as i64
+fn offset_of_a_tile(value: f64) -> i64 {
+    value as i64
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "the side is already whole and within the longest tile"
+)]
+fn side_of_a_tile(value: f64) -> u32 {
+    value as u32
 }
 
 async fn blurred_backdrop(
@@ -513,16 +551,66 @@ mod tests {
 
     use gtk::glib;
     use gtk::prelude::*;
-    use pigoune_core::Dimensions;
+    use pigoune_core::{Dimensions, RgbaImage};
 
     use super::{
         ConversionError, ConversionSettings, Converted, Source, TargetFormat, convert, flattened,
-        straight_rgba,
+        mosaic, straight_rgba,
     };
+    use crate::desktop_frame::Frame;
     use crate::export_size::{CustomSize, Framing, ScreenSize, SizeUnit};
     use crate::icon_sides::IconSides;
 
     const WHITE: [u8; 3] = [255, 255, 255];
+
+    fn half_red_half_blue(width: u32, height: u32) -> RgbaImage {
+        let pixels = (0..height)
+            .flat_map(|_| 0..width)
+            .flat_map(|x| {
+                if x < width / 2 {
+                    [255, 0, 0, 255]
+                } else {
+                    [0, 0, 255, 255]
+                }
+            })
+            .collect();
+        RgbaImage::new(width, height, pixels).expect("the image is valid")
+    }
+
+    fn mosaic_of(loaded: &RgbaImage, image: Frame) -> impl Fn(u32, u32) -> [u8; 4] {
+        let context = glib::MainContext::new();
+        let screen = (192, 108);
+        let canvas = context
+            .with_thread_default(|| context.block_on(mosaic(loaded, image, screen)))
+            .expect("context available")
+            .expect("the mosaic is drawn");
+        move |x, y| {
+            let start = ((y * 192 + x) * 4) as usize;
+            canvas.pixels()[start..start + 4]
+                .try_into()
+                .expect("a pixel")
+        }
+    }
+
+    #[test]
+    fn a_mosaic_of_a_very_long_image_keeps_its_shape_and_its_place() {
+        let long = half_red_half_blue(9000, 9);
+        for height in [9.0, 45.0] {
+            let at = mosaic_of(
+                &long,
+                Frame {
+                    x: -4404.0,
+                    y: 0.0,
+                    width: 9000.0,
+                    height,
+                },
+            );
+            for y in 0..108 {
+                assert_eq!(at(90, y), [255, 0, 0, 255], "left of the middle, row {y}");
+                assert_eq!(at(101, y), [0, 0, 255, 255], "right of the middle, row {y}");
+            }
+        }
+    }
 
     fn fixture(name: &str) -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
