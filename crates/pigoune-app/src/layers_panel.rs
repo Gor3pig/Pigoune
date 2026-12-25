@@ -364,11 +364,16 @@ impl LayersPanel {
         self.watch_name_clicks(&content, &row, &label, layer.id);
         if movable {
             Self::attach_drag(&row, &handle, layer.id, |_, _| true);
-            let name = label.clone();
-            let area = content.clone();
-            Self::attach_drag(&row, &content, layer.id, move |x, y| {
-                !name.is_editing() && over(&name, &area, x, y)
-            });
+            let starts_on_the_name = glib::clone!(
+                #[weak]
+                label,
+                #[weak]
+                content,
+                #[upgrade_or]
+                false,
+                move |x, y| !label.is_editing() && over(&label, &content, x, y)
+            );
+            Self::attach_drag(&row, &content, layer.id, starts_on_the_name);
         }
         self.attach_drop(&row, layer.id);
         row
@@ -625,7 +630,7 @@ fn autoscroll(scroller: &gtk::ScrolledWindow, row: &gtk::ListBoxRow, y: f64) {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
 
     pub const ACTIONS: [&str; 12] = [
@@ -660,6 +665,25 @@ mod tests {
             image: "1200 x 800".to_owned(),
             crop: "Not cropped".to_owned(),
         }
+    }
+
+    pub fn the_rows_of_an_older_list_are_freed() {
+        let _ = adw::init();
+        let list = gtk::ListBox::new();
+        let scroller = gtk::ScrolledWindow::new();
+        let panel = LayersPanel::new(list, scroller, Rc::new(|_| {}));
+
+        panel.show(view(&["Arrow", "Text"], None));
+        let older: Vec<_> = panel
+            .labels
+            .borrow()
+            .iter()
+            .map(|(_, label)| label.downgrade())
+            .collect();
+        panel.show(view(&["Arrow"], None));
+
+        assert_eq!(older.len(), 2);
+        assert!(older.iter().all(|label| label.upgrade().is_none()));
     }
 
     #[test]
