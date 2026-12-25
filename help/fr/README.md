@@ -88,7 +88,7 @@ Pigoune garde ce que le navigateur lui fournit : le fichier d’origine avec Ch
 | **Formats** | SVG, PNG, JPEG, WebP, AVIF, HEIC, JPEG XL, GIF, TIFF, BMP, ICO, PSD, Krita (KRA), OpenRaster (ORA), icônes macOS (ICNS), SVG compressé (SVGZ), TGA, DDS, QOI, OpenEXR (EXR), Radiance (HDR), GIMP (XCF), PDF, EPS et Adobe Illustrator (AI). |
 | **Contrôles** | Chaque image est vérifiée avant d’être importée. Un fichier endommagé, ou qui ne peut pas être affiché, est signalé et refusé. |
 | **Doublons** | Un fichier déjà présent n’est jamais copié deux fois. S’il est à la corbeille, l’importer le sort de la corbeille. |
-| **Dossiers** | Quand vous importez un dossier, ses sous-dossiers deviennent des collections. |
+| **Dossiers** | Quand vous importez un dossier, il devient une collection, comme ses sous-dossiers qui contiennent des images. |
 
 Les photos HEIC s’affichent si le système sait les décoder. C’est toujours le cas avec le paquet Flatpak et l’AppImage.
 
@@ -697,7 +697,7 @@ Copiez une image n’importe où, puis choisissez **Coller et annoter** dans le 
 
 #### Annoter une image de votre bibliothèque
 
-Sélectionnez l’image et choisissez **Annoter…** dans le panneau de détails ou le menu contextuel, ou appuyez sur <kbd>Ctrl</kbd>+<kbd>E</kbd>.
+Sélectionnez l’image et choisissez **Annoter…** dans le panneau de détails ou le menu contextuel, ou appuyez sur <kbd>Ctrl</kbd>+<kbd>E</kbd>. Les images animées ne peuvent pas être annotées.
 
 #### Partir d’un raccourci de votre bureau
 
@@ -755,7 +755,7 @@ Chaque outil retient ses derniers réglages jusqu’à la fermeture de Pigoune 
 
 #### Sélectionner et modifier
 
-Une nouvelle annotation reste sélectionnée : vous pouvez la déplacer, la redimensionner par ses poignées et changer ses réglages tout de suite, sans quitter l’outil en cours.
+Une nouvelle annotation reste sélectionnée : vous pouvez la déplacer, la redimensionner par ses poignées et changer ses réglages tout de suite, avec l’outil **Sélection**, qui revient après chaque dessin. Pour en dessiner plusieurs de suite, double-cliquez sur l’outil de dessin ou appuyez deux fois sur sa lettre.
 
 - Avec un outil de dessin, cliquez sur le contour d’une annotation pour la sélectionner, ou n’importe où ailleurs, même à l’intérieur d’une autre annotation, pour dessiner. L’outil **Sélection** sélectionne aussi une annotation par son intérieur.
 - Une flèche sélectionnée a une poignée ronde au milieu : tirez-la pour courber la flèche, double-cliquez dessus pour la redresser.
@@ -895,6 +895,8 @@ Une bibliothèque ne peut être ouverte que dans une seule fenêtre de Pigoune �
 
 Une sauvegarde met toute la bibliothèque dans une seule archive ZIP : les éléments, leurs collections, tags, notes et dates, et la corbeille si vous le souhaitez. Elle ne contient pas les vignettes, que Pigoune reconstruit. N’importe quel gestionnaire de fichiers peut ouvrir l’archive.
 
+L’archive contient les images d’origine : ce que vous avez caché avec une annotation peut y être lu.
+
 **Sauvegarder** : choisissez **Sauvegarder la bibliothèque…** dans le menu principal.
 
 1. Choisissez le dossier **Enregistrer dans**. L’archive porte le nom de la bibliothèque et le jour, par exemple `Logos 2026-12-20.zip`, et ne remplace jamais un fichier existant.
@@ -978,7 +980,7 @@ Cliquez sur **Rechercher**. Pigoune commence par analyser en détail, une seule 
 
 - Un groupe montre ses six premiers éléments. **Afficher les N autres** en ajoute vingt à la fois, et les vignettes se chargent au fil du défilement.
 - Chaque groupe n’est qu’une suggestion : les éléments se ressemblent, ce qui ne les rend pas identiques.
-- Pigoune compare les images en deux temps, puis marque chaque élément **Identique** ou **Probable** par rapport au plus grand. Un groupe ne réunit que des éléments qui se ressemblent tous entre eux, et compte 40 éléments au plus.
+- Pigoune compare les images en deux temps, puis marque chaque élément **Identique** ou **Probable** par rapport à l’élément à garder. Un groupe ne réunit que des éléments qui se ressemblent tous entre eux, et compte 40 éléments au plus.
 
 #### Nettoyer un groupe
 
@@ -1056,7 +1058,7 @@ Ouvrez les **Préférences** depuis le menu principal, ou appuyez sur <kbd>Ctrl<
 | **Afficher le nom des éléments** | Affiche le nom sous chaque vignette. Quand les noms sont masqués, survolez une vignette pour voir son nom. |
 | **Noms des éléments cliquables** | Affiché seulement quand les noms sont affichés. Désactivez-le et le nom compte comme de l’espace vide. |
 | **Afficher les formats** | Une pastille indique le format de chaque élément (SVG, PNG…) sur sa vignette. |
-| **Fond des vignettes** | Blanc, gris, noir ou damier, pour voir les images blanches ou noires et les zones transparentes. |
+| **Fond des vignettes** | Le fond par défaut, blanc, gris, noir ou damier, pour voir les images blanches ou noires et les zones transparentes. |
 | **Animer les vignettes au survol** | Désactivez-le si les vignettes qui bougent vous distraient. Les animations se jouent toujours dans le panneau de détails et l’aperçu. |
 
 Quand les noms ne sont pas cliquables, seule la vignette réagit aux clics, aux doubles clics et aux glissers, et un rectangle de sélection peut partir du nom.

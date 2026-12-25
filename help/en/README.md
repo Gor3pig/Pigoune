@@ -88,7 +88,7 @@ Pigoune keeps what the browser gives it: the original file with Chrome or Brave,
 | **Formats** | SVG, PNG, JPEG, WebP, AVIF, HEIC, JPEG XL, GIF, TIFF, BMP, ICO, PSD, Krita (KRA), OpenRaster (ORA), macOS icons (ICNS), compressed SVG (SVGZ), TGA, DDS, QOI, OpenEXR (EXR), Radiance (HDR), GIMP (XCF), PDF, EPS and Adobe Illustrator (AI). |
 | **Checks** | Every image is checked before it is imported. A damaged file, or one that cannot be shown, is listed and refused. |
 | **Duplicates** | A file already in the library is never copied twice. If it is in the trash, importing it takes it out of the trash. |
-| **Folders** | When you import a folder, its subfolders become collections. |
+| **Folders** | When you import a folder, it becomes a collection, and so do its subfolders that hold images. |
 
 HEIC photos are shown when the system can decode them. The Flatpak package and the AppImage always can.
 
@@ -697,7 +697,7 @@ Copy an image anywhere, then choose **Paste and Annotate** in the import menu or
 
 #### Annotate an image of your library
 
-Select the image and choose **Annotate…** in the details panel or the context menu, or press <kbd>Ctrl</kbd>+<kbd>E</kbd>.
+Select the image and choose **Annotate…** in the details panel or the context menu, or press <kbd>Ctrl</kbd>+<kbd>E</kbd>. Animated images cannot be annotated.
 
 #### Start from a desktop shortcut
 
@@ -755,7 +755,7 @@ Every tool remembers its last settings until Pigoune is closed: color (with an e
 
 #### Select and edit
 
-A new annotation stays selected: you can move it, resize it by its handles and change its settings right away, without leaving the tool you are using.
+A new annotation stays selected: you can move it, resize it by its handles and change its settings right away, with the **Select** tool, which comes back after each drawing. To draw several in a row, double-click the drawing tool or press its letter twice.
 
 - With a drawing tool, click the outline of an annotation to select it, or anywhere else, even inside another annotation, to draw. The **Select** tool selects an annotation by its inside too.
 - A selected arrow has a round handle in the middle: drag it to bend the arrow, double-click it to straighten the arrow.
@@ -895,6 +895,8 @@ A library can only be open in one Pigoune window at a time. If you keep a librar
 
 A backup puts the whole library in a single ZIP archive: the assets, their collections, tags, notes and dates, and the trash if you wish. It does not hold the thumbnails, which Pigoune rebuilds. Any file manager can open the archive.
 
+The archive holds the original images: what you hid with an annotation can be read in it.
+
 **Back up**: choose **Back Up Library…** in the main menu.
 
 1. Choose the folder to **Save In**. The archive is named after the library and the day, such as `Logos 2026-12-20.zip`, and never replaces an existing file.
@@ -978,7 +980,7 @@ Click **Search**. Pigoune first analyzes in detail, once, the assets that could 
 
 - A group shows its first six assets. **Show More** adds twenty at a time, and the thumbnails load as you scroll.
 - Each group is only a suggestion: the assets look alike, which does not make them identical.
-- Pigoune compares the images in two steps, then marks each asset **Identical** or **Probable** against the largest one. A group only holds assets that all look alike, and holds 40 assets at most.
+- Pigoune compares the images in two steps, then marks each asset **Identical** or **Probable** against the asset to keep. A group only holds assets that all look alike, and holds 40 assets at most.
 
 #### Clean up a group
 
@@ -1056,7 +1058,7 @@ Open **Preferences** from the main menu, or press <kbd>Ctrl</kbd>+<kbd>,</kbd>. 
 | **Show Asset Names** | Shows the name under each thumbnail. When names are hidden, hover over a thumbnail to see its name. |
 | **Clickable Asset Names** | Shown only when names are shown. Turn it off and the name counts as empty space. |
 | **Show Formats** | A badge shows the format of each asset (SVG, PNG…) on its thumbnail. |
-| **Thumbnail Background** | White, gray, black or a checkerboard, to see white or black images and transparent areas. |
+| **Thumbnail Background** | The default background, white, gray, black or a checkerboard, to see white or black images and transparent areas. |
 | **Play Animations on Hover** | Turn it off if moving thumbnails distract you. Animations still play in the details panel and the preview. |
 
 When names are not clickable, only the thumbnail reacts to clicks, double-clicks and drags, and a selection rectangle can start from the name.
