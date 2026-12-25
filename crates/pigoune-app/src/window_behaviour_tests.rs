@@ -1662,16 +1662,20 @@ fn stripes_of(side: i32) -> gtk::gdk::Texture {
 }
 
 fn blurred_everywhere() -> pigoune_core::annotations::AnnotationDocument {
+    blurred(256.0, 40)
+}
+
+fn blurred(side: f32, radius: i32) -> pigoune_core::annotations::AnnotationDocument {
     use pigoune_core::annotations::{
         AnnotationDocument, AnnotationObject, Geometry, Options, Rect, Shape, Value,
     };
     let whole = Geometry::Box(Rect {
         x: 0.0,
         y: 0.0,
-        width: 256.0,
-        height: 256.0,
+        width: side,
+        height: side,
     });
-    let blur = Shape::new("blur", whole, Options::new()).with_option("radius", Value::from(40));
+    let blur = Shape::new("blur", whole, Options::new()).with_option("radius", Value::from(radius));
     AnnotationDocument::new(None, vec![AnnotationObject::new(1, blur)])
 }
 
@@ -3438,6 +3442,127 @@ fn a_closed_dialog_gives_the_keyboard_back_to_the_images() {
     );
 }
 
+fn barely_blurred() -> pigoune_core::annotations::AnnotationDocument {
+    blurred(8.0, 2)
+}
+
+fn striped_with(
+    window: &PigouneWindow,
+    folder: &Folder,
+    document: &pigoune_core::annotations::AnnotationDocument,
+) -> AssetId {
+    let file = folder.0.join("secret.png");
+    std::fs::write(&file, stripes().save_to_png_bytes()).expect("written");
+    let id = window
+        .imp()
+        .library
+        .borrow_mut()
+        .as_mut()
+        .expect("open")
+        .import_with_annotations(&file, document)
+        .expect("imported");
+    window.refresh_grid();
+    id
+}
+
+fn annotate_again(
+    window: &PigouneWindow,
+    id: AssetId,
+    document: &pigoune_core::annotations::AnnotationDocument,
+) {
+    window
+        .imp()
+        .library
+        .borrow_mut()
+        .as_mut()
+        .expect("open")
+        .save_annotations(id, document)
+        .expect("saved");
+}
+
+fn a_copy_that_waits_carries_the_mask_saved_meanwhile() {
+    let folder = Folder::new("copy-late-mask");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let slot = crate::annotated_files::hold_the_flattening_slot();
+    assert!(slot.is_some(), "nothing is being flattened");
+    let id = striped_with(window, &folder, &barely_blurred());
+    window.imp().asset_grid.select_asset(id);
+    let copying = window.clone();
+    let done = Rc::new(std::cell::Cell::new(false));
+    let finished = Rc::clone(&done);
+    gtk::glib::spawn_future_local(async move {
+        copying.copy_selected().await;
+        finished.set(true);
+    });
+    pump(LONG);
+    assert!(!done.get(), "the copy waits for its turn");
+
+    annotate_again(window, id, &blurred_everywhere());
+    drop(slot);
+    pump_until(|| done.get());
+
+    let copied = gtk::glib::MainContext::default()
+        .block_on(window.clipboard().read_texture_future())
+        .expect("read")
+        .expect("a picture");
+    assert!(hides_the_stripes(&copied), "the new mask is missing");
+}
+
+fn a_copy_that_waits_asks_about_the_mask_hidden_meanwhile() {
+    let folder = Folder::new("copy-late-hidden-mask");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let slot = crate::annotated_files::hold_the_flattening_slot();
+    let id = striped_with(window, &folder, &blurred_everywhere());
+    window.imp().asset_grid.select_asset(id);
+    let copying = window.clone();
+    gtk::glib::spawn_future_local(async move { copying.copy_selected().await });
+    pump(LONG);
+
+    let mut hidden = blurred_everywhere();
+    hidden.objects[0].state.hidden = true;
+    annotate_again(window, id, &hidden);
+    drop(slot);
+
+    let asked = || {
+        window
+            .visible_dialog()
+            .is_some_and(|dialog| dialog.is::<adw::AlertDialog>())
+    };
+    pump_until(asked);
+    assert!(asked(), "the hidden mask is shown without a question");
+}
+
+fn a_wallpaper_that_waits_carries_the_mask_saved_meanwhile() {
+    let folder = Folder::new("wallpaper-late-mask");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let slot = crate::annotated_files::hold_the_flattening_slot();
+    let id = striped_with(window, &folder, &barely_blurred());
+    window.imp().asset_grid.select_asset(id);
+    let asking = window.clone();
+    gtk::glib::spawn_future_local(async move { asking.prepare_selected_as_wallpaper().await });
+    pump(LONG);
+    assert!(window.visible_dialog().is_none(), "it waits for its turn");
+
+    annotate_again(window, id, &blurred_everywhere());
+    drop(slot);
+    pump_until(|| window.visible_dialog().is_some());
+
+    let dialog = window
+        .visible_dialog()
+        .and_downcast::<crate::wallpaper_dialog::PigouneWallpaperDialog>()
+        .expect("the wallpaper is prepared");
+    let stage = dialog.imp().stage.get();
+    pump_until(|| stage.imp().texture.borrow().is_some());
+    let shown = stage.imp().texture.borrow().clone().expect("a picture");
+    assert!(hides_the_stripes(&shown), "the new mask is missing");
+}
+
 fn a_wallpaper_asks_before_showing_what_a_hidden_mask_covered() {
     let folder = Folder::new("wallpaper-masks");
     let rig = opened(&folder);
@@ -4518,7 +4643,19 @@ fn a_question_about_the_trash_only_concerns_its_own_library() {
     question.force_close();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 145] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 148] = [
+    (
+        "a_copy_that_waits_carries_the_mask_saved_meanwhile",
+        a_copy_that_waits_carries_the_mask_saved_meanwhile,
+    ),
+    (
+        "a_copy_that_waits_asks_about_the_mask_hidden_meanwhile",
+        a_copy_that_waits_asks_about_the_mask_hidden_meanwhile,
+    ),
+    (
+        "a_wallpaper_that_waits_carries_the_mask_saved_meanwhile",
+        a_wallpaper_that_waits_carries_the_mask_saved_meanwhile,
+    ),
     (
         "a_late_screenshot_never_erases_annotations_kept_aside",
         a_late_screenshot_never_erases_annotations_kept_aside,

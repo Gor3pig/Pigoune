@@ -1,3 +1,4 @@
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -1228,6 +1229,59 @@ impl PigouneWindow {
             }
         }
         flats
+    }
+
+    fn annotations_of(&self, ids: &[AssetId]) -> Option<HashMap<AssetId, String>> {
+        let library = self.imp().library.borrow();
+        let renders = library.as_ref()?.annotation_renders().ok()?;
+        let wanted: HashSet<AssetId> = ids.iter().copied().collect();
+        Some(
+            renders
+                .into_iter()
+                .filter(|(id, _)| wanted.contains(id))
+                .map(|(id, render)| (id, render.key))
+                .collect(),
+        )
+    }
+
+    fn annotated_since(&self, ids: &[AssetId], before: Option<&HashMap<AssetId, String>>) -> bool {
+        self.annotations_of(ids)
+            .is_some_and(|now| Some(&now) != before)
+    }
+
+    async fn current_flat_files_for(&self, ids: &[AssetId]) -> FlatFiles {
+        loop {
+            let before = self.annotations_of(ids);
+            let flats = self.flat_files_for(ids).await;
+            if !self.annotated_since(ids, before.as_ref()) {
+                return flats;
+            }
+        }
+    }
+
+    async fn allowed_flat_files_for(
+        &self,
+        ids: &[AssetId],
+        operation: Operation,
+    ) -> Option<FlatFiles> {
+        let before = self.annotations_of(ids);
+        let flats = self.current_flat_files_for(ids).await;
+        if self.annotated_since(ids, before.as_ref())
+            && !self.output_is_allowed(ids, operation).await
+        {
+            return None;
+        }
+        Some(flats)
+    }
+
+    fn as_it_is_now(&self, asset: &PigouneAssetObject) -> PigouneAssetObject {
+        let library = self.imp().library.borrow();
+        let current = library.as_ref().and_then(|library| {
+            let annotation = library.annotation_render(asset.id()).ok()?;
+            let asset = library.asset(asset.id()).ok().flatten()?;
+            Some(asset_object(library, asset, annotation))
+        });
+        current.unwrap_or_else(|| asset.clone())
     }
 
     async fn output_source(
@@ -4360,51 +4414,69 @@ impl PigouneWindow {
         }
         let request = self.imp().copy_requests.get().wrapping_add(1);
         self.imp().copy_requests.set(request);
-        let flats = self.flat_files_for(&selected).await;
-        let prepared = self.imp().library.borrow().as_ref().map(|library| {
-            let first_name = library.asset(selected[0])?.map(|asset| asset.display_name);
-            let copies =
-                library.clipboard_copies_checking(&selected, &flats, &drag_export::volume_space)?;
-            Ok::<_, LibraryError>((copies, first_name))
-        });
-        match prepared {
-            Some(Ok((copies, first_name))) if !copies.is_empty() => {
-                let sink = clipboard_install::PictureClipboard {
-                    clipboard: self.clipboard(),
-                    picture: clipboard_content::picture_for(&copies).await,
-                };
-                if self.imp().copy_requests.get() != request {
-                    return;
+        loop {
+            let Some(flats) = self
+                .allowed_flat_files_for(&selected, Operation::Copy)
+                .await
+            else {
+                return;
+            };
+            let given = self.annotations_of(&selected);
+            let prepared = self.imp().library.borrow().as_ref().map(|library| {
+                let first_name = library.asset(selected[0])?.map(|asset| asset.display_name);
+                let copies = library.clipboard_copies_checking(
+                    &selected,
+                    &flats,
+                    &drag_export::volume_space,
+                )?;
+                Ok::<_, LibraryError>((copies, first_name))
+            });
+            match prepared {
+                Some(Ok((copies, first_name))) if !copies.is_empty() => {
+                    let sink = clipboard_install::PictureClipboard {
+                        clipboard: self.clipboard(),
+                        picture: clipboard_content::picture_for(&copies).await,
+                    };
+                    if self.imp().copy_requests.get() != request {
+                        return;
+                    }
+                    if self.annotated_since(&selected, given.as_ref()) {
+                        if self.output_is_allowed(&selected, Operation::Copy).await {
+                            continue;
+                        }
+                        return;
+                    }
+                    let installed = self
+                        .imp()
+                        .library
+                        .borrow()
+                        .as_ref()
+                        .map(|library| clipboard_install::install(library, &sink, &copies));
+                    if !matches!(installed, Some(Ok(()))) {
+                        self.show_toast(&clipboard_install::failure_text());
+                        return;
+                    }
+                    let message = match (copies.len(), first_name) {
+                        (1, Some(name)) => gettext("“{name}” copied").replace("{name}", &name),
+                        (count, _) => ngettext(
+                            "{count} asset copied",
+                            "{count} assets copied",
+                            u32::try_from(count).unwrap_or(u32::MAX),
+                        )
+                        .replace("{count}", &count.to_string()),
+                    };
+                    self.show_toast(&message);
                 }
-                let installed = self
-                    .imp()
-                    .library
-                    .borrow()
-                    .as_ref()
-                    .map(|library| clipboard_install::install(library, &sink, &copies));
-                if !matches!(installed, Some(Ok(()))) {
-                    self.show_toast(&clipboard_install::failure_text());
-                    return;
+                Some(Err(LibraryError::StorageFull)) => {
+                    self.show_toast(&clipboard_install::storage_text());
                 }
-                let message = match (copies.len(), first_name) {
-                    (1, Some(name)) => gettext("“{name}” copied").replace("{name}", &name),
-                    (count, _) => ngettext(
-                        "{count} asset copied",
-                        "{count} assets copied",
-                        u32::try_from(count).unwrap_or(u32::MAX),
-                    )
-                    .replace("{count}", &count.to_string()),
-                };
-                self.show_toast(&message);
+                Some(Err(LibraryError::TooManyCopies)) => {
+                    self.show_toast(&error_messages::too_many_copies());
+                }
+                Some(Err(_)) => self.show_toast(&clipboard_install::failure_text()),
+                Some(Ok(_)) | None => {}
             }
-            Some(Err(LibraryError::StorageFull)) => {
-                self.show_toast(&clipboard_install::storage_text());
-            }
-            Some(Err(LibraryError::TooManyCopies)) => {
-                self.show_toast(&error_messages::too_many_copies());
-            }
-            Some(Err(_)) => self.show_toast(&clipboard_install::failure_text()),
-            Some(Ok(_)) | None => {}
+            return;
         }
     }
 
@@ -5054,7 +5126,7 @@ impl PigouneWindow {
     }
 
     async fn annotated_copy_to_show(&self, id: AssetId) -> Result<PathBuf, String> {
-        let flats = self.flat_files_for(&[id]).await;
+        let flats = self.current_flat_files_for(&[id]).await;
         let prepared =
             self.imp().library.borrow().as_ref().map(|library| {
                 library.opening_copy_checking(id, &flats, &drag_export::volume_space)
@@ -5079,7 +5151,9 @@ impl PigouneWindow {
         if !self.output_is_allowed(&[asset], Operation::Open).await {
             return;
         }
-        let flats = self.flat_files_for(&[asset]).await;
+        let Some(flats) = self.allowed_flat_files_for(&[asset], Operation::Open).await else {
+            return;
+        };
         let prepared = self.imp().library.borrow().as_ref().map(|library| {
             library.opening_copy_checking(asset, &flats, &drag_export::volume_space)
         });
@@ -5112,13 +5186,31 @@ impl PigouneWindow {
         {
             return;
         }
-        let (file, is_vector, natural) = match self.output_source(asset).await {
-            Ok(source) => source,
-            Err(reason) => {
-                self.show_toast(&reason);
+        let ids = [asset.id()];
+        let (asset, (file, is_vector, natural)) = loop {
+            let before = self.annotations_of(&ids);
+            let current = self.as_it_is_now(asset);
+            let source = match self.output_source(&current).await {
+                Ok(source) => source,
+                Err(reason) => {
+                    self.show_toast(&reason);
+                    return;
+                }
+            };
+            if self.imp().library.borrow().is_none() {
+                self.show_toast(&gettext(
+                    "An import is already in progress. Wait for it to finish, then try again.",
+                ));
+                return;
+            }
+            if !self.annotated_since(&ids, before.as_ref()) {
+                break (current, source);
+            }
+            if !self.output_is_allowed(&ids, Operation::Wallpaper).await {
                 return;
             }
         };
+        let asset = &asset;
         let (mut screens, current) = screen_size::screens_of(self);
         if screens.is_empty() {
             let Some(size) = Dimensions::new(FALLBACK_SCREEN.0, FALLBACK_SCREEN.1) else {
@@ -9219,14 +9311,22 @@ fn asset_objects(
         .into_iter()
         .map(|asset| {
             let annotation = renders.remove(&asset.id);
-            PigouneAssetObject::new(AssetEntry {
-                file: library.original_of(&asset).ok(),
-                thumbnail_file: shown_thumbnail::stored_file(library, &asset, annotation.as_ref()),
-                annotation,
-                asset,
-            })
+            asset_object(library, asset, annotation)
         })
         .collect())
+}
+
+fn asset_object(
+    library: &Library,
+    asset: pigoune_core::Asset,
+    annotation: Option<AnnotationRender>,
+) -> PigouneAssetObject {
+    PigouneAssetObject::new(AssetEntry {
+        file: library.original_of(&asset).ok(),
+        thumbnail_file: shown_thumbnail::stored_file(library, &asset, annotation.as_ref()),
+        annotation,
+        asset,
+    })
 }
 
 fn nothing_to_import_text() -> String {
