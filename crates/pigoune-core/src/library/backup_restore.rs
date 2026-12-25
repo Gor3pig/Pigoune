@@ -36,6 +36,7 @@ pub fn restore_backup(
     let contents = read_contents(&mut reader)?;
     let total = contents.items.iter().map(|item| item.size).sum();
     let (folder_name, staging) = with_accepted_name(&contents.folder_name, |name| {
+        check_that_the_drive_accepts(&free_destination(parent, name))?;
         let shortened: String = name.chars().take(80).collect();
         let path = parent.join(format!(".{shortened}.{}.partial", Uuid::now_v7()));
         StagingDir::create(path).map(|staging| (name.to_owned(), staging))
@@ -64,6 +65,11 @@ pub fn restore_backup(
     fs::create_dir_all(layout::files_dir(staging.path()))?;
     staging.promote_to(&destination)?;
     Ok(Some(destination))
+}
+
+fn check_that_the_drive_accepts(folder: &Path) -> io::Result<()> {
+    fs::create_dir(folder)?;
+    fs::remove_dir(folder)
 }
 
 fn read_contents(reader: &mut ZipArchive<File>) -> Result<Contents, BackupError> {
