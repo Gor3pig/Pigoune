@@ -339,6 +339,51 @@ fn a_flipped_byte_in_a_stored_file_is_reported_and_no_library_is_left() {
 }
 
 #[test]
+fn a_damaged_name_in_the_table_of_the_archive_never_loses_an_image_in_silence() {
+    let mut setup = Setup::new();
+    import(&mut setup.library, "red-dot.png");
+    import(&mut setup.library, "blue-photo.jpg");
+    let archive = setup.back_up(true, false);
+    let whole = fs::read(&archive).expect("archive bytes");
+    let table = whole
+        .windows(4)
+        .position(|bytes| bytes == b"PK\x01\x02")
+        .expect("the table of the archive");
+    let names: Vec<usize> = (table..whole.len())
+        .filter(|at| whole[*at..].starts_with(b"/files/"))
+        .collect();
+    assert_eq!(names.len(), 2);
+    let folder = setup.restore_folder();
+
+    for start in names {
+        for at in (start + 1..start + 60).step_by(7) {
+            let mut bytes = whole.clone();
+            bytes[at] ^= 0x01;
+            fs::write(&archive, bytes).expect("corrupted");
+            let outcome = restore_backup(&archive, &folder, keep_going);
+            assert!(outcome.is_err(), "byte {at}: got {outcome:?}");
+        }
+    }
+
+    assert!(leftovers(&folder).is_empty());
+}
+
+#[test]
+fn a_backup_made_without_a_missing_image_is_still_restored() {
+    let mut setup = Setup::new();
+    import(&mut setup.library, "red-dot.png");
+    let missing = import(&mut setup.library, "blue-photo.jpg");
+    let asset = setup.library.asset(missing).expect("read").expect("asset");
+    fs::remove_file(setup.library.root().join(&asset.stored_path)).expect("removed");
+    let archive = setup.back_up(true, false);
+    let folder = setup.restore_folder();
+
+    let restored = restore(&archive, &folder);
+
+    assert_eq!(names_of(&restored, AssetView::All).len(), 2);
+}
+
+#[test]
 fn files_that_are_not_pigoune_backups_are_refused() {
     let setup = Setup::new();
     let folder = setup.restore_folder();

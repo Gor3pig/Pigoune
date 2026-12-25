@@ -1,5 +1,6 @@
+use std::collections::HashSet;
 use std::fs::{self, File};
-use std::io;
+use std::io::{self, Read, Seek, SeekFrom};
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 
@@ -12,6 +13,9 @@ use super::backup_io::{BackupPhase, BackupProgress, Meter};
 use super::portable_name::with_accepted_name;
 use super::staging::StagingDir;
 use super::{LibraryError, layout, schema};
+
+const NAME_LENGTH_OFFSET: u64 = 26;
+const NAME_OFFSET: u64 = 30;
 
 struct Item {
     index: usize,
@@ -53,7 +57,13 @@ pub fn restore_backup(
             return Ok(None);
         }
         if item.relative == Path::new(layout::DATABASE_FILE_NAME) {
-            check_database(&staging.path().join(&relative))?;
+            let database = staging.path().join(&relative);
+            check_database(&database)?;
+            if let Some(missing) = first_missing_file(&database, &contents.items)?
+                && has_an_altered_name(&mut reader, &mut File::open(archive)?)?
+            {
+                return Err(BackupError::Damaged(missing));
+            }
         }
         if relative != item.relative {
             renamed.push((item.relative.clone(), relative));
@@ -180,6 +190,42 @@ fn check_database(database: &Path) -> Result<(), BackupError> {
     }
     schema::ensure_is_intact(&connection)?;
     Ok(())
+}
+
+fn first_missing_file(database: &Path, items: &[Item]) -> Result<Option<String>, BackupError> {
+    let archived: HashSet<&Path> = items.iter().map(|item| item.relative.as_path()).collect();
+    let connection = Connection::open_with_flags(database, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let mut statement = connection.prepare("SELECT stored_path FROM assets")?;
+    for path in statement.query_map([], |row| row.get::<_, String>(0))? {
+        let path = path?;
+        if !archived.contains(Path::new(&path)) {
+            return Ok(Some(path));
+        }
+    }
+    Ok(None)
+}
+
+fn has_an_altered_name(
+    reader: &mut ZipArchive<File>,
+    archive: &mut File,
+) -> Result<bool, BackupError> {
+    for index in 0..reader.len() {
+        let entry = reader.by_index_raw(index)?;
+        if name_beside_the_content(archive, entry.header_start())? != entry.name_raw() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn name_beside_the_content(archive: &mut File, header: u64) -> io::Result<Vec<u8>> {
+    let mut length = [0_u8; 2];
+    archive.seek(SeekFrom::Start(header + NAME_LENGTH_OFFSET))?;
+    archive.read_exact(&mut length)?;
+    let mut name = vec![0_u8; usize::from(u16::from_le_bytes(length))];
+    archive.seek(SeekFrom::Start(header + NAME_OFFSET))?;
+    archive.read_exact(&mut name)?;
+    Ok(name)
 }
 
 fn free_destination(parent: &Path, folder_name: &str) -> PathBuf {
