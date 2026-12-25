@@ -641,7 +641,7 @@ pub fn photoshop_picture(file: &Path, longest_side: Option<u32>) -> Option<gdk::
     texture_of(image)
 }
 
-fn fit_within(width: u32, height: u32, pixels: u32) -> (u32, u32) {
+pub fn fit_within(width: u32, height: u32, pixels: u32) -> (u32, u32) {
     if width.max(height) <= pixels {
         (width.max(1), height.max(1))
     } else {

@@ -10,6 +10,7 @@ use pigoune_core::{Asset, AssetFilter, AssetId, AssetView, Library, RgbaImage};
 use crate::config::APP_ID;
 use crate::settings;
 use crate::shown_thumbnail::ShownThumbnail;
+use crate::thumbnails::fit_within;
 use crate::window::PigouneWindow;
 
 const BUS_NAME_SUFFIX: &str = "SearchProvider";
@@ -216,8 +217,9 @@ fn icon_data(texture: &gdk::Texture) -> Option<glib::Variant> {
         u32::try_from(width).ok()?,
         u32::try_from(height).ok()?,
         tight,
-    )?
-    .shrunk_to(RESULT_ICON_PIXELS, RESULT_ICON_PIXELS);
+    )?;
+    let (width, height) = fit_within(image.width(), image.height(), RESULT_ICON_PIXELS);
+    let image = image.shrunk_to(width, height);
     let (width, height) = (
         i32::try_from(image.width()).ok()?,
         i32::try_from(image.height()).ok()?,
@@ -365,6 +367,25 @@ mod tests {
         )
         .expect("the near end");
         (near, serving.join().expect("the serving thread"))
+    }
+
+    #[test]
+    fn the_icon_of_a_result_keeps_the_shape_of_its_image() {
+        for (width, height, expected) in [(160, 256, (60, 96)), (256, 64, (96, 24))] {
+            let pixels = vec![120_u8; usize::try_from(width * height * 4).expect("a size")];
+            let texture = gdk::MemoryTexture::new(
+                width,
+                height,
+                gdk::MemoryFormat::R8g8b8a8,
+                &glib::Bytes::from_owned(pixels),
+                usize::try_from(width * 4).expect("a stride"),
+            );
+
+            let icon = icon_data(texture.upcast_ref()).expect("an icon");
+
+            let side = |index| icon.child_value(index).get::<i32>().expect("a side");
+            assert_eq!((side(0), side(1)), expected);
+        }
     }
 
     fn answer_like_a_bus(bus: &gio::DBusConnection) -> Rc<RefCell<Vec<String>>> {
