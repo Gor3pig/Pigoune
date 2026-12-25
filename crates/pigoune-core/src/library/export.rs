@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
 use super::cache_guard;
+use super::delivery::{Delivery, Refused, at_destination, deliver, delivering};
 use super::export_lifetime::{self, SpaceProbe};
 use super::library_export::ExportProgress;
 use super::live_transfer;
@@ -25,6 +26,24 @@ pub struct CopyReport {
     pub copies: Vec<PathBuf>,
     pub failures: Vec<CopyFailure>,
     pub canceled: bool,
+}
+
+impl CopyReport {
+    fn forget_refused(&mut self, refused: Vec<Refused<Named>>) {
+        let paths: HashSet<&PathBuf> = refused.iter().map(|refused| &refused.path).collect();
+        self.copies.retain(|copy| !paths.contains(copy));
+        self.failures
+            .extend(refused.into_iter().map(|refused| CopyFailure {
+                asset: refused.tag.asset,
+                display_name: refused.tag.display_name,
+                error: refused.error,
+            }));
+    }
+}
+
+struct Named {
+    asset: AssetId,
+    display_name: String,
 }
 
 #[derive(Debug)]
@@ -59,14 +78,21 @@ impl SelectionExportPlan {
             failures: Vec::new(),
             canceled: false,
         };
-        for (index, planned) in self.copies.into_iter().enumerate() {
-            copy_planned(planned, &self.folder, &mut taken, &mut report)?;
-            let done = index + 1;
-            if progress(ExportProgress { done, total }).is_break() {
-                report.canceled = true;
-                break;
+        let folder = self.folder;
+        let copies = self.copies;
+        let (written, refused) = delivering(total, |deliver| {
+            for (index, planned) in copies.into_iter().enumerate() {
+                copy_planned(planned, &folder, &mut taken, &mut report, deliver)?;
+                let done = index + 1;
+                if progress(ExportProgress { done, total }).is_break() {
+                    report.canceled = true;
+                    break;
+                }
             }
-        }
+            Ok::<_, LibraryError>(())
+        });
+        written?;
+        report.forget_refused(refused);
         Ok(report)
     }
 }
@@ -76,6 +102,7 @@ fn copy_planned(
     folder: &Path,
     taken: &mut HashSet<String>,
     report: &mut CopyReport,
+    deliver: &dyn Fn(Delivery<Named>),
 ) -> Result<(), LibraryError> {
     let first = report.copies.is_empty() && report.failures.is_empty();
     let mut fail = |error: io::Error| {
@@ -97,12 +124,23 @@ fn copy_planned(
             Ok(created) => created,
             Err(error) if first && refuses_any_file(&error) => return Err(error.into()),
             Err(error) => {
-                fail(error);
+                fail(at_destination(error));
                 return Ok(());
             }
         };
     match io::copy(&mut source, &mut file) {
-        Ok(_) => report.copies.push(copy),
+        Ok(bytes) => {
+            report.copies.push(copy.clone());
+            deliver(Delivery {
+                file,
+                path: copy,
+                bytes,
+                tag: Named {
+                    asset: planned.asset,
+                    display_name: planned.display_name,
+                },
+            });
+        }
         Err(error) => {
             drop(file);
             let _ = fs::remove_file(&copy);
@@ -350,8 +388,15 @@ impl Library {
             Some(suffix) => format!("{}-{suffix}", base_name_of(asset)),
             None => base_name_of(asset),
         };
-        let (file, path) = create_free_file(folder, &base, Some(extension), &mut HashSet::new())?;
-        Ok(write_whole_file(file, path, contents)?)
+        let (mut file, path) =
+            create_free_file(folder, &base, Some(extension), &mut HashSet::new())?;
+        if let Err(error) = file.write_all(contents) {
+            drop(file);
+            let _ = fs::remove_file(&path);
+            return Err(error.into());
+        }
+        deliver(file, &path, contents.len() as u64)?;
+        Ok(path)
     }
 
     fn plan_selection(

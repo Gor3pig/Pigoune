@@ -5,6 +5,7 @@ use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 
 use super::AssetId;
+use super::delivery::{Delivery, at_destination, delivering};
 use super::export::{
     FLAT_EXTENSION, FlatFiles, Source, base_name_of, create_free_file, export_base_name,
     flat_unavailable, free_name, original_extension,
@@ -258,15 +259,26 @@ impl LibraryExportPlan {
             folder: folder.clone(),
             ..LibraryExportReport::default()
         };
-        let mut run = Run {
-            flats,
-            progress: &mut progress,
-            report: &mut report,
-            done: 0,
-            total: self.total,
-        };
-        let flow = write_folder(&self.root_folder, &folder, &mut run);
+        let (flow, refused) = delivering(self.total, |deliver| {
+            let mut run = Run {
+                flats,
+                progress: &mut progress,
+                report: &mut report,
+                deliver,
+                done: 0,
+                total: self.total,
+            };
+            write_folder(&self.root_folder, &folder, &mut run)
+        });
         report.canceled = flow.is_break();
+        report.exported -= refused.len();
+        report
+            .failures
+            .extend(refused.into_iter().map(|refused| ExportFailure {
+                name: refused.tag.name,
+                annotated_copy: refused.tag.annotated_copy,
+                error: refused.error.into(),
+            }));
         Ok(report)
     }
 }
@@ -282,10 +294,16 @@ impl FolderPlan {
     }
 }
 
+struct Named {
+    name: String,
+    annotated_copy: bool,
+}
+
 struct Run<'a> {
     flats: &'a FlatFiles,
     progress: &'a mut dyn FnMut(ExportProgress) -> ControlFlow<()>,
     report: &'a mut LibraryExportReport,
+    deliver: &'a dyn Fn(Delivery<Named>),
     done: usize,
     total: usize,
 }
@@ -304,7 +322,10 @@ fn write_folder(plan: &FolderPlan, path: &Path, run: &mut Run<'_>) -> ControlFlo
     let mut taken = HashSet::new();
     for file in &plan.files {
         match copy_file(file, path, run.flats, &mut taken) {
-            Ok(()) => run.report.exported += 1,
+            Ok(delivery) => {
+                run.report.exported += 1;
+                (run.deliver)(delivery);
+            }
             Err(error) => run.report.failures.push(ExportFailure {
                 name: file.display_name.clone(),
                 annotated_copy: file.flat_of.is_some(),
@@ -346,7 +367,7 @@ fn copy_file(
     folder: &Path,
     flats: &FlatFiles,
     taken: &mut HashSet<String>,
-) -> io::Result<()> {
+) -> io::Result<Delivery<Named>> {
     let source = match file.flat_of {
         Some(id) => Source::Render(flats.get(&id).cloned().ok_or_else(flat_unavailable)?),
         None => match &file.source {
@@ -359,14 +380,26 @@ fn copy_file(
         },
     };
     let (mut target, copy) =
-        create_free_file(folder, &file.base_name, file.extension.as_deref(), taken)?;
+        create_free_file(folder, &file.base_name, file.extension.as_deref(), taken)
+            .map_err(at_destination)?;
     let copied = source
         .open()
         .and_then(|mut source| io::copy(&mut source, &mut target));
-    if copied.is_err() {
-        let _ = fs::remove_file(&copy);
+    match copied {
+        Ok(bytes) => Ok(Delivery {
+            file: target,
+            path: copy,
+            bytes,
+            tag: Named {
+                name: file.display_name.clone(),
+                annotated_copy: file.flat_of.is_some(),
+            },
+        }),
+        Err(error) => {
+            let _ = fs::remove_file(&copy);
+            Err(error)
+        }
     }
-    copied.map(|_| ())
 }
 
 fn create_free_folder(

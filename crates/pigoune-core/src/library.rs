@@ -13,6 +13,7 @@ mod clock;
 mod collection;
 mod collection_command;
 mod content;
+mod delivery;
 mod details_store;
 mod dimension_recheck;
 mod drag_out;
@@ -82,6 +83,7 @@ pub use cache_guard::{
 };
 pub use collection::{Collection, CollectionLook, CollectionPath};
 pub use collection_command::{CollectionCommand, CollectionRemoval};
+pub use delivery::write_new_file;
 pub use drag_out::DragOutCheck;
 pub use duplicate_removal::{ConfirmedRemoval, MOST_CHOSEN_AT_ONCE, RemovalError};
 pub use duplicates::{

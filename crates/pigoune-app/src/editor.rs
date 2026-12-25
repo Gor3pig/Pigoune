@@ -7,12 +7,12 @@ use adw::prelude::*;
 use adw::subclass::prelude::*;
 use gettextrs::gettext;
 use gtk::{gdk, gio, glib, graphene, pango};
-use pigoune_core::AssetId;
 use pigoune_core::annotations::{
     AnnotationDocument, Crop, CropEditor, CropRatio, CursorKind, EditSession, Geometry, Handle,
     LayerMove, Options, Point, Rect, Shape, Snapping, Tool, ToolDefinition, Value, bubble_text_box,
     layer_entries,
 };
+use pigoune_core::{AssetId, write_new_file};
 
 use crate::annotation_export;
 use crate::annotation_render::{self, HANDLE_REACH_PIXELS};
@@ -241,6 +241,18 @@ mod imp {
 
     impl WidgetImpl for PigouneEditor {}
     impl BinImpl for PigouneEditor {}
+}
+
+async fn write_export(file: &gio::File, bytes: Vec<u8>) -> bool {
+    match file.path().filter(|path| !path.exists()) {
+        Some(path) => gio::spawn_blocking(move || write_new_file(&path, &bytes).is_ok())
+            .await
+            .unwrap_or(false),
+        None => file
+            .replace_contents_future(bytes, None, false, gio::FileCreateFlags::NONE)
+            .await
+            .is_ok(),
+    }
 }
 
 glib::wrapper! {
@@ -2121,10 +2133,7 @@ impl PigouneEditor {
             return;
         };
         let written = match image_conversion::png_bytes(&texture).await {
-            Ok(bytes) => file
-                .replace_contents_future(bytes, None, false, gio::FileCreateFlags::NONE)
-                .await
-                .is_ok(),
+            Ok(bytes) => write_export(&file, bytes).await,
             Err(_) => false,
         };
         if written {

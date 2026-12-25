@@ -4949,14 +4949,20 @@ impl PigouneWindow {
             display_name: asset.display_name(),
             ..asset.asset().clone()
         };
-        Library::save_converted(
-            &named_as_shown,
-            folder,
-            conversion_report::name_suffix(frame_number, converted.name_suffix.as_deref())
-                .as_deref(),
-            settings.format.extension(),
-            &converted.bytes,
-        )
+        let folder = folder.to_path_buf();
+        let suffix = conversion_report::name_suffix(frame_number, converted.name_suffix.as_deref());
+        let extension = settings.format.extension();
+        gio::spawn_blocking(move || {
+            Library::save_converted(
+                &named_as_shown,
+                &folder,
+                suffix.as_deref(),
+                extension,
+                &converted.bytes,
+            )
+        })
+        .await
+        .map_err(|_| gettext("the conversion failed"))?
         .map(|_| ())
         .map_err(|error| error_messages::describe(&error))
     }
