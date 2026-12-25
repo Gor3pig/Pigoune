@@ -1167,6 +1167,56 @@ fn a_capture_left_without_any_drawing_is_offered_again() {
     assert!(!draft.has_content(), "leaving the editor forgets it");
 }
 
+fn block_the_drafts() -> PathBuf {
+    let folder = crate::capture_draft::Draft::standard()
+        .folder()
+        .to_path_buf();
+    crate::capture_draft::Draft::standard().clear();
+    std::fs::create_dir_all(folder.parent().expect("a parent folder")).expect("parent");
+    std::fs::write(&folder, "in the way").expect("drafts cannot be written");
+    folder
+}
+
+fn a_capture_that_cannot_be_kept_asks_before_the_window_closes() {
+    let folder = Folder::new("draft-refused");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    window.annotate_texture(&picture());
+    let blocked = block_the_drafts();
+
+    window.close();
+    pump(SHORT);
+
+    let asked = window.visible_dialog();
+    let still_there = window.is_editing() && window.imp().library.borrow().is_some();
+    std::fs::remove_file(blocked).expect("drafts can be written again");
+    assert!(still_there, "the capture is still on screen");
+    let question = asked
+        .and_downcast::<adw::AlertDialog>()
+        .expect("a question is asked");
+    question.force_close();
+    pump(SHORT);
+    assert!(window.is_editing(), "cancelling keeps the capture");
+    window.leave_editor();
+}
+
+fn a_capture_that_cannot_be_kept_stays_on_screen_when_the_library_changes() {
+    let folder = Folder::new("draft-refused-library");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.annotate_texture(&picture());
+    let blocked = block_the_drafts();
+
+    window.show_library(library_with(&folder, "Other", "Beta", &PICTURES));
+
+    std::fs::remove_file(blocked).expect("drafts can be written again");
+    assert!(window.is_editing(), "the capture is not lost");
+    assert!(!window.imp().library_actions_enabled.get());
+    window.leave_editor();
+    assert!(window.imp().library_actions_enabled.get());
+}
+
 fn going_back_while_a_capture_is_being_saved_never_loses_it() {
     let folder = Folder::new("save-then-back");
     let rig = opened(&folder);
@@ -4166,7 +4216,15 @@ fn a_question_about_the_trash_only_concerns_its_own_library() {
     question.force_close();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 134] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 136] = [
+    (
+        "a_capture_that_cannot_be_kept_asks_before_the_window_closes",
+        a_capture_that_cannot_be_kept_asks_before_the_window_closes,
+    ),
+    (
+        "a_capture_that_cannot_be_kept_stays_on_screen_when_the_library_changes",
+        a_capture_that_cannot_be_kept_stays_on_screen_when_the_library_changes,
+    ),
     (
         "a_wallpaper_asks_before_showing_what_a_hidden_mask_covered",
         a_wallpaper_asks_before_showing_what_a_hidden_mask_covered,

@@ -298,21 +298,19 @@ impl PigouneEditor {
         self.show_texture(texture, Some(EditSession::new(document)), Some(asset));
     }
 
-    pub fn flush_draft(&self) {
+    pub fn flush_draft(&self) -> bool {
         let imp = self.imp();
         if imp.zoom_view.texture().is_none() || imp.replaced_asset.get().is_some() {
-            return;
+            return true;
         }
         let drawing = imp.drawing.borrow();
         let document = drawing.session.document();
         let draft = capture_draft::Draft::standard();
         let is_current = draft.load().is_some_and(|(_, stored)| stored == *document);
-        if !is_current {
-            let _ = draft.store_document(document);
-        }
+        is_current || draft.store_document(document).is_ok()
     }
 
-    pub fn finish_draft(&self) {
+    pub fn finish_draft(&self) -> bool {
         let imp = self.imp();
         if imp.replaced_asset.get().is_none()
             && !imp.original_in_draft.get()
@@ -327,7 +325,8 @@ impl PigouneEditor {
                 self.remove_taken_file();
             }
         }
-        self.flush_draft();
+        let is_original_kept = imp.replaced_asset.get().is_some() || imp.original_in_draft.get();
+        self.flush_draft() && is_original_kept
     }
 
     pub fn remove_once_kept(&self, taken: PathBuf) {

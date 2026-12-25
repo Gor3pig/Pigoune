@@ -802,7 +802,9 @@ mod imp {
     impl WindowImpl for PigouneWindow {
         fn close_request(&self) -> glib::Propagation {
             self.asset_details.save_edits();
-            if !self.leave_confirmed.get() && self.obj().needs_leave_confirmation() {
+            if !self.leave_confirmed.get()
+                && (self.obj().needs_leave_confirmation() || !self.obj().keep_draft())
+            {
                 let window = self.obj().clone();
                 glib::spawn_future_local(async move {
                     if window.confirm_leaving().await {
@@ -2603,8 +2605,9 @@ impl PigouneWindow {
     }
 
     fn show_library(&self, library: Library) {
-        self.keep_draft();
-        self.close_editor();
+        if self.keep_draft() {
+            self.close_editor();
+        }
         self.close_library_info();
         let imp = self.imp();
         imp.window_title.set_title(&library.name());
@@ -2634,7 +2637,7 @@ impl PigouneWindow {
         imp.import_button.set_visible(true);
         imp.history_buttons.set_visible(true);
         self.refresh_history_buttons();
-        self.set_library_actions_enabled(true);
+        self.set_library_actions_enabled(!self.is_editing());
         self.offer_draft();
         self.show_waiting_reveal();
         let waiting = imp.pending_import.take();
@@ -7317,10 +7320,19 @@ impl PigouneWindow {
         {
             return false;
         }
-        if self.has_unsaved_item_changes() && !self.confirm_leaving_editor().await {
-            return false;
+        if self.has_unsaved_item_changes() {
+            let unsaved = gettext("The annotations changed on this image have not been saved.");
+            if !self.confirm_leaving_editor(&unsaved).await {
+                return false;
+            }
         }
-        self.keep_draft();
+        if !self.keep_draft() {
+            let unsaved = gettext("This capture is not saved in the library and will be lost.");
+            if !self.confirm_leaving_editor(&unsaved).await {
+                return false;
+            }
+            self.leave_editor();
+        }
         self.save_window_state();
         true
     }
@@ -7336,10 +7348,8 @@ impl PigouneWindow {
         }
     }
 
-    fn keep_draft(&self) {
-        if self.is_editing() {
-            self.imp().editor.finish_draft();
-        }
+    fn keep_draft(&self) -> bool {
+        !self.is_editing() || self.imp().editor.finish_draft()
     }
 
     async fn explain_that_a_backup_is_running(&self) {
@@ -7377,13 +7387,8 @@ impl PigouneWindow {
         true
     }
 
-    async fn confirm_leaving_editor(&self) -> bool {
-        let dialog = adw::AlertDialog::new(
-            Some(&gettext("Save the Annotations?")),
-            Some(&gettext(
-                "The annotations changed on this image have not been saved.",
-            )),
-        );
+    async fn confirm_leaving_editor(&self, unsaved: &str) -> bool {
+        let dialog = adw::AlertDialog::new(Some(&gettext("Save the Annotations?")), Some(unsaved));
         dialog.add_response("cancel", &gettext("_Cancel"));
         dialog.add_response("discard", &gettext("_Discard"));
         dialog.add_response("save", &gettext("_Save"));
