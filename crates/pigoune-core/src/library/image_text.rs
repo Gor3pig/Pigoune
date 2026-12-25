@@ -6,7 +6,7 @@ use rusqlite::{OptionalExtension, params};
 use super::search::{comparable, query_groups};
 use super::{AssetId, Library, LibraryError};
 
-const LONGEST_STORED_TEXT: usize = 20_000;
+const LONGEST_STORED_TEXT: usize = 100_000;
 const SHORTEST_INNER_PART: usize = 4;
 const EXPECTED_RECIPE: &str = "(?1 || COALESCE((
         SELECT '|typed-text@' || n.updated_at_unix_ms

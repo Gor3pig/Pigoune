@@ -9,7 +9,8 @@ use thiserror::Error;
 
 use crate::ocr_bands::rows_of_letters;
 use crate::ocr_lines::{LinePicture, to_tiff};
-use crate::ocr_page::{Page, prepare};
+use crate::ocr_page::{LONGEST_PAGE_SIDE, Page, prepare};
+use crate::ocr_pieces::pieces;
 use crate::ocr_spots::FoundText;
 use crate::ocr_words::{ReadLine, Word, are_hard_to_read, are_tall, lines_from_tsv};
 use crate::raster::RgbaImage;
@@ -18,7 +19,7 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(60);
 const WAIT_STEP: Duration = Duration::from_millis(10);
 const LONGEST_STOP: Duration = Duration::from_secs(2);
 const LOWEST_PRIORITY: &str = "19";
-const READING_METHOD: u32 = 4;
+const READING_METHOD: u32 = 5;
 const CONFIDENCE: f32 = 70.0;
 const POSSIBLE_CONFIDENCE: f32 = 45.0;
 const SECOND_LOOK_CONFIDENCE: f32 = 55.0;
@@ -127,6 +128,18 @@ impl OcrEngine {
     }
 
     pub fn read_text(&self, image: &RgbaImage, languages: &[&str]) -> Result<String, OcrError> {
+        if image.width().max(image.height()) <= LONGEST_PAGE_SIDE {
+            return self.read_piece(image, languages);
+        }
+        let texts = pieces(image)
+            .iter()
+            .map(|piece| self.read_piece(piece, languages))
+            .collect::<Result<Vec<_>, _>>()?;
+        let texts: Vec<String> = texts.into_iter().filter(|text| !text.is_empty()).collect();
+        Ok(texts.join("\n"))
+    }
+
+    fn read_piece(&self, image: &RgbaImage, languages: &[&str]) -> Result<String, OcrError> {
         let Some(pages) = prepare(image) else {
             return Ok(String::new());
         };

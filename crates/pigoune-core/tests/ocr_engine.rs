@@ -46,6 +46,23 @@ fn the_confident_words_of_the_reader_are_returned() {
 }
 
 #[test]
+fn a_long_image_is_read_piece_by_piece() {
+    let folder = tempfile::tempdir().expect("folder");
+    let program = script(
+        &folder,
+        "size=$(head -c 14 | sed -n 2p)\ncat >/dev/null\n\
+         printf '5\\t1\\t1\\t1\\t1\\t1\\t0\\t0\\t90\\t20\\t95\\twide%s\\n' \"${size% *}\"",
+    );
+    let image = RgbaImage::new(100, 9000, vec![255; 100 * 9000 * 4]).expect("the image is valid");
+
+    let text = OcrEngine::new(program, None)
+        .read_text(&image, &["eng"])
+        .expect("text is read");
+
+    assert_eq!(text.lines().count(), 4, "{text}");
+}
+
+#[test]
 fn the_reader_receives_the_page_the_languages_and_the_data_folder() {
     let folder = tempfile::tempdir().expect("folder");
     let program = script(

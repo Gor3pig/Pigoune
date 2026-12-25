@@ -18,6 +18,7 @@ use crate::window::{PigouneWindow, readable_original};
 use crate::{annotated_files, asset_colors, error_messages, image_check, settings, thumbnails};
 
 const DRAWING_PIXELS: u32 = 1600;
+const LONGEST_IMAGE_READ: u64 = 30_000;
 const BATCH: usize = 10;
 const WAITING_AT_ONCE: usize = 200;
 const ENGINE_PROGRAM: &str = "tesseract";
@@ -615,21 +616,54 @@ fn known_size(asset: &pigoune_core::Asset) -> (u32, u32) {
 
 fn waiting_image(library: &Library, id: AssetId) -> Option<WaitingImage> {
     let asset = library.asset(id).ok().flatten()?;
+    let annotation = library.annotation_render(id).ok()?;
+    let usual = match asset.format {
+        AssetFormat::Svg | AssetFormat::Svgz => DRAWING_PIXELS,
+        _ => LONGEST_PAGE_SIDE,
+    };
     Some(WaitingImage {
         id,
         file: readable_original(library, &asset),
-        annotation: library.annotation_render(id).ok()?,
         size: known_size(&asset),
-        pixels: match asset.format {
-            AssetFormat::Svg | AssetFormat::Svgz => DRAWING_PIXELS,
-            _ => LONGEST_PAGE_SIDE,
-        },
+        pixels: shown_shape(&asset, annotation.as_ref())
+            .map_or(usual, |shape| pixels_to_read(usual, shape)),
+        annotation,
     })
+}
+
+fn shown_shape(
+    asset: &pigoune_core::Asset,
+    annotation: Option<&AnnotationRender>,
+) -> Option<(u32, u32)> {
+    annotation
+        .and_then(|render| AnnotationDocument::from_json(&render.document).ok()?.crop)
+        .map(|crop| (crop.width, crop.height))
+        .or_else(|| asset.dimensions.map(|size| (size.width(), size.height())))
+}
+
+fn pixels_to_read(usual: u32, (width, height): (u32, u32)) -> u32 {
+    let longest = u64::from(width.max(height));
+    let twice_the_shortest = u64::from(width.min(height).max(1)) * 2;
+    if longest <= twice_the_shortest {
+        return usual;
+    }
+    let pixels = u64::from(usual) * longest / twice_the_shortest;
+    u32::try_from(pixels.min(LONGEST_IMAGE_READ)).unwrap_or(usual)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::languages_to_read;
+    use super::{DRAWING_PIXELS, LONGEST_PAGE_SIDE, languages_to_read, pixels_to_read};
+
+    #[test]
+    fn only_a_long_image_is_read_at_a_larger_size() {
+        for size in [(1920, 1080), (1080, 2160), (6000, 4000), (1, 1)] {
+            assert_eq!(pixels_to_read(LONGEST_PAGE_SIDE, size), LONGEST_PAGE_SIDE);
+        }
+        assert_eq!(pixels_to_read(LONGEST_PAGE_SIDE, (1920, 9600)), 8000);
+        assert_eq!(pixels_to_read(LONGEST_PAGE_SIDE, (12_000, 300)), 30_000);
+        assert_eq!(pixels_to_read(DRAWING_PIXELS, (100, 1000)), 8000);
+    }
 
     fn codes(codes: &[&str]) -> Vec<String> {
         codes.iter().map(ToString::to_string).collect()

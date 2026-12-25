@@ -8,6 +8,7 @@ mod ocr_columns;
 mod ocr_light;
 mod ocr_lines;
 mod ocr_page;
+mod ocr_pieces;
 mod ocr_spots;
 mod ocr_words;
 mod raster;
