@@ -147,6 +147,7 @@ impl Page {
     }
 
     pub fn reduced(&self, step: usize) -> Self {
+        let step = step.min(self.width).min(self.height).max(1);
         let width = self.width / step;
         let height = self.height / step;
         let mut pixels = Vec::with_capacity(width * height);

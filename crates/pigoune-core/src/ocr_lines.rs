@@ -466,6 +466,20 @@ mod tests {
     }
 
     #[test]
+    fn a_tall_word_against_the_edge_still_has_a_picture() {
+        let word = area(0, 0, 3, 200);
+        let page = page_with(&[word]);
+
+        let line = LineToCheck {
+            free_to: Some(3),
+            ..line_around(vec![word])
+        };
+        let picture = LinePicture::of(&page, 400, &line).expect("there is a line");
+
+        assert!(ink_in(&picture) > 0);
+    }
+
+    #[test]
     fn a_letter_missed_at_the_start_of_the_line_is_in_the_picture() {
         let missed = area(100, 90, 106, 130);
         let read = area(120, 90, 126, 130);
