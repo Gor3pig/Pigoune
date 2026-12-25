@@ -47,6 +47,22 @@ impl Fixture {
     }
 
     fn age(&self, table: &str, id: &str, age: Duration) {
+        self.date_the_deletion(table, id, age);
+        let start = match table {
+            "assets" => "added_at_unix_ms",
+            _ => "created_at_unix_ms",
+        };
+        let connection =
+            Connection::open(self.library.root().join(DATABASE_FILE_NAME)).expect("database opens");
+        connection
+            .execute(
+                &format!("UPDATE {table} SET {start} = ?2 WHERE id = ?1"),
+                params![id, unix_ms_ago(age + ONE_DAY)],
+            )
+            .expect("date is changed");
+    }
+
+    fn date_the_deletion(&self, table: &str, id: &str, age: Duration) {
         let connection =
             Connection::open(self.library.root().join(DATABASE_FILE_NAME)).expect("database opens");
         connection
@@ -126,6 +142,47 @@ fn only_resources_trashed_for_more_than_thirty_days_are_deleted() {
     assert!(!thumbnail.exists());
     assert_eq!(fixture.shown(AssetView::Trash), [recent]);
     assert_eq!(fixture.shown(AssetView::All), [kept]);
+}
+
+#[test]
+fn a_deletion_dated_before_the_import_waits_for_thirty_days_again() {
+    let mut fixture = Fixture::new();
+    let collection = fixture
+        .library
+        .create_collection("Voyage", None)
+        .expect("collection is created");
+    let late_clock = fixture.import("red-dot.png", Some(collection));
+    fixture
+        .library
+        .apply_collection_command(&CollectionCommand::Trash { id: collection })
+        .expect("collection is deleted");
+    fixture.date_the_deletion("collections", &collection.to_string(), ONE_DAY * 3650);
+    fixture.date_the_deletion("assets", &late_clock.to_string(), ONE_DAY * 3650);
+
+    for _ in 0..2 {
+        let removed = fixture
+            .library
+            .empty_expired_trash()
+            .expect("expired trash is emptied")
+            .removed;
+        assert_eq!(removed, 0);
+    }
+    assert_eq!(fixture.shown(AssetView::Trash), [late_clock]);
+    assert!(
+        fixture
+            .library
+            .collection(collection)
+            .expect("read")
+            .is_some()
+    );
+
+    fixture.age_asset(late_clock, TRASH_RETENTION + ONE_DAY);
+    let removed = fixture
+        .library
+        .empty_expired_trash()
+        .expect("expired trash is emptied")
+        .removed;
+    assert_eq!(removed, 1);
 }
 
 #[test]

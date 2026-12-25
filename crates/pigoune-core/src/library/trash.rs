@@ -23,7 +23,26 @@ impl Library {
 
     pub fn empty_expired_trash(&mut self) -> Result<TrashEmptied, LibraryError> {
         let retention = i64::try_from(TRASH_RETENTION.as_millis()).unwrap_or(i64::MAX);
-        self.empty_trash_before(clock::now_unix_ms().saturating_sub(retention))
+        let now = clock::now_unix_ms();
+        self.restart_impossible_trash_dates(now)?;
+        self.empty_trash_before(now.saturating_sub(retention))
+    }
+
+    fn restart_impossible_trash_dates(&mut self, now_unix_ms: i64) -> Result<(), LibraryError> {
+        let transaction = self.connection.transaction()?;
+        for (table, start) in [
+            ("assets", "added_at_unix_ms"),
+            ("collections", "created_at_unix_ms"),
+        ] {
+            transaction.execute(
+                &format!(
+                    "UPDATE {table} SET trashed_at_unix_ms = ?1 WHERE trashed_at_unix_ms < {start}"
+                ),
+                params![now_unix_ms],
+            )?;
+        }
+        transaction.commit()?;
+        Ok(())
     }
 
     fn empty_trash_before(&mut self, limit_unix_ms: i64) -> Result<TrashEmptied, LibraryError> {
