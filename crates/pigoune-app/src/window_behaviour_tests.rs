@@ -3915,6 +3915,51 @@ fn a_late_screenshot_asks_before_it_replaces_annotations() {
     window.leave_editor();
 }
 
+fn a_move_starts_from_the_collection_where_it_was_asked() {
+    let folder = Folder::new("move-asked-in");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let asset = ids(window)[0];
+    let [first, second, third] = {
+        let mut library = window.imp().library.borrow_mut();
+        let library = library.as_mut().expect("open");
+        ["First", "Second", "Third"].map(|name| {
+            let collection = library.create_collection(name, None).expect("created");
+            if name != "Third" {
+                library
+                    .apply_collection_command(&pigoune_core::CollectionCommand::AddAssets {
+                        collection,
+                        assets: vec![asset],
+                    })
+                    .expect("added");
+            }
+            collection
+        })
+    };
+    window.go_to_view(AssetView::Collection(first), Vec::new());
+    window.imp().asset_grid.select_asset(asset);
+    window.ask_collection_to_move_selected();
+    pump(SHORT);
+    let dialog = window
+        .visible_dialog()
+        .expect("the collections are offered");
+
+    window.go_to_view(AssetView::All, Vec::new());
+    let search = first_of::<gtk::SearchEntry>(&dialog).expect("a search");
+    search.set_text("Third");
+    search.emit_activate();
+    pump(SHORT);
+
+    let library = window.imp().library.borrow();
+    let held = library
+        .as_ref()
+        .expect("open")
+        .collections_of(asset)
+        .expect("collections");
+    assert!(held.contains(&third) && held.contains(&second));
+    assert!(!held.contains(&first));
+}
+
 fn an_image_already_in_the_sub_collection_is_not_said_to_move() {
     let folder = Folder::new("already-there");
     let rig = opened(&folder);
@@ -4360,7 +4405,7 @@ fn a_question_about_the_trash_only_concerns_its_own_library() {
     question.force_close();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 140] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 141] = [
     (
         "a_paste_from_an_application_that_does_not_answer_is_given_up",
         a_paste_from_an_application_that_does_not_answer_is_given_up,
@@ -4372,6 +4417,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 140] = [
     (
         "a_late_screenshot_asks_before_it_replaces_annotations",
         a_late_screenshot_asks_before_it_replaces_annotations,
+    ),
+    (
+        "a_move_starts_from_the_collection_where_it_was_asked",
+        a_move_starts_from_the_collection_where_it_was_asked,
     ),
     (
         "a_capture_that_cannot_be_kept_asks_before_the_window_closes",

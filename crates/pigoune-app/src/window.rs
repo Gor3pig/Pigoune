@@ -5581,7 +5581,10 @@ impl PigouneWindow {
             glib::clone!(
                 #[weak(rename_to = window)]
                 self,
-                move |collection| window.drop_assets_on_collection(collection, &assets, false)
+                move |collection| {
+                    let source = AssetView::Collection(source);
+                    window.place_in_collection(source, collection, &assets, false);
+                }
             ),
         );
     }
@@ -5981,8 +5984,18 @@ impl PigouneWindow {
     }
 
     fn drop_assets_on_collection(&self, to: CollectionId, assets: &[AssetId], keep_source: bool) {
+        self.place_in_collection(self.dragged_from_view(), to, assets, keep_source);
+    }
+
+    fn place_in_collection(
+        &self,
+        source: AssetView,
+        to: CollectionId,
+        assets: &[AssetId],
+        keep_source: bool,
+    ) {
         let name = self.collection_name(to).unwrap_or_default();
-        let (command, message, count) = match self.dragged_from_view() {
+        let (command, message, count) = match source {
             AssetView::Collection(from) if from == to && !keep_source => return,
             AssetView::Collection(from) if !keep_source => {
                 let moved = self.assets_changed_by_moving(from, to, assets);
