@@ -1,7 +1,7 @@
 %global debug_package %{nil}
 
 Name:           pigoune
-Version:        4.1.0
+Version:        4.1.1
 Release:        1%{?dist}
 Summary:        Organize, find and reuse your graphic assets
 License:        GPL-3.0-or-later AND MIT AND OFL-1.1
@@ -75,6 +75,9 @@ appstreamcli validate --no-net %{buildroot}%{_datadir}/metainfo/io.github.gor3pi
 %{_datadir}/dbus-1/services/io.github.gor3pig.Pigoune.SearchProvider.service
 
 %changelog
+* Fri Dec 25 2026 Pigoune maintainers - 4.1.1-1
+- Package built from the upstream release, see the release notes on GitHub
+
 * Tue Dec 22 2026 Pigoune maintainers - 4.1.0-1
 - Package built from the upstream release, see the release notes on GitHub
 
