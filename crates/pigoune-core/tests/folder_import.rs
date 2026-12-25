@@ -599,3 +599,15 @@ fn a_library_given_as_a_source_imports_nothing() {
     assert!(fixture.placements().is_empty());
     assert!(fixture.collection_paths().is_empty());
 }
+
+#[test]
+fn a_file_named_like_our_database_does_not_hide_its_folder() {
+    let mut fixture = Fixture::new();
+    fixture.sample("Photos/red.png", "red-dot.png");
+    fixture.write("Photos/library.db", b"another program");
+
+    let summary = fixture.import(&[fixture.sources.join("Photos")], None);
+
+    assert_eq!(fixture.placements(), ["Photos/red.png"]);
+    assert_eq!(summary.unsupported, 1);
+}

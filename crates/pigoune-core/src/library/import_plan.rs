@@ -2,7 +2,7 @@ use std::fs::{self, DirEntry};
 use std::io;
 use std::path::{Path, PathBuf};
 
-use super::layout::DATABASE_FILE_NAME;
+use super::layout::{CACHE_DIR_NAME, DATABASE_FILE_NAME, FILES_DIR_NAME};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlannedFile {
@@ -100,6 +100,9 @@ fn folder_chain(parents: &[String], name: Option<String>) -> Vec<String> {
 
 fn is_library_folder(folder: &Path) -> bool {
     folder.join(DATABASE_FILE_NAME).is_file()
+        && [FILES_DIR_NAME, CACHE_DIR_NAME]
+            .iter()
+            .any(|name| folder.join(name).is_dir())
 }
 
 fn is_hidden(name: &str) -> bool {
