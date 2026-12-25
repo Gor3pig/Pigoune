@@ -2295,13 +2295,18 @@ impl PigouneWindow {
         let plan = library
             .duplicate_plan()
             .map_err(|error| error_messages::describe(&error))?;
-        let pending = library
-            .count_awaiting_visual_hash()
+        let pending = self
+            .count_still_analyzed(library)
             .map_err(|error| error_messages::describe(&error))?;
+        Ok(PlannedSearch { plan, pending })
+    }
+
+    fn count_still_analyzed(&self, library: &Library) -> Result<u64, LibraryError> {
         let not_drawn = self.imp().images_not_drawn.borrow().len();
         let not_drawn = u64::try_from(not_drawn).unwrap_or(u64::MAX);
-        let pending = pending.saturating_sub(not_drawn);
-        Ok(PlannedSearch { plan, pending })
+        Ok(library
+            .count_awaiting_visual_hash()?
+            .saturating_sub(not_drawn))
     }
 
     fn duplicate_members(&self, ids: &[AssetId]) -> Vec<DuplicateMember> {
@@ -5642,7 +5647,7 @@ impl PigouneWindow {
             SimilarSearch::Pending => SimilarOutcome::Pending,
             SimilarSearch::NoFingerprint => SimilarOutcome::NoFingerprint,
             SimilarSearch::Found(similar) if similar.is_empty() => SimilarOutcome::NothingSimilar {
-                pending: library.count_awaiting_visual_hash().unwrap_or(0),
+                pending: self.count_still_analyzed(library).unwrap_or(0),
             },
             SimilarSearch::Found(similar) => SimilarOutcome::Found(
                 similar

@@ -298,6 +298,44 @@ pub fn an_image_that_could_not_be_drawn_once_is_analysed_later() {
     assert!(colors.iter().all(|(_, colors)| colors != "[]"));
 }
 
+pub fn a_search_without_result_does_not_wait_for_an_image_that_cannot_be_drawn() {
+    let rig = rig();
+    let window = &rig.window;
+    let libraries = libraries(&TWO_FILES);
+    let context = glib::MainContext::default();
+    open_in(window, &libraries.first_root);
+    let (healthy, damaged_file) = {
+        let library = window.imp().library.borrow();
+        let library = library.as_ref().expect("open");
+        let (photos, others): (Vec<_>, Vec<_>) = library
+            .visible_assets()
+            .expect("read")
+            .into_iter()
+            .partition(|asset| asset.stored_path.ends_with("blue-photo.jpg"));
+        (photos[0].id, library.root().join(&others[0].stored_path))
+    };
+    std::fs::write(&damaged_file, "out of order").expect("the image is damaged");
+
+    assert_eq!(
+        context.block_on(start(window, Analysis::Hashes)).ok(),
+        Some(true)
+    );
+
+    window
+        .imp()
+        .library
+        .borrow_mut()
+        .as_mut()
+        .expect("open")
+        .record_visual_analysis_batch(&[(healthy, Some(analysis_with_a_known_hash()))])
+        .expect("a picture that is not plain");
+
+    assert!(matches!(
+        window.similar_outcome(healthy).expect("an outcome").1,
+        SimilarOutcome::NothingSimilar { pending: 0 }
+    ));
+}
+
 pub fn an_image_that_cannot_be_drawn_is_not_announced_as_being_analysed() {
     let rig = rig();
     let window = &rig.window;
@@ -331,7 +369,11 @@ pub fn an_image_that_cannot_be_drawn_is_not_announced_as_being_analysed() {
     assert!(matches!(outcome(), SimilarOutcome::Pending));
 }
 
-const ANALYSIS_TESTS: [(&str, fn()); 9] = [
+const ANALYSIS_TESTS: [(&str, fn()); 10] = [
+    (
+        "a_search_without_result_does_not_wait_for_an_image_that_cannot_be_drawn",
+        a_search_without_result_does_not_wait_for_an_image_that_cannot_be_drawn,
+    ),
     (
         "colors_waiting_for_a_thumbnail_are_dropped_after_a_library_change",
         colors_waiting_for_a_thumbnail_are_dropped_after_a_library_change,
