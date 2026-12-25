@@ -52,6 +52,7 @@ const FAILING_ON_IMAGES: &str = "[ \"$size\" -lt 4200 ] || exit 1\n";
 const FAILING_ONCE: &str =
     "[ \"$size\" -lt 4200 ] || [ -e \"$0.failed\" ] || { : > \"$0.failed\"; exit 1; }\n";
 const FAILING_FOR_A_MOMENT: &str = "[ ! -e \"$0.failing\" ] || exit 1\n";
+const UNREADY_FOR_A_MOMENT: &str = "#!/bin/sh\n[ ! -e \"$0.unready\" ] || exit 1\n";
 const MISSING: &str = "#!/bin/sh\nexit 127\n";
 
 fn power_monitor(window: &PigouneWindow) -> &gtk::gio::PowerProfileMonitor {
@@ -745,6 +746,28 @@ fn reading_goes_on_after_the_reader_failed_for_a_moment() {
     assert_eq!(found(window, "secours"), 2);
 }
 
+fn reading_starts_although_the_first_check_of_the_reader_failed() {
+    let rig = rig();
+    let window = &rig.window;
+    let folder = Folder::new("image-text-first-check");
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let programs = std::env::split_paths(&path).next().expect("a folder");
+    let failing = programs.join("tesseract.unready");
+    std::fs::write(&failing, "").expect("the reader is not ready");
+    open(window, &library(&folder, "Texts"));
+    assert!(pump_until(|| window.analysis_backlog() == (0, 2)));
+    pump_for(NOTHING_HAPPENS);
+
+    turn(window, true);
+    pump_for(NOTHING_HAPPENS);
+    assert!(window.image_text_recipe().is_none());
+    assert_eq!(waiting(window), 2);
+    std::fs::remove_file(&failing).expect("the reader is ready");
+
+    assert!(all_read(window), "the images were not all read");
+    assert_eq!(found(window, "secours"), 2);
+}
+
 fn an_image_the_reader_cannot_read_does_not_stop_the_others() {
     let rig = rig();
     let window = &rig.window;
@@ -840,7 +863,7 @@ const fn case(name: &'static str, reader: &'static [&'static str], test: fn()) -
     Case { name, reader, test }
 }
 
-const CASES: [Case; 27] = [
+const CASES: [Case; 28] = [
     case(
         "desktop",
         &[SETUP, WORDS],
@@ -965,6 +988,11 @@ const CASES: [Case; 27] = [
         "moment",
         &[SETUP, FAILING_FOR_A_MOMENT, WORDS],
         reading_goes_on_after_the_reader_failed_for_a_moment,
+    ),
+    case(
+        "first-check",
+        &[UNREADY_FOR_A_MOMENT, SETUP, WORDS],
+        reading_starts_although_the_first_check_of_the_reader_failed,
     ),
     case(
         "broken",

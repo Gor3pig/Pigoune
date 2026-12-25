@@ -366,7 +366,11 @@ impl PigouneWindow {
             {
                 let setup = reader_setup().await;
                 if let Some(window) = window.upgrade() {
+                    let is_ready = setup.is_some();
                     window.remember_reader(setup);
+                    if !is_ready {
+                        window.read_again_after_a_breakdown();
+                    }
                 }
                 read_waiting_images(&window).await;
             }
