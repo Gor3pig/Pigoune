@@ -10,10 +10,10 @@ use thiserror::Error;
 
 use crate::ocr_bands::rows_of_letters;
 use crate::ocr_lines::{LinePicture, to_tiff};
-use crate::ocr_page::{LONGEST_PAGE_SIDE, Page, prepare};
+use crate::ocr_page::{LONGEST_PAGE_SIDE, Page, prepare, to_index};
 use crate::ocr_pieces::pieces;
 use crate::ocr_spots::FoundText;
-use crate::ocr_words::{ReadLine, Word, are_hard_to_read, are_tall, lines_from_tsv};
+use crate::ocr_words::{Area, ReadLine, Word, are_hard_to_read, are_tall, lines_from_tsv};
 use crate::raster::RgbaImage;
 
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(60);
@@ -131,17 +131,22 @@ impl OcrEngine {
 
     pub fn read_text(&self, image: &RgbaImage, languages: &[&str]) -> Result<String, OcrError> {
         if image.width().max(image.height()) <= LONGEST_PAGE_SIDE {
-            return self.read_piece(image, languages);
+            return self.read_piece(image, None, languages);
         }
         let texts = pieces(image)
             .iter()
-            .map(|piece| self.read_piece(piece, languages))
+            .map(|piece| self.read_piece(&piece.image, Some(&piece.own_part), languages))
             .collect::<Result<Vec<_>, _>>()?;
         let texts: Vec<String> = texts.into_iter().filter(|text| !text.is_empty()).collect();
         Ok(texts.join("\n"))
     }
 
-    fn read_piece(&self, image: &RgbaImage, languages: &[&str]) -> Result<String, OcrError> {
+    fn read_piece(
+        &self,
+        image: &RgbaImage,
+        own_part: Option<&Area>,
+        languages: &[&str],
+    ) -> Result<String, OcrError> {
         let Some(pages) = prepare(image) else {
             return Ok(String::new());
         };
@@ -175,7 +180,9 @@ impl OcrEngine {
         }
         text.join_pieces_of_lines();
         self.check_lines(&looks, languages, &mut text)?;
-        Ok(text.into_trusted_text())
+        let own_part =
+            own_part.map(|area| area.resized(to_index(image.width()), pages.whole.width));
+        Ok(text.into_trusted_text(own_part.as_ref()))
     }
 
     fn look_at(&self, page: &Page, languages: &[&str]) -> Result<Vec<ReadLine>, OcrError> {

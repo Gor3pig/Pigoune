@@ -595,11 +595,17 @@ impl FoundText {
             .collect()
     }
 
-    pub fn into_trusted_text(self) -> String {
+    pub fn into_trusted_text(self, own_part: Option<&Area>) -> String {
         let mut lines = without_echoes(self.believed());
         lines.retain(|line| line.iter().any(Word::looks_real));
         if !have_enough_words(&lines) {
             lines.retain(|line| line.iter().any(is_certain_alone));
+        }
+        if let Some(own_part) = own_part {
+            for line in &mut lines {
+                line.retain(|word| word.area.is_centered_in(own_part));
+            }
+            lines.retain(|line| !line.is_empty());
         }
         column_by_column(lines)
             .iter()
@@ -686,7 +692,7 @@ mod tests {
         for look in looks {
             text.add(look, 45.0);
         }
-        text.into_trusted_text()
+        text.into_trusted_text(None)
     }
 
     #[test]
@@ -758,7 +764,7 @@ mod tests {
             ],
         );
 
-        assert_eq!(text.into_trusted_text(), "ENTERTAINMENT. ALL RIGHTS");
+        assert_eq!(text.into_trusted_text(None), "ENTERTAINMENT. ALL RIGHTS");
     }
 
     #[test]
@@ -858,7 +864,7 @@ mod tests {
         );
         text.check(1, vec![word(40, (0, "vvxqa", 60.0))]);
 
-        assert_eq!(text.into_trusted_text(), "Grande F\u{ea}te ici");
+        assert_eq!(text.into_trusted_text(None), "Grande F\u{ea}te ici");
     }
 
     #[test]

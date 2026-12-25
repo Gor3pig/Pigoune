@@ -60,8 +60,9 @@ fn a_long_image_is_read_piece_by_piece() {
     let folder = tempfile::tempdir().expect("folder");
     let program = script(
         &folder,
-        "size=$(head -c 14 | sed -n 2p)\ncat >/dev/null\n\
-         printf '5\\t1\\t1\\t1\\t1\\t1\\t0\\t0\\t90\\t20\\t95\\twide%s\\n' \"${size% *}\"",
+        "cat >/dev/null\n\
+         printf '5\\t1\\t1\\t1\\t1\\t1\\t0\\t0\\t90\\t20\\t95\\tSortie\\n'\n\
+         printf '5\\t1\\t1\\t1\\t2\\t1\\t0\\t1000\\t90\\t20\\t92\\tsecours\\n'",
     );
     let image = RgbaImage::new(100, 9000, vec![255; 100 * 9000 * 4]).expect("the image is valid");
 
@@ -69,7 +70,7 @@ fn a_long_image_is_read_piece_by_piece() {
         .read_text(&image, &["eng"])
         .expect("text is read");
 
-    assert_eq!(text.lines().count(), 4, "{text}");
+    assert_eq!(text, "Sortie\nsecours\nsecours\nsecours\nsecours");
 }
 
 #[test]

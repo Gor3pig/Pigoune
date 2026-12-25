@@ -85,6 +85,12 @@ impl Area {
         }
     }
 
+    pub fn is_centered_in(&self, other: &Self) -> bool {
+        let across = self.left.midpoint(self.right);
+        let down = self.top.midpoint(self.bottom);
+        (other.left..other.right).contains(&across) && (other.top..other.bottom).contains(&down)
+    }
+
     pub fn moved(&self, right: i64, down: i64) -> Self {
         Self {
             left: self.left + right,
