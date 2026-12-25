@@ -6,6 +6,7 @@ use gettextrs::gettext;
 use gtk::glib;
 use pigoune_core::{ALMOST_IDENTICAL_DISTANCE, AssetId, VERY_CLOSE_DISTANCE};
 
+use crate::duplicates_page::pending_text;
 use crate::row_thumbnail;
 use crate::shown_thumbnail::ShownThumbnail;
 
@@ -22,7 +23,7 @@ pub struct SimilarEntry {
 pub enum SimilarOutcome {
     Pending,
     NoFingerprint,
-    NothingSimilar,
+    NothingSimilar { pending: u64 },
     Found(Vec<SimilarEntry>),
 }
 
@@ -96,10 +97,13 @@ impl PigouneSimilarDialog {
                 )
                 .replace("{name}", name),
             ),
-            SimilarOutcome::NothingSimilar => self.show_message(
+            SimilarOutcome::NothingSimilar { pending: 0 } => self.show_message(
                 &gettext("Nothing Looks Like This"),
                 &gettext("No other asset resembles “{name}”.").replace("{name}", name),
             ),
+            SimilarOutcome::NothingSimilar { pending } => {
+                self.show_message(&gettext("Still Analyzing"), &pending_text(pending));
+            }
             SimilarOutcome::Found(entries) => self.show_entries(name, entries),
         }
     }

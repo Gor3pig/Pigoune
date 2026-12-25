@@ -232,6 +232,15 @@ glib::wrapper! {
         @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget, gtk::Orientable;
 }
 
+pub fn pending_text(pending: u64) -> String {
+    ngettext(
+        "{count} asset is still being analyzed. Search again later to include it.",
+        "{count} assets are still being analyzed. Search again later to include them.",
+        u32::try_from(pending).unwrap_or(u32::MAX),
+    )
+    .replace("{count}", &pending.to_string())
+}
+
 #[gtk::template_callbacks]
 impl PigouneDuplicatesPage {
     pub fn connect_actions(&self, actions: DuplicateActions) {
@@ -582,7 +591,7 @@ impl PigouneDuplicatesPage {
         let text = if pending == 0 {
             gettext("No assets look alike.")
         } else {
-            Self::pending_text(pending)
+            pending_text(pending)
         };
         match self.left_out_text() {
             Some(left_out) => format!("{text} {left_out}"),
@@ -615,21 +624,12 @@ impl PigouneDuplicatesPage {
         }
         let pending = self.imp().pending.get();
         if pending > 0 {
-            text = format!("{text} {}", Self::pending_text(pending));
+            text = format!("{text} {}", pending_text(pending));
         }
         if let Some(left_out) = self.left_out_text() {
             text = format!("{text} {left_out}");
         }
         text
-    }
-
-    fn pending_text(pending: u64) -> String {
-        ngettext(
-            "{count} asset is still being analyzed. Search again later to include it.",
-            "{count} assets are still being analyzed. Search again later to include them.",
-            u32::try_from(pending).unwrap_or(u32::MAX),
-        )
-        .replace("{count}", &pending.to_string())
     }
 
     fn group_widget(

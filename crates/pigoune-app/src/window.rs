@@ -5595,7 +5595,9 @@ impl PigouneWindow {
             SimilarSearch::Pending if self.could_not_be_drawn(id) => SimilarOutcome::NoFingerprint,
             SimilarSearch::Pending => SimilarOutcome::Pending,
             SimilarSearch::NoFingerprint => SimilarOutcome::NoFingerprint,
-            SimilarSearch::Found(similar) if similar.is_empty() => SimilarOutcome::NothingSimilar,
+            SimilarSearch::Found(similar) if similar.is_empty() => SimilarOutcome::NothingSimilar {
+                pending: library.count_awaiting_visual_hash().unwrap_or(0),
+            },
             SimilarSearch::Found(similar) => SimilarOutcome::Found(
                 similar
                     .into_iter()
