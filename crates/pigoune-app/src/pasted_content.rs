@@ -4,7 +4,7 @@ use gettextrs::gettext;
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 
-use crate::patience::{Unanswered, answered};
+use crate::patience::{Unanswered, answered, handed_over};
 
 const NAME_TIME_FORMAT: &str = "%Y-%m-%d %H.%M.%S";
 
@@ -36,7 +36,7 @@ async fn read_what_is_given(clipboard: &gdk::Clipboard) -> Result<Pasted, Unansw
         }
     }
     if formats.contains_type(gdk::Texture::static_type())
-        && let Ok(Some(texture)) = answered(clipboard.read_texture_future()).await?
+        && let Ok(Some(texture)) = handed_over(clipboard.read_texture_future()).await?
     {
         return Ok(Pasted::Image(texture));
     }

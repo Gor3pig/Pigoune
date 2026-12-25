@@ -3804,10 +3804,14 @@ mod silent_source {
     mod imp {
         use std::pin::Pin;
 
+        use gtk::gio::prelude::OutputStreamExtManual;
+
         use super::*;
 
         #[derive(Default)]
-        pub struct SilentSource;
+        pub struct SilentSource {
+            pub late_answer: std::cell::RefCell<Option<glib::Bytes>>,
+        }
 
         #[glib::object_subclass]
         impl ObjectSubclass for SilentSource {
@@ -3826,10 +3830,21 @@ mod silent_source {
             fn write_mime_type_future(
                 &self,
                 _mime_type: &str,
-                _stream: &gio::OutputStream,
-                _priority: glib::Priority,
+                stream: &gio::OutputStream,
+                priority: glib::Priority,
             ) -> Pin<Box<dyn Future<Output = Result<(), glib::Error>> + 'static>> {
-                Box::pin(std::future::pending())
+                let Some(answer) = self.late_answer.borrow().clone() else {
+                    return Box::pin(std::future::pending());
+                };
+                let stream = stream.clone();
+                Box::pin(async move {
+                    glib::timeout_future(super::super::LONG).await;
+                    stream
+                        .write_all_future(answer, priority)
+                        .await
+                        .map(|_| ())
+                        .map_err(|(_, error)| error)
+                })
             }
         }
     }
@@ -3841,7 +3856,12 @@ mod silent_source {
 }
 
 fn paste_from_a_silent_application(window: &PigouneWindow) {
+    paste_from(window, None);
+}
+
+fn paste_from(window: &PigouneWindow, late_answer: Option<gtk::glib::Bytes>) {
     let source: silent_source::SilentSource = gtk::glib::Object::new();
+    source.imp().late_answer.replace(late_answer);
     window
         .clipboard()
         .set_content(Some(&source))
@@ -3862,6 +3882,18 @@ fn a_paste_from_an_application_that_does_not_answer_is_given_up() {
 
     assert!(!window.imp().importing.get(), "the window is free again");
     assert!(last_toast().contains("does not answer"), "{}", last_toast());
+}
+
+fn a_slow_paste_is_not_given_up_like_a_silent_one() {
+    let folder = Folder::new("slow-paste");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let before = ids(window).len();
+
+    paste_from(window, Some(large_picture().save_to_png_bytes()));
+    pump_until(|| !window.imp().importing.get());
+
+    assert_eq!(ids(window).len(), before + 1, "{}", last_toast());
 }
 
 fn stopping_an_import_ends_a_paste_that_still_waits() {
@@ -4405,7 +4437,11 @@ fn a_question_about_the_trash_only_concerns_its_own_library() {
     question.force_close();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 141] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 142] = [
+    (
+        "a_slow_paste_is_not_given_up_like_a_silent_one",
+        a_slow_paste_is_not_given_up_like_a_silent_one,
+    ),
     (
         "a_paste_from_an_application_that_does_not_answer_is_given_up",
         a_paste_from_an_application_that_does_not_answer_is_given_up,

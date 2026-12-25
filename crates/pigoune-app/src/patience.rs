@@ -10,6 +10,11 @@ const LONGEST_SILENCE: Duration = if cfg!(test) {
 } else {
     Duration::from_secs(60)
 };
+const LONGEST_TRANSFER: Duration = if cfg!(test) {
+    Duration::from_millis(1200)
+} else {
+    Duration::from_mins(5)
+};
 const STOP_CHECK_PERIOD: Duration = Duration::from_millis(100);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,7 +25,20 @@ pub fn unanswered_text() -> String {
 }
 
 pub async fn answered<Answer>(request: impl Future<Output = Answer>) -> Result<Answer, Unanswered> {
-    glib::future_with_timeout(LONGEST_SILENCE, request)
+    answered_within(LONGEST_SILENCE, request).await
+}
+
+pub async fn handed_over<Answer>(
+    transfer: impl Future<Output = Answer>,
+) -> Result<Answer, Unanswered> {
+    answered_within(LONGEST_TRANSFER, transfer).await
+}
+
+async fn answered_within<Answer>(
+    limit: Duration,
+    request: impl Future<Output = Answer>,
+) -> Result<Answer, Unanswered> {
+    glib::future_with_timeout(limit, request)
         .await
         .map_err(|_| Unanswered)
 }
