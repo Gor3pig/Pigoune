@@ -23,6 +23,7 @@ const UNTOUCHED_LOOK: usize = 0;
 const AS_CLEAR: f32 = 0.8;
 const MANY_WORDS: usize = 400;
 const NARROWEST_SPACE_PERCENT: i64 = 16;
+const CLEAR_SPACE_PERCENT: i64 = 40;
 const MOST_DOUBT_ABOUT_SPACES: f32 = 25.0;
 const WIDEST_SPACE_PERCENT: i64 = 130;
 const COVERED_PERCENT: i64 = 50;
@@ -151,11 +152,11 @@ impl Reading {
             && (whole_area.width() - seen_area.width()) * 2 > letter
     }
 
-    fn is_well_spaced(&self) -> bool {
+    fn has_spaces_of(&self, percent: i64) -> bool {
         self.words.windows(2).all(|pair| {
             let gap = pair[1].area.left - pair[0].area.right;
             let height = pair[0].area.height().max(pair[1].area.height());
-            gap * 100 >= height * NARROWEST_SPACE_PERCENT
+            gap * 100 >= height * percent
         })
     }
 
@@ -305,8 +306,13 @@ impl Spot {
             .map(|mut reading| {
                 if let Some(spaced) = agreeing(best)
                     .filter(|other| {
-                        other.is_well_spaced()
+                        let as_spaced = agreeing(best)
+                            .filter(|one| one.words.len() >= other.words.len())
+                            .count();
+                        other.has_spaces_of(NARROWEST_SPACE_PERCENT)
                             && other.confidence() + MOST_DOUBT_ABOUT_SPACES >= reading.confidence()
+                            && (as_spaced * 2 >= agreeing(best).count()
+                                || other.has_spaces_of(CLEAR_SPACE_PERCENT))
                     })
                     .max_by_key(|other| other.words.len())
                 {
@@ -885,6 +891,32 @@ mod tests {
         assert_eq!(
             (lines[1].free_from, lines[1].free_to),
             (Some(60), Some(400))
+        );
+    }
+
+    #[test]
+    fn one_look_that_splits_a_word_does_not_win_over_two_that_keep_it_whole() {
+        let whole = [line(0, &[(0, "english", 96.0), (140, "rester", 97.0)])];
+        let split = [line(
+            0,
+            &[(0, "english", 96.0), (140, "re", 92.0), (164, "ster", 92.0)],
+        )];
+
+        assert_eq!(
+            text_of(&[whole.to_vec(), split.to_vec(), whole.to_vec()]),
+            "english rester"
+        );
+        assert_eq!(
+            text_of(&[whole.to_vec(), split.to_vec()]),
+            "english re ster"
+        );
+        let clear = [line(
+            0,
+            &[(0, "english", 96.0), (140, "re", 92.0), (170, "ster", 92.0)],
+        )];
+        assert_eq!(
+            text_of(&[whole.to_vec(), clear.to_vec(), whole.to_vec()]),
+            "english re ster"
         );
     }
 }
