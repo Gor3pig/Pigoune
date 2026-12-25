@@ -231,6 +231,9 @@ fn all_query_groups(query: &str) -> Vec<Vec<String>> {
             let words = words_with(group, char::is_alphanumeric);
             if words.is_empty() {
                 words_with(group, is_worth_searching)
+                    .into_iter()
+                    .filter(|word| !comparable(word).trim().is_empty())
+                    .collect()
             } else {
                 words
             }
@@ -354,6 +357,13 @@ mod tests {
         assert_eq!(search_words("🎉 © €"), ["🎉", "©", "€"]);
         assert_eq!(search_words("❤\u{fe0f}"), search_words("❤"));
         assert!(search_words("- \u{2013} … « » + \u{200d} \u{fe0f}").is_empty());
+    }
+
+    #[test]
+    fn a_lone_accent_is_not_searched() {
+        assert!(query_groups("\u{b4} \u{a8} \u{af} \u{b8}").is_empty());
+        assert_eq!(query_groups("logo, \u{b4}"), [vec!["logo"]]);
+        assert_eq!(query_groups("\u{b4} 🎉"), [vec!["🎉"]]);
     }
 
     #[test]
