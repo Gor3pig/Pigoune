@@ -1,4 +1,5 @@
-use std::fs;
+use std::fs::{self, DirEntry};
+use std::io;
 use std::path::{Path, PathBuf};
 
 use super::layout::DATABASE_FILE_NAME;
@@ -40,8 +41,23 @@ impl ImportPlan {
             self.unreadable.push(folder.to_path_buf());
             return;
         };
-        let mut entries: Vec<_> = entries.filter_map(Result::ok).collect();
-        entries.sort_by_key(fs::DirEntry::file_name);
+        self.add_entries(folder, folders, entries);
+    }
+
+    fn add_entries(
+        &mut self,
+        folder: &Path,
+        folders: &[String],
+        listing: impl Iterator<Item = io::Result<DirEntry>>,
+    ) {
+        let mut entries = Vec::new();
+        for entry in listing {
+            match entry {
+                Ok(entry) => entries.push(entry),
+                Err(_) => self.unreadable.push(folder.to_path_buf()),
+            }
+        }
+        entries.sort_by_key(DirEntry::file_name);
 
         for entry in entries {
             let name = lossy(&entry.file_name());
@@ -88,4 +104,26 @@ fn is_library_folder(folder: &Path) -> bool {
 
 fn is_hidden(name: &str) -> bool {
     name.starts_with('.')
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_folder_whose_listing_stops_halfway_is_told() {
+        let folder = tempfile::tempdir().expect("temporary folder is created");
+        for name in ["one.png", "two.png"] {
+            fs::write(folder.path().join(name), b"image").expect("file is written");
+        }
+        let listing = fs::read_dir(folder.path())
+            .expect("folder is listed")
+            .chain([Err(io::Error::other("the drive is gone"))]);
+        let mut plan = ImportPlan::default();
+
+        plan.add_entries(folder.path(), &[], listing);
+
+        assert_eq!(plan.files.len(), 2);
+        assert_eq!(plan.unreadable, [folder.path()]);
+    }
 }
