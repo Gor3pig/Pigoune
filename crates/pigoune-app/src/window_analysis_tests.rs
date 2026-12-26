@@ -558,7 +558,53 @@ pub fn scrolling_counts_as_a_use_in_every_view() {
     }
 }
 
-const ANALYSIS_TESTS: [(&str, fn()); 17] = [
+fn pump_during_a_gesture(window: &PigouneWindow, duration: Duration) {
+    let started = Instant::now();
+    while started.elapsed() < duration {
+        window.imp().activity.noticed();
+        pump(Duration::from_millis(50));
+    }
+}
+
+pub fn an_import_ending_while_the_analysis_gives_up_starts_it_again() {
+    let rig = rig();
+    let window = &rig.window;
+    let libraries = libraries(&TWO_FILES);
+    let root = &libraries.first_root;
+    open_in(window, root);
+    pump(crate::analysis_pace::START_DELAY + WAIT_IN_THUMBNAIL);
+    let imp = window.imp();
+    let id = {
+        let library = imp.library.borrow();
+        let library = library.as_ref().expect("open");
+        library.assets_awaiting_visual_hash(1).expect("read")[0]
+    };
+    imp.finished.colors.borrow_mut().push((id, Vec::new()));
+    let analysis = Some(analysis_with_a_known_hash());
+    imp.finished.drawings.borrow_mut().push((id, analysis));
+    let importing = imp.library.take();
+    imp.analysing_colors.set(false);
+
+    window.analyse_colors();
+    pump_during_a_gesture(window, Duration::from_millis(5500));
+    assert_eq!(finished(window), (1, 1), "nothing can be recorded yet");
+    imp.library.replace(importing);
+    window.analyse_colors();
+
+    let started = Instant::now();
+    while imp.analysing_colors.get() && started.elapsed() < LONGEST_ANALYSIS {
+        pump(Duration::from_millis(50));
+    }
+    assert!(!imp.analysing_colors.get(), "the analysis never ends");
+    assert!(!window.analysis_is_pending(), "the analysis gave up");
+    assert_eq!(awaiting_colors(window, root), 0);
+}
+
+const ANALYSIS_TESTS: [(&str, fn()); 18] = [
+    (
+        "an_import_ending_while_the_analysis_gives_up_starts_it_again",
+        an_import_ending_while_the_analysis_gives_up_starts_it_again,
+    ),
     (
         "results_shown_too_early_are_shown_later",
         results_shown_too_early_are_shown_later,
