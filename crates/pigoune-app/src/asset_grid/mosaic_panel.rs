@@ -42,6 +42,9 @@ impl PigouneAssetGrid {
             scrolled_window.add_css_class("view");
             imp.view_stack
                 .add_named(&scrolled_window, Some(super::view_mode::MOSAIC_VIEW_PAGE));
+            if let Some(activity) = imp.activity.get() {
+                activity.notice_scrolling(&scrolled_window);
+            }
             let panel = MosaicPanel {
                 scrolled_window,
                 view,

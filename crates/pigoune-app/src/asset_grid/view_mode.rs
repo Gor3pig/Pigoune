@@ -5,6 +5,7 @@ use gtk::glib;
 use gtk::prelude::*;
 
 use super::PigouneAssetGrid;
+use crate::analysis_pace::Activity;
 use crate::asset_list::AssetList;
 use crate::asset_object::PigouneAssetObject;
 use crate::asset_sort::SortCriterion;
@@ -88,12 +89,28 @@ impl PigouneAssetGrid {
         self.imp().favorite_toggled.replace(Some(Rc::new(callback)));
     }
 
+    pub fn notice_scrolling(&self, activity: &Activity) {
+        let imp = self.imp();
+        if imp.activity.set(activity.clone()).is_ok() {
+            activity.notice_scrolling(&imp.scrolled_window);
+            if let Some(list) = imp.list.get() {
+                activity.notice_scrolling(list.widget());
+            }
+            if let Some(mosaic) = imp.mosaic.get() {
+                activity.notice_scrolling(&mosaic.scrolled_window);
+            }
+        }
+    }
+
     fn list(&self) -> &AssetList {
         let imp = self.imp();
         imp.list.get_or_init(|| {
             let list = AssetList::new(&imp.thumbnails, &self.row_behaviour());
             imp.view_stack
                 .add_named(list.widget(), Some(LIST_VIEW_PAGE));
+            if let Some(activity) = imp.activity.get() {
+                activity.notice_scrolling(list.widget());
+            }
             list.show_density(&self.list_density());
             self.link_layout_with(&list);
             self.link_sort_with(&list);
@@ -199,6 +216,11 @@ impl PigouneAssetGrid {
             (ActiveView::Mosaic, _, Some(panel)) => panel.scrolled_window.clone(),
             _ => imp.scrolled_window.get(),
         }
+    }
+
+    #[cfg(test)]
+    pub fn scrolling_of_the_view(&self) -> gtk::Adjustment {
+        self.active_scrolled_window().vadjustment()
     }
 
     fn scrolled_fraction(&self) -> f64 {

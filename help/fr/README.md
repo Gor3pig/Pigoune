@@ -289,7 +289,7 @@ La recherche ne porte pas sur le format. Pour ne garder que les SVG, par exemple
 
 #### Le texte des images
 
-Pigoune peut aussi chercher le texte contenu dans vos images. Activez **Préférences › Comportement › Rechercher le texte des images** et, dans **Langues à lire**, choisissez les langues de ce texte. Pigoune lit alors vos images discrètement, seulement quand vous ne l’utilisez pas, et uniquement sur votre ordinateur : rien n’est envoyé nulle part. La progression apparaît dans **Gérer la bibliothèque**, sous **Résumé**, **Relire…** sous **Stockage** relit toutes les images, et une recherche affichée se complète d’elle-même au fil de la lecture. Quand vous sélectionnez une image, la section **Texte dans l’image** des détails montre ce qui a été lu : vous voyez pourquoi elle a été trouvée, et vous pouvez sélectionner le texte et le copier.
+Pigoune peut aussi chercher le texte contenu dans vos images. Activez **Préférences › Comportement › Rechercher le texte des images** et, dans **Langues à lire**, choisissez les langues de ce texte. Pigoune lit alors vos images discrètement en arrière-plan, plus lentement pendant que vous l’utilisez, et uniquement sur votre ordinateur : rien n’est envoyé nulle part. La progression apparaît dans **Gérer la bibliothèque**, sous **Résumé**, **Relire…** sous **Stockage** relit toutes les images, et une recherche affichée se complète d’elle-même au fil de la lecture. Quand vous sélectionnez une image, la section **Texte dans l’image** des détails montre ce qui a été lu : vous voyez pourquoi elle a été trouvée, et vous pouvez sélectionner le texte et le copier.
 
 Les images annotées sont lues telles que vous les voyez, avec leurs annotations et leur recadrage. Le texte que vous écrivez dans une annotation est trouvé lui aussi, et Pigoune relit l’image chaque fois que vous enregistrez ses annotations. Le texte flouté, pixelisé, recouvert ou coupé par le recadrage n’est plus trouvé.
 
@@ -972,7 +972,7 @@ La vérification se fait en arrière-plan et peut être annulée. Elle ne modifi
 
 L’onglet **Doublons** regroupe les éléments qui se ressemblent, comme le même logo en PNG et en SVG, ou en deux tailles.
 
-Pigoune analyse discrètement l’image de chaque élément en arrière-plan, seulement quand vous ne l’utilisez pas. Une petite barre d’avancement au-dessus de la Corbeille, dans la barre latérale, et l’onglet Résumé montrent où il en est, et l’onglet Doublons indique combien d’éléments attendent encore.
+Pigoune analyse discrètement l’image de chaque élément en arrière-plan. Il travaille plus lentement pendant que vous l’utilisez, pour que tout reste fluide, et les très grandes images attendent que vous fassiez une petite pause. Quand vous fermez Pigoune, il garde ce qu’il a déjà trouvé et reprend à cet endroit la fois suivante. Une petite barre d’avancement au-dessus de la Corbeille, dans la barre latérale, et l’onglet Résumé montrent où il en est, et l’onglet Doublons indique combien d’éléments attendent encore.
 
 #### Lancer la recherche
 

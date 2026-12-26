@@ -1,7 +1,6 @@
 use std::collections::HashSet;
-use std::mem;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use adw::prelude::*;
 use adw::subclass::prelude::ObjectSubclassIsExt;
@@ -13,6 +12,7 @@ use pigoune_core::{
 
 use pigoune_core::annotations::AnnotationDocument;
 
+use crate::analysis_pace::{LONGEST_UNRECORDED, Work};
 use crate::library_info_dialog::{AnalysisActions, ImageTextProgress};
 use crate::window::{PigouneWindow, readable_original};
 use crate::{annotated_files, asset_colors, error_messages, image_check, settings, thumbnails};
@@ -43,12 +43,34 @@ struct WaitingImage {
     pixels: u32,
     annotation: Option<AnnotationRender>,
     size: (u32, u32),
+    work: Work,
 }
 
+#[derive(Debug)]
 struct ReadImage {
     id: AssetId,
     annotation_key: Option<String>,
     text: String,
+}
+
+#[derive(Debug, Default)]
+pub struct ReadTexts {
+    recipe: String,
+    since: Option<Instant>,
+    images: Vec<ReadImage>,
+}
+
+impl ReadTexts {
+    fn are_to_be_recorded(&self) -> bool {
+        self.images.len() >= BATCH
+            || self
+                .since
+                .is_some_and(|since| since.elapsed() >= LONGEST_UNRECORDED)
+    }
+
+    pub fn forget_one(&mut self, id: AssetId) {
+        self.images.retain(|image| image.id != id);
+    }
 }
 
 struct Batch {
@@ -202,21 +224,27 @@ async fn read_waiting_images(window: &glib::WeakRef<PigouneWindow>) -> Option<()
     let mut away: HashSet<AssetId> = window.upgrade()?.imp().slow_image_texts.borrow().clone();
     window.upgrade()?.count_out_of_reach(away.len());
     loop {
+        activity.wait_for_a_lull().await;
+        window.upgrade()?.record_read_texts()?;
         let batch = window.upgrade()?.next_batch(&away)?;
-        let mut read: Vec<ReadImage> = Vec::with_capacity(BATCH);
         for image in &batch.images {
-            if !activity.is_calm() {
-                window
-                    .upgrade()?
-                    .record_image_texts(&batch, &mem::take(&mut read))?;
-                activity.wait_for_calm().await;
+            if window.upgrade()?.has_texts_to_record() {
+                activity.wait_for_a_lull().await;
+                window.upgrade()?.record_read_texts()?;
             }
+            let _turn = activity.wait_for_turn(image.work).await;
             if !window.upgrade()?.still_wants(&batch) {
                 break;
             }
             match read_with_a_second_chance(image, &batch.languages, window).await {
-                Reading::Text(text) => read.push(image.read_as(text).await),
-                Reading::Failed => read.push(image.read_as(String::new()).await),
+                Reading::Text(text) => {
+                    let read = image.read_as(text).await;
+                    window.upgrade()?.keep_read_text(&batch, read);
+                }
+                Reading::Failed => {
+                    let read = image.read_as(String::new()).await;
+                    window.upgrade()?.keep_read_text(&batch, read);
+                }
                 reading @ (Reading::FileAway | Reading::PutOff) => {
                     if matches!(reading, Reading::PutOff) {
                         let window = window.upgrade()?;
@@ -227,19 +255,13 @@ async fn read_waiting_images(window: &glib::WeakRef<PigouneWindow>) -> Option<()
                 }
                 Reading::ReaderBroken => {
                     let window = window.upgrade()?;
-                    window.record_image_texts(&batch, &read)?;
+                    window.record_read_texts()?;
                     window.imp().image_text_setup.replace(None);
                     window.read_again_after_a_breakdown();
                     return None;
                 }
             }
-            if read.len() >= BATCH {
-                window
-                    .upgrade()?
-                    .record_image_texts(&batch, &mem::take(&mut read))?;
-            }
         }
-        window.upgrade()?.record_image_texts(&batch, &read)?;
     }
 }
 
@@ -377,6 +399,7 @@ impl PigouneWindow {
             }
             if let Some(window) = window.upgrade() {
                 window.imp().reading_image_text.set(false);
+                window.show_late_results();
                 window.hide_a_finished_analysis();
                 window.refresh_a_search_without_results();
             }
@@ -536,13 +559,14 @@ impl PigouneWindow {
         let (languages, recipe) = self.languages_now()?;
         let library = self.imp().library.borrow();
         let library = library.as_ref()?;
-        let images: Vec<WaitingImage> = library
+        let mut images: Vec<WaitingImage> = library
             .assets_awaiting_image_text(&recipe, WAITING_AT_ONCE + away.len())
             .ok()?
             .into_iter()
             .filter(|id| !away.contains(id))
             .filter_map(|id| waiting_image(library, id))
             .collect();
+        images.sort_by_key(|image| image.work == Work::Heavy);
         (!images.is_empty()).then(|| Batch {
             generation: self.imp().library_generation.get(),
             recipe,
@@ -557,38 +581,64 @@ impl PigouneWindow {
             && self.image_text_recipe().as_deref() == Some(batch.recipe.as_str())
     }
 
-    fn record_image_texts(&self, batch: &Batch, read: &[ReadImage]) -> Option<()> {
-        if read.is_empty()
-            || !self.image_text_is_wanted()
-            || !self.is_library_generation(batch.generation)
-        {
-            return Some(());
+    fn keep_read_text(&self, batch: &Batch, read: ReadImage) {
+        if !self.is_library_generation(batch.generation) {
+            return;
         }
+        let mut finished = self.imp().finished.texts.borrow_mut();
+        finished.recipe.clone_from(&batch.recipe);
+        finished.since.get_or_insert_with(Instant::now);
+        finished.images.push(read);
+    }
+
+    fn has_texts_to_record(&self) -> bool {
+        self.imp().finished.texts.borrow().are_to_be_recorded()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn count_finished_texts(&self) -> usize {
+        self.imp().finished.texts.borrow().images.len()
+    }
+
+    pub(crate) fn store_finished_texts(&self) -> Option<Vec<(AssetId, String)>> {
         let mut library = self.imp().library.borrow_mut();
-        let library_now = library.as_mut()?;
-        let current: Vec<(AssetId, String)> = read
-            .iter()
+        let library = library.as_mut()?;
+        let finished = self.imp().finished.texts.take();
+        if finished.images.is_empty() || !self.image_text_is_wanted() {
+            return Some(Vec::new());
+        }
+        let current: Vec<(AssetId, String)> = finished
+            .images
+            .into_iter()
             .filter(|image| {
-                library_now
+                library
                     .annotation_render(image.id)
                     .is_ok_and(|render| annotation_key(render.as_ref()) == image.annotation_key)
             })
-            .map(|image| (image.id, image.text.clone()))
+            .map(|image| (image.id, image.text))
             .collect();
-        library_now
-            .record_image_texts(&batch.recipe, &current)
+        library
+            .record_image_texts(&finished.recipe, &current)
             .ok()?;
-        drop(library);
+        Some(current)
+    }
+
+    fn record_read_texts(&self) -> Option<()> {
+        if self.imp().finished.texts.borrow().images.is_empty() {
+            return Some(());
+        }
+        let recorded = self.store_finished_texts()?;
         self.imp().image_text_broke_down.set(false);
-        if current.iter().any(|(_, text)| !text.is_empty()) {
-            self.refresh_after_reading();
+        if recorded.iter().any(|(_, text)| !text.is_empty()) {
+            self.imp().texts_to_show.set(true);
+            self.show_new_results();
         } else {
             self.refresh_a_search_without_results();
         }
         Some(())
     }
 
-    fn refresh_after_reading(&self) {
+    pub(crate) fn refresh_after_reading(&self) {
         let imp = self.imp();
         let searching = !imp.search_query.borrow().trim().is_empty();
         let smart_collections_search = imp
@@ -631,6 +681,7 @@ fn waiting_image(library: &Library, id: AssetId) -> Option<WaitingImage> {
         id,
         file: readable_original(library, &asset),
         size: known_size(&asset),
+        work: Work::of(&asset),
         pixels: shown_shape(&asset, annotation.as_ref())
             .map_or(usual, |shape| pixels_to_read(usual, shape)),
         annotation,

@@ -124,6 +124,7 @@ mod imp {
         pub awaited_release: RefCell<Option<gtk::EventControllerLegacy>>,
         pub delayed_sort: RefCell<Option<glib::SourceId>>,
         pub replaced_in_use: RefCell<Vec<glib::WeakRef<super::PigouneAssetObject>>>,
+        pub activity: std::cell::OnceCell<crate::analysis_pace::Activity>,
     }
 
     impl Default for PigouneAssetGrid {
@@ -176,6 +177,7 @@ mod imp {
                 awaited_release: RefCell::default(),
                 delayed_sort: RefCell::default(),
                 replaced_in_use: RefCell::default(),
+                activity: std::cell::OnceCell::new(),
             }
         }
     }

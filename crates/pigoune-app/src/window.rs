@@ -6,6 +6,7 @@ use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Instant;
 
 use adw::prelude::*;
 use adw::subclass::prelude::*;
@@ -22,7 +23,7 @@ use pigoune_core::{
     VisualDetail, batch_command, dominant_colors, library_display_name, visual_analysis,
 };
 
-use crate::analysis_pace;
+use crate::analysis_pace::{self, LONGEST_UNRECORDED, Work};
 use crate::annotated_files;
 use crate::asset_colors;
 use crate::asset_details::AnnotationAccess;
@@ -418,6 +419,10 @@ mod imp {
         pub images_not_drawn: RefCell<std::collections::HashSet<pigoune_core::AssetId>>,
         pub rebuilding_thumbnails: Cell<Option<u32>>,
         pub activity: crate::analysis_pace::Activity,
+        pub finished: crate::finished_analyses::FinishedAnalyses,
+        pub analysis_requested: Cell<bool>,
+        pub colors_to_show: Cell<bool>,
+        pub texts_to_show: Cell<bool>,
         pub library_generation: Cell<u32>,
         pub library_actions_enabled: Cell<bool>,
         pub importing: Cell<bool>,
@@ -1114,6 +1119,7 @@ impl PigouneWindow {
             glib::Propagation::Proceed
         });
         self.add_controller(events);
+        self.imp().asset_grid.notice_scrolling(&self.imp().activity);
     }
 
     fn type_to_search(&self) {
@@ -2385,6 +2391,7 @@ impl PigouneWindow {
         self.put_back_stored_file(id, copy)?;
         self.imp().images_not_drawn.borrow_mut().remove(&id);
         self.imp().slow_image_texts.borrow_mut().remove(&id);
+        self.imp().finished.forget_one(id);
         self.imp().asset_grid.forget_thumbnails();
         self.imp().asset_grid.remove_assets(&[id]);
         self.analyse_colors();
@@ -2681,6 +2688,7 @@ impl PigouneWindow {
     }
 
     fn show_library(&self, library: Library) {
+        self.leave_the_analyses_of_this_library();
         if self.keep_draft() {
             self.close_editor();
         }
@@ -2737,6 +2745,7 @@ impl PigouneWindow {
     }
 
     fn analyse_colors(&self) {
+        self.imp().analysis_requested.set(true);
         if self.imp().analysing_colors.replace(true) {
             return;
         }
@@ -2745,16 +2754,19 @@ impl PigouneWindow {
         let window = self.clone();
         glib::spawn_future_local(async move {
             loop {
+                window.imp().analysis_requested.set(false);
                 let generation = window.imp().library_generation.get();
                 let colors_recorded = window.analyse_pending_colors().await;
                 let hashes_recorded = window.analyse_pending_visual_hashes().await;
                 let recorded = colors_recorded && hashes_recorded;
                 let library_changed = !window.is_library_generation(generation);
-                if !((recorded || library_changed) && window.analysis_is_pending()) {
+                let goes_on = recorded || library_changed || window.imp().analysis_requested.get();
+                if !(goes_on && window.analysis_is_pending()) {
                     break;
                 }
             }
             window.imp().analysing_colors.set(false);
+            window.show_late_results();
             window.read_image_texts();
             window.hide_a_finished_analysis();
         });
@@ -2778,61 +2790,83 @@ impl PigouneWindow {
         self.imp().library_generation.get() == generation
     }
 
-    fn record_colors(
-        &self,
-        generation: u32,
-        analysed: &[(AssetId, Vec<pigoune_core::DominantColor>)],
-    ) -> bool {
-        if !self.is_library_generation(generation) {
-            return false;
+    async fn record_colors(&self, generation: u32) -> bool {
+        if self.imp().finished.colors.borrow().is_empty() {
+            return true;
         }
-        let recorded = self
-            .imp()
-            .library
-            .borrow_mut()
-            .as_mut()
-            .map(|library| library.record_colors_batch(analysed));
-        let done = matches!(recorded, Some(Ok(())));
+        self.imp().activity.wait_for_a_lull().await;
+        let done = self.is_library_generation(generation) && self.store_finished_colors();
         if done {
-            self.show_new_colors();
+            self.imp().colors_to_show.set(true);
+            self.show_new_results();
         }
         done
     }
 
-    fn record_analyses(
-        &self,
-        generation: u32,
-        analysed: &[(AssetId, Option<VisualAnalysis>)],
-    ) -> bool {
-        if !self.is_library_generation(generation) {
-            return false;
+    async fn record_drawings(&self, generation: u32) -> bool {
+        if self.imp().finished.drawings.borrow().is_empty() {
+            return true;
         }
-        let recorded = self
-            .imp()
+        self.imp().activity.wait_for_a_lull().await;
+        self.is_library_generation(generation) && self.store_finished_drawings()
+    }
+
+    pub(crate) fn show_new_results(&self) {
+        let imp = self.imp();
+        let is_late = imp.colors_to_show.get() || imp.texts_to_show.get();
+        if is_late && imp.activity.may_refresh() {
+            self.show_late_results();
+        }
+    }
+
+    pub(crate) fn show_late_results(&self) {
+        if self.imp().colors_to_show.take() {
+            self.show_new_colors();
+        }
+        if self.imp().texts_to_show.take() {
+            self.refresh_after_reading();
+        }
+    }
+
+    fn work_of(&self, id: AssetId, thumbnail_file: &Path) -> Work {
+        if thumbnail_file.exists() {
+            return Work::Light;
+        }
+        self.imp()
             .library
-            .borrow_mut()
-            .as_mut()
-            .map(|library| library.record_visual_analysis_batch(analysed));
-        matches!(recorded, Some(Ok(())))
+            .borrow()
+            .as_ref()
+            .and_then(|library| library.asset(id).ok().flatten())
+            .map_or(Work::Light, |asset| Work::of(&asset))
     }
 
     async fn analyse_pending_colors(&self) -> bool {
-        let generation = self.imp().library_generation.get();
+        let imp = self.imp();
+        let generation = imp.library_generation.get();
+        if !self.record_colors(generation).await {
+            return false;
+        }
+        let mut recorded_at = Instant::now();
         while let Some(pending) = self.files_awaiting_colors()
             && !pending.is_empty()
         {
-            let mut analysed = Vec::with_capacity(pending.len());
             for (id, file, thumbnail_file) in pending {
-                if !self.imp().activity.is_calm()
-                    && !analysed.is_empty()
-                    && !self.record_colors(generation, &std::mem::take(&mut analysed))
-                {
+                if recorded_at.elapsed() >= LONGEST_UNRECORDED {
+                    if !self.record_colors(generation).await {
+                        return false;
+                    }
+                    recorded_at = Instant::now();
+                }
+                let work = self.work_of(id, &thumbnail_file);
+                let _turn = imp.activity.wait_for_turn(work).await;
+                if !self.is_library_generation(generation) {
                     return false;
                 }
-                if !self.wait_for_calm_in(generation).await {
+                let texture = thumbnails::thumbnail(&file, &thumbnail_file).await;
+                if !self.is_library_generation(generation) {
                     return false;
                 }
-                let Some(texture) = thumbnails::thumbnail(&file, &thumbnail_file).await else {
+                let Some(texture) = texture else {
                     self.imp().images_not_drawn.borrow_mut().insert(id);
                     continue;
                 };
@@ -2840,9 +2874,12 @@ impl PigouneWindow {
                 let colors = gio::spawn_blocking(move || dominant_colors(&pixels))
                     .await
                     .unwrap_or_default();
-                analysed.push((id, colors));
+                if !self.is_library_generation(generation) {
+                    return false;
+                }
+                imp.finished.colors.borrow_mut().push((id, colors));
             }
-            if !self.record_colors(generation, &analysed) {
+            if !self.record_colors(generation).await {
                 return false;
             }
         }
@@ -2850,29 +2887,39 @@ impl PigouneWindow {
     }
 
     async fn analyse_pending_visual_hashes(&self) -> bool {
-        let generation = self.imp().library_generation.get();
+        let imp = self.imp();
+        let generation = imp.library_generation.get();
+        if !self.record_drawings(generation).await {
+            return false;
+        }
+        let mut recorded_at = Instant::now();
         while let Some(pending) = self.files_awaiting_visual_hashes()
             && !pending.is_empty()
         {
-            let mut analysed = Vec::with_capacity(pending.len());
             for (id, file, thumbnail_file) in pending {
-                if !self.imp().activity.is_calm()
-                    && !analysed.is_empty()
-                    && !self.record_analyses(generation, &std::mem::take(&mut analysed))
-                {
+                if recorded_at.elapsed() >= LONGEST_UNRECORDED {
+                    if !self.record_drawings(generation).await {
+                        return false;
+                    }
+                    recorded_at = Instant::now();
+                }
+                let work = self.work_of(id, &thumbnail_file);
+                let _turn = imp.activity.wait_for_turn(work).await;
+                if !self.is_library_generation(generation) {
                     return false;
                 }
-                if !self.wait_for_calm_in(generation).await {
+                let analysis = analyse_drawing(&file, &thumbnail_file).await;
+                if !self.is_library_generation(generation) {
                     return false;
                 }
-                match analyse_drawing(&file, &thumbnail_file).await {
-                    Some(analysis) => analysed.push((id, analysis)),
+                match analysis {
+                    Some(analysis) => imp.finished.drawings.borrow_mut().push((id, analysis)),
                     None => {
-                        self.imp().images_not_drawn.borrow_mut().insert(id);
+                        imp.images_not_drawn.borrow_mut().insert(id);
                     }
                 }
             }
-            if !self.record_analyses(generation, &analysed) {
+            if !self.record_drawings(generation).await {
                 return false;
             }
         }
@@ -2938,6 +2985,7 @@ impl PigouneWindow {
         canceled: &AtomicBool,
         progress: &dyn Fn(u64, u64),
     ) -> Result<bool, String> {
+        self.store_finished_drawings();
         let unhashed = self
             .files_awaiting(|library| library.assets_awaiting_visual_hash(usize::MAX))
             .unwrap_or_default();
@@ -3281,6 +3329,7 @@ impl PigouneWindow {
     }
 
     fn release_library(&self) {
+        self.leave_the_analyses_of_this_library();
         let imp = self.imp();
         imp.sidebar.show_analysis(None);
         imp.library.replace(None);
@@ -7532,6 +7581,7 @@ impl PigouneWindow {
             self.leave_editor();
         }
         self.save_window_state();
+        self.store_finished_analyses();
         true
     }
 

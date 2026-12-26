@@ -289,7 +289,7 @@ The search does not look at the format. To keep only SVG files, for example, use
 
 #### Text in images
 
-Pigoune can also search the text inside your images. Turn on **Preferences › Behavior › Search the Text in Images** and, under **Languages to Read**, choose the languages of that text. Pigoune then reads your images quietly, only while you are not using it, and only on your computer: nothing is sent anywhere. The progress is shown in **Manage Library**, under **Overview**, **Read Again…** under **Storage** reads every image again, and a search in progress completes itself as images are read. When you select an image, the **Text in Image** section of the details shows what was read, so you can see why it was found, select the text and copy it.
+Pigoune can also search the text inside your images. Turn on **Preferences › Behavior › Search the Text in Images** and, under **Languages to Read**, choose the languages of that text. Pigoune then reads your images quietly in the background, more slowly while you are using it, and only on your computer: nothing is sent anywhere. The progress is shown in **Manage Library**, under **Overview**, **Read Again…** under **Storage** reads every image again, and a search in progress completes itself as images are read. When you select an image, the **Text in Image** section of the details shows what was read, so you can see why it was found, select the text and copy it.
 
 Annotated images are read as you see them, with their annotations and their crop. The text you type in an annotation is found too, and Pigoune reads the image again each time you save its annotations. Text that you blurred, pixelated, covered or cropped out is no longer found.
 
@@ -972,7 +972,7 @@ The check runs in the background and can be canceled. It never changes or delete
 
 The **Duplicates** tab groups the assets that look alike, such as the same logo as a PNG and an SVG, or in two sizes.
 
-Pigoune analyzes the image of every asset quietly in the background, only while you are not using it. A small progress bar above the Trash, in the sidebar, and the Overview tab show how far it has got, and the Duplicates tab says how many assets are still waiting.
+Pigoune analyzes the image of every asset quietly in the background. It works more slowly while you are using it, so that everything stays smooth, and very large images wait until you stop for a moment. When you close Pigoune, it keeps what it has already found and goes on from there the next time. A small progress bar above the Trash, in the sidebar, and the Overview tab show how far it has got, and the Duplicates tab says how many assets are still waiting.
 
 #### Run the search
 

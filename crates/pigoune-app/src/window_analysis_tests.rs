@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use adw::subclass::prelude::*;
 use gtk::glib;
+use gtk::prelude::AdjustmentExt;
 use pigoune_core::{AssetColor, DominantColor, Library, Rgb, RgbaImage, visual_analysis};
 
 use super::PigouneWindow;
@@ -369,7 +370,223 @@ pub fn an_image_that_cannot_be_drawn_is_not_announced_as_being_analysed() {
     assert!(matches!(outcome(), SimilarOutcome::Pending));
 }
 
-const ANALYSIS_TESTS: [(&str, fn()); 10] = [
+const LONGEST_ANALYSIS: Duration = Duration::from_secs(30);
+
+fn pump_while_used(window: &PigouneWindow, mut done: impl FnMut() -> bool) -> bool {
+    let context = glib::MainContext::default();
+    let started = Instant::now();
+    while started.elapsed() < LONGEST_ANALYSIS {
+        if done() {
+            return true;
+        }
+        if started.elapsed().as_millis() % 700 < 20 {
+            window.imp().activity.noticed();
+        }
+        assert!(!window.imp().activity.is_calm(), "the app is being used");
+        context.iteration(false);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    false
+}
+
+pub fn the_analysis_goes_on_while_the_app_is_used() {
+    let rig = rig();
+    let window = &rig.window;
+    let libraries = libraries(&TWO_FILES);
+    open_in(window, &libraries.first_root);
+    window.imp().activity.noticed();
+
+    let colors = start(window, Analysis::Colors);
+    let hashes = start(window, Analysis::Hashes);
+
+    assert!(pump_while_used(window, || {
+        awaiting_hash(window, &libraries.first_root) == 0
+            && colors_of(window, &libraries.first_root)
+                .iter()
+                .all(|(_, colors)| colors != "[]")
+    }));
+    let context = glib::MainContext::default();
+    assert_eq!(context.block_on(colors).ok(), Some(true));
+    assert_eq!(context.block_on(hashes).ok(), Some(true));
+}
+
+fn finished(window: &PigouneWindow) -> (usize, usize) {
+    let finished = &window.imp().finished;
+    (
+        finished.colors.borrow().len(),
+        finished.drawings.borrow().len(),
+    )
+}
+
+fn analyse_one_image(
+    window: &PigouneWindow,
+    root: &Path,
+    analysis: Analysis,
+) -> glib::JoinHandle<bool> {
+    open_in(window, root);
+    window.imp().activity.noticed();
+    let running = start(window, analysis);
+    assert!(pump_while_used(window, || {
+        let (colors, drawings) = finished(window);
+        colors + drawings == 1
+    }));
+    running
+}
+
+fn awaiting_colors(window: &PigouneWindow, root: &Path) -> usize {
+    read_from(window, root, |library| {
+        library
+            .assets_awaiting_colors(usize::MAX)
+            .expect("the waiting assets are listed")
+            .len()
+    })
+}
+
+fn closing_the_library_keeps(analysis: Analysis) {
+    let rig = rig();
+    let window = &rig.window;
+    let libraries = libraries(&TWO_FILES);
+    let root = &libraries.first_root;
+    let running = analyse_one_image(window, root, analysis);
+    let awaiting = |root: &Path| match analysis {
+        Analysis::Colors => awaiting_colors(window, root),
+        Analysis::Hashes => awaiting_hash(window, root),
+    };
+    assert_eq!(awaiting(root), 2, "nothing is recorded yet");
+
+    window.release_library();
+
+    assert_eq!(awaiting(root), 1, "only the other image is analysed again");
+    let context = glib::MainContext::default();
+    assert_eq!(context.block_on(running).ok(), Some(false));
+    assert_eq!(finished(window), (0, 0), "nothing is kept for later");
+}
+
+pub fn closing_the_library_keeps_the_colors_already_found() {
+    closing_the_library_keeps(Analysis::Colors);
+}
+
+pub fn closing_the_library_keeps_the_fingerprints_already_found() {
+    closing_the_library_keeps(Analysis::Hashes);
+}
+
+pub fn what_was_analysed_during_an_import_is_recorded_after_it() {
+    let rig = rig();
+    let window = &rig.window;
+    let libraries = libraries(&ONE_FILE);
+    let context = glib::MainContext::default();
+    open_in(window, &libraries.first_root);
+    let held = hold_every_load_slot();
+    wait_until_calm(window);
+    let hashes = start(window, Analysis::Hashes);
+    pump(WAIT_IN_THUMBNAIL);
+    let importing = window.imp().library.take();
+    drop(held);
+
+    assert_eq!(context.block_on(hashes).ok(), Some(false));
+    assert_eq!(finished(window), (0, 1));
+
+    window.imp().library.replace(importing);
+    window.store_finished_analyses();
+    assert_eq!(finished(window), (0, 0));
+    assert_eq!(awaiting_hash(window, &libraries.first_root), 0);
+}
+
+pub fn a_file_put_back_is_analysed_again() {
+    let rig = rig();
+    let window = &rig.window;
+    let libraries = libraries(&TWO_FILES);
+    let running = analyse_one_image(window, &libraries.first_root, Analysis::Hashes);
+    let id = window.imp().finished.drawings.borrow()[0].0;
+    let copy = {
+        let library = window.imp().library.borrow();
+        let library = library.as_ref().expect("open");
+        let asset = library.asset(id).expect("read").expect("an image");
+        let copy = libraries.first.0.join("copy");
+        std::fs::copy(library.root().join(asset.stored_path), &copy).expect("copied");
+        copy
+    };
+
+    assert!(window.replace_stored_file(id, &copy).is_ok());
+
+    assert_eq!(finished(window), (0, 0));
+    window.release_library();
+    let context = glib::MainContext::default();
+    assert_eq!(context.block_on(running).ok(), Some(false));
+}
+
+pub fn results_shown_too_early_are_shown_later() {
+    let rig = rig();
+    let window = &rig.window;
+    let libraries = libraries(&ONE_FILE);
+    open_in(window, &libraries.first_root);
+    let imp = window.imp();
+    imp.activity.noticed();
+    assert!(imp.activity.may_refresh());
+    imp.colors_to_show.set(true);
+
+    window.show_new_results();
+    assert!(imp.colors_to_show.get(), "the last refresh is too recent");
+
+    window.follow_analysis();
+    pump(Duration::from_secs(5));
+    assert!(!imp.colors_to_show.get(), "the new colors stay hidden");
+}
+
+pub fn scrolling_counts_as_a_use_in_every_view() {
+    let _rig = rig();
+    for view in ["grid", "list", "mosaic"] {
+        for built_first in [true, false] {
+            let grid: crate::asset_grid::PigouneAssetGrid = glib::Object::new();
+            let activity = crate::analysis_pace::Activity::default();
+            if !built_first {
+                grid.notice_scrolling(&activity);
+            }
+            grid.set_view_mode(view);
+            if built_first {
+                grid.notice_scrolling(&activity);
+            }
+            let adjustment = grid.scrolling_of_the_view();
+            activity.was_used(Duration::from_secs(5));
+            assert!(activity.is_calm());
+
+            adjustment.configure(0.0, 0.0, 1000.0, 1.0, 10.0, 100.0);
+            adjustment.set_value(50.0);
+
+            assert!(!activity.is_calm(), "{view}, built first: {built_first}");
+        }
+    }
+}
+
+const ANALYSIS_TESTS: [(&str, fn()); 17] = [
+    (
+        "results_shown_too_early_are_shown_later",
+        results_shown_too_early_are_shown_later,
+    ),
+    (
+        "scrolling_counts_as_a_use_in_every_view",
+        scrolling_counts_as_a_use_in_every_view,
+    ),
+    (
+        "the_analysis_goes_on_while_the_app_is_used",
+        the_analysis_goes_on_while_the_app_is_used,
+    ),
+    (
+        "closing_the_library_keeps_the_colors_already_found",
+        closing_the_library_keeps_the_colors_already_found,
+    ),
+    (
+        "closing_the_library_keeps_the_fingerprints_already_found",
+        closing_the_library_keeps_the_fingerprints_already_found,
+    ),
+    (
+        "what_was_analysed_during_an_import_is_recorded_after_it",
+        what_was_analysed_during_an_import_is_recorded_after_it,
+    ),
+    (
+        "a_file_put_back_is_analysed_again",
+        a_file_put_back_is_analysed_again,
+    ),
     (
         "a_search_without_result_does_not_wait_for_an_image_that_cannot_be_drawn",
         a_search_without_result_does_not_wait_for_an_image_that_cannot_be_drawn,

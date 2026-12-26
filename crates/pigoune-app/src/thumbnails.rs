@@ -81,6 +81,10 @@ pub fn hold_every_load_slot() -> Vec<crate::load_slots::Slot> {
         .collect()
 }
 
+pub fn are_loading() -> bool {
+    LOAD_SLOTS.with(LoadSlots::are_taken)
+}
+
 pub async fn thumbnail(file: &Path, thumbnail_file: &Path) -> Option<gdk::Texture> {
     thumbnail_from(async { Some(file.to_path_buf()) }, thumbnail_file).await
 }
@@ -243,7 +247,7 @@ async fn reduced_image(file: PathBuf, pixels: u32) -> Option<gdk::Texture> {
     Some(downscaled(texture, width, height, slot).await)
 }
 
-fn is_huge(width: u32, height: u32) -> bool {
+pub fn is_huge(width: u32, height: u32) -> bool {
     u64::from(width) * u64::from(height) > HUGE_IMAGE_PIXELS
 }
 

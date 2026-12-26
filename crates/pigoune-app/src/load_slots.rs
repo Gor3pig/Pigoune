@@ -19,6 +19,10 @@ impl LoadSlots {
         Slot(self.released.clone())
     }
 
+    pub fn are_taken(&self) -> bool {
+        !self.taken.is_empty()
+    }
+
     #[cfg(test)]
     pub fn try_acquire(&self) -> Option<Slot> {
         self.taken

@@ -941,6 +941,50 @@ fn a_very_short_analysis_is_not_shown() {
     assert!(is_over && !was_shown);
 }
 
+fn closing_the_library_keeps_the_texts_already_read() {
+    let rig = rig();
+    let window = &rig.window;
+    let folder = Folder::new("image-text-kept");
+    let root = library(&folder, "Texts");
+    open(window, &root);
+    turn(window, true);
+    assert!(pump_until(|| window.count_finished_texts() == 1));
+    assert_eq!(waiting(window), 2, "nothing is recorded yet");
+
+    window.close_library();
+
+    assert_eq!(window.count_finished_texts(), 0);
+    open(window, &root);
+    assert_eq!(
+        waiting(window),
+        1,
+        "only the image being read is read again"
+    );
+    assert_eq!(found(window, "secours"), 1);
+}
+
+fn images_are_read_while_the_app_is_used() {
+    let rig = rig();
+    let window = &rig.window;
+    let folder = Folder::new("image-text-used");
+    open(window, &library(&folder, "Texts"));
+    turn(window, true);
+    let started = Instant::now();
+
+    let is_over = pump_until(|| {
+        if started.elapsed().as_millis() % 700 < 20 {
+            window.imp().activity.noticed();
+        }
+        assert!(!window.imp().activity.is_calm(), "the app is being used");
+        window.image_text_recipe().is_some()
+            && waiting(window) == 0
+            && !window.imp().reading_image_text.get()
+    });
+
+    assert!(is_over, "the images were not read");
+    assert_eq!(found(window, "secours"), 2);
+}
+
 struct Case {
     name: &'static str,
     reader: &'static [&'static str],
@@ -951,7 +995,7 @@ const fn case(name: &'static str, reader: &'static [&'static str], test: fn()) -
     Case { name, reader, test }
 }
 
-const CASES: [Case; 31] = [
+const CASES: [Case; 33] = [
     case(
         "same-progress",
         &[SETUP, VERY_SLOWLY, WORDS],
@@ -963,6 +1007,16 @@ const CASES: [Case; 31] = [
         the_sidebar_hides_an_analysis_that_the_power_saver_stops,
     ),
     case("short", &[SETUP, WORDS], a_very_short_analysis_is_not_shown),
+    case(
+        "used",
+        &[SETUP, WORDS],
+        images_are_read_while_the_app_is_used,
+    ),
+    case(
+        "kept",
+        &[SETUP, SLOWLY, WORDS],
+        closing_the_library_keeps_the_texts_already_read,
+    ),
     case(
         "desktop",
         &[SETUP, WORDS],

@@ -284,8 +284,8 @@ impl PigouneLibraryInfoDialog {
             paused_text()
         } else {
             ngettext(
-                "Analysis in progress: {done} of {total} asset. Pigoune works quietly, only while you are not using it.",
-                "Analysis in progress: {done} of {total} assets. Pigoune works quietly, only while you are not using it.",
+                "Analysis in progress: {done} of {total} asset. Pigoune works quietly in the background, and more slowly while you are using it.",
+                "Analysis in progress: {done} of {total} assets. Pigoune works quietly in the background, and more slowly while you are using it.",
                 u32::try_from(total).unwrap_or(u32::MAX),
             )
             .replace("{done}", &done.to_string())
@@ -719,7 +719,7 @@ impl PigouneLibraryInfoDialog {
                 done,
             )),
             Some(&gettext(
-                "Pigoune reads quietly, only while you are not using it, so this can take a while. The text already found can still be searched in the meantime.",
+                "Pigoune reads quietly in the background, and more slowly while you are using it, so this can take a while. The text already found can still be searched in the meantime.",
             )),
         );
         alert.add_response(CANCEL_RESPONSE, &gettext("_Cancel"));

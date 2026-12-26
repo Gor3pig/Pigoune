@@ -52,6 +52,10 @@ impl PigouneWindow {
                 #[upgrade_or]
                 glib::ControlFlow::Break,
                 move || {
+                    if window.is_in_the_middle_of_a_gesture() {
+                        return glib::ControlFlow::Continue;
+                    }
+                    window.show_new_results();
                     let sidebar_waits = window.show_analysis_in_sidebar();
                     let library_info_waits = window.show_analysis_in_library_info();
                     if sidebar_waits || library_info_waits {
@@ -62,6 +66,11 @@ impl PigouneWindow {
                 }
             ),
         );
+    }
+
+    fn is_in_the_middle_of_a_gesture(&self) -> bool {
+        let activity = &self.imp().activity;
+        !activity.is_calm() && !activity.is_in_a_lull()
     }
 
     fn analysis_is_running(&self) -> bool {
