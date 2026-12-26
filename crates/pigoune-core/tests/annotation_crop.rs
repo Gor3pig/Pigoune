@@ -481,3 +481,15 @@ fn a_tiny_image_is_cropped_with_any_gesture() {
         }
     }
 }
+
+#[test]
+fn resetting_frees_the_proportions_so_that_the_list_tells_the_truth() {
+    let mut editor = CropEditor::new(1600, 900, None);
+    editor.set_ratio(CropRatio::Square);
+    assert_eq!(editor.size(), (900, 900));
+
+    editor.reset();
+
+    assert_eq!(editor.size(), (1600, 900));
+    assert_eq!(editor.ratio(), CropRatio::Free);
+}

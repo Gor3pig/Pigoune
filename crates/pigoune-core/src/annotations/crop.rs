@@ -130,6 +130,7 @@ impl CropEditor {
 
     pub fn reset(&mut self) {
         self.state = State::Idle;
+        self.ratio = CropRatio::Free;
         self.frame = full_frame(self.image);
     }
 

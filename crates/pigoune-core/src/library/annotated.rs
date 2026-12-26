@@ -13,7 +13,7 @@ use super::{
 };
 use crate::annotations::AnnotationDocument;
 
-pub const RENDER_VERSION: u32 = 5;
+pub const RENDER_VERSION: u32 = 6;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AnnotationRender {

@@ -1,4 +1,4 @@
-use gtk::prelude::*;
+use adw::prelude::*;
 use gtk::subclass::prelude::*;
 use gtk::{gdk, glib};
 use pigoune_core::AssetId;
@@ -357,6 +357,22 @@ pub fn the_crop_tool_works_on_the_next_image(editor: &PigouneEditor) {
     editor.choose_tool(EditorTool::Crop);
 
     assert!(editor.is_cropping(), "the tool shows no frame");
+}
+
+pub fn resetting_a_crop_shows_free_proportions() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let editor: PigouneEditor = glib::Object::new();
+    editor.open_texture(&texture());
+    editor.choose_tool(EditorTool::Crop);
+    let list = editor.imp().crop_ratio_row.get();
+    list.set_selected(2);
+    let square = editor.imp().crop_size_row.subtitle();
+
+    editor.on_crop_reset_clicked();
+
+    assert_eq!(list.selected(), 0, "the list says free");
+    assert_ne!(editor.imp().crop_size_row.subtitle(), square);
 }
 
 pub fn a_text_being_typed_needs_saving(editor: &PigouneEditor) {

@@ -951,19 +951,39 @@ fn draw_text(snapshot: &gtk::Snapshot, shape: &Shape, draw: &Draw) {
         );
         snapshot.append_fill(&path, gsk::FillRule::Winding, &backdrop);
     }
-    let letters = if bubble {
-        Color {
-            a: ink.a,
-            ..text_color_over(ink)
-        }
-    } else {
-        ink
+    let letters = Color {
+        a: ink.a,
+        ..if bubble { text_color_over(ink) } else { ink }
     };
     if shape.toggle("outline") {
-        draw_text_outline(snapshot, &layout, shape, text_color_over(letters));
+        draw_outlined_text(snapshot, &layout, shape, letters);
+    } else {
+        snapshot.append_layout(&layout, &rgba(letters));
     }
-    snapshot.append_layout(&layout, &rgba(letters));
     snapshot.restore();
+}
+
+fn draw_outlined_text(
+    snapshot: &gtk::Snapshot,
+    layout: &pango::Layout,
+    shape: &Shape,
+    letters: Color,
+) {
+    let translucent = letters.a < u8::MAX;
+    if translucent {
+        snapshot.push_opacity(f64::from(letters.a) / 255.0);
+    }
+    draw_text_outline(snapshot, layout, shape, text_color_over(letters));
+    snapshot.append_layout(
+        layout,
+        &rgba(Color {
+            a: u8::MAX,
+            ..letters
+        }),
+    );
+    if translucent {
+        snapshot.pop();
+    }
 }
 
 fn draw_text_outline(

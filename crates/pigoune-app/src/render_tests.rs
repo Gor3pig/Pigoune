@@ -424,6 +424,44 @@ fn text_steps_and_strokes_are_drawn(rig: &Rig) {
     assert_eq!(pen.at(60, 80), source(60, 80), "beside the stroke");
 }
 
+fn an_outlined_text_fades_as_a_whole(rig: &Rig) {
+    let flat = uniform_rig(rig, 128);
+    let draw = |opacity: f32| {
+        flat.export(&document(vec![shape(
+            "text",
+            Geometry::Anchor(Point { x: 20.0, y: 20.0 }),
+            &[
+                ("content", Value::from("Hi")),
+                ("font_size", number_to_value(60.0)),
+                ("color", paint(0, 0, 0)),
+                ("outline", Value::from(true)),
+                ("opacity", number_to_value(opacity)),
+            ],
+        )]))
+    };
+    let whole = draw(1.0);
+    let pixels = || (0..HEIGHT).flat_map(|y| (0..WIDTH).map(move |x| (x, y)));
+    for opacity in [0.8, 0.5, 0.2] {
+        let faded = draw(opacity);
+        let expected = |full: u8| 128.0 + (f32::from(full) - 128.0) * opacity;
+        for plain in [[0, 0, 0, 255], [255; 4]] {
+            let inside: Vec<_> = pixels()
+                .filter(|(x, y)| whole.at(*x, *y) == plain)
+                .collect();
+            assert!(inside.len() > 100, "letters and outline are both seen");
+            for (x, y) in inside {
+                let gap = f32::from(faded.at(x, y)[0]) - expected(plain[0]);
+                assert!(gap.abs() <= 3.0, "{x},{y} at {opacity}: {gap}");
+            }
+        }
+        for (x, y) in pixels() {
+            let shade = f32::from(faded.at(x, y)[0]);
+            let allowed = expected(0) - 2.0..=expected(255) + 2.0;
+            assert!(allowed.contains(&shade), "{x},{y} at {opacity}: {shade}");
+        }
+    }
+}
+
 fn translucent_effects_blend_with_the_image(rig: &Rig) {
     let highlight = rig.export(&document(vec![stroke(
         "highlighter",
@@ -1311,6 +1349,7 @@ fn an_option_is_offered_exactly_when_it_changes_the_drawing(rig: &Rig) {
 }
 
 fn what_the_options_do(rig: &Rig) {
+    an_outlined_text_fades_as_a_whole(rig);
     an_option_is_offered_exactly_when_it_changes_the_drawing(rig);
     a_dashed_pen_stroke_leaves_gaps_and_a_solid_one_does_not(rig);
 }
@@ -1441,6 +1480,7 @@ fn editor_panels() {
     crate::editor::panel_tests::a_setting_changed_on_an_annotation_serves_the_next_one();
     crate::editor::panel_tests::the_panel_only_offers_the_options_that_change_something();
     crate::editor::panel_tests::undoing_a_setting_offers_the_right_options_again();
+    crate::editor::panel_tests::resetting_a_crop_shows_free_proportions();
     crate::editor::panel_tests::two_palettes_are_named_and_a_single_one_is_not();
     crate::layers_panel::tests::the_rows_of_an_older_list_are_freed();
 }
