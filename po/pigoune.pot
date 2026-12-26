@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 12:35+0100\n"
+"POT-Creation-Date: 2026-12-26 12:39+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -9044,7 +9044,7 @@ msgstr ""
 #: crates/pigoune-app/ui/library-info-dialog.blp:492
 msgid ""
 "Tags, notes and favorites stay in Pigoune. This is not a full backup: for "
-"that, copy the library folder."
+"that, choose “Back Up Library…” in the main menu."
 msgstr ""
 
 #: crates/pigoune-app/src/health_page.rs:220

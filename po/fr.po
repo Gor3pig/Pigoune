@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 12:35+0100\n"
+"POT-Creation-Date: 2026-12-26 12:39+0100\n"
 "PO-Revision-Date: 2026-10-01 00:00+0200\n"
 "Last-Translator: Gor3pig\n"
 "Language-Team: French\n"
@@ -9936,10 +9936,11 @@ msgstr ""
 #: crates/pigoune-app/ui/library-info-dialog.blp:492
 msgid ""
 "Tags, notes and favorites stay in Pigoune. This is not a full backup: for "
-"that, copy the library folder."
+"that, choose “Back Up Library…” in the main menu."
 msgstr ""
 "Les tags, notes et favoris restent dans Pigoune. Ce n’est pas une sauvegarde "
-"complète : pour cela, copiez le dossier de la bibliothèque."
+"complète : pour cela, choisissez « Sauvegarder la bibliothèque… » dans le "
+"menu principal."
 
 #
 #: crates/pigoune-app/src/health_page.rs:220
