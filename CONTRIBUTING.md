@@ -165,10 +165,13 @@ The website at <https://gor3pig.github.io/Pigoune/> lives in `website/`: one pag
 a small script. It uses plain HTML, CSS and JavaScript, with no framework, no external fonts,
 no tracking and no request to other sites, and it works without JavaScript. The icon and the screenshots are taken from
 `data/` when the site is assembled, the screenshots being converted to WebP, which needs
-`cwebp` or ImageMagick. To preview it:
+`cwebp` or ImageMagick. The launch film, in English and in French, is too heavy for the repository:
+`website/film.sh` downloads it from its own release and checks its `sha256`. You can skip that step
+if you do not need to play the film. To preview the website:
 
 ```sh
 website/build.sh /tmp/pigoune-website
+website/film.sh /tmp/pigoune-website
 python3 -m http.server --directory /tmp/pigoune-website
 ```
 

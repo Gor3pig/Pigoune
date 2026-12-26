@@ -20,6 +20,33 @@ function enlargeScreenshotsOnClick() {
   });
 }
 
+function offerToPlayTheFilm() {
+  document.querySelectorAll(".film").forEach((film) => {
+    const video = film.querySelector("video");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "play";
+    const label = document.createElement("span");
+    label.className = "play-label";
+    const sign = document.createElement("span");
+    sign.textContent = "▶\uFE0E";
+    sign.setAttribute("aria-hidden", "true");
+    const duration = document.createElement("span");
+    duration.className = "duration";
+    duration.textContent = film.dataset.duration;
+    label.append(sign, film.dataset.labelPlay, duration);
+    button.append(label);
+    video.controls = false;
+    button.addEventListener("click", () => {
+      video.controls = true;
+      button.remove();
+      video.focus();
+      video.play().catch(() => {});
+    });
+    video.parentElement.append(button);
+  });
+}
+
 function runCarousels() {
   const calmRequested = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const savingData = Boolean(navigator.connection && navigator.connection.saveData);
@@ -217,5 +244,6 @@ function rememberChosenLanguage() {
 }
 
 rememberChosenLanguage();
+offerToPlayTheFilm();
 runCarousels();
 enlargeScreenshotsOnClick();

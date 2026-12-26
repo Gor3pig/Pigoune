@@ -182,10 +182,73 @@ a:focus-visible {
   color: var(--muted);
 }
 
-.showcase img {
+.film .screen {
+  position: relative;
+}
+
+.film video {
   display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
   border-radius: 14px;
+  background: #0b2730;
   box-shadow: var(--shadow);
+}
+
+.film figcaption {
+  margin-top: 0.9rem;
+}
+
+.film .credit {
+  display: block;
+  font-size: 0.85rem;
+}
+
+.film .credit a {
+  color: inherit;
+}
+
+.film .play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: rgb(0 0 6 / 0.22);
+  font: inherit;
+  cursor: pointer;
+}
+
+.film .play:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.film .play-label {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem 1.6rem 0.85rem 1.35rem;
+  border-radius: 999px;
+  background: #1c71d8;
+  color: #ffffff;
+  font-size: clamp(1rem, 2.4vw, 1.25rem);
+  font-weight: 700;
+  box-shadow: 0 6px 24px rgb(0 0 6 / 0.45);
+  transition: scale 0.2s ease;
+}
+
+.film .play:hover .play-label {
+  scale: 1.05;
+}
+
+.film .duration {
+  font-size: 0.8em;
+  font-weight: 400;
 }
 
 section {
@@ -277,6 +340,10 @@ figcaption {
 .steps {
   max-width: 44rem;
   margin: 0 auto;
+}
+
+.steps p code {
+  overflow-wrap: anywhere;
 }
 
 .steps h3 {
@@ -567,6 +634,16 @@ footer nav {
   transition-delay: 0s;
 }
 
+@media (max-width: 1140px) {
+  .carousel.enhanced .slide {
+    transform: translateX(min(2.5%, 0.9rem));
+  }
+
+  .carousel.enhanced .slide.past {
+    transform: translateX(max(-2.5%, -0.9rem));
+  }
+}
+
 .carousel.enhanced .controls {
   display: flex;
   justify-content: center;
@@ -686,6 +763,7 @@ footer nav {
 
 .carousel .rail {
   display: flex;
+  min-width: 0;
   gap: 0.45rem;
 }
 
@@ -757,8 +835,13 @@ footer nav {
     opacity: 1;
   }
 
+  .carousel .rail {
+    gap: 0.25rem;
+  }
+
   .carousel .dot {
-    width: 1.5rem;
+    flex: 0 1 1.5rem;
+    min-width: 0;
   }
 
   .carousel .thumb {

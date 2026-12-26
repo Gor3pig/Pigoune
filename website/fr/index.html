@@ -42,9 +42,15 @@
   </header>
 
   <main>
-    <div class="wrap showcase">
-      <a class="zoom" href="../images/01.webp"><img src="../images/01.webp" alt="La fenêtre principale de Pigoune, avec une grille d’icônes, d’émojis et d’illustrations" width="2900" height="1700"></a>
-    </div>
+    <figure class="wrap film" data-label-play="Voir le film" data-duration="2:34">
+      <div class="screen">
+        <video controls preload="none" playsinline width="1920" height="1080" poster="../images/film-fr.webp" aria-label="Le film de Pigoune, 2 minutes 34 secondes">
+          <source src="../film/pigoune-film-fr.mp4" type="video/mp4">
+          <a href="../film/pigoune-film-fr.mp4">Télécharger le film</a>
+        </video>
+      </div>
+      <figcaption>Pigoune en deux minutes et demie. <span class="credit">Musique : « Candlepower » de <a href="https://chriszabriskie.com">Chris Zabriskie</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.fr">CC BY 4.0</a>, modifiée.</span></figcaption>
+    </figure>
 
     <section class="wrap">
       <h2>Pigoune, c’est quoi ?</h2>
@@ -129,6 +135,10 @@
       <div class="carousel" data-label-previous="Image précédente" data-label-next="Image suivante" data-label-pause="Mettre le défilement en pause" data-label-play="Reprendre le défilement" data-label-image="Image {n} sur {total}" data-label-slide="diapositive" data-label-carousel="carrousel" data-label-screenshots="Captures d’écran de Pigoune" data-label-held="En pause pendant que vous regardez." data-label-calm="Le défilement automatique est désactivé par vos réglages. Le bouton ▶ le remet en marche.">
         <div class="stage">
           <div class="stack">
+            <figure class="slide" data-thumb="../images/thumb-01.webp">
+              <a class="zoom" href="../images/01.webp"><img src="../images/01.webp" alt="La fenêtre principale de Pigoune, avec une grille d’icônes, d’émojis et d’illustrations" width="2900" height="1700" loading="lazy"></a>
+              <figcaption aria-hidden="true">La fenêtre principale, avec tout dans une seule grille</figcaption>
+            </figure>
             <figure class="slide" data-thumb="../images/thumb-14.webp">
               <a class="zoom" href="../images/14.webp"><img src="../images/14.webp" alt="Parcourez en mosaïque, avec les proportions de chaque image" width="2900" height="1700" loading="lazy"></a>
               <figcaption aria-hidden="true">Parcourez en mosaïque, avec les proportions de chaque image</figcaption>

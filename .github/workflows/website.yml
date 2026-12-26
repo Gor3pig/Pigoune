@@ -28,7 +28,9 @@ env:
 jobs:
   publish:
     name: Publish the website and the package repositories
-    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Release version')
+    if: >-
+      (github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Release version')) &&
+      (github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v'))
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -46,6 +48,9 @@ jobs:
 
       - name: Assemble the website
         run: website/build.sh _site
+
+      - name: Download the launch film
+        run: website/film.sh _site
 
       - name: Download the package of the latest release
         env:

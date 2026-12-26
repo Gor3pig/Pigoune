@@ -43,9 +43,15 @@
   </header>
 
   <main>
-    <div class="wrap showcase">
-      <a class="zoom" href="images/01.webp"><img src="images/01.webp" alt="The main window of Pigoune, with a grid of icons, emoji and illustrations" width="2900" height="1700"></a>
-    </div>
+    <figure class="wrap film" data-label-play="Watch the film" data-duration="2:34">
+      <div class="screen">
+        <video controls preload="none" playsinline width="1920" height="1080" poster="images/film-en.webp" aria-label="The Pigoune film, 2 minutes 34 seconds">
+          <source src="film/pigoune-film-en.mp4" type="video/mp4">
+          <a href="film/pigoune-film-en.mp4">Download the film</a>
+        </video>
+      </div>
+      <figcaption>Pigoune in two and a half minutes. <span class="credit">Music: “Candlepower” by <a href="https://chriszabriskie.com">Chris Zabriskie</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, edited.</span></figcaption>
+    </figure>
 
     <section class="wrap">
       <h2>What is Pigoune?</h2>
@@ -130,6 +136,10 @@
       <div class="carousel" data-label-previous="Previous image" data-label-next="Next image" data-label-pause="Pause the slideshow" data-label-play="Resume the slideshow" data-label-image="Image {n} of {total}" data-label-slide="slide" data-label-carousel="carousel" data-label-screenshots="Pigoune screenshots" data-label-held="Paused while you look." data-label-calm="Automatic scrolling is turned off by your settings. The ▶ button turns it on.">
         <div class="stage">
           <div class="stack">
+            <figure class="slide" data-thumb="images/thumb-01.webp">
+              <a class="zoom" href="images/01.webp"><img src="images/01.webp" alt="The main window of Pigoune, with a grid of icons, emoji and illustrations" width="2900" height="1700" loading="lazy"></a>
+              <figcaption aria-hidden="true">The main window, with everything in one grid</figcaption>
+            </figure>
             <figure class="slide" data-thumb="images/thumb-14.webp">
               <a class="zoom" href="images/14.webp"><img src="images/14.webp" alt="Browse in a mosaic that keeps the proportions of every image" width="2900" height="1700" loading="lazy"></a>
               <figcaption aria-hidden="true">Browse in a mosaic that keeps the proportions of every image</figcaption>
