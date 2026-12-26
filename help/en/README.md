@@ -289,7 +289,7 @@ The search does not look at the format. To keep only SVG files, for example, use
 
 #### Text in images
 
-Pigoune can also search the text inside your images. Turn on **Preferences › Behavior › Search the Text in Images** and, under **Languages to Read**, choose the languages of that text. Pigoune then reads your images quietly in the background, more slowly while you are using it, and only on your computer: nothing is sent anywhere. The progress is shown in **Manage Library**, under **Overview**, **Read Again…** under **Storage** reads every image again, and a search in progress completes itself as images are read. When you select an image, the **Text in Image** section of the details shows what was read, so you can see why it was found, select the text and copy it.
+Pigoune can also search the text inside your images. Turn on **Preferences › Behavior › Search the Text in Images** and, under **Languages to Read**, choose the languages of that text. Pigoune then reads your images quietly in the background, more slowly while you are using it, and only on your computer: nothing is sent anywhere. The progress is shown by the small bar above the Trash, in the sidebar, and in **Manage Library**, under **Overview**. **Read Again…** under **Storage** reads every image again, and a search in progress completes itself as images are read. When you select an image, the **Text in Image** section of the details shows what was read, so you can see why it was found, select the text and copy it.
 
 Annotated images are read as you see them, with their annotations and their crop. The text you type in an annotation is found too, and Pigoune reads the image again each time you save its annotations. Text that you blurred, pixelated, covered or cropped out is no longer found.
 
@@ -681,7 +681,7 @@ The editor opens inside the window of an open library, so there is always a plac
 > [!NOTE]
 > Annotations never change the original file. They are kept next to it, and you can change them later.
 
-<img src="../../data/screenshots/12.png" alt="The annotation editor on a screenshot, with a dashed rectangle, an arrow, a text, a numbered step and a blurred email address" width="720">
+<img src="../../data/screenshots/12.png" alt="The annotation editor on a screenshot, with a hand-drawn rectangle, an arrow, a text, a numbered step, a speech bubble and a blurred email address" width="720">
 
 ### Start a capture
 
@@ -777,7 +777,7 @@ A new annotation stays selected: you can move it, resize it by its handles and c
 
 Every annotation is a layer. The **Layers** panel lists them from front to back.
 
-<img src="../../data/screenshots/13.png" alt="The editor in dark style with the Layers panel listing a step, a text, an arrow, a rectangle and a blur" width="720">
+<img src="../../data/screenshots/13.png" alt="The editor in dark style with a speech bubble selected, its settings under Properties, and the Layers panel listing the annotations" width="720">
 
 | To… | Do this |
 |---|---|
@@ -824,7 +824,7 @@ Pigoune takes this into account:
 
 Select an annotated asset and choose **Annotate…** (in the details panel or the context menu). Saving updates the same asset. **Show Original** opens your file manager on the untouched image stored in the library.
 
-The grid, the preview and the duplicates use the annotated image. Copying or exporting it gives a flattened PNG. The original stays next to it: it follows the annotated image to the trash and back, and counts in the storage of your library.
+The grid, the preview and the **Duplicates** tab show the annotated image, but the search for duplicates compares the originals. Copying or exporting it gives a flattened PNG. The original stays next to it: it follows the annotated image to the trash and back, and counts in the storage of your library.
 
 ### Compare with the original
 
@@ -966,7 +966,7 @@ The check runs in the background and can be canceled. It never changes or delete
 
 - **Add** (or **Add All**) puts an unregistered file back in the library, in Unclassified, without moving the file. Pigoune explains why when a file cannot be added, for example when it is not an image.
 - **Replace…** lets you choose a sound copy of a missing or damaged file. Pigoune accepts it only if its content is identical to what was imported, then puts it into the library and keeps the asset's name, tags and collections.
-- **Remove from the Library** removes a missing asset when no copy is left, after a confirmation that says it cannot be undone. A damaged file, which still exists, never offers it.
+- **Remove…**, then **Remove from the Library**, removes a missing asset when no copy is left, after a confirmation that says it cannot be undone. A damaged file, which still exists, never offers it.
 - **Move to Trash** is offered for a damaged file instead. You can undo it from the message that appears.
 
 ### Find duplicates
@@ -979,7 +979,7 @@ Pigoune analyzes the image of every asset quietly in the background. It works mo
 
 Click **Search**. Pigoune first analyzes in detail, once, the assets that could be duplicates, then compares them, with a progress bar and a **Cancel** button. It lists the groups; in each one, the largest image comes first.
 
-- A group shows its first six assets. **Show More** adds twenty at a time, and the thumbnails load as you scroll.
+- A group shows its first six assets. **Show N More** adds twenty at a time, and the thumbnails load as you scroll.
 - Each group is only a suggestion: the assets look alike, which does not make them identical.
 - Pigoune compares the images in two steps, then marks each asset **Identical** or **Probable** against the asset to keep. A group only holds assets that all look alike, and holds 40 assets at most.
 
@@ -990,7 +990,7 @@ Click **Search**. Pigoune first analyzes in detail, once, the assets that could 
 3. Click **Move N Assets to the Trash…**, which appears once something is ticked. A summary shows what is kept and what goes to the trash, with the collections, tags and notes that stay behind.
 4. Confirm. Only the assets you ticked are moved, and **Cancel** changes nothing.
 
-A message lets you undo the move: the assets stay in the trash until you empty it.
+A message lets you undo the move: the assets stay in the trash until you empty it, or for 30 days if it empties itself.
 
 If the assets changed since the search, Pigoune moves nothing and searches again.
 
@@ -1100,6 +1100,8 @@ Tags with no matching asset are dimmed while you search or filter.
 |---|---|
 | **Open Assets on Double-Click** | A double-click opens the asset in its default application instead of the preview. <kbd>Space</kbd> still opens the preview. |
 | **Search the Whole Library** | Searches and filters look everywhere, not only in the selected entry, except in the trash and in smart collections. |
+| **Search the Text in Images** | Finds images by the text they contain, see [Text in images](#text-in-images). Turning it off erases the text already read. |
+| **Languages to Read** | The languages of the text in your images. Shown when the setting above is on. |
 
 **Search the Whole Library** is on at the first start, and the label in the search field changes it at any time.
 
@@ -1123,7 +1125,7 @@ The accent color is not set in Preferences: Pigoune follows the one you choose i
 
 ## Keyboard shortcuts
 
-Press <kbd>Ctrl</kbd>+<kbd>?</kbd> to see every shortcut in Pigoune. Most of them can be changed in **Preferences**, on the **Shortcuts** page.
+Press <kbd>Ctrl</kbd>+<kbd>?</kbd> to see the shortcuts of Pigoune, except those of the annotation editor. Most of them can be changed in **Preferences**, on the **Shortcuts** page.
 
 ### Libraries and import
 

@@ -289,7 +289,7 @@ La recherche ne porte pas sur le format. Pour ne garder que les SVG, par exemple
 
 #### Le texte des images
 
-Pigoune peut aussi chercher le texte contenu dans vos images. Activez **Préférences › Comportement › Rechercher le texte des images** et, dans **Langues à lire**, choisissez les langues de ce texte. Pigoune lit alors vos images discrètement en arrière-plan, plus lentement pendant que vous l’utilisez, et uniquement sur votre ordinateur : rien n’est envoyé nulle part. La progression apparaît dans **Gérer la bibliothèque**, sous **Résumé**, **Relire…** sous **Stockage** relit toutes les images, et une recherche affichée se complète d’elle-même au fil de la lecture. Quand vous sélectionnez une image, la section **Texte dans l’image** des détails montre ce qui a été lu : vous voyez pourquoi elle a été trouvée, et vous pouvez sélectionner le texte et le copier.
+Pigoune peut aussi chercher le texte contenu dans vos images. Activez **Préférences › Comportement › Rechercher le texte des images** et, dans **Langues à lire**, choisissez les langues de ce texte. Pigoune lit alors vos images discrètement en arrière-plan, plus lentement pendant que vous l’utilisez, et uniquement sur votre ordinateur : rien n’est envoyé nulle part. La progression apparaît dans la petite barre au-dessus de la Corbeille, dans la barre latérale, et dans **Gérer la bibliothèque**, sous **Résumé**. **Relire…** sous **Stockage** relit toutes les images, et une recherche affichée se complète d’elle-même au fil de la lecture. Quand vous sélectionnez une image, la section **Texte dans l’image** des détails montre ce qui a été lu : vous voyez pourquoi elle a été trouvée, et vous pouvez sélectionner le texte et le copier.
 
 Les images annotées sont lues telles que vous les voyez, avec leurs annotations et leur recadrage. Le texte que vous écrivez dans une annotation est trouvé lui aussi, et Pigoune relit l’image chaque fois que vous enregistrez ses annotations. Le texte flouté, pixelisé, recouvert ou coupé par le recadrage n’est plus trouvé.
 
@@ -681,7 +681,7 @@ L’éditeur s’ouvre dans la fenêtre d’une bibliothèque ouverte : il y a 
 > [!NOTE]
 > Les annotations ne modifient jamais le fichier d’origine. Elles sont conservées à côté, et vous pouvez les modifier plus tard.
 
-<img src="../../data/screenshots/12.png" alt="L’éditeur d’annotations sur une capture d’écran, avec un rectangle en tirets, une flèche, un texte, une étape numérotée et une adresse e-mail floutée" width="720">
+<img src="../../data/screenshots/12.png" alt="L’éditeur d’annotations sur une capture d’écran, avec un rectangle au tracé esquissé, une flèche, un texte, une étape numérotée, une bulle et une adresse e-mail floutée" width="720">
 
 ### Commencer une capture
 
@@ -777,7 +777,7 @@ Une nouvelle annotation reste sélectionnée : vous pouvez la déplacer, la red
 
 Chaque annotation est un calque. Le panneau **Calques** les liste de l’avant vers l’arrière.
 
-<img src="../../data/screenshots/13.png" alt="L’éditeur en style sombre, avec le panneau Calques qui liste une étape, un texte, une flèche, un rectangle et un flou" width="720">
+<img src="../../data/screenshots/13.png" alt="L’éditeur en style sombre, avec une bulle sélectionnée, ses réglages sous Propriétés et le panneau Calques qui liste les annotations" width="720">
 
 | Pour… | Faites ceci |
 |---|---|
@@ -824,7 +824,7 @@ Pigoune en tient compte :
 
 Sélectionnez un élément annoté et choisissez **Annoter…** (dans le panneau de détails ou le menu contextuel). L’enregistrement met à jour le même élément. **Afficher l’original** ouvre votre gestionnaire de fichiers sur l’image intacte stockée dans la bibliothèque.
 
-La grille, l’aperçu et les doublons utilisent l’image annotée. La copier ou l’exporter donne un PNG aplati. L’original reste rangé à côté de l’image annotée : il suit celle-ci à la corbeille comme à la restauration, et compte dans l’espace utilisé par votre bibliothèque.
+La grille, l’aperçu et l’onglet **Doublons** montrent l’image annotée, mais la recherche de doublons compare les originaux. La copier ou l’exporter donne un PNG aplati. L’original reste rangé à côté de l’image annotée : il suit celle-ci à la corbeille comme à la restauration, et compte dans l’espace utilisé par votre bibliothèque.
 
 ### Comparer avec l’original
 
@@ -966,7 +966,7 @@ La vérification se fait en arrière-plan et peut être annulée. Elle ne modifi
 
 - **Ajouter** (ou **Tout ajouter**) remet un fichier non référencé dans la bibliothèque, dans Non classés, sans déplacer le fichier. Pigoune explique pourquoi quand un fichier ne peut pas être ajouté, par exemple s’il n’est pas une image.
 - **Remplacer…** permet de choisir une copie saine d’un fichier manquant ou endommagé. Pigoune ne l’accepte que si son contenu est identique à ce qui a été importé, puis la place dans la bibliothèque en conservant le nom, les tags et les collections de l’élément.
-- **Retirer de la bibliothèque** enlève un élément manquant dont il ne reste aucune copie, après une confirmation qui précise que c’est définitif. Un fichier endommagé, qui existe encore, ne le propose jamais.
+- **Retirer…**, puis **Retirer de la bibliothèque**, enlève un élément manquant dont il ne reste aucune copie, après une confirmation qui précise que c’est définitif. Un fichier endommagé, qui existe encore, ne le propose jamais.
 - **Mettre à la corbeille** est proposé à la place pour un fichier endommagé. Vous pouvez l’annuler depuis le message qui apparaît.
 
 ### Trouver les doublons
@@ -979,7 +979,7 @@ Pigoune analyse discrètement l’image de chaque élément en arrière-plan. Il
 
 Cliquez sur **Rechercher**. Pigoune commence par analyser en détail, une seule fois, les éléments qui pourraient être des doublons, puis les compare, avec une barre de progression et un bouton **Annuler**. Il liste les groupes ; dans chacun, la plus grande image vient en premier.
 
-- Un groupe montre ses six premiers éléments. **Afficher les N autres** en ajoute vingt à la fois, et les vignettes se chargent au fil du défilement.
+- Un groupe montre ses six premiers éléments. **Afficher N de plus** en ajoute vingt à la fois, et les vignettes se chargent au fil du défilement.
 - Chaque groupe n’est qu’une suggestion : les éléments se ressemblent, ce qui ne les rend pas identiques.
 - Pigoune compare les images en deux temps, puis marque chaque élément **Identique** ou **Probable** par rapport à l’élément à garder. Un groupe ne réunit que des éléments qui se ressemblent tous entre eux, et compte 40 éléments au plus.
 
@@ -990,7 +990,7 @@ Cliquez sur **Rechercher**. Pigoune commence par analyser en détail, une seule 
 3. Cliquez sur **Mettre N éléments à la corbeille…**, qui apparaît dès qu’une case est cochée. Un récapitulatif montre ce qui est gardé et ce qui part à la corbeille, avec les collections, tags et notes qui restent derrière.
 4. Confirmez. Seuls les éléments cochés sont déplacés, et **Annuler** ne change rien.
 
-Un message permet d’annuler le déplacement : les éléments restent dans la corbeille jusqu’à ce que vous la vidiez.
+Un message permet d’annuler le déplacement : les éléments restent dans la corbeille jusqu’à ce que vous la vidiez, ou 30 jours si elle se vide automatiquement.
 
 Si les éléments ont changé depuis la recherche, Pigoune ne déplace rien et relance la recherche.
 
@@ -1100,6 +1100,8 @@ Les tags qui n’ont aucun élément correspondant sont estompés pendant une re
 |---|---|
 | **Ouvrir les éléments au double-clic** | Un double-clic ouvre l’élément dans son application par défaut au lieu de l’aperçu. <kbd>Espace</kbd> ouvre toujours l’aperçu. |
 | **Rechercher dans toute la bibliothèque** | La recherche et les filtres portent sur toute la bibliothèque, pas seulement sur l’entrée sélectionnée, sauf dans la corbeille et dans les collections dynamiques. |
+| **Rechercher le texte des images** | Retrouve les images d’après le texte qu’elles contiennent, voir [Le texte des images](#le-texte-des-images). Le désactiver efface le texte déjà lu. |
+| **Langues à lire** | Les langues du texte de vos images. Visible quand le réglage précédent est activé. |
 
 **Rechercher dans toute la bibliothèque** est activé au premier démarrage, et la pastille du champ de recherche le change à tout moment.
 
@@ -1123,7 +1125,7 @@ La couleur d’accentuation ne se règle pas dans les Préférences : Pigoune s
 
 ## Raccourcis clavier
 
-Appuyez sur <kbd>Ctrl</kbd>+<kbd>?</kbd> pour voir tous les raccourcis de Pigoune. La plupart peuvent être modifiés dans les **Préférences**, sur la page **Raccourcis**.
+Appuyez sur <kbd>Ctrl</kbd>+<kbd>?</kbd> pour voir les raccourcis de Pigoune, sauf ceux de l’éditeur d’annotation. La plupart peuvent être modifiés dans les **Préférences**, sur la page **Raccourcis**.
 
 ### Bibliothèques et import
 
