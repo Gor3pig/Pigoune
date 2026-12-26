@@ -170,6 +170,39 @@ fn points_of_version_3_2() -> Vec<Point> {
     ]
 }
 
+fn points_of_version_4_2() -> Vec<Point> {
+    vec![
+        Point {
+            icon: "view-refresh-symbolic",
+            title: gettext("Analysis While You Work"),
+            text: gettext(
+                "Pigoune analyzes your images while you use it, more slowly so that everything stays smooth. A small bar above the Trash shows the progress.",
+            ),
+        },
+        Point {
+            icon: "document-edit-symbolic",
+            title: gettext("A Real Hand-Drawn Look"),
+            text: gettext(
+                "Sketchy shapes are drawn as if with a felt-tip pen, even on images already annotated. Arrows keep their look.",
+            ),
+        },
+        Point {
+            icon: "applications-graphics-symbolic",
+            title: gettext("Tools That Remember"),
+            text: gettext(
+                "Each annotation tool keeps its settings from one image to the next, until you close Pigoune.",
+            ),
+        },
+        Point {
+            icon: "view-list-symbolic",
+            title: gettext("Only Useful Settings"),
+            text: gettext(
+                "The annotation editor hides the settings that would change nothing, and brings them back when they are useful.",
+            ),
+        },
+    ]
+}
+
 fn points_of_version_4_1() -> Vec<Point> {
     vec![
         Point {
@@ -350,6 +383,7 @@ fn points_of_version_2_12() -> Vec<Point> {
 
 fn points_of(version: &str) -> Vec<Point> {
     match version {
+        "4.2.0" => points_of_version_4_2(),
         VERSION_OF_THE_TEXT_IN_IMAGES => points_of_version_4_1(),
         "4.0.0" => points_of_version_4(),
         "3.6.0" => points_of_version_3_6(),
@@ -674,6 +708,15 @@ mod tests {
     fn the_news_of_version_four_are_between_three_and_five_complete_points() {
         let points = points_of("4.0.0");
         assert!((3..=5).contains(&points.len()), "{} points", points.len());
+        for point in &points {
+            assert!(!point.icon.is_empty() && !point.title.is_empty() && !point.text.is_empty());
+        }
+    }
+
+    #[test]
+    fn the_news_of_version_four_two_are_four_complete_points() {
+        let points = points_of("4.2.0");
+        assert_eq!(points.len(), 4);
         for point in &points {
             assert!(!point.icon.is_empty() && !point.title.is_empty() && !point.text.is_empty());
         }
