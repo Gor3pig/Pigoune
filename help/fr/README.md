@@ -732,7 +732,7 @@ Les outils sont dans le panneau de l’éditeur, à droite (dans une fenêtre é
 
 #### Les réglages d’un outil
 
-Tant que vous annotez une image, chaque outil garde les réglages choisis avant de dessiner : couleur (avec une pipette pour en prélever une dans l’image), opacité, épaisseur, ombre et d’autres réglages. Un réglage changé pendant qu’une annotation est sélectionnée ne s’applique qu’à elle. L’outil Texte a aussi la police, la taille, le gras, l’italique, le fond, la bulle et le contour.
+Chaque outil garde les derniers réglages utilisés, d’une image à l’autre, jusqu’à la fermeture de Pigoune : couleur (avec une pipette pour en prélever une dans l’image), opacité, épaisseur, ombre et d’autres réglages. Un réglage changé pendant qu’une annotation est sélectionnée s’applique à elle, et la prochaine que vous dessinez avec le même outil commence avec lui. La rotation, la courbure d’une flèche et la force d’un flou ou d’une pixelisation restent propres à leur annotation, et une nouvelle image ne commence jamais avec un flou ou une pixelisation plus faible que d’habitude. L’outil Texte a aussi la police, la taille, le gras, l’italique, le fond, la bulle et le contour.
 
 - **Type de trait** choisit un trait continu, en tirets ou pointillé, pour les rectangles, ellipses, lignes, flèches et le crayon.
 - **Aspect du tracé** (Précis, Esquissé ou Très esquissé) donne aux rectangles, ellipses, lignes et flèches l’allure légèrement tremblée d’un dessin fait à la main.

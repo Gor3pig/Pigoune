@@ -3,7 +3,7 @@ use gtk::subclass::prelude::*;
 use gtk::{gdk, glib};
 use pigoune_core::AssetId;
 use pigoune_core::annotations::{
-    AnnotationDocument, EditSession, Geometry, Options, Rect, Shape, definition,
+    AnnotationDocument, EditSession, Geometry, Options, Rect, Shape, Value, definition,
 };
 
 use super::PigouneEditor;
@@ -400,4 +400,54 @@ pub fn a_new_mask_follows_the_size_of_the_image_until_it_is_chosen() {
     editor.open_texture(&plain_texture(300, 200));
     editor.choose_tool(EditorTool::Pixelate);
     assert!(near(cell(), 12.0), "a small image: {}", cell());
+}
+
+fn chosen(editor: &PigouneEditor, tool: &str, option: &str) -> Value {
+    editor
+        .target_options(definition(tool).expect("tool"))
+        .get(option)
+        .cloned()
+        .expect("a value")
+}
+
+pub fn a_tool_keeps_its_settings_on_the_next_image() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let editor: PigouneEditor = glib::Object::new();
+    editor.open_texture(&texture());
+    editor.choose_tool(EditorTool::Arrow);
+    editor.apply_option("width", &Value::from(11.0));
+    editor.apply_option("roughness", &Value::from("sketchy"));
+    editor.close();
+
+    let asset = AssetId::parse("00000000-0000-7000-8000-000000000006").expect("id");
+    editor.open_item(asset, &texture(), document());
+    editor.choose_tool(EditorTool::Arrow);
+
+    assert_eq!(chosen(&editor, "arrow", "width"), Value::from(11.0));
+    assert_eq!(
+        chosen(&editor, "arrow", "roughness"),
+        Value::from("sketchy")
+    );
+    assert_ne!(chosen(&editor, "line", "width"), Value::from(11.0));
+    assert!(!editor.needs_saving(), "a setting is not an annotation");
+}
+
+pub fn a_setting_changed_on_an_annotation_serves_the_next_one() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let editor: PigouneEditor = glib::Object::new();
+    editor.open_texture(&texture());
+    draw_a_rectangle(&editor);
+    editor.apply_option("width", &Value::from(17.0));
+    editor.apply_option("rotation", &Value::from(30.0));
+    assert!(editor.undo());
+
+    editor.choose_tool(EditorTool::Rectangle);
+    assert_eq!(chosen(&editor, "rectangle", "width"), Value::from(17.0));
+    assert_eq!(chosen(&editor, "rectangle", "rotation"), Value::from(0.0));
+
+    editor.open_texture(&texture());
+    editor.choose_tool(EditorTool::Rectangle);
+    assert_eq!(chosen(&editor, "rectangle", "width"), Value::from(17.0));
 }

@@ -67,10 +67,8 @@ mod imp {
     use gtk::glib;
     use gtk::prelude::*;
 
-    use std::collections::HashMap;
-
     use pigoune_core::annotations::{
-        AnnotationDocument, CropEditor, EditSession, Interaction, Options,
+        AnnotationDocument, CropEditor, EditSession, Interaction, ToolMemory,
     };
 
     use crate::editor_tool::EditorTool;
@@ -79,8 +77,6 @@ mod imp {
     pub struct Drawing {
         pub session: EditSession,
         pub interaction: Interaction,
-        pub tool_options: HashMap<&'static str, Options>,
-        pub shortest_side: u32,
         pub crop_editor: Option<CropEditor>,
     }
 
@@ -89,8 +85,6 @@ mod imp {
             Self {
                 session: EditSession::new(AnnotationDocument::default()),
                 interaction: Interaction::new(),
-                tool_options: HashMap::new(),
-                shortest_side: 0,
                 crop_editor: None,
             }
         }
@@ -201,6 +195,7 @@ mod imp {
         pub taken_file: RefCell<Option<std::path::PathBuf>>,
         pub replaced_asset: Cell<Option<AssetId>>,
         pub saving: Cell<bool>,
+        pub tool_memory: RefCell<ToolMemory>,
         pub picking_color: Cell<Option<&'static str>>,
         pub picking_pressed: Cell<bool>,
         #[template_child]
@@ -412,10 +407,10 @@ impl PigouneEditor {
             self.choose_tool(EditorTool::Select);
         }
         imp.pixel_cache.clear();
-        let mut drawing = imp::Drawing {
-            shortest_side: width.min(height),
-            ..imp::Drawing::default()
-        };
+        imp.tool_memory
+            .borrow_mut()
+            .start_an_image(width.min(height));
+        let mut drawing = imp::Drawing::default();
         if let Some(session) = session {
             drawing.session = session;
         }
@@ -1309,7 +1304,7 @@ impl PigouneEditor {
             let drawing = &mut *guard;
             match event {
                 PointerEvent::Press(point) => {
-                    press_objects(drawing, tool, image_point(point), reach)
+                    self.press_objects(drawing, tool, image_point(point), reach)
                 }
                 PointerEvent::Drag(point) => {
                     drawing
@@ -1578,7 +1573,7 @@ impl PigouneEditor {
                 }
                 None if !empty => {
                     if let Some(definition) = pigoune_core::annotations::definition("text") {
-                        let options = remembered_options(drawing, definition);
+                        let options = imp.tool_memory.borrow().options(definition);
                         let shape = Shape::new("text", Geometry::Anchor(edit.anchor), options)
                             .with_option("content", Value::from(text));
                         let id = drawing.session.add(shape);
@@ -1615,7 +1610,7 @@ impl PigouneEditor {
         Some(Shape::new(
             "text",
             Geometry::Anchor(edit.anchor),
-            remembered_options(drawing, definition),
+            imp.tool_memory.borrow().options(definition),
         ))
     }
 
@@ -2424,11 +2419,27 @@ impl PigouneEditor {
         }
     }
 
+    fn press_objects(
+        &self,
+        drawing: &mut imp::Drawing,
+        tool: Tool,
+        point: Point,
+        reach: f32,
+    ) -> bool {
+        let options = match tool {
+            Tool::Draw(definition) => self.imp().tool_memory.borrow().options(definition),
+            _ => Options::new(),
+        };
+        drawing
+            .interaction
+            .press(&mut drawing.session, tool, &options, point, reach)
+    }
+
     fn target_options(&self, definition: &'static ToolDefinition) -> Options {
-        let mut drawing = self.imp().drawing.borrow_mut();
-        match drawing.session.selected_shape() {
+        let imp = self.imp();
+        match imp.drawing.borrow().session.selected_shape() {
             Some(shape) if shape.kind == definition.kind => complete_options(definition, shape),
-            _ => remembered_options(&mut drawing, definition),
+            _ => imp.tool_memory.borrow().options(definition),
         }
     }
 
@@ -2514,11 +2525,11 @@ impl PigouneEditor {
                 .session
                 .selected_shape()
                 .map(|shape| shape.kind.clone());
-            if selected_kind.as_deref() == Some(kind) {
-                drawing.session.set_option_on_selected(id, value.clone());
-            } else {
-                let options = remembered_options(drawing, definition).with(id, value.clone());
-                drawing.tool_options.insert(definition.kind, options);
+            let mut memory = imp.tool_memory.borrow_mut();
+            if selected_kind.as_deref() != Some(kind) {
+                memory.choose(definition, id, value);
+            } else if drawing.session.set_option_on_selected(id, value.clone()) {
+                memory.follow_annotation(definition, id, value);
             }
         }
         let options = self.target_options(definition);
@@ -2634,16 +2645,6 @@ fn rounded_margin(value: f32) -> i32 {
     margin
 }
 
-fn press_objects(drawing: &mut imp::Drawing, tool: Tool, point: Point, reach: f32) -> bool {
-    let options = match tool {
-        Tool::Draw(definition) => remembered_options(drawing, definition),
-        _ => Options::new(),
-    };
-    drawing
-        .interaction
-        .press(&mut drawing.session, tool, &options, point, reach)
-}
-
 fn point_to_f32(value: f64) -> f32 {
     #[expect(
         clippy::cast_possible_truncation,
@@ -2667,14 +2668,6 @@ fn cursor_name(kind: CursorKind) -> Option<&'static str> {
             Handle::Curve | Handle::Tail | Handle::Rotate => "grab",
         }),
     }
-}
-
-fn remembered_options(drawing: &mut imp::Drawing, definition: &'static ToolDefinition) -> Options {
-    drawing
-        .tool_options
-        .entry(definition.kind)
-        .or_insert_with(|| definition.starting_options(drawing.shortest_side))
-        .clone()
 }
 
 fn complete_options(definition: &ToolDefinition, shape: &Shape) -> Options {

@@ -8,6 +8,7 @@ mod session;
 mod shape;
 mod sketch;
 mod snapping;
+mod tool_memory;
 mod tools;
 mod typed_text;
 
@@ -39,6 +40,7 @@ pub use sketch::{
     sketch_curve, sketch_ellipse, sketch_line, sketch_outline, sketch_rectangle, sketched_curve,
 };
 pub use snapping::{Guide, Snap, Snapping, guide_extent, snap_move};
+pub use tool_memory::ToolMemory;
 pub use tools::{
     ARROW, BADGE_SIZE, BADGE_STYLE, BLUR, BOLD, BUBBLE, BUBBLE_BUMPS, BUBBLE_BUMPS_CHOICES,
     BUBBLE_COLOR, BUBBLE_FILL, BUBBLE_FORM, BUBBLE_FORM_CHOICES, BUBBLE_SHADOW_STYLE,

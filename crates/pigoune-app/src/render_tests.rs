@@ -1259,6 +1259,8 @@ fn editor_panels() {
     crate::editor::panel_tests::the_color_picker_stops_with_the_tool_and_with_the_editor();
     crate::editor::panel_tests::the_tools_the_options_and_the_layers_are_all_in_view_in_a_wide_window();
     crate::editor::panel_tests::a_new_mask_follows_the_size_of_the_image_until_it_is_chosen();
+    crate::editor::panel_tests::a_tool_keeps_its_settings_on_the_next_image();
+    crate::editor::panel_tests::a_setting_changed_on_an_annotation_serves_the_next_one();
     crate::layers_panel::tests::the_rows_of_an_older_list_are_freed();
 }
 
