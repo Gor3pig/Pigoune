@@ -735,7 +735,7 @@ The tools are in the editor panel, on the right (in a narrow window, in the pane
 Every tool keeps the last settings you used, from one image to the next, until you close Pigoune: color (with an eyedropper to take one from the image), opacity, thickness, shadow and more. A setting changed while an annotation is selected applies to that annotation, and the next one you draw with the same tool starts with it. The rotation, the curve of an arrow and the strength of a blur or a pixelation stay with their annotation, and a new image never starts with a weaker blur or pixelation than usual. The text tool also has font, size, bold, italic, background, bubble and outline.
 
 - **Line Type** chooses a solid, dashed or dotted stroke, for rectangles, ellipses, lines, arrows and the pen.
-- **Hand-Drawn Look** (Precise, Sketchy or Very Sketchy) gives rectangles, ellipses, lines and arrows the slightly wobbly look of a drawing made by hand.
+- **Hand-Drawn Look** (Precise, Sketchy or Very Sketchy) gives rectangles, ellipses, lines, arrows and speech bubbles the look of a drawing made by hand. Rectangles, ellipses, lines and bubbles are drawn like with a felt-tip pen: a stroke that swells and thins out, with a finer second one when the line is solid; an arrow only trembles slightly.
 - A shape keeps the same look every time you open it, and a copy looks exactly like the original.
 - Arrows can be even or tapered.
 

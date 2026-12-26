@@ -1,8 +1,9 @@
 use gtk::prelude::*;
 use gtk::{gdk, glib, graphene, gsk, pango};
 use pigoune_core::annotations::{
-    AnnotationDocument, Color, Crop, EditSession, Geometry, LayerMove, Options, Point, Rect, Shape,
-    Value, color_to_value, definition, number_to_value, translated,
+    AnnotationDocument, Color, Crop, EditSession, Geometry, GeometryKind, LayerMove, Options,
+    Point, Rect, Shape, Value, color_to_value, definition, definitions, number_to_value,
+    translated,
 };
 
 use crate::annotation_export;
@@ -1014,6 +1015,7 @@ fn hand_drawn_shapes() -> Vec<Shape> {
             (180.0, 100.0),
             &[look("very_sketchy")],
         ),
+        boxed("bubble", 120.0, 60.0, 60.0, 30.0, &[look("sketchy")]),
     ]
 }
 
@@ -1050,23 +1052,84 @@ fn a_hand_drawn_shape_is_always_drawn_the_same_way(rig: &Rig) {
     assert_eq!(first.data, rig.preview(&sketched).data, "the preview");
 }
 
-fn a_hand_drawn_shape_differs_from_the_precise_one_but_stays_near_it(rig: &Rig) {
-    let precise_shapes: Vec<Shape> = hand_drawn_shapes()
-        .into_iter()
-        .map(|shape| shape.with_option("roughness", Value::from("precise")))
-        .collect();
-    let precise = rig.export(&document(precise_shapes));
-    let sketched = rig.export(&document(hand_drawn_shapes()));
-    assert_ne!(precise.data, sketched.data);
-    assert_unchanged(&sketched, (0, 0), (WIDTH, 5), "far above everything");
-    assert_unchanged(&sketched, (0, 112), (WIDTH, HEIGHT), "far below everything");
-    assert_unchanged(&sketched, (0, 0), (8, HEIGHT), "far left of everything");
-    assert_unchanged(
-        &sketched,
-        (194, 0),
-        (WIDTH, HEIGHT),
-        "far right of everything",
-    );
+fn every_tool_with_a_hand_drawn_look() -> Vec<&'static str> {
+    definitions()
+        .iter()
+        .filter(|tool| tool.spec("roughness").is_some())
+        .map(|tool| tool.kind)
+        .collect()
+}
+
+fn drawn_with(kind: &str, options: &[(&str, Value)]) -> Shape {
+    match definition(kind).expect("a tool").geometry {
+        GeometryKind::TwoPoints => segment(kind, (50.0, 40.0), (150.0, 80.0), options),
+        _ => boxed(kind, 50.0, 35.0, 100.0, 50.0, options),
+    }
+}
+
+fn every_tool_really_looks_hand_drawn_and_stays_in_its_place(rig: &Rig) {
+    let flat = uniform_rig(rig, 255);
+    for kind in every_tool_with_a_hand_drawn_look() {
+        for dash in ["solid", "dashed", "dotted"] {
+            let draw = |look: &str| {
+                let options = [
+                    ("roughness", Value::from(look)),
+                    ("dash", Value::from(dash)),
+                ];
+                flat.export(&document(vec![drawn_with(kind, &options)]))
+            };
+            let looks = ["precise", "sketchy", "very_sketchy"].map(draw);
+            for (one, other) in [(0, 1), (0, 2), (1, 2)] {
+                assert_ne!(looks[one].data, looks[other].data, "{kind} {dash}");
+            }
+            for look in &looks[1..] {
+                let count = drawn_pixels(look);
+                let precise = drawn_pixels(&looks[0]);
+                assert!(
+                    count * 2 > precise && count < precise * 3,
+                    "{kind} {dash}: {count} against {precise}"
+                );
+                let border = (0..WIDTH)
+                    .flat_map(|x| [(x, 2), (x, HEIGHT - 3)])
+                    .chain((0..HEIGHT).flat_map(|y| [(20, y), (WIDTH - 21, y)]));
+                for (x, y) in border {
+                    assert_eq!(look.at(x, y), [255; 4], "{kind} {dash} at ({x}, {y})");
+                }
+            }
+        }
+    }
+}
+
+fn drawn_pixels(picture: &Picture) -> usize {
+    (0..HEIGHT)
+        .flat_map(|y| (0..WIDTH).map(move |x| picture.at(x, y)))
+        .filter(|pixel| *pixel != [255; 4])
+        .count()
+}
+
+fn a_transparent_hand_drawn_stroke_is_never_darker_where_it_crosses_itself(rig: &Rig) {
+    let flat = uniform_rig(rig, 255);
+    for kind in ["rectangle", "ellipse", "line", "bubble"] {
+        for look in ["sketchy", "very_sketchy"] {
+            let options = [
+                ("roughness", Value::from(look)),
+                ("color", paint(0, 0, 0)),
+                ("width", number_to_value(12.0)),
+                ("opacity", number_to_value(0.5)),
+                ("content", Value::from("")),
+                ("fill_color", paint(255, 255, 255)),
+            ];
+            let drawn = flat.export(&document(vec![drawn_with(kind, &options)]));
+            let darkest = (0..HEIGHT)
+                .flat_map(|y| (0..WIDTH).map(move |x| (x, y)))
+                .map(|(x, y)| drawn.at(x, y)[0])
+                .min();
+            assert!(
+                darkest.is_some_and(|value| (125..=130).contains(&value)),
+                "{kind} {look}: {darkest:?}"
+            );
+        }
+    }
 }
 
 fn a_duplicate_looks_exactly_like_its_original(rig: &Rig) {
@@ -1117,6 +1180,14 @@ fn a_hand_drawn_look_changes_with_the_seed_of_the_shape(rig: &Rig) {
             .collect::<Vec<_>>()
     };
     assert_ne!(region(&first), region(&second));
+}
+
+fn hand_drawn_looks(rig: &Rig) {
+    a_hand_drawn_shape_is_always_drawn_the_same_way(rig);
+    every_tool_really_looks_hand_drawn_and_stays_in_its_place(rig);
+    a_transparent_hand_drawn_stroke_is_never_darker_where_it_crosses_itself(rig);
+    a_duplicate_looks_exactly_like_its_original(rig);
+    a_hand_drawn_look_changes_with_the_seed_of_the_shape(rig);
 }
 
 fn a_dashed_pen_stroke_leaves_gaps_and_a_solid_one_does_not(rig: &Rig) {
@@ -1492,10 +1563,7 @@ fn rendering_suite() {
     pixelation_makes_uniform_cells_and_follows_its_region(&rig);
     an_annotation_after_a_mask_stays_sharp(&rig);
     the_precise_look_is_the_look_of_every_older_shape(&rig);
-    a_hand_drawn_shape_is_always_drawn_the_same_way(&rig);
-    a_hand_drawn_shape_differs_from_the_precise_one_but_stays_near_it(&rig);
-    a_duplicate_looks_exactly_like_its_original(&rig);
-    a_hand_drawn_look_changes_with_the_seed_of_the_shape(&rig);
+    hand_drawn_looks(&rig);
     a_dashed_pen_stroke_leaves_gaps_and_a_solid_one_does_not(&rig);
     the_export_matches_the_preview(&rig);
     hidden_objects_are_not_drawn_and_locked_ones_are(&rig);

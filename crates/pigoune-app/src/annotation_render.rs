@@ -7,12 +7,13 @@ use gtk::prelude::*;
 use gtk::{gdk, graphene, gsk, pango};
 use pigoune_core::annotations::Turning;
 use pigoune_core::annotations::{
-    AnnotationDocument, Color, CropEditor, Geometry, Guide, Handle, Outline, PathStep, Point, Rect,
-    Shape, Stroke, TEXT_BACKDROP_SHARE, TEXT_OUTLINE_SHARE, Value, arrow_curve_control, arrow_head,
-    bubble_parts, bubble_text_box, curve_point, curve_polyline, dash_pattern, guide_extent,
-    handles_with_extent, head_size_factor, rotate_point, rotated_bounds, rotation_handle,
-    rotation_of, rounded_spot_radius, shape_bounds, shape_pivot, sketch_curve, sketch_ellipse,
-    sketch_line, sketch_outline, sketch_rectangle, sketched_curve, step_label, text_visual_bounds,
+    AnnotationDocument, Color, CropEditor, Geometry, Guide, Handle, Ink, Outline, PathStep, Point,
+    Rect, Shape, Stroke, TEXT_BACKDROP_SHARE, TEXT_OUTLINE_SHARE, Value, arrow_curve_control,
+    arrow_head, bubble_parts, bubble_text_box, curve_point, curve_polyline, dash_pattern,
+    guide_extent, handles_with_extent, head_size_factor, ink_ellipse, ink_line, ink_outline,
+    ink_rectangle, points_bounds, rotate_point, rotated_bounds, rotation_handle, rotation_of,
+    rounded_spot_radius, shape_bounds, shape_pivot, sketch_curve, sketch_line, sketch_outline,
+    sketched_curve, step_label, text_visual_bounds,
 };
 
 use crate::fonts::CARTOON_FAMILY;
@@ -294,9 +295,8 @@ fn drop_shadow(scene: Option<&Scene>) -> gsk::Shadow {
     )
 }
 
-fn sketched_path(strokes: &[Stroke]) -> gsk::Path {
-    let builder = gsk::PathBuilder::new();
-    for step in strokes.iter().flatten() {
+fn follow_steps(builder: &gsk::PathBuilder, stroke: &Stroke) {
+    for step in stroke {
         match *step {
             PathStep::MoveTo(to) => builder.move_to(to.x, to.y),
             PathStep::LineTo(to) => builder.line_to(to.x, to.y),
@@ -306,40 +306,68 @@ fn sketched_path(strokes: &[Stroke]) -> gsk::Path {
             }
         }
     }
+}
+
+fn sketched_path(strokes: &[Stroke]) -> gsk::Path {
+    let builder = gsk::PathBuilder::new();
+    for stroke in strokes {
+        follow_steps(&builder, stroke);
+    }
     builder.to_path()
 }
 
-fn draw_closed(snapshot: &gtk::Snapshot, shape: &Shape, path: &gsk::Path, outline: &gsk::Path) {
-    if let Some(fill) = shape.fill_color() {
-        snapshot.append_fill(path, gsk::FillRule::Winding, &rgba(fill));
+fn ink_path(ink: &Ink) -> gsk::Path {
+    let builder = gsk::PathBuilder::new();
+    for stroke in &ink.strokes {
+        follow_steps(&builder, stroke);
+        builder.close();
     }
-    snapshot.append_stroke(
-        outline,
-        &stroke_of(shape, false),
+    builder.to_path()
+}
+
+fn append_ink(snapshot: &gtk::Snapshot, shape: &Shape, ink: &Ink) {
+    snapshot.append_fill(
+        &ink_path(ink),
+        gsk::FillRule::Winding,
         &rgba(shape.stroke_color()),
     );
 }
 
+fn draw_closed_ink(snapshot: &gtk::Snapshot, shape: &Shape, ink: &Ink) {
+    if let Some(fill) = shape.fill_color() {
+        snapshot.append_fill(
+            &polygon_path(&ink.inside),
+            gsk::FillRule::Winding,
+            &rgba(fill),
+        );
+    }
+    append_ink(snapshot, shape, ink);
+}
+
+fn draw_closed(snapshot: &gtk::Snapshot, shape: &Shape, path: &gsk::Path) {
+    if let Some(fill) = shape.fill_color() {
+        snapshot.append_fill(path, gsk::FillRule::Winding, &rgba(fill));
+    }
+    snapshot.append_stroke(path, &stroke_of(shape, false), &rgba(shape.stroke_color()));
+}
+
 fn draw_rectangle(snapshot: &gtk::Snapshot, shape: &Shape, _draw: &Draw) {
     if let Some(bounds) = box_of(shape) {
-        let path = rounded_rectangle_path(bounds, shape.number("corner_radius"));
+        let radius = shape.number("corner_radius");
         if shape.roughness().is_precise() {
-            draw_closed(snapshot, shape, &path, &path);
+            draw_closed(snapshot, shape, &rounded_rectangle_path(bounds, radius));
         } else {
-            let strokes = sketch_rectangle(bounds, shape.number("corner_radius"), shape.hand(), 0);
-            draw_closed(snapshot, shape, &path, &sketched_path(&strokes));
+            draw_closed_ink(snapshot, shape, &ink_rectangle(bounds, radius, shape.nib()));
         }
     }
 }
 
 fn draw_ellipse(snapshot: &gtk::Snapshot, shape: &Shape, _draw: &Draw) {
     if let Some(bounds) = box_of(shape) {
-        let path = ellipse_path(bounds);
         if shape.roughness().is_precise() {
-            draw_closed(snapshot, shape, &path, &path);
+            draw_closed(snapshot, shape, &ellipse_path(bounds));
         } else {
-            let strokes = sketch_ellipse(bounds, shape.hand(), 0);
-            draw_closed(snapshot, shape, &path, &sketched_path(&strokes));
+            draw_closed_ink(snapshot, shape, &ink_ellipse(bounds, shape.nib()));
         }
     }
 }
@@ -405,36 +433,73 @@ fn draw_bubble_text(snapshot: &gtk::Snapshot, shape: &Shape, draw: &Draw) {
     snapshot.restore();
 }
 
+enum BubblePart {
+    Precise(Vec<Point>),
+    Inked { ink: Ink, width: f32 },
+}
+
+impl BubblePart {
+    fn outline(&self) -> &[Point] {
+        match self {
+            Self::Precise(outline) => outline,
+            Self::Inked { ink, .. } => &ink.inside,
+        }
+    }
+}
+
+fn drawn_bubble_parts(shape: &Shape, outlines: Vec<Vec<Point>>) -> Vec<BubblePart> {
+    if shape.roughness().is_precise() {
+        return outlines.into_iter().map(BubblePart::Precise).collect();
+    }
+    (0_u32..)
+        .zip(&outlines)
+        .map(|(index, outline)| {
+            let nib = if index == 0 {
+                shape.nib()
+            } else {
+                shape.nib().at_most(
+                    points_bounds(outline).map_or(0.0, |bounds| bounds.width)
+                        * THOUGHT_CIRCLE_INK_SHARE,
+                )
+            };
+            BubblePart::Inked {
+                ink: ink_outline(outline, nib, index * BUBBLE_PART_SALT),
+                width: nib.width,
+            }
+        })
+        .collect()
+}
+
 fn draw_bubble(snapshot: &gtk::Snapshot, shape: &Shape, draw: &Draw) {
-    let Some(parts) = bubble_parts(shape) else {
+    let Some(outlines) = bubble_parts(shape) else {
         return;
     };
+    let parts = drawn_bubble_parts(shape, outlines);
     if shape.toggle("shadow") && shape.choice("shadow_style") == "hard" {
         draw_bubble_shadow(snapshot, shape, &parts, draw);
     }
-    for (index, outline) in parts.iter().enumerate() {
-        let path = polygon_path(outline);
+    for part in &parts {
+        let path = polygon_path(part.outline());
         snapshot.append_fill(
             &path,
             gsk::FillRule::Winding,
             &rgba(shape.paint("fill_color")),
         );
-        let stroked = if shape.roughness().is_precise() {
-            path
-        } else {
-            let salt = u32::try_from(index).unwrap_or(0) * BUBBLE_PART_SALT;
-            sketched_path(&sketch_outline(outline, true, shape.hand(), salt))
-        };
-        snapshot.append_stroke(
-            &stroked,
-            &stroke_of(shape, false),
-            &rgba(shape.stroke_color()),
-        );
+        match part {
+            BubblePart::Precise(_) => {
+                snapshot.append_stroke(
+                    &path,
+                    &stroke_of(shape, false),
+                    &rgba(shape.stroke_color()),
+                );
+            }
+            BubblePart::Inked { ink, .. } => append_ink(snapshot, shape, ink),
+        }
     }
     draw_bubble_text(snapshot, shape, draw);
 }
 
-fn draw_bubble_shadow(snapshot: &gtk::Snapshot, shape: &Shape, parts: &[Vec<Point>], draw: &Draw) {
+fn draw_bubble_shadow(snapshot: &gtk::Snapshot, shape: &Shape, parts: &[BubblePart], draw: &Draw) {
     let scale = shadow_scale(draw.scene);
     let ink = gdk::RGBA::new(0.0, 0.0, 0.0, 1.0);
     let stroke = stroke_of(shape, false);
@@ -444,8 +509,11 @@ fn draw_bubble_shadow(snapshot: &gtk::Snapshot, shape: &Shape, parts: &[Vec<Poin
         HARD_SHADOW_OFFSET * scale,
         HARD_SHADOW_OFFSET * scale,
     ));
-    for outline in parts {
-        let path = polygon_path(outline);
+    for part in parts {
+        let path = polygon_path(part.outline());
+        if let BubblePart::Inked { width, .. } = part {
+            stroke.set_line_width(*width);
+        }
         snapshot.append_fill(&path, gsk::FillRule::Winding, &ink);
         snapshot.append_stroke(&path, &stroke, &ink);
     }
@@ -454,12 +522,15 @@ fn draw_bubble_shadow(snapshot: &gtk::Snapshot, shape: &Shape, parts: &[Vec<Poin
 
 fn draw_line(snapshot: &gtk::Snapshot, shape: &Shape, _draw: &Draw) {
     if let Some((from, to)) = ends_of(shape) {
-        let path = if shape.roughness().is_precise() {
-            segment_path(from, to)
+        if shape.roughness().is_precise() {
+            snapshot.append_stroke(
+                &segment_path(from, to),
+                &stroke_of(shape, true),
+                &rgba(shape.stroke_color()),
+            );
         } else {
-            sketched_path(&sketch_line(from, to, shape.hand(), 0))
-        };
-        snapshot.append_stroke(&path, &stroke_of(shape, true), &rgba(shape.stroke_color()));
+            append_ink(snapshot, shape, &ink_line(from, to, shape.nib()));
+        }
     }
 }
 
@@ -474,6 +545,7 @@ fn head_path(tip: Point, left: Point, right: Point, closed: bool) -> gsk::Path {
     builder.to_path()
 }
 
+const THOUGHT_CIRCLE_INK_SHARE: f32 = 0.2;
 const BUBBLE_PART_SALT: u32 = 1000;
 const ARROW_SHAFT_SALT: u32 = 100;
 const ARROW_HEAD_SALT: u32 = 200;

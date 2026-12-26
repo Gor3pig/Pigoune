@@ -263,7 +263,8 @@ pub fn simplified(points: &[Point], tolerance: f32) -> Vec<Point> {
         .collect()
 }
 
-fn points_bounds(points: &[Point]) -> Option<Rect> {
+#[must_use]
+pub fn points_bounds(points: &[Point]) -> Option<Rect> {
     let first = *points.first()?;
     let (mut low, mut high) = (first, first);
     for point in points {
@@ -285,7 +286,7 @@ pub fn rect_between(a: Point, b: Point) -> Rect {
     }
 }
 
-fn normalized(rect: Rect) -> Rect {
+pub(super) fn normalized(rect: Rect) -> Rect {
     rect_between(
         Point {
             x: rect.x,
@@ -902,6 +903,20 @@ pub fn hit_in_mode(
     hit_unturned(shape, point, tolerance, extent, mode)
 }
 
+fn ink_drift(shape: &Shape) -> f32 {
+    if shape.kind == "arrow" || shape.roughness().is_precise() {
+        return 0.0;
+    }
+    match shape.geometry {
+        Geometry::Box(bounds) => shape.nib().farthest_drift(normalized(bounds)),
+        Geometry::TwoPoints { from, to } => {
+            let length = (to.x - from.x).hypot(to.y - from.y);
+            shape.nib().farthest_drift_of_a_line(length)
+        }
+        _ => 0.0,
+    }
+}
+
 fn hit_unturned(
     shape: &Shape,
     point: Point,
@@ -913,7 +928,7 @@ fn hit_unturned(
     let Some(definition) = shape.definition() else {
         return false;
     };
-    let reach = shape.number("width") / 2.0 + tolerance;
+    let reach = shape.number("width") / 2.0 + tolerance.max(ink_drift(shape));
     match (&shape.geometry, definition.outline) {
         (Geometry::Box(bounds), Outline::Rectangle) => {
             let rect = normalized(*bounds);

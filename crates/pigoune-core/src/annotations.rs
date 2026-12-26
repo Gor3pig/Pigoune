@@ -1,6 +1,7 @@
 mod bubble;
 mod crop;
 mod geometry;
+mod ink;
 mod interaction;
 mod layers;
 mod options;
@@ -22,11 +23,12 @@ pub use geometry::{
     ArrowHead, Handle, HitMode, TEXT_BACKDROP_SHARE, TEXT_OUTLINE_SHARE, arrow_curve_control,
     arrow_head, constrained_end, curve_control, curve_point, curve_polyline, dash_pattern,
     estimated_text_extent, handles, handles_with_extent, head_size_factor, hit, hit_in_mode,
-    hit_with_extent, next_stroke_point, rect_between, resized, resized_with_extent, rotate_point,
-    rotated_bounds, rotation_handle, rotation_of, rounded_spot_radius, shape_bounds,
+    hit_with_extent, next_stroke_point, points_bounds, rect_between, resized, resized_with_extent,
+    rotate_point, rotated_bounds, rotation_handle, rotation_of, rounded_spot_radius, shape_bounds,
     shape_from_anchor, shape_from_drag, shape_from_points, shape_pivot, simplified,
     text_ink_margin, text_visual_bounds, translated, turned_points, turns_by_option,
 };
+pub use ink::{Ink, Nib, ink_ellipse, ink_line, ink_outline, ink_rectangle};
 pub use interaction::{CursorKind, Interaction, RigidFrame, Tool, Turning};
 pub use layers::{LayerEntry, layer_entries};
 pub use options::{
@@ -37,7 +39,7 @@ pub use session::{EditSession, LayerMove, Refusal};
 pub use shape::{Geometry, Shape};
 pub use sketch::{
     Hand, PathStep, ROUGHNESS_CHOICES, Roughness, SEED_OPTION, Stroke, seed_for_object,
-    sketch_curve, sketch_ellipse, sketch_line, sketch_outline, sketch_rectangle, sketched_curve,
+    sketch_curve, sketch_line, sketch_outline, sketched_curve,
 };
 pub use snapping::{Guide, Snap, Snapping, guide_extent, snap_move};
 pub use tool_memory::ToolMemory;

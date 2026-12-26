@@ -1,13 +1,8 @@
-use super::{Point, Rect};
+use super::Point;
 
 pub const SEED_OPTION: &str = "seed";
 pub const ROUGHNESS_CHOICES: [&str; 3] = ["precise", "sketchy", "very_sketchy"];
 
-const ELLIPSE_POINTS: u8 = 9;
-const ELLIPSE_WANDER: f32 = 0.6;
-const ELLIPSE_PASS_TIE: f32 = 0.85;
-const ELLIPSE_OVERLAP: f32 = 0.2;
-const QUARTER_ARC_HANDLE: f32 = 0.552_284_8;
 const LONGEST_EFFECTIVE_LENGTH: f32 = 400.0;
 const SHORTEST_VISIBLE_LENGTH: f32 = 0.001;
 
@@ -266,147 +261,6 @@ pub fn sketch_curve(from: Point, control: Point, to: Point, hand: Hand, salt: u3
         .collect()
 }
 
-fn smooth_through(points: &[Point]) -> Stroke {
-    let Some(first) = points.first() else {
-        return Vec::new();
-    };
-    let mut steps = vec![PathStep::MoveTo(*first)];
-    let last = points.len() - 1;
-    for index in 0..last {
-        let before = points[index.saturating_sub(1)];
-        let (from, to) = (points[index], points[index + 1]);
-        let after = points[(index + 2).min(last)];
-        steps.push(PathStep::CubicTo(
-            Point {
-                x: from.x + (to.x - before.x) / 6.0,
-                y: from.y + (to.y - before.y) / 6.0,
-            },
-            Point {
-                x: to.x - (after.x - from.x) / 6.0,
-                y: to.y - (after.y - from.y) / 6.0,
-            },
-            to,
-        ));
-    }
-    steps
-}
-
-#[must_use]
-pub fn sketch_ellipse(bounds: Rect, hand: Hand, salt: u32) -> Vec<Stroke> {
-    let (radius_x, radius_y) = (bounds.width / 2.0, bounds.height / 2.0);
-    let center = Point {
-        x: bounds.x + radius_x,
-        y: bounds.y + radius_y,
-    };
-    let reach = hand
-        .level
-        .parameters()
-        .amplitude((radius_x + radius_y).max(0.0));
-    let amplitude = reach * ELLIPSE_WANDER;
-    let mut first_dice = Dice::new(hand.seed, salt, 0);
-    first_dice.signed();
-    first_dice.unsigned();
-    let shared: Vec<f32> = (0..=ELLIPSE_POINTS).map(|_| first_dice.signed()).collect();
-    (0..hand.passes)
-        .map(|pass| {
-            let mut dice = Dice::new(hand.seed, salt, pass);
-            let start = dice.signed() * std::f32::consts::PI;
-            let sweep = std::f32::consts::TAU + ELLIPSE_OVERLAP * (1.0 + dice.unsigned());
-            let count = f32::from(ELLIPSE_POINTS);
-            let points: Vec<Point> = (0..=ELLIPSE_POINTS)
-                .map(|step| {
-                    let angle = start + sweep * f32::from(step) / count;
-                    let fresh = dice.signed();
-                    let wander = amplitude
-                        * if pass == 0 {
-                            fresh
-                        } else {
-                            shared[usize::from(step)] * ELLIPSE_PASS_TIE
-                                + fresh * (1.0 - ELLIPSE_PASS_TIE)
-                        };
-                    let (sine, cosine) = angle.sin_cos();
-                    Point {
-                        x: center.x + (radius_x + wander) * cosine,
-                        y: center.y + (radius_y + wander) * sine,
-                    }
-                })
-                .collect();
-            smooth_through(&points)
-        })
-        .collect()
-}
-
-fn corner_arcs(bounds: Rect, corner: f32) -> [[Point; 4]; 4] {
-    let (left, top) = (bounds.x, bounds.y);
-    let (right, bottom) = (left + bounds.width, top + bounds.height);
-    let handle = corner * (1.0 - QUARTER_ARC_HANDLE);
-    let at = |x: f32, y: f32| Point { x, y };
-    [
-        [
-            at(right - corner, top),
-            at(right - handle, top),
-            at(right, top + handle),
-            at(right, top + corner),
-        ],
-        [
-            at(right, bottom - corner),
-            at(right, bottom - handle),
-            at(right - handle, bottom),
-            at(right - corner, bottom),
-        ],
-        [
-            at(left + corner, bottom),
-            at(left + handle, bottom),
-            at(left, bottom - handle),
-            at(left, bottom - corner),
-        ],
-        [
-            at(left, top + corner),
-            at(left, top + handle),
-            at(left + handle, top),
-            at(left + corner, top),
-        ],
-    ]
-}
-
-#[must_use]
-pub fn sketch_rectangle(bounds: Rect, corner: f32, hand: Hand, salt: u32) -> Vec<Stroke> {
-    let corner = corner.clamp(0.0, bounds.width.min(bounds.height) / 2.0);
-    let (left, top) = (bounds.x, bounds.y);
-    let (right, bottom) = (left + bounds.width, top + bounds.height);
-    let at = |x: f32, y: f32| Point { x, y };
-    let sides = [
-        (at(left + corner, top), at(right - corner, top)),
-        (at(right, top + corner), at(right, bottom - corner)),
-        (at(right - corner, bottom), at(left + corner, bottom)),
-        (at(left, bottom - corner), at(left, top + corner)),
-    ];
-    let mut strokes = Vec::new();
-    for (index, (from, to)) in sides.iter().enumerate() {
-        let side_salt = salt.wrapping_add(u32::try_from(index).unwrap_or(0));
-        strokes.extend(sketch_line(*from, *to, hand, side_salt));
-    }
-    if corner > 0.0 {
-        let parameters = hand.level.parameters();
-        let amplitude = parameters.amplitude(corner * 4.0) * parameters.jitter;
-        for (index, arc) in corner_arcs(bounds, corner).iter().enumerate() {
-            let arc_salt = salt.wrapping_add(8 + u32::try_from(index).unwrap_or(0));
-            for pass in 0..hand.passes {
-                let mut dice = Dice::new(hand.seed, arc_salt, pass);
-                let [start, first, second, end] = arc.map(|point| Point {
-                    x: point.x + amplitude * dice.signed(),
-                    y: point.y + amplitude * dice.signed(),
-                });
-                strokes.push(vec![
-                    PathStep::MoveTo(start),
-                    PathStep::CubicTo(first, second, end),
-                ]);
-            }
-        }
-    }
-    strokes
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -429,61 +283,8 @@ mod tests {
             .collect()
     }
 
-    fn drawn_points(strokes: &[Stroke]) -> Vec<Point> {
-        let mut drawn = Vec::new();
-        for stroke in strokes {
-            let mut current = point(0.0, 0.0);
-            for step in stroke {
-                match *step {
-                    PathStep::MoveTo(to) | PathStep::LineTo(to) => {
-                        current = to;
-                        drawn.push(to);
-                    }
-                    PathStep::QuadTo(control, to) => {
-                        for index in 1..=10_u8 {
-                            let t = f32::from(index) / 10.0;
-                            let u = 1.0 - t;
-                            drawn.push(point(
-                                u * u * current.x + 2.0 * u * t * control.x + t * t * to.x,
-                                u * u * current.y + 2.0 * u * t * control.y + t * t * to.y,
-                            ));
-                        }
-                        current = to;
-                    }
-                    PathStep::CubicTo(first, second, to) => {
-                        for index in 1..=10_u8 {
-                            let t = f32::from(index) / 10.0;
-                            let u = 1.0 - t;
-                            drawn.push(point(
-                                u * u * u * current.x
-                                    + 3.0 * u * u * t * first.x
-                                    + 3.0 * u * t * t * second.x
-                                    + t * t * t * to.x,
-                                u * u * u * current.y
-                                    + 3.0 * u * u * t * first.y
-                                    + 3.0 * u * t * t * second.y
-                                    + t * t * t * to.y,
-                            ));
-                        }
-                        current = to;
-                    }
-                }
-            }
-        }
-        drawn
-    }
-
     fn hand(level: Roughness, seed: u32) -> Hand {
         Hand::new(level, seed, false)
-    }
-
-    fn area(x: f32, y: f32, width: f32, height: f32) -> Rect {
-        Rect {
-            x,
-            y,
-            width,
-            height,
-        }
     }
 
     #[test]
@@ -523,11 +324,6 @@ mod tests {
         let once = sketch_line(point(0.0, 0.0), point(200.0, 0.0), hand, 0);
         let twice = sketch_line(point(0.0, 0.0), point(200.0, 0.0), two_passes, 0);
         assert_eq!(once[0], twice[0]);
-        assert_eq!(sketch_ellipse(area(0.0, 0.0, 80.0, 40.0), hand, 0).len(), 1);
-        assert_eq!(
-            sketch_rectangle(area(0.0, 0.0, 80.0, 40.0), 8.0, hand, 0).len(),
-            8
-        );
     }
 
     #[test]
@@ -555,24 +351,6 @@ mod tests {
     }
 
     #[test]
-    fn nothing_wanders_farther_than_the_reach_around_a_rectangle_or_an_ellipse() {
-        for level in LEVELS {
-            let reach = level.farthest_reach();
-            for seed in 0..100 {
-                let hand = hand(level, seed);
-                let rectangle = sketch_rectangle(area(10.0, 20.0, 300.0, 200.0), 24.0, hand, 3);
-                let ellipse = sketch_ellipse(area(10.0, 20.0, 300.0, 200.0), hand, 4);
-                for set in [rectangle, ellipse] {
-                    for point in drawn_points(&set) {
-                        assert!(point.x >= 10.0 - reach && point.x <= 310.0 + reach);
-                        assert!(point.y >= 20.0 - reach && point.y <= 220.0 + reach);
-                    }
-                }
-            }
-        }
-    }
-
-    #[test]
     fn a_slightly_larger_shape_keeps_the_same_hand_instead_of_boiling() {
         let hand = hand(Roughness::Sketchy, 9);
         let small = every_point(&sketch_line(point(0.0, 0.0), point(100.0, 0.0), hand, 0));
@@ -589,8 +367,6 @@ mod tests {
             let hand = hand(level, 1);
             let strokes = [
                 sketch_line(point(5.0, 5.0), point(5.0, 5.0), hand, 0),
-                sketch_rectangle(area(0.0, 0.0, 0.0, 0.0), 10.0, hand, 0),
-                sketch_ellipse(area(0.0, 0.0, 0.0, 0.0), hand, 0),
                 sketch_outline(&[point(1.0, 1.0)], true, hand, 0),
                 sketch_outline(&[], false, hand, 0),
                 sketch_curve(point(0.0, 0.0), point(0.0, 0.0), point(0.0, 0.0), hand, 0),
@@ -620,6 +396,34 @@ mod tests {
         assert_eq!(
             text.join(" "),
             "-1.02,-0.17 32.91,16.74 66.26,34.83 100.75,50.62 -0.56,-0.03 32.74,17.96 66.50,35.02 101.04,50.52"
+        );
+    }
+
+    #[test]
+    fn the_strokes_of_an_arrow_of_a_fixed_seed_never_change_silently() {
+        let hand = hand(Roughness::VerySketchy, 42);
+        let written = |points: &[Point]| {
+            points
+                .iter()
+                .map(|point| format!("{:.2},{:.2}", point.x, point.y))
+                .collect::<Vec<String>>()
+                .join(" ")
+        };
+        let (tail, bend, end) = (point(0.0, 0.0), point(50.0, 40.0), point(100.0, 0.0));
+        let tapered = sketched_curve(tail, bend, end, hand, 1, 0);
+        assert_eq!(
+            written(&[tapered.0, tapered.1, tapered.2]),
+            "0.00,-1.13 50.00,38.31 100.00,1.42"
+        );
+        let shaft = sketch_curve(tail, bend, end, hand, 1);
+        assert_eq!(
+            written(&every_point(&shaft)),
+            "0.00,-1.13 50.00,38.31 100.00,1.42 0.00,1.42 50.00,42.65 100.00,-0.85"
+        );
+        let head = sketch_outline(&[tail, bend, end], true, hand, 2);
+        assert_eq!(
+            written(&every_point(&head)),
+            "-0.19,-1.75 15.20,13.87 33.48,25.88 50.01,40.08 48.99,39.89 65.93,26.16 84.64,14.66 100.91,0.10 101.18,1.18 67.11,-2.82 33.03,-2.56 -1.04,-1.04"
         );
     }
 

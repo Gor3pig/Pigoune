@@ -1,5 +1,7 @@
 use serde_json::{Map, Value};
 
+use super::geometry::dash_pattern;
+use super::ink::Nib;
 use super::options::Options;
 use super::sketch::{Hand, Roughness, SEED_OPTION};
 use super::tools::{GeometryKind, ToolDefinition, definition};
@@ -93,6 +95,17 @@ impl Shape {
     pub fn hand(&self) -> Hand {
         let broken = matches!(self.choice("dash"), "dashed" | "dotted");
         Hand::new(self.roughness(), self.seed(), broken)
+    }
+
+    #[must_use]
+    pub fn nib(&self) -> Nib {
+        let width = self.number("width").max(0.5);
+        Nib {
+            level: self.roughness(),
+            seed: self.seed(),
+            width,
+            pattern: dash_pattern(self.choice("dash"), width),
+        }
     }
 
     #[must_use]
