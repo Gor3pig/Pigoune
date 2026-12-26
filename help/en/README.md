@@ -719,8 +719,8 @@ The tools are in the editor panel, on the right (in a narrow window, in the pane
 |---|---|---|
 | Select | <kbd>V</kbd> | Select, move and resize an annotation |
 | Crop | <kbd>C</kbd> | Keep only a part of the image |
-| Rectangle, Ellipse | <kbd>R</kbd>, <kbd>O</kbd> | Outlines, filled or with rounded corners |
-| Line, Arrow | <kbd>L</kbd>, <kbd>A</kbd> | Straight or curved, with several heads |
+| Rectangle, Ellipse | <kbd>R</kbd>, <kbd>O</kbd> | Outlines, filled or not; a rectangle can have rounded corners |
+| Line, Arrow | <kbd>L</kbd>, <kbd>A</kbd> | A straight line, or an arrow that can be curved, with several heads |
 | Text | <kbd>T</kbd> | Add text: click, type, then click elsewhere or press <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to finish |
 | Bubble | <kbd>U</kbd> | A comic speech or thought bubble with a movable tail and centered text |
 | Steps | <kbd>N</kbd> | Numbered (or lettered) badges that renumber themselves |
@@ -734,10 +734,11 @@ The tools are in the editor panel, on the right (in a narrow window, in the pane
 
 Every tool keeps the last settings you used, from one image to the next, until you close Pigoune: color (with an eyedropper to take one from the image), opacity, thickness, shadow and more. A setting changed while an annotation is selected applies to that annotation, and the next one you draw with the same tool starts with it. The rotation, the curve of an arrow and the strength of a blur or a pixelation stay with their annotation, and a new image never starts with a weaker blur or pixelation than usual. The text tool also has font, size, bold, italic, background, bubble and outline.
 
-- **Line Type** chooses a solid, dashed or dotted stroke, for rectangles, ellipses, lines, arrows and the pen.
+- **Line Type** chooses a solid, dashed or dotted stroke, for rectangles, ellipses, lines, bubbles, the pen and arrows with an even shaft.
 - **Hand-Drawn Look** (Precise, Sketchy or Very Sketchy) gives rectangles, ellipses, lines, arrows and speech bubbles the look of a drawing made by hand. Rectangles, ellipses, lines and bubbles are drawn like with a felt-tip pen: a stroke that swells and thins out, with a finer second one when the line is solid; an arrow only trembles slightly.
 - A shape keeps the same look every time you open it, and a copy looks exactly like the original.
-- Arrows can be even or tapered.
+- Arrows can be even or tapered. An arrow with a head at both ends is always even.
+- A setting that would change nothing is not shown: for example, **Arrowhead Size** disappears when the arrow has no head.
 
 #### Speech bubbles
 

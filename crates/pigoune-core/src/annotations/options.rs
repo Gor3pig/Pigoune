@@ -21,12 +21,20 @@ pub enum OptionKind {
     Text,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Condition {
+    On(&'static str),
+    Is(&'static str, &'static str),
+    IsNot(&'static str, &'static str),
+    Any(&'static [Condition]),
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct OptionSpec {
     pub id: &'static str,
     pub kind: OptionKind,
     pub default: DefaultValue,
-    pub shown_if: Option<&'static str>,
+    pub shown_if: Option<Condition>,
 }
 
 impl OptionSpec {

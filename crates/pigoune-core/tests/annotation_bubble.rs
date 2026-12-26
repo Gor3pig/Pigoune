@@ -1,6 +1,6 @@
 use pigoune_core::annotations::{
-    AnnotationDocument, BUBBLE, EditSession, Geometry, Handle, Options, Point, Rect, Shape,
-    bubble_hit, bubble_outline, bubble_parts, bubble_tail, bubble_text_box, definition,
+    AnnotationDocument, BUBBLE, Condition, EditSession, Geometry, Handle, Options, Point, Rect,
+    Shape, bubble_hit, bubble_outline, bubble_parts, bubble_tail, bubble_text_box, definition,
     handles_with_extent, hit, is_set_by_handle, layer_entries, number_to_value, resized,
     rotate_point, shape_from_drag, shape_pivot,
 };
@@ -528,5 +528,5 @@ fn the_shadow_style_is_soft_by_default_and_only_offered_with_a_shadow() {
         .expect("tool")
         .spec("shadow_style")
         .expect("spec");
-    assert_eq!(spec.shown_if, Some("shadow"));
+    assert_eq!(spec.shown_if, Some(Condition::On("shadow")));
 }

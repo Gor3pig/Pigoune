@@ -1,9 +1,9 @@
 use std::collections::HashSet;
 
 use pigoune_core::annotations::{
-    ARROW, AnnotationDocument, Color, DASH, DefaultValue, Geometry, OptionKind, Options, Point,
-    RECTANGLE, Rect, Shape, ToolDefinition, arrow_head, color_to_value, dash_pattern, definition,
-    definitions, head_size_factor, number_to_value, value_to_color,
+    ARROW, AnnotationDocument, Color, Condition, DASH, DefaultValue, Geometry, OptionKind, Options,
+    Point, RECTANGLE, Rect, Shape, ToolDefinition, arrow_head, color_to_value, dash_pattern,
+    definition, definitions, head_size_factor, number_to_value, value_to_color,
 };
 use serde_json::{Value, json};
 
@@ -61,18 +61,88 @@ fn every_default_is_accepted_by_its_own_option() {
     }
 }
 
-#[test]
-fn an_option_that_depends_on_another_points_at_a_toggle_of_the_same_tool() {
-    for tool in definitions() {
-        for spec in tool.options {
-            if let Some(controller) = spec.shown_if {
-                let found = tool
-                    .spec(controller)
-                    .expect("the controlling option exists");
-                assert_eq!(found.kind, OptionKind::Toggle, "{}", tool.kind);
+fn check_condition(tool: &ToolDefinition, position: usize, condition: Condition) {
+    let controller = |id: &str| {
+        let at = tool.options.iter().position(|spec| spec.id == id);
+        let at = at.unwrap_or_else(|| panic!("{}: {id} does not exist", tool.kind));
+        assert!(at < position, "{}: {id} comes too late", tool.kind);
+        tool.options[at].kind
+    };
+    match condition {
+        Condition::On(id) => assert_eq!(controller(id), OptionKind::Toggle, "{id}"),
+        Condition::Is(id, choice) | Condition::IsNot(id, choice) => {
+            let OptionKind::Choice(choices) = controller(id) else {
+                panic!("{}: {id} is not a list", tool.kind);
+            };
+            assert!(choices.contains(&choice), "{}: {choice}", tool.kind);
+        }
+        Condition::Any(conditions) => {
+            for condition in conditions {
+                check_condition(tool, position, *condition);
             }
         }
     }
+}
+
+#[test]
+fn an_option_that_depends_on_another_comes_after_it_in_the_same_tool() {
+    for tool in definitions() {
+        for (position, spec) in tool.options.iter().enumerate() {
+            if let Some(condition) = spec.shown_if {
+                check_condition(tool, position, condition);
+            }
+        }
+    }
+}
+
+fn shown(tool: &ToolDefinition, choices: &[(&str, Value)]) -> Vec<&'static str> {
+    let mut options = Options::defaults(tool.options);
+    for (id, value) in choices {
+        options.set(id, value.clone());
+    }
+    tool.options
+        .iter()
+        .filter(|spec| tool.shows(spec, &options))
+        .map(|spec| spec.id)
+        .collect()
+}
+
+#[test]
+fn an_arrow_only_offers_what_changes_it() {
+    let offers = |head: &str, shaft: &str| {
+        let shown = shown(&ARROW, &[("head", json!(head)), ("shaft", json!(shaft))]);
+        ["head_size", "shaft", "dash"].map(|id| shown.contains(&id))
+    };
+    assert_eq!(offers("triangle", "tapered"), [true, true, false]);
+    assert_eq!(offers("open", "tapered"), [true, true, false]);
+    assert_eq!(offers("triangle", "even"), [true, true, true]);
+    assert_eq!(offers("none", "tapered"), [false, true, false]);
+    assert_eq!(offers("none", "even"), [false, true, true]);
+    assert_eq!(offers("double", "tapered"), [true, false, true]);
+    assert_eq!(offers("double", "even"), [true, false, true]);
+}
+
+#[test]
+fn only_a_cloud_offers_its_bumps() {
+    let bubble = definition("bubble").expect("tool");
+    for (form, offered) in [("oval", false), ("rounded", false), ("cloud", true)] {
+        let shown = shown(bubble, &[("form", json!(form))]);
+        assert_eq!(shown.contains(&"bumps"), offered, "{form}");
+    }
+}
+
+#[test]
+fn the_line_type_is_always_offered_where_nothing_replaces_it() {
+    for kind in ["rectangle", "ellipse", "line", "pen", "bubble"] {
+        let tool = definition(kind).expect("tool");
+        assert!(shown(tool, &[]).contains(&"dash"), "{kind}");
+    }
+}
+
+#[test]
+fn a_damaged_choice_is_read_like_the_default_one() {
+    let shown = shown(&ARROW, &[("head", json!(12)), ("shaft", json!("broken"))]);
+    assert!(shown.contains(&"head_size") && !shown.contains(&"dash"));
 }
 
 #[test]

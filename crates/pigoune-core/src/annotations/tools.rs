@@ -1,7 +1,7 @@
 use serde_json::Value;
 
 use super::Color;
-use super::options::{DefaultValue, OptionKind, OptionSpec, Options};
+use super::options::{Condition, DefaultValue, OptionKind, OptionSpec, Options};
 use super::sketch::ROUGHNESS_CHOICES;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,6 +37,24 @@ impl ToolDefinition {
     #[must_use]
     pub fn spec(&self, id: &str) -> Option<&'static OptionSpec> {
         self.options.iter().find(|spec| spec.id == id)
+    }
+
+    #[must_use]
+    pub fn shows(&self, spec: &OptionSpec, options: &Options) -> bool {
+        spec.shown_if
+            .is_none_or(|condition| self.is_met(condition, options))
+    }
+
+    fn is_met(&self, condition: Condition, options: &Options) -> bool {
+        let chosen = |id: &str| self.spec(id).map(|spec| options.choice(spec));
+        match condition {
+            Condition::On(id) => self.spec(id).is_some_and(|spec| options.toggle(spec)),
+            Condition::Is(id, choice) => chosen(id) == Some(choice),
+            Condition::IsNot(id, choice) => chosen(id) != Some(choice),
+            Condition::Any(conditions) => conditions
+                .iter()
+                .any(|condition| self.is_met(*condition, options)),
+        }
     }
 
     #[must_use]
@@ -121,7 +139,7 @@ pub const HEAD_SIZE: OptionSpec = OptionSpec {
     id: "head_size",
     kind: OptionKind::Choice(&HEAD_SIZE_CHOICES),
     default: DefaultValue::Choice("medium"),
-    shown_if: None,
+    shown_if: Some(Condition::IsNot("head", "none")),
 };
 
 pub const ROTATION: OptionSpec = OptionSpec {
@@ -146,7 +164,7 @@ pub const FILL_OPACITY: OptionSpec = OptionSpec {
     id: "fill_opacity",
     kind: OptionKind::Opacity,
     default: DefaultValue::Number(0.25),
-    shown_if: Some("fill"),
+    shown_if: Some(Condition::On("fill")),
 };
 
 pub const CORNER_RADIUS: OptionSpec = OptionSpec {
@@ -229,7 +247,15 @@ pub const SHAFT: OptionSpec = OptionSpec {
     id: "shaft",
     kind: OptionKind::Choice(&SHAFT_CHOICES),
     default: DefaultValue::Choice("tapered"),
-    shown_if: None,
+    shown_if: Some(Condition::IsNot("head", "double")),
+};
+
+pub const ARROW_DASH: OptionSpec = OptionSpec {
+    shown_if: Some(Condition::Any(&[
+        Condition::Is("shaft", "even"),
+        Condition::Is("head", "double"),
+    ])),
+    ..DASH
 };
 
 pub const ARROW: ToolDefinition = ToolDefinition {
@@ -238,7 +264,7 @@ pub const ARROW: ToolDefinition = ToolDefinition {
     outline: Outline::Segment,
     hides_content: false,
     options: &[
-        COLOR, OPACITY, WIDTH, DASH, ROUGHNESS, HEAD, HEAD_SIZE, CURVE, SHAFT, SHADOW,
+        COLOR, OPACITY, WIDTH, HEAD, HEAD_SIZE, SHAFT, ARROW_DASH, ROUGHNESS, CURVE, SHADOW,
     ],
 };
 
@@ -493,7 +519,7 @@ pub const BUBBLE_SHADOW_STYLE: OptionSpec = OptionSpec {
     id: "shadow_style",
     kind: OptionKind::Choice(&BUBBLE_SHADOW_STYLE_CHOICES),
     default: DefaultValue::Choice("soft"),
-    shown_if: Some("shadow"),
+    shown_if: Some(Condition::On("shadow")),
 };
 
 pub const BUBBLE_BUMPS_CHOICES: [&str; 2] = ["small", "medium"];
@@ -502,7 +528,7 @@ pub const BUBBLE_BUMPS: OptionSpec = OptionSpec {
     id: "bumps",
     kind: OptionKind::Choice(&BUBBLE_BUMPS_CHOICES),
     default: DefaultValue::Choice("small"),
-    shown_if: None,
+    shown_if: Some(Condition::Is("form", "cloud")),
 };
 
 const INK: Color = Color {
@@ -582,6 +608,7 @@ pub const BUBBLE: ToolDefinition = ToolDefinition {
         OPACITY,
         WIDTH,
         DASH,
+        ROUGHNESS,
         BUBBLE_FORM,
         BUBBLE_BUMPS,
         BUBBLE_FILL,
@@ -590,7 +617,6 @@ pub const BUBBLE: ToolDefinition = ToolDefinition {
         FONT_SIZE,
         BOLD,
         ITALIC,
-        ROUGHNESS,
         ROTATION,
         SHADOW,
         BUBBLE_SHADOW_STYLE,

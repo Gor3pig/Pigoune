@@ -32,7 +32,8 @@ pub use ink::{Ink, Nib, ink_ellipse, ink_line, ink_outline, ink_rectangle};
 pub use interaction::{CursorKind, Interaction, RigidFrame, Tool, Turning};
 pub use layers::{LayerEntry, layer_entries};
 pub use options::{
-    DefaultValue, OptionKind, OptionSpec, Options, color_to_value, number_to_value, value_to_color,
+    Condition, DefaultValue, OptionKind, OptionSpec, Options, color_to_value, number_to_value,
+    value_to_color,
 };
 pub use serde_json::Value;
 pub use session::{EditSession, LayerMove, Refusal};

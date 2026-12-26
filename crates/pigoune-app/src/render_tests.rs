@@ -1,9 +1,9 @@
 use gtk::prelude::*;
 use gtk::{gdk, glib, graphene, gsk, pango};
 use pigoune_core::annotations::{
-    AnnotationDocument, Color, Crop, EditSession, Geometry, GeometryKind, LayerMove, Options,
-    Point, Rect, Shape, Value, color_to_value, definition, definitions, number_to_value,
-    translated,
+    AnnotationDocument, Color, Crop, EditSession, Geometry, GeometryKind, LayerMove, OptionKind,
+    OptionSpec, Options, Point, Rect, Shape, ToolDefinition, Value, color_to_value, definition,
+    definitions, is_set_by_handle, number_to_value, translated,
 };
 
 use crate::annotation_export;
@@ -1208,6 +1208,113 @@ fn a_dashed_pen_stroke_leaves_gaps_and_a_solid_one_does_not(rig: &Rig) {
     assert!(row("dotted") > 20, "a dotted stroke has gaps");
 }
 
+fn other_values(spec: &OptionSpec, current: &Value) -> Vec<Value> {
+    match spec.kind {
+        OptionKind::Color => vec![paint(53, 132, 228)],
+        OptionKind::Opacity => vec![number_to_value(0.5)],
+        OptionKind::Number { min, max, .. } => vec![number_to_value(min + (max - min) * 0.7)],
+        OptionKind::Toggle => vec![Value::from(current != &Value::from(true))],
+        OptionKind::Choice(choices) => choices
+            .iter()
+            .map(|choice| Value::from(*choice))
+            .filter(|choice| choice != current)
+            .collect(),
+        OptionKind::Text => Vec::new(),
+    }
+}
+
+fn plain_example(tool: &ToolDefinition) -> Shape {
+    let content = [("content", Value::from("Abc"))];
+    let options = if tool.spec("content").is_some() {
+        &content[..]
+    } else {
+        &[]
+    };
+    match tool.geometry {
+        GeometryKind::TwoPoints => segment(tool.kind, (40.0, 30.0), (160.0, 90.0), options),
+        GeometryKind::Box => boxed(tool.kind, 50.0, 30.0, 100.0, 60.0, options),
+        GeometryKind::Anchor => shape(
+            tool.kind,
+            Geometry::Anchor(Point { x: 80.0, y: 50.0 }),
+            options,
+        ),
+        GeometryKind::Polyline => {
+            let points = [(40.0, 40.0), (80.0, 90.0), (120.0, 30.0), (160.0, 80.0)];
+            stroke(tool.kind, &points, options)
+        }
+    }
+}
+
+fn settings_to_try(tool: &ToolDefinition) -> Vec<Shape> {
+    let plain = plain_example(tool);
+    let changes: Vec<(&str, Value)> = tool
+        .options
+        .iter()
+        .filter(|spec| matches!(spec.kind, OptionKind::Choice(_) | OptionKind::Toggle))
+        .flat_map(|spec| {
+            other_values(spec, &spec.default_value())
+                .into_iter()
+                .map(|value| (spec.id, value))
+        })
+        .collect();
+    let mut tried = vec![plain.clone()];
+    for (index, (id, value)) in changes.iter().enumerate() {
+        let once = plain.with_option(id, value.clone());
+        for (other, value) in &changes[index + 1..] {
+            if other != id {
+                tried.push(once.with_option(other, value.clone()));
+            }
+        }
+        tried.push(once);
+    }
+    tried
+}
+
+fn is_the_known_trace_of_a_hidden_option(shape: &Shape, option: &str) -> bool {
+    shape.kind == "arrow" && option == "dash" && !shape.roughness().is_precise()
+}
+
+fn has_several_fonts(rig: &Rig) -> bool {
+    let found = ["Sans", "Serif", "Monospace"].map(|family| {
+        rig.context
+            .load_font(&pango::FontDescription::from_string(family))
+            .and_then(|font| font.describe().family())
+    });
+    found[0] != found[1] || found[0] != found[2]
+}
+
+fn an_option_is_offered_exactly_when_it_changes_the_drawing(rig: &Rig) {
+    let has_several_fonts = has_several_fonts(rig);
+    for tool in definitions() {
+        for shape in settings_to_try(tool) {
+            let before = rig.export(&document(vec![shape.clone()]));
+            for spec in tool.options {
+                if spec.kind == OptionKind::Text || is_set_by_handle(spec.id) {
+                    continue;
+                }
+                if spec.id == "family" && !has_several_fonts {
+                    continue;
+                }
+                let current = shape.options.get(spec.id).expect("a value").clone();
+                let changes = other_values(spec, &current).into_iter().any(|value| {
+                    let changed = shape.with_option(spec.id, value);
+                    rig.export(&document(vec![changed])).data != before.data
+                });
+                let is_offered = tool.shows(spec, &shape.options);
+                if !is_offered && is_the_known_trace_of_a_hidden_option(&shape, spec.id) {
+                    continue;
+                }
+                assert_eq!(is_offered, changes, "{} in {shape:?}", spec.id);
+            }
+        }
+    }
+}
+
+fn what_the_options_do(rig: &Rig) {
+    an_option_is_offered_exactly_when_it_changes_the_drawing(rig);
+    a_dashed_pen_stroke_leaves_gaps_and_a_solid_one_does_not(rig);
+}
+
 fn the_export_matches_the_preview(rig: &Rig) {
     let everything = document(vec![
         boxed("rectangle", 10.0, 10.0, 60.0, 40.0, &[]),
@@ -1332,6 +1439,9 @@ fn editor_panels() {
     crate::editor::panel_tests::a_new_mask_follows_the_size_of_the_image_until_it_is_chosen();
     crate::editor::panel_tests::a_tool_keeps_its_settings_on_the_next_image();
     crate::editor::panel_tests::a_setting_changed_on_an_annotation_serves_the_next_one();
+    crate::editor::panel_tests::the_panel_only_offers_the_options_that_change_something();
+    crate::editor::panel_tests::undoing_a_setting_offers_the_right_options_again();
+    crate::editor::panel_tests::two_palettes_are_named_and_a_single_one_is_not();
     crate::layers_panel::tests::the_rows_of_an_older_list_are_freed();
 }
 
@@ -1564,7 +1674,7 @@ fn rendering_suite() {
     an_annotation_after_a_mask_stays_sharp(&rig);
     the_precise_look_is_the_look_of_every_older_shape(&rig);
     hand_drawn_looks(&rig);
-    a_dashed_pen_stroke_leaves_gaps_and_a_solid_one_does_not(&rig);
+    what_the_options_do(&rig);
     the_export_matches_the_preview(&rig);
     hidden_objects_are_not_drawn_and_locked_ones_are(&rig);
     the_color_sampler_reads_the_pixel_it_is_given(&rig);

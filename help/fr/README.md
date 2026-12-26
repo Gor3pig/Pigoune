@@ -719,8 +719,8 @@ Les outils sont dans le panneau de l’éditeur, à droite (dans une fenêtre é
 |---|---|---|
 | Sélection | <kbd>V</kbd> | Sélectionner, déplacer et redimensionner une annotation |
 | Rogner | <kbd>C</kbd> | Ne garder qu’une partie de l’image |
-| Rectangle, Ellipse | <kbd>R</kbd>, <kbd>O</kbd> | Contours, remplis ou à coins arrondis |
-| Ligne, Flèche | <kbd>L</kbd>, <kbd>A</kbd> | Droites ou courbes, avec plusieurs pointes |
+| Rectangle, Ellipse | <kbd>R</kbd>, <kbd>O</kbd> | Contours, remplis ou non ; un rectangle peut avoir des coins arrondis |
+| Ligne, Flèche | <kbd>L</kbd>, <kbd>A</kbd> | Une ligne droite, ou une flèche qui peut être courbe, avec plusieurs pointes |
 | Texte | <kbd>T</kbd> | Ajouter du texte : cliquez, tapez, puis cliquez ailleurs ou appuyez sur <kbd>Ctrl</kbd>+<kbd>Entrée</kbd> pour terminer |
 | Bulle | <kbd>U</kbd> | Une bulle de BD, de parole ou de pensée, avec une pointe déplaçable et un texte centré |
 | Étapes | <kbd>N</kbd> | Pastilles numérotées (ou lettrées) qui se renumérotent seules |
@@ -734,10 +734,11 @@ Les outils sont dans le panneau de l’éditeur, à droite (dans une fenêtre é
 
 Chaque outil garde les derniers réglages utilisés, d’une image à l’autre, jusqu’à la fermeture de Pigoune : couleur (avec une pipette pour en prélever une dans l’image), opacité, épaisseur, ombre et d’autres réglages. Un réglage changé pendant qu’une annotation est sélectionnée s’applique à elle, et la prochaine que vous dessinez avec le même outil commence avec lui. La rotation, la courbure d’une flèche et la force d’un flou ou d’une pixelisation restent propres à leur annotation, et une nouvelle image ne commence jamais avec un flou ou une pixelisation plus faible que d’habitude. L’outil Texte a aussi la police, la taille, le gras, l’italique, le fond, la bulle et le contour.
 
-- **Type de trait** choisit un trait continu, en tirets ou pointillé, pour les rectangles, ellipses, lignes, flèches et le crayon.
+- **Type de trait** choisit un trait continu, en tirets ou pointillé, pour les rectangles, ellipses, lignes, bulles, le crayon et les flèches à tige régulière.
 - **Aspect du tracé** (Précis, Esquissé ou Très esquissé) donne aux rectangles, ellipses, lignes, flèches et bulles l’allure d’un dessin fait à la main. Rectangles, ellipses, lignes et bulles sont tracés comme au feutre : un trait qui s’épaissit et s’affine, avec un second plus fin quand le trait est continu ; une flèche tremble seulement un peu.
 - Une forme garde le même tracé à chaque ouverture, et sa copie est identique à l’original.
-- Les flèches peuvent être régulières ou effilées.
+- Les flèches peuvent être régulières ou effilées. Une flèche avec une pointe aux deux extrémités est toujours régulière.
+- Un réglage qui ne changerait rien n’est pas affiché : par exemple, **Taille de la pointe** disparaît quand la flèche n’a pas de pointe.
 
 #### Les bulles de BD
 

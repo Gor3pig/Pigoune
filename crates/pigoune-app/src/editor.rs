@@ -2487,7 +2487,7 @@ impl PigouneEditor {
         }
         let options = self.target_options(definition);
         imp.updating_controls.set(true);
-        editor_options::show_values(&imp.option_rows.borrow(), &options);
+        editor_options::show_values(definition, &imp.option_rows.borrow(), &options);
         imp.updating_controls.set(false);
     }
 
@@ -2533,7 +2533,7 @@ impl PigouneEditor {
             }
         }
         let options = self.target_options(definition);
-        editor_options::update_visibility(&imp.option_rows.borrow(), &options);
+        editor_options::update_visibility(definition, &imp.option_rows.borrow(), &options);
         self.refresh();
         if imp.text_edit.get().is_some() {
             self.sync_text_view();

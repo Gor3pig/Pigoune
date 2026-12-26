@@ -451,3 +451,83 @@ pub fn a_setting_changed_on_an_annotation_serves_the_next_one() {
     editor.choose_tool(EditorTool::Rectangle);
     assert_eq!(chosen(&editor, "rectangle", "width"), Value::from(17.0));
 }
+
+fn shown_options(editor: &PigouneEditor) -> Vec<&'static str> {
+    editor
+        .imp()
+        .option_rows
+        .borrow()
+        .iter()
+        .filter(|row| row.widget.get_visible())
+        .map(|row| row.id)
+        .collect()
+}
+
+pub fn the_panel_only_offers_the_options_that_change_something() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let editor: PigouneEditor = glib::Object::new();
+    editor.open_texture(&texture());
+    editor.choose_tool(EditorTool::Arrow);
+    let shows = |id: &str| shown_options(&editor).contains(&id);
+    assert!(!shows("dash") && shows("shaft") && shows("head_size"));
+
+    editor.apply_option("shaft", &Value::from("even"));
+    assert!(shows("dash"));
+    editor.apply_option("dash", &Value::from("dashed"));
+    editor.apply_option("shaft", &Value::from("tapered"));
+    assert!(!shows("dash"));
+    editor.apply_option("head", &Value::from("double"));
+    assert!(shows("dash") && !shows("shaft"));
+    assert_eq!(
+        chosen(&editor, "arrow", "dash"),
+        Value::from("dashed"),
+        "a hidden setting is not lost"
+    );
+    editor.apply_option("head", &Value::from("none"));
+    assert!(!shows("head_size") && shows("shaft") && !shows("dash"));
+
+    editor.choose_tool(EditorTool::Bubble);
+    assert!(!shows("bumps") && !shows("shadow_style") && shows("dash"));
+    editor.apply_option("form", &Value::from("cloud"));
+    assert!(shows("bumps"));
+}
+
+pub fn undoing_a_setting_offers_the_right_options_again() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let editor: PigouneEditor = glib::Object::new();
+    editor.open_texture(&texture());
+    let shows = |id: &str| shown_options(&editor).contains(&id);
+    draw_a_rectangle(&editor);
+    assert!(!shows("fill_opacity"));
+    editor.apply_option("fill", &Value::from(true));
+    assert!(shows("fill_opacity"));
+    assert!(editor.undo());
+    assert!(!shows("fill_opacity"), "undone");
+    assert!(editor.redo());
+    assert!(shows("fill_opacity"), "done again");
+}
+
+fn palette_names(editor: &PigouneEditor) -> Vec<String> {
+    editor
+        .imp()
+        .option_rows
+        .borrow()
+        .iter()
+        .filter_map(|row| row.widget.downcast_ref::<gtk::ListBoxRow>()?.child())
+        .filter_map(|child| child.first_child().and_downcast::<gtk::Label>())
+        .map(|title| title.label().to_string())
+        .collect()
+}
+
+pub fn two_palettes_are_named_and_a_single_one_is_not() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let editor: PigouneEditor = glib::Object::new();
+    editor.open_texture(&texture());
+    editor.choose_tool(EditorTool::Bubble);
+    assert_eq!(palette_names(&editor), ["Color", "Bubble Fill"]);
+    editor.choose_tool(EditorTool::Rectangle);
+    assert_eq!(palette_names(&editor), Vec::<String>::new());
+}

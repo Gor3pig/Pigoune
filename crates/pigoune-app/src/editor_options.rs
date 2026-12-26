@@ -29,7 +29,6 @@ type BuiltRow = (gtk::Widget, Setter);
 pub struct OptionRow {
     pub id: &'static str,
     pub widget: gtk::Widget,
-    shown_if: Option<&'static str>,
     spec: &'static OptionSpec,
     setter: Setter,
 }
@@ -124,15 +123,20 @@ pub fn choice_label(id: &str, choice: &str) -> Option<String> {
 }
 
 pub fn build_rows(definition: &ToolDefinition, notify: &Notify) -> Vec<OptionRow> {
+    let palettes = definition
+        .options
+        .iter()
+        .filter(|spec| spec.kind == OptionKind::Color)
+        .count();
     definition
         .options
         .iter()
         .filter(|spec| spec.kind != OptionKind::Text && !is_set_by_handle(spec.id))
-        .map(|spec| build_row(spec, notify))
+        .map(|spec| build_row(spec, palettes > 1, notify))
         .collect()
 }
 
-pub fn show_values(rows: &[OptionRow], options: &Options) {
+pub fn show_values(definition: &ToolDefinition, rows: &[OptionRow], options: &Options) {
     for row in rows {
         let value = options
             .get(row.id)
@@ -141,24 +145,18 @@ pub fn show_values(rows: &[OptionRow], options: &Options) {
             .unwrap_or_else(|| row.spec.default_value());
         row.show(&value);
     }
-    update_visibility(rows, options);
+    update_visibility(definition, rows, options);
 }
 
-pub fn update_visibility(rows: &[OptionRow], options: &Options) {
+pub fn update_visibility(definition: &ToolDefinition, rows: &[OptionRow], options: &Options) {
     for row in rows {
-        if let Some(controller) = row.shown_if {
-            let shown = rows
-                .iter()
-                .find(|other| other.id == controller)
-                .is_some_and(|other| options.toggle(other.spec));
-            row.widget.set_visible(shown);
-        }
+        row.widget.set_visible(definition.shows(row.spec, options));
     }
 }
 
-fn build_row(spec: &'static OptionSpec, notify: &Notify) -> OptionRow {
+fn build_row(spec: &'static OptionSpec, names_its_palette: bool, notify: &Notify) -> OptionRow {
     let (widget, setter): BuiltRow = match spec.kind {
-        OptionKind::Color => color_row(spec, notify),
+        OptionKind::Color => color_row(spec, names_its_palette, notify),
         OptionKind::Opacity => slider_row(spec, 5.0, 100.0, 100.0, notify),
         OptionKind::Number { min, max, .. } => slider_row(spec, min, max, 1.0, notify),
         OptionKind::Choice(choices) => choice_row(spec, choices, notify),
@@ -168,7 +166,6 @@ fn build_row(spec: &'static OptionSpec, notify: &Notify) -> OptionRow {
     OptionRow {
         id: spec.id,
         widget,
-        shown_if: spec.shown_if,
         spec,
         setter,
     }
@@ -178,7 +175,7 @@ fn title_of(spec: &OptionSpec) -> String {
     option_label(spec.id).unwrap_or_else(|| spec.id.to_owned())
 }
 
-fn color_row(spec: &'static OptionSpec, notify: &Notify) -> BuiltRow {
+fn color_row(spec: &'static OptionSpec, is_named: bool, notify: &Notify) -> BuiltRow {
     let row = gtk::ListBoxRow::new();
     row.set_activatable(false);
     row.set_selectable(false);
@@ -232,7 +229,11 @@ fn color_row(spec: &'static OptionSpec, notify: &Notify) -> BuiltRow {
     let asking = notify.clone();
     picker.connect_clicked(move |_| asking(OptionEvent::PickColor(spec.id)));
     swatches.append(&picker);
-    row.set_child(Some(&swatches));
+    if is_named {
+        row.set_child(Some(&named_palette(&title_of(spec), &swatches)));
+    } else {
+        row.set_child(Some(&swatches));
+    }
     let setter = move |value: &Value| {
         if let Some(color) = value_to_color(value)
             && let Some(index) = editor_palette::index_of(color)
@@ -244,6 +245,21 @@ fn color_row(spec: &'static OptionSpec, notify: &Notify) -> BuiltRow {
         }
     };
     (row.upcast(), Box::new(setter))
+}
+
+fn named_palette(name: &str, swatches: &gtk::FlowBox) -> gtk::Box {
+    let title = gtk::Label::new(Some(name));
+    title.set_xalign(0.0);
+    title.set_wrap(true);
+    title.set_margin_top(12);
+    title.set_margin_start(12);
+    title.set_margin_end(12);
+    swatches.set_margin_top(6);
+    swatches.update_property(&[gtk::accessible::Property::Label(name)]);
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    content.append(&title);
+    content.append(swatches);
+    content
 }
 
 fn slider_row(
