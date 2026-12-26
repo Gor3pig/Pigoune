@@ -375,6 +375,25 @@ pub fn resetting_a_crop_shows_free_proportions() {
     assert_ne!(editor.imp().crop_size_row.subtitle(), square);
 }
 
+pub fn undoing_while_cropping_shows_free_proportions() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let editor: PigouneEditor = glib::Object::new();
+    editor.open_texture(&texture());
+    draw_a_rectangle(&editor);
+    editor.choose_tool(EditorTool::Crop);
+    let list = editor.imp().crop_ratio_row.get();
+    let whole = editor.imp().crop_size_row.subtitle();
+
+    for move_back in [PigouneEditor::undo, PigouneEditor::redo] {
+        list.set_selected(2);
+        assert_ne!(editor.imp().crop_size_row.subtitle(), whole);
+        assert!(move_back(&editor));
+        assert_eq!(list.selected(), 0, "the list says free");
+        assert_eq!(editor.imp().crop_size_row.subtitle(), whole);
+    }
+}
+
 pub fn a_text_being_typed_needs_saving(editor: &PigouneEditor) {
     let asset = AssetId::parse("00000000-0000-7000-8000-000000000001").expect("id");
     editor.open_item(asset, &texture(), AnnotationDocument::default());

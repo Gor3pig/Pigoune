@@ -68,6 +68,7 @@ impl CropEditor {
     pub fn load(&mut self, current: Option<Crop>) {
         self.committed = current;
         self.state = State::Idle;
+        self.ratio = CropRatio::Free;
         self.frame = current.map_or_else(
             || full_frame(self.image),
             |crop| {

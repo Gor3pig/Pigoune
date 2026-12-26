@@ -1481,6 +1481,7 @@ fn editor_panels() {
     crate::editor::panel_tests::the_panel_only_offers_the_options_that_change_something();
     crate::editor::panel_tests::undoing_a_setting_offers_the_right_options_again();
     crate::editor::panel_tests::resetting_a_crop_shows_free_proportions();
+    crate::editor::panel_tests::undoing_while_cropping_shows_free_proportions();
     crate::editor::panel_tests::two_palettes_are_named_and_a_single_one_is_not();
     crate::layers_panel::tests::the_rows_of_an_older_list_are_freed();
 }

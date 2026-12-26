@@ -493,3 +493,22 @@ fn resetting_frees_the_proportions_so_that_the_list_tells_the_truth() {
     assert_eq!(editor.size(), (1600, 900));
     assert_eq!(editor.ratio(), CropRatio::Free);
 }
+
+#[test]
+fn a_frame_brought_back_by_the_history_has_free_proportions() {
+    let current = Crop {
+        x: 100,
+        y: 50,
+        width: 800,
+        height: 400,
+    };
+    for crop in [None, Some(current)] {
+        let mut editor = CropEditor::new(1600, 900, crop);
+        editor.set_ratio(CropRatio::Square);
+
+        editor.load(crop);
+
+        assert_eq!(editor.crop(), crop);
+        assert_eq!(editor.ratio(), CropRatio::Free);
+    }
+}
