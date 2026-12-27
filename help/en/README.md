@@ -693,7 +693,7 @@ Choose **Take a Screenshot** in the import menu, press <kbd>Ctrl</kbd>+<kbd>Shif
 
 Pigoune hides its window, and your desktop asks you to choose the area, a window or the whole screen.
 
-Your desktop also saves its own copy of the screenshot, usually in **Pictures** or in its **Screenshots** folder. To avoid the duplicate, turn on **Preferences › Behavior › Keep Screenshots Only in Pigoune**: that copy is deleted for good, without going through the trash, once Pigoune has the screenshot. With the Flatpak, Pigoune first asks you to choose the folder where your desktop saves its screenshots, because it is not allowed to delete anything there without your permission.
+Your desktop also saves its own copy of the screenshot, usually in **Pictures** or in its **Screenshots** folder. To avoid the duplicate, turn on **Preferences › Behavior › Keep Screenshots Only in Pigoune**: that copy is deleted for good, without going through the trash, once Pigoune has the screenshot. This only concerns the screenshots you take with Pigoune: those you take with your desktop or with another application are never touched. With the Flatpak, Pigoune first asks you to choose the folder where your desktop saves its screenshots, because it is not allowed to delete anything there without your permission.
 
 Pigoune only deletes the very file your desktop has just saved for it, after checking its location, its date and its content. If anything is in doubt, the copy stays where it is and Pigoune tells you. Screenshots you take without Pigoune, and all your other files, are never touched.
 

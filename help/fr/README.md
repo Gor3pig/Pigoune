@@ -693,7 +693,7 @@ Choisissez **Faire une capture d’écran** dans le menu d’importation, appuye
 
 Pigoune cache sa fenêtre, et votre bureau vous demande de choisir la zone, une fenêtre ou tout l’écran.
 
-Votre bureau enregistre aussi sa propre copie de la capture, en général dans **Images** ou dans son dossier **Captures d’écran**. Pour éviter ce doublon, activez **Préférences › Comportement › Garder les captures d’écran uniquement dans Pigoune** : cette copie est supprimée définitivement, sans passer par la corbeille, une fois que Pigoune a reçu la capture. Avec le Flatpak, Pigoune vous demande d’abord de choisir le dossier où votre bureau enregistre ses captures, car il n’a pas le droit d’y supprimer quoi que ce soit sans votre accord.
+Votre bureau enregistre aussi sa propre copie de la capture, en général dans **Images** ou dans son dossier **Captures d’écran**. Pour éviter ce doublon, activez **Préférences › Comportement › Garder les captures d’écran uniquement dans Pigoune** : cette copie est supprimée définitivement, sans passer par la corbeille, une fois que Pigoune a reçu la capture. Cela concerne uniquement les captures que vous faites avec Pigoune : celles que vous faites avec votre bureau ou une autre application ne sont jamais touchées. Avec le Flatpak, Pigoune vous demande d’abord de choisir le dossier où votre bureau enregistre ses captures, car il n’a pas le droit d’y supprimer quoi que ce soit sans votre accord.
 
 Pigoune ne supprime que le fichier exact que votre bureau vient d’enregistrer pour lui, après avoir vérifié son emplacement, sa date et son contenu. Au moindre doute, la copie reste à sa place et Pigoune vous le dit. Les captures que vous faites sans Pigoune, et tous vos autres fichiers, ne sont jamais touchés.
 

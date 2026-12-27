@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 20:42+0100\n"
+"POT-Creation-Date: 2026-12-27 21:39+0100\n"
 "PO-Revision-Date: 2026-10-01 00:00+0200\n"
 "Last-Translator: Gor3pig\n"
 "Language-Team: French\n"
@@ -8286,9 +8286,13 @@ msgid "Keep Screenshots Only in Pigoune"
 msgstr "Garder les captures d’écran uniquement dans Pigoune"
 
 #: crates/pigoune-app/ui/preferences-dialog.blp:219
-msgid "The copy your desktop saves in the Pictures folder is deleted"
+msgid ""
+"For screenshots taken with Pigoune: the extra copy saved by your desktop is "
+"deleted. Your other screenshots are never touched"
 msgstr ""
-"La copie que votre bureau enregistre dans le dossier Images est supprimée"
+"Pour les captures faites avec Pigoune : la copie en trop enregistrée par "
+"votre bureau est supprimée. Vos autres captures d’écran ne sont jamais "
+"touchées"
 
 #: crates/pigoune-app/ui/preferences-dialog.blp:224
 msgid "Your Desktop’s Screenshots Folder"
@@ -11575,6 +11579,10 @@ msgstr "Non choisi"
 #: crates/pigoune-app/src/screenshot_preferences.rs:98
 msgid "Choose Your Desktop’s Screenshots Folder"
 msgstr "Choisir le dossier des captures d’écran de votre bureau"
+
+#~ msgid "The copy your desktop saves in the Pictures folder is deleted"
+#~ msgstr ""
+#~ "La copie que votre bureau enregistre dans le dossier Images est supprimée"
 
 #~ msgid ""
 #~ "Each language makes the reading slower, and changing the choice reads "

@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 20:42+0100\n"
+"POT-Creation-Date: 2026-12-27 21:39+0100\n"
 "PO-Revision-Date: 2026-10-06 10:06+0200\n"
 "Last-Translator: Gor3pig\n"
 "Language-Team: Portuguese (Brazil)\n"
@@ -7628,8 +7628,12 @@ msgid "Keep Screenshots Only in Pigoune"
 msgstr "Manter as capturas de tela somente no Pigoune"
 
 #: crates/pigoune-app/ui/preferences-dialog.blp:219
-msgid "The copy your desktop saves in the Pictures folder is deleted"
-msgstr "A cópia que sua área de trabalho salva na pasta Imagens é excluída"
+msgid ""
+"For screenshots taken with Pigoune: the extra copy saved by your desktop is "
+"deleted. Your other screenshots are never touched"
+msgstr ""
+"Para as capturas feitas com o Pigoune: a cópia extra salva pela sua área de "
+"trabalho é excluída. Suas outras capturas de tela nunca são alteradas"
 
 #: crates/pigoune-app/ui/preferences-dialog.blp:224
 msgid "Your Desktop’s Screenshots Folder"
@@ -10894,6 +10898,9 @@ msgstr "Não escolhida"
 #: crates/pigoune-app/src/screenshot_preferences.rs:98
 msgid "Choose Your Desktop’s Screenshots Folder"
 msgstr "Escolher a pasta de capturas de tela da sua área de trabalho"
+
+#~ msgid "The copy your desktop saves in the Pictures folder is deleted"
+#~ msgstr "A cópia que sua área de trabalho salva na pasta Imagens é excluída"
 
 #~ msgid ""
 #~ "Each language makes the reading slower, and changing the choice reads "
