@@ -170,6 +170,32 @@ fn points_of_version_3_2() -> Vec<Point> {
     ]
 }
 
+fn points_of_version_4_3() -> Vec<Point> {
+    vec![
+        Point {
+            icon: "folder-pictures-symbolic",
+            title: gettext("Screenshots Only in Pigoune"),
+            text: gettext(
+                "A new setting in Preferences, under Behavior, deletes the copy your desktop saves once Pigoune has the screenshot. It is off by default.",
+            ),
+        },
+        Point {
+            icon: "image-x-generic-symbolic",
+            title: gettext("Large Photos Without the Wait"),
+            text: gettext(
+                "Copying, pasting, importing and converting large photos take much less time, and everything stays smooth meanwhile.",
+            ),
+        },
+        Point {
+            icon: "document-open-symbolic",
+            title: gettext("Fewer Images Refused"),
+            text: gettext(
+                "Valid photos from some cameras and icons without transparency are no longer refused as damaged.",
+            ),
+        },
+    ]
+}
+
 fn points_of_version_4_2() -> Vec<Point> {
     vec![
         Point {
@@ -383,6 +409,7 @@ fn points_of_version_2_12() -> Vec<Point> {
 
 fn points_of(version: &str) -> Vec<Point> {
     match version {
+        "4.3.0" => points_of_version_4_3(),
         "4.2.0" => points_of_version_4_2(),
         VERSION_OF_THE_TEXT_IN_IMAGES => points_of_version_4_1(),
         "4.0.0" => points_of_version_4(),
@@ -717,6 +744,15 @@ mod tests {
     fn the_news_of_version_four_two_are_four_complete_points() {
         let points = points_of("4.2.0");
         assert_eq!(points.len(), 4);
+        for point in &points {
+            assert!(!point.icon.is_empty() && !point.title.is_empty() && !point.text.is_empty());
+        }
+    }
+
+    #[test]
+    fn the_news_of_version_four_three_are_three_complete_points() {
+        let points = points_of("4.3.0");
+        assert_eq!(points.len(), 3);
         for point in &points {
             assert!(!point.icon.is_empty() && !point.title.is_empty() && !point.text.is_empty());
         }

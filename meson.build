@@ -1,6 +1,6 @@
 project(
   'pigoune',
-  version: '4.2.0',
+  version: '4.3.0',
   license: 'GPL-3.0-or-later',
   meson_version: '>= 1.5.0',
 )
