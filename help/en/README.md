@@ -515,6 +515,8 @@ Except for dragging, copying and exporting the whole library, these actions are 
 
 Drag assets from the grid into any application: a text editor, a design tool, a web page… Pigoune hands over a copy named after the asset.
 
+With many large assets, or on a slow disk, the pointer may show that Pigoune is busy preparing the copies: keep the button pressed until it changes, then drop.
+
 To copy assets instead, press <kbd>Ctrl</kbd>+<kbd>C</kbd> and paste them elsewhere.
 
 <details>
@@ -690,6 +692,10 @@ The editor opens inside the window of an open library, so there is always a plac
 Choose **Take a Screenshot** in the import menu, press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>, or use the **Take a Screenshot** action of the Pigoune icon (right-click it in your launcher).
 
 Pigoune hides its window, and your desktop asks you to choose the area, a window or the whole screen.
+
+Your desktop also saves its own copy of the screenshot, usually in the **Screenshots** folder of **Pictures**. To avoid the duplicate, turn on **Preferences › Behavior › Keep Screenshots Only in Pigoune**: that copy is deleted once Pigoune has the screenshot. With the Flatpak, Pigoune first asks you to choose that folder, because it is not allowed to delete anything there without your permission. Screenshots you take without Pigoune are never touched.
+
+With this setting on, a screenshot you leave without saving it is not kept anywhere.
 
 #### Paste an image
 
@@ -1102,6 +1108,8 @@ Tags with no matching asset are dimmed while you search or filter.
 | **Search the Whole Library** | Searches and filters look everywhere, not only in the selected entry, except in the trash and in smart collections. |
 | **Search the Text in Images** | Finds images by the text they contain, see [Text in images](#text-in-images). Turning it off erases the text already read. |
 | **Languages to Read** | The languages of the text in your images. Shown when the setting above is on. |
+| **Keep Screenshots Only in Pigoune** | Deletes the copy your desktop saves of a screenshot taken with Pigoune, see [Take a screenshot](#take-a-screenshot). Off by default. |
+| **Your Desktop’s Screenshots Folder** | The folder where your desktop saves its screenshots. Shown in the Flatpak when the setting above is on. |
 
 **Search the Whole Library** is on at the first start, and the label in the search field changes it at any time.
 

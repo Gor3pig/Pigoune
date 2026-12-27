@@ -1,7 +1,9 @@
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{self, Write};
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::UNIX_EPOCH;
 
 use super::{LibraryError, cache_guard};
@@ -195,6 +197,76 @@ fn is_refused_by_the_drive(error: &io::Error) -> bool {
     )
 }
 
+pub struct Reservation {
+    library_root: PathBuf,
+    bytes: u64,
+}
+
+static RESERVED: Mutex<BTreeMap<PathBuf, u64>> = Mutex::new(BTreeMap::new());
+
+impl Reservation {
+    pub fn of(library_root: &Path, bytes: u64) -> (Self, u64) {
+        let mut all = reserved();
+        let total = all.entry(library_root.to_path_buf()).or_default();
+        let others = *total;
+        *total = others.saturating_add(bytes);
+        let reservation = Self {
+            library_root: library_root.to_path_buf(),
+            bytes,
+        };
+        (reservation, others)
+    }
+}
+
+impl Drop for Reservation {
+    fn drop(&mut self) {
+        let mut all = reserved();
+        if let Some(total) = all.get_mut(&self.library_root) {
+            *total = total.saturating_sub(self.bytes);
+            if *total == 0 {
+                all.remove(&self.library_root);
+            }
+        }
+    }
+}
+
+fn reserved() -> MutexGuard<'static, BTreeMap<PathBuf, u64>> {
+    RESERVED.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn written_so_far(roots: &[&Path]) -> u64 {
+    let operations: Vec<String> = underway().iter().map(|name| staging_name(name)).collect();
+    roots
+        .iter()
+        .flat_map(|root| operations.iter().map(|name| root.join(name)))
+        .filter_map(|staging| fs::read_dir(staging).ok())
+        .flat_map(Iterator::flatten)
+        .filter_map(|file| file.metadata().ok())
+        .map(|metadata| metadata.len())
+        .sum()
+}
+
+pub struct Underway(String);
+
+static UNDERWAY: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+
+impl Underway {
+    pub fn begin(operation: &str) -> Self {
+        underway().insert(operation.to_owned());
+        Self(operation.to_owned())
+    }
+}
+
+impl Drop for Underway {
+    fn drop(&mut self) {
+        underway().remove(&self.0);
+    }
+}
+
+fn underway() -> MutexGuard<'static, BTreeSet<String>> {
+    UNDERWAY.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 pub fn create_staging(root: &Path, operation: &str) -> io::Result<PathBuf> {
     let published = root.join(operation);
     if fs::symlink_metadata(&published).is_ok() {
@@ -255,10 +327,23 @@ pub fn make_room_across(
     roots: &[&Path],
     now_ms: u64,
     needed: u64,
+    others: u64,
     protected: &dyn Fn(&Path) -> bool,
     probe: &mut dyn FnMut() -> Option<VolumeSpace>,
 ) -> Result<(), Shortage> {
-    let mut entries = Vec::new();
+    let mut entries = vec![Entry {
+        name: String::new(),
+        kind: EntryKind::Operation,
+        started_ms: now_ms,
+        bytes: others,
+    }];
+    let mut left_for_us = || {
+        let unwritten = others.saturating_sub(written_so_far(roots));
+        probe().map(|space| VolumeSpace {
+            free: space.free.saturating_sub(unwritten),
+            ..space
+        })
+    };
     for (index, root) in roots.iter().enumerate() {
         for mut entry in list_entries(root) {
             if protected(&root.join(&entry.name)) {
@@ -268,7 +353,7 @@ pub fn make_room_across(
             entries.push(entry);
         }
     }
-    make_room(&entries, now_ms, needed, probe, &mut |entry| {
+    make_room(&entries, now_ms, needed, &mut left_for_us, &mut |entry| {
         let located = entry
             .name
             .split_once(ROOT_SEPARATOR)
@@ -351,6 +436,11 @@ pub fn remove_unfinished(root: &Path) {
         let Ok(metadata) = fs::symlink_metadata(child.path()) else {
             continue;
         };
+        let operation =
+            hidden_part(&name, STAGING_SUFFIX).or_else(|| hidden_part(&name, SIZE_SUFFIX));
+        if operation.is_some_and(|operation| underway().contains(operation)) {
+            continue;
+        }
         if hidden_part(&name, STAGING_SUFFIX).is_some() && metadata.is_dir() {
             let _ = cache_guard::remove_tree_keeping_links(&child.path());
         } else if let Some(operation) = hidden_part(&name, SIZE_SUFFIX)
@@ -715,7 +805,7 @@ mod tests {
         let middle = published(&second, 10, 3 * GIB);
         let recent = published(&first, 1, 3 * GIB);
 
-        let result = make_room_across(&[&first, &second], NOW, GIB, &|_| false, &mut roomy);
+        let result = make_room_across(&[&first, &second], NOW, GIB, 0, &|_| false, &mut roomy);
 
         assert_eq!(result, Ok(()));
         assert!(!oldest.exists());
@@ -730,7 +820,7 @@ mod tests {
         let aged = published(&root, 30, GIB);
         let recent = published(&root, 1, GIB);
 
-        make_room_across(&[&root], NOW, GIB, &|_| false, &mut roomy).expect("there is room");
+        make_room_across(&[&root], NOW, GIB, 0, &|_| false, &mut roomy).expect("there is room");
 
         assert!(!aged.exists());
         assert!(recent.exists());
@@ -741,7 +831,7 @@ mod tests {
         let workspace = tempfile::tempdir().expect("workspace");
         let missing = workspace.path().join("missing");
 
-        let result = make_room_across(&[&missing], NOW, GIB, &|_| false, &mut roomy);
+        let result = make_room_across(&[&missing], NOW, GIB, 0, &|_| false, &mut roomy);
 
         assert_eq!(result, Ok(()));
     }
@@ -759,6 +849,7 @@ mod tests {
             &[&first, &second],
             NOW,
             3 * GIB,
+            0,
             &|path| path == keep,
             &mut roomy,
         );
@@ -776,7 +867,7 @@ mod tests {
         let older = published(&root, 20, 3 * GIB);
         let keep = protected_normal.clone();
 
-        let result = make_room_across(&[&root], NOW, 2 * GIB, &|path| path == keep, &mut roomy);
+        let result = make_room_across(&[&root], NOW, 2 * GIB, 0, &|path| path == keep, &mut roomy);
 
         assert_eq!(result, Ok(()));
         assert!(protected_normal.exists());
@@ -850,7 +941,7 @@ mod tests {
         let operation = published(&root, 5, 9 * GIB);
         with_links(&operation, &outside);
 
-        let result = make_room_across(&[&root], NOW, GIB, &|_| false, &mut roomy);
+        let result = make_room_across(&[&root], NOW, GIB, 0, &|_| false, &mut roomy);
 
         assert_eq!(result, Ok(()));
         assert!(operation.join("link").is_symlink());
@@ -873,7 +964,7 @@ mod tests {
 
         let entries = list_entries(&root);
         let removal = remove_entry(&root, &entries[0]);
-        let result = make_room_across(&[&root], NOW, GIB, &|_| false, &mut roomy);
+        let result = make_room_across(&[&root], NOW, GIB, 0, &|_| false, &mut roomy);
 
         fs::set_permissions(operation.join("sub"), fs::Permissions::from_mode(0o700))
             .expect("folder restored");
@@ -907,7 +998,7 @@ mod tests {
         with_links(&operation, &outside);
         let keep = operation.clone();
 
-        let result = make_room_across(&[&root], NOW, 3 * GIB, &|path| path == keep, &mut roomy);
+        let result = make_room_across(&[&root], NOW, 3 * GIB, 0, &|path| path == keep, &mut roomy);
         tidy_except(&root, NOW, &|path| path == keep);
 
         assert_eq!(result, Err(Shortage::Copies));

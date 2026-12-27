@@ -4,24 +4,49 @@ use gettextrs::gettext;
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 
+use crate::new_picture::NewPicture;
 use crate::patience::{Unanswered, answered, handed_over};
 
+const PNG_MIME_TYPE: &str = "image/png";
 const NAME_TIME_FORMAT: &str = "%Y-%m-%d %H.%M.%S";
 
 pub enum Pasted {
     Files(Vec<PathBuf>),
-    Image(gdk::Texture),
+    Image(NewPicture),
     Nothing,
     Unanswered,
 }
 
 pub async fn read(clipboard: &gdk::Clipboard) -> Pasted {
-    read_what_is_given(clipboard)
+    read_from(clipboard, Giver::of(clipboard)).await
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Giver {
+    Pigoune,
+    AnotherApplication,
+}
+
+impl Giver {
+    fn of(clipboard: &gdk::Clipboard) -> Self {
+        if clipboard.is_local() {
+            Self::Pigoune
+        } else {
+            Self::AnotherApplication
+        }
+    }
+}
+
+pub async fn read_from(clipboard: &gdk::Clipboard, giver: Giver) -> Pasted {
+    read_what_is_given(clipboard, giver)
         .await
         .unwrap_or(Pasted::Unanswered)
 }
 
-async fn read_what_is_given(clipboard: &gdk::Clipboard) -> Result<Pasted, Unanswered> {
+async fn read_what_is_given(
+    clipboard: &gdk::Clipboard,
+    giver: Giver,
+) -> Result<Pasted, Unanswered> {
     let formats = clipboard.formats();
     if formats.contains_type(gdk::FileList::static_type())
         && let Ok(value) = answered(
@@ -35,12 +60,35 @@ async fn read_what_is_given(clipboard: &gdk::Clipboard) -> Result<Pasted, Unansw
             return Ok(Pasted::Files(paths));
         }
     }
+    if giver == Giver::AnotherApplication
+        && formats.contain_mime_type(PNG_MIME_TYPE)
+        && let Some(png) = handed_over(whole_png(clipboard)).await?
+        && let Some(picture) = NewPicture::of_bytes(png).await
+    {
+        return Ok(Pasted::Image(picture));
+    }
     if formats.contains_type(gdk::Texture::static_type())
         && let Ok(Some(texture)) = handed_over(clipboard.read_texture_future()).await?
     {
-        return Ok(Pasted::Image(texture));
+        return Ok(Pasted::Image(NewPicture::from(texture)));
     }
     Ok(Pasted::Nothing)
+}
+
+async fn whole_png(clipboard: &gdk::Clipboard) -> Option<glib::Bytes> {
+    let priority = glib::Priority::DEFAULT;
+    let (given, _) = clipboard
+        .read_future(&[PNG_MIME_TYPE], priority)
+        .await
+        .ok()?;
+    let received = gio::MemoryOutputStream::new_resizable();
+    let closing =
+        gio::OutputStreamSpliceFlags::CLOSE_SOURCE | gio::OutputStreamSpliceFlags::CLOSE_TARGET;
+    received
+        .splice_future(&given, closing, priority)
+        .await
+        .ok()?;
+    Some(received.steal_as_bytes())
 }
 
 pub fn capture_name() -> String {

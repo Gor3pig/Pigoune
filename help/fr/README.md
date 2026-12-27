@@ -515,6 +515,8 @@ Hormis le glisser-déposer, la copie et l’export de toute la bibliothèque, ce
 
 Glissez des éléments depuis la grille vers n’importe quelle application : un éditeur de texte, un logiciel de graphisme, une page web… Pigoune y dépose une copie qui porte le nom de l’élément.
 
+Avec beaucoup d’éléments lourds, ou sur un disque lent, le pointeur peut montrer que Pigoune prépare les copies : gardez le bouton appuyé jusqu’à ce qu’il change, puis déposez.
+
 Pour les copier à la place, appuyez sur <kbd>Ctrl</kbd>+<kbd>C</kbd> et collez-les ailleurs.
 
 <details>
@@ -690,6 +692,10 @@ L’éditeur s’ouvre dans la fenêtre d’une bibliothèque ouverte : il y a 
 Choisissez **Faire une capture d’écran** dans le menu d’importation, appuyez sur <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>S</kbd>, ou utilisez l’action **Faire une capture d’écran** de l’icône de Pigoune (clic droit dessus dans votre lanceur).
 
 Pigoune cache sa fenêtre, et votre bureau vous demande de choisir la zone, une fenêtre ou tout l’écran.
+
+Votre bureau enregistre aussi sa propre copie de la capture, en général dans le dossier **Captures d’écran** du dossier **Images**. Pour éviter ce doublon, activez **Préférences › Comportement › Garder les captures d’écran uniquement dans Pigoune** : cette copie est supprimée une fois que Pigoune a reçu la capture. Avec le Flatpak, Pigoune vous demande d’abord de choisir ce dossier, car il n’a pas le droit d’y supprimer quoi que ce soit sans votre accord. Les captures que vous faites sans Pigoune ne sont jamais touchées.
+
+Quand ce réglage est activé, une capture que vous quittez sans l’enregistrer n’est gardée nulle part.
 
 #### Coller une image
 
@@ -1102,6 +1108,8 @@ Les tags qui n’ont aucun élément correspondant sont estompés pendant une re
 | **Rechercher dans toute la bibliothèque** | La recherche et les filtres portent sur toute la bibliothèque, pas seulement sur l’entrée sélectionnée, sauf dans la corbeille et dans les collections dynamiques. |
 | **Rechercher le texte des images** | Retrouve les images d’après le texte qu’elles contiennent, voir [Le texte des images](#le-texte-des-images). Le désactiver efface le texte déjà lu. |
 | **Langues à lire** | Les langues du texte de vos images. Visible quand le réglage précédent est activé. |
+| **Garder les captures d’écran uniquement dans Pigoune** | Supprime la copie que votre bureau enregistre d’une capture faite avec Pigoune, voir [Faire une capture d’écran](#faire-une-capture-décran). Désactivé par défaut. |
+| **Dossier des captures d’écran de votre bureau** | Le dossier où votre bureau enregistre ses captures d’écran. Visible dans le Flatpak quand le réglage précédent est activé. |
 
 **Rechercher dans toute la bibliothèque** est activé au premier démarrage, et la pastille du champ de recherche le change à tout moment.
 

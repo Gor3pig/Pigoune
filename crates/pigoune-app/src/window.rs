@@ -19,8 +19,9 @@ use pigoune_core::{
     FlatFiles, HealthPlan, IgnoreId, IgnoredEntry, ImportError, ImportSummary, Library,
     LibraryError, LibraryExportReport, RemovalError, RenameRule, RgbaImage, SIMILAR_DISTANCE,
     SimilarSearch, SmartCollection, SmartCollectionCommand, SmartCollectionId, TRASH_RETENTION,
-    Tag, TagCommand, TagError, TagId, TextField, TrashEmptied, UndoError, VisualAnalysis,
-    VisualDetail, batch_command, dominant_colors, library_display_name, visual_analysis,
+    Tag, TagCommand, TagError, TagId, TextField, TransferPlan, TrashEmptied, UndoError,
+    VisualAnalysis, VisualDetail, batch_command, dominant_colors, library_display_name,
+    visual_analysis,
 };
 
 use crate::analysis_pace::{self, LONGEST_UNRECORDED, Work};
@@ -45,8 +46,10 @@ use crate::collection_skipping::{self, LeftOutEntry};
 use crate::collection_sort::{CollectionCriterion, CollectionOrder, CollectionTree};
 use crate::conversion_memory;
 use crate::conversion_report;
+use crate::conversion_turns::ConversionTurns;
 use crate::displayed_view;
 use crate::drag_export;
+use crate::drag_files::{self, DragFiles, Preparation, Reactions};
 use crate::drop_action;
 use crate::drop_message;
 use crate::drop_places;
@@ -64,13 +67,15 @@ use crate::flatpak_updates::FlatpakUpdates;
 use crate::grid_header::SearchScope;
 use crate::health_page::{Adopted, HealthActions, Refusal, Replaced, Trashed};
 use crate::host_path;
-use crate::image_conversion::{self, ConversionSettings};
+use crate::image_conversion::{self, ConversionSettings, Converted, Lifetime};
 use crate::import_progress_dialog::PigouneImportProgressDialog;
 use crate::import_report;
+use crate::in_order::InOrder;
 use crate::launch_failure;
 use crate::library_info_dialog::{LibraryReport, PigouneLibraryInfoDialog};
 use crate::mask_alert::{self, MaskChoice, Operation, Scope};
 use crate::new_library_dialog::PigouneNewLibraryDialog;
+use crate::new_picture::NewPicture;
 use crate::pasted_content::{self, Pasted};
 use crate::patience;
 use crate::preferences_dialog;
@@ -78,7 +83,7 @@ use crate::preview_flight::Flight;
 use crate::recent_libraries;
 use crate::restore_dialog::PigouneRestoreDialog;
 use crate::screen_size::{self, ScreenChoice};
-use crate::screenshot::{self, ScreenshotOutcome};
+use crate::screenshot::{self, Shot};
 use crate::search_provider::Reveal;
 use crate::settings;
 use crate::shortcuts;
@@ -192,6 +197,8 @@ const SHOW_ORIGINAL_ACTION: &str = "win.show-original";
 const IMPORT_ACTIONS: [&str; 3] = [IMPORT_FILES_ACTION, IMPORT_FOLDER_ACTION, PASTE_ACTION];
 const SECONDS_PER_DAY: u64 = 24 * 60 * 60;
 const COLOR_BATCH: usize = 50;
+const ANALYSED_AT_ONCE: usize = 4;
+const CONVERTED_AT_ONCE: usize = 3;
 const MOST_SIMILAR_SHOWN: usize = 50;
 const OPEN_LIBRARY_ACTIONS: [&str; 32] = [
     BACK_UP_LIBRARY_ACTION,
@@ -1372,45 +1379,74 @@ impl PigouneWindow {
                     .as_ref()
                     .map(|library| library.check_drag_out(assets))
                 else {
-                    return Vec::new();
+                    return DragFiles::None;
                 };
                 let flats = check.flats;
                 let plan = drag_export::plan(assets, check.hidden_mask_names, check.not_ready);
                 if let Some(refusal) = &plan.refusal {
                     window.show_toast(&drag_export::refusal_text(refusal));
-                    return Vec::new();
+                    return DragFiles::None;
                 }
-                let exported = window.imp().library.borrow().as_ref().map(|library| {
-                    library.export_copies_checking(&plan.files, &flats, &drag_export::volume_space)
-                });
-                match exported {
-                    Some(Ok(copies)) => copies,
-                    Some(Err(
-                        error @ (LibraryError::StorageFull | LibraryError::TooManyCopies),
-                    )) => {
-                        window.show_toast(&drag_export::no_room_text(&error));
-                        Vec::new()
-                    }
-                    Some(Err(error)) => {
-                        glib::g_debug!(
-                            "pigoune",
-                            "the files to drag out could not be prepared: {}",
-                            error_messages::describe(&error)
-                        );
-                        window.show_toast(&drag_export::preparation_text());
-                        Vec::new()
-                    }
-                    None => Vec::new(),
-                }
+                window.files_to_drag(&plan.files, &flats)
             }
         ));
     }
 
+    fn files_to_drag(&self, assets: &[AssetId], flats: &FlatFiles) -> DragFiles {
+        let planned = self.imp().library.borrow().as_ref().map(|library| {
+            let plan = library.export_plan(assets, flats)?;
+            Ok::<_, LibraryError>((plan, library.root().to_path_buf()))
+        });
+        match planned {
+            Some(Ok((Some(plan), root))) => {
+                let given_up = self.imp().asset_grid.drag_given_up();
+                Preparation::start(plan, self.drag_reactions(root), given_up)
+                    .within(drag_files::longest_hold())
+            }
+            Some(Err(error)) => {
+                self.tell_drag_failure(&error);
+                DragFiles::None
+            }
+            Some(Ok((None, _))) | None => DragFiles::None,
+        }
+    }
+
+    fn drag_reactions(&self, root: PathBuf) -> Reactions {
+        Reactions {
+            discard: Box::new(move |copies| pigoune_core::discard_exports(&root, copies)),
+            fail: Box::new(glib::clone!(
+                #[weak(rename_to = window)]
+                self,
+                move |error| window.tell_drag_failure(error)
+            )),
+        }
+    }
+
+    fn tell_drag_failure(&self, error: &LibraryError) {
+        if matches!(
+            error,
+            LibraryError::StorageFull | LibraryError::TooManyCopies
+        ) {
+            self.show_toast(&drag_export::no_room_text(error));
+            return;
+        }
+        glib::g_debug!(
+            "pigoune",
+            "the files to drag out could not be prepared: {}",
+            error_messages::describe(error)
+        );
+        self.show_toast(&drag_export::preparation_text());
+    }
+
+    fn discard_drag_copies(&self, copies: &[PathBuf]) {
+        if let Some(library) = self.imp().library.borrow().as_ref() {
+            library.discard_export_copies(copies);
+        }
+    }
+
     fn forget_copies_kept_inside(&self) {
         let copies = self.imp().asset_grid.take_drag_copies();
-        if let Some(library) = self.imp().library.borrow().as_ref() {
-            library.discard_export_copies(&copies);
-        }
+        self.discard_drag_copies(&copies);
     }
 
     fn follow_filters(&self) {
@@ -2704,6 +2740,7 @@ impl PigouneWindow {
         self.clear_search();
         let mut library = library;
         library.set_screen(imp.screen.get());
+        imp.asset_grid.forget_drag_of_the_previous_library();
         imp.library.replace(Some(library));
         imp.reopening_given_up.set(false);
         self.apply_image_text_setting();
@@ -2938,13 +2975,15 @@ impl PigouneWindow {
         progress(done, total);
         for chunk in waiting.chunks(COLOR_BATCH) {
             let mut analysed = Vec::with_capacity(chunk.len());
-            for (id, file, thumbnail_file) in chunk {
+            let drawings = chunk.iter().map(|(id, file, thumbnail_file)| async move {
                 if canceled.load(Ordering::Relaxed) {
-                    break;
+                    return None;
                 }
-                if let Some(analysis) = analyse_drawing(file, thumbnail_file).await {
-                    analysed.push((*id, analysis));
-                }
+                Some((*id, analyse_drawing(file, thumbnail_file).await?))
+            });
+            let mut drawings = InOrder::new(ANALYSED_AT_ONCE, drawings);
+            while let Some(drawing) = drawings.next().await {
+                analysed.extend(drawing);
             }
             self.record_for_search(&analysed, details_only)?;
             if canceled.load(Ordering::Relaxed) {
@@ -4469,11 +4508,15 @@ impl PigouneWindow {
         if selected.is_empty() {
             return;
         }
+        let clipboard = self.clipboard();
+        let before = clipboard.content();
         if !self.output_is_allowed(&selected, Operation::Copy).await {
             return;
         }
         let request = self.imp().copy_requests.get().wrapping_add(1);
         self.imp().copy_requests.set(request);
+        let replaced =
+            || self.imp().copy_requests.get() != request || clipboard.content() != before;
         loop {
             let Some(flats) = self
                 .allowed_flat_files_for(&selected, Operation::Copy)
@@ -4482,37 +4525,41 @@ impl PigouneWindow {
                 return;
             };
             let given = self.annotations_of(&selected);
-            let prepared = self.imp().library.borrow().as_ref().map(|library| {
+            let planned = self.imp().library.borrow().as_ref().map(|library| {
                 let first_name = library.asset(selected[0])?.map(|asset| asset.display_name);
-                let copies = library.clipboard_copies_checking(
-                    &selected,
-                    &flats,
-                    &drag_export::volume_space,
-                )?;
-                Ok::<_, LibraryError>((copies, first_name))
+                let plan = library.clipboard_plan(&selected, &flats)?;
+                Ok::<_, LibraryError>((plan, first_name, library.root().to_path_buf()))
             });
+            let prepared = match planned {
+                Some(Ok((Some(plan), first_name, root))) => {
+                    let copies = copied_aside(plan).await;
+                    if replaced() {
+                        clipboard_install::forget(&root, &copies.unwrap_or_default());
+                        return;
+                    }
+                    copies.map(|copies| (copies, first_name, root))
+                }
+                Some(Err(error)) => Err(error),
+                Some(Ok((None, ..))) | None => return,
+            };
             match prepared {
-                Some(Ok((copies, first_name))) if !copies.is_empty() => {
+                Ok((copies, first_name, root)) => {
                     let sink = clipboard_install::PictureClipboard {
-                        clipboard: self.clipboard(),
+                        clipboard: clipboard.clone(),
                         picture: clipboard_content::picture_for(&copies).await,
                     };
-                    if self.imp().copy_requests.get() != request {
+                    if replaced() {
+                        clipboard_install::forget(&root, &copies);
                         return;
                     }
                     if self.annotated_since(&selected, given.as_ref()) {
+                        clipboard_install::forget(&root, &copies);
                         if self.output_is_allowed(&selected, Operation::Copy).await {
                             continue;
                         }
                         return;
                     }
-                    let installed = self
-                        .imp()
-                        .library
-                        .borrow()
-                        .as_ref()
-                        .map(|library| clipboard_install::install(library, &sink, &copies));
-                    if !matches!(installed, Some(Ok(()))) {
+                    if clipboard_install::install(&root, &sink, &copies).is_err() {
                         self.show_toast(&clipboard_install::failure_text());
                         return;
                     }
@@ -4527,14 +4574,13 @@ impl PigouneWindow {
                     };
                     self.show_toast(&message);
                 }
-                Some(Err(LibraryError::StorageFull)) => {
+                Err(LibraryError::StorageFull) => {
                     self.show_toast(&clipboard_install::storage_text());
                 }
-                Some(Err(LibraryError::TooManyCopies)) => {
+                Err(LibraryError::TooManyCopies) => {
                     self.show_toast(&error_messages::too_many_copies());
                 }
-                Some(Err(_)) => self.show_toast(&clipboard_install::failure_text()),
-                Some(Ok(_)) | None => {}
+                Err(_) => self.show_toast(&clipboard_install::failure_text()),
             }
             return;
         }
@@ -4556,8 +4602,8 @@ impl PigouneWindow {
         };
         match pasted {
             Pasted::Files(paths) => self.import_paths_into(&guard, paths, collection).await,
-            Pasted::Image(texture) => {
-                self.import_pasted_image(&guard, &texture, collection).await;
+            Pasted::Image(picture) => {
+                self.import_pasted_image(&guard, picture, collection).await;
             }
             Pasted::Nothing => self.show_toast(&gettext("Nothing to paste")),
             Pasted::Unanswered => self.show_toast(&patience::unanswered_text()),
@@ -4604,7 +4650,7 @@ impl PigouneWindow {
         let hold = GtkWindowExt::application(self).map(|application| application.hold());
         self.set_visible(false);
         glib::timeout_future(CAPTURE_SETTLE).await;
-        let outcome = screenshot::take().await;
+        let shot = Shot::opened(screenshot::take().await).await;
         if self.is_closed() {
             return;
         }
@@ -4613,9 +4659,9 @@ impl PigouneWindow {
         self.present();
         drop(hold);
         if was_back_during_the_capture {
-            self.receive_late_screenshot(outcome).await;
+            self.receive_late_screenshot(shot).await;
         } else {
-            self.annotate_screenshot(outcome);
+            self.annotate_screenshot(shot);
         }
     }
 
@@ -4623,11 +4669,11 @@ impl PigouneWindow {
         !gtk::Window::list_toplevels().contains(self.upcast_ref::<gtk::Widget>())
     }
 
-    async fn receive_late_screenshot(&self, outcome: ScreenshotOutcome) {
-        if matches!(outcome, ScreenshotOutcome::Taken(_)) && !self.settle_annotations().await {
+    async fn receive_late_screenshot(&self, shot: Shot) {
+        if matches!(shot, Shot::Taken(..)) && !self.settle_annotations().await {
             return;
         }
-        self.annotate_screenshot(outcome);
+        self.annotate_screenshot(shot);
     }
 
     async fn settle_annotations(&self) -> bool {
@@ -4661,19 +4707,22 @@ impl PigouneWindow {
         }
     }
 
-    fn annotate_screenshot(&self, outcome: ScreenshotOutcome) {
-        match outcome {
-            ScreenshotOutcome::Cancelled => {}
-            ScreenshotOutcome::Taken(path) => {
-                let Ok(texture) = gdk::Texture::from_filename(&path) else {
-                    self.show_screenshot_failure();
-                    return;
-                };
-                if self.annotate_texture(&texture) {
-                    self.imp().editor.remove_once_kept(path);
+    fn annotate_screenshot(&self, shot: Shot) {
+        match shot {
+            Shot::Cancelled => {}
+            Shot::Taken(taken, picture) => {
+                let is_annotated = self.annotate_picture(&picture);
+                if is_annotated
+                    && self
+                        .settings()
+                        .boolean(settings::ONLY_KEEP_SCREENSHOTS_HERE)
+                {
+                    let folder = settings::screenshots_folder(self.settings());
+                    let taken = taken.also_searched_in(folder);
+                    self.imp().editor.remove_once_kept(taken);
                 }
             }
-            ScreenshotOutcome::Failed => self.show_screenshot_failure(),
+            Shot::Failed => self.show_screenshot_failure(),
         }
     }
 
@@ -4692,10 +4741,12 @@ impl PigouneWindow {
         if self.paste_typed_text() {
             return;
         }
-        let texture = match pasted_content::read(&self.clipboard()).await {
-            Pasted::Image(texture) => Some(texture),
+        let picture = match pasted_content::read(&self.clipboard()).await {
+            Pasted::Image(picture) => Some(picture),
             Pasted::Files(paths) => match paths.as_slice() {
-                [only] => annotated_files::load_source(only).await,
+                [only] => annotated_files::load_source(only)
+                    .await
+                    .map(NewPicture::from),
                 _ => None,
             },
             Pasted::Nothing => None,
@@ -4704,15 +4755,15 @@ impl PigouneWindow {
                 return;
             }
         };
-        match texture {
-            Some(texture) => self.annotate_new_picture(&texture).await,
+        match picture {
+            Some(picture) => self.annotate_new_picture(&picture).await,
             None => self.show_toast(&gettext("No image to annotate in the clipboard")),
         }
     }
 
-    async fn annotate_new_picture(&self, texture: &gdk::Texture) {
+    async fn annotate_new_picture(&self, picture: &NewPicture) {
         if !self.is_editing() && self.settle_waiting_capture().await {
-            self.annotate_texture(texture);
+            self.annotate_picture(picture);
         }
     }
 
@@ -4725,13 +4776,19 @@ impl PigouneWindow {
         alert.present(Some(self));
     }
 
+    #[cfg(test)]
     fn annotate_texture(&self, texture: &gdk::Texture) -> bool {
+        self.annotate_picture(&NewPicture::from(texture.clone()))
+    }
+
+    fn annotate_picture(&self, picture: &NewPicture) -> bool {
+        let texture = &picture.texture;
         if texture.width() > LARGEST_CAPTURE_SIDE || texture.height() > LARGEST_CAPTURE_SIDE {
             self.show_image_too_large();
             return false;
         }
         self.imp().asset_preview.close();
-        self.imp().editor.open_texture(texture);
+        self.imp().editor.open_picture(picture);
         self.show_editor();
         true
     }
@@ -4739,13 +4796,16 @@ impl PigouneWindow {
     async fn import_pasted_image(
         &self,
         guard: &ImportGuard,
-        texture: &gdk::Texture,
+        picture: NewPicture,
         collection: Option<CollectionId>,
     ) {
         let name = pasted_content::image_name();
-        let texture = texture.clone();
-        let Ok(png) = gio::spawn_blocking(move || texture.save_to_png_bytes()).await else {
-            return;
+        let png = match picture.png {
+            Some(png) => png,
+            None => match image_conversion::png_bytes(&picture.texture).await {
+                Ok(png) => glib::Bytes::from_owned(png),
+                Err(_) => return,
+            },
         };
         self.import_image_bytes(guard, ImageOrigin::Pasted, &name, "png", &png, collection)
             .await;
@@ -5075,6 +5135,17 @@ impl PigouneWindow {
         let Ok(folder) = dialog.select_folder_future(Some(self)).await else {
             return;
         };
+        self.convert_all(assets, &folder, paused_frame, settings)
+            .await;
+    }
+
+    async fn convert_all(
+        &self,
+        assets: &[PigouneAssetObject],
+        folder: &gio::File,
+        paused_frame: Option<(gdk::Texture, usize)>,
+        settings: ConversionSettings,
+    ) {
         let Some(path) = folder.path() else {
             return;
         };
@@ -5085,11 +5156,24 @@ impl PigouneWindow {
         let mut exported = 0;
         let mut canceled = false;
         let mut failures = Vec::new();
+        let frame_number = paused_frame.as_ref().map(|(_, index)| index + 1);
+        let still = paused_frame.map(|(texture, _)| texture);
+        let turns = ConversionTurns::default();
+        let conversions = assets
+            .iter()
+            .map(|asset| self.converted(asset, still.clone(), settings, &turns));
+        let mut conversions = InOrder::new(CONVERTED_AT_ONCE, conversions);
         for (index, asset) in assets.iter().enumerate() {
-            match self
-                .convert_one(asset, &path, paused_frame.clone(), settings)
-                .await
-            {
+            let Some(converted) = conversions.next().await else {
+                break;
+            };
+            let saved = match converted {
+                Ok(converted) => {
+                    save_converted_copy(asset, &path, frame_number, settings, converted).await
+                }
+                Err(reason) => Err(reason),
+            };
+            match saved {
                 Ok(()) => exported += 1,
                 Err(reason) => failures.push(conversion_report::Failure {
                     name: asset.display_name(),
@@ -5107,11 +5191,11 @@ impl PigouneWindow {
         }
         run.finish();
         if canceled {
-            self.show_canceled_export_toast(exported, &folder);
+            self.show_canceled_export_toast(exported, folder);
         } else if exported > 0 {
             self.show_folder_toast(
-                &conversion_report::success_text(exported, settings.format, &folder_name(&folder)),
-                &folder,
+                &conversion_report::success_text(exported, settings.format, &folder_name(folder)),
+                folder,
             );
         }
         if !failures.is_empty() {
@@ -5119,45 +5203,25 @@ impl PigouneWindow {
         }
     }
 
-    async fn convert_one(
+    async fn converted(
         &self,
         asset: &PigouneAssetObject,
-        folder: &Path,
-        paused_frame: Option<(gdk::Texture, usize)>,
+        still: Option<gdk::Texture>,
         settings: ConversionSettings,
-    ) -> Result<(), String> {
-        let frame_number = paused_frame.as_ref().map(|(_, index)| index + 1);
+        turns: &ConversionTurns,
+    ) -> Result<Converted, String> {
         let (file, is_vector, natural) = self.output_source(asset).await?;
+        let _turn = turns.wait(natural, settings.custom.target(natural)).await;
         let source = image_conversion::Source {
             file: &file,
             is_vector,
             natural,
             drawn_shape: drawn_shape(asset),
-            still: paused_frame.map(|(texture, _)| texture),
+            still,
         };
-        let converted = image_conversion::convert(&source, settings)
+        image_conversion::convert(&source, settings)
             .await
-            .map_err(conversion_report::reason)?;
-        let named_as_shown = pigoune_core::Asset {
-            display_name: asset.display_name(),
-            ..asset.asset().clone()
-        };
-        let folder = folder.to_path_buf();
-        let suffix = conversion_report::name_suffix(frame_number, converted.name_suffix.as_deref());
-        let extension = settings.format.extension();
-        gio::spawn_blocking(move || {
-            Library::save_converted(
-                &named_as_shown,
-                &folder,
-                suffix.as_deref(),
-                extension,
-                &converted.bytes,
-            )
-        })
-        .await
-        .map_err(|_| gettext("the conversion failed"))?
-        .map(|_| ())
-        .map_err(|error| error_messages::describe(&error))
+            .map_err(conversion_report::reason)
     }
 
     async fn open_selected_with(&self) {
@@ -5187,14 +5251,27 @@ impl PigouneWindow {
 
     async fn annotated_copy_to_show(&self, id: AssetId) -> Result<PathBuf, String> {
         let flats = self.current_flat_files_for(&[id]).await;
-        let prepared =
-            self.imp().library.borrow().as_ref().map(|library| {
-                library.opening_copy_checking(id, &flats, &drag_export::volume_space)
-            });
-        match prepared {
-            Some(Ok(Some(copy))) => Ok(copy),
-            Some(Err(error)) => Err(error_messages::describe(&error)),
-            Some(Ok(None)) | None => Err(gettext("The file could not be shown in Files")),
+        match self.opening_copy(id, &flats).await {
+            Ok(Some(copy)) => Ok(copy),
+            Err(error) => Err(error_messages::describe(&error)),
+            Ok(None) => Err(gettext("The file could not be shown in Files")),
+        }
+    }
+
+    async fn opening_copy(
+        &self,
+        id: AssetId,
+        flats: &FlatFiles,
+    ) -> Result<Option<PathBuf>, LibraryError> {
+        let planned = self
+            .imp()
+            .library
+            .borrow()
+            .as_ref()
+            .map(|library| library.opening_plan(id, flats));
+        match planned.transpose()?.flatten() {
+            Some(plan) => Ok(copied_aside(plan).await?.into_iter().next()),
+            None => Ok(None),
         }
     }
 
@@ -5214,16 +5291,13 @@ impl PigouneWindow {
         let Some(flats) = self.allowed_flat_files_for(&[asset], Operation::Open).await else {
             return;
         };
-        let prepared = self.imp().library.borrow().as_ref().map(|library| {
-            library.opening_copy_checking(asset, &flats, &drag_export::volume_space)
-        });
-        let copy = match prepared {
-            Some(Ok(Some(copy))) => copy,
-            Some(Err(error)) => {
+        let copy = match self.opening_copy(asset, &flats).await {
+            Ok(Some(copy)) => copy,
+            Err(error) => {
                 self.show_open_with_error(&error_messages::describe(&error));
                 return;
             }
-            Some(Ok(None)) | None => return,
+            Ok(None) => return,
         };
         let launcher = gtk::FileLauncher::new(Some(&gio::File::for_path(copy)));
         launcher.set_always_ask(choose_application);
@@ -5363,6 +5437,11 @@ impl PigouneWindow {
             place,
             (screen.width(), screen.height()),
             choice.look,
+            if choice.adds_to_library {
+                Lifetime::Kept
+            } else {
+                Lifetime::Passing
+            },
             |step| progress.show_step(step),
         )
         .await
@@ -9408,6 +9487,41 @@ fn asset_object(
 fn nothing_to_import_text() -> String {
     gettext("This drop holds no image. In the browser, use “Copy Image”, then press {shortcut}")
         .replace("{shortcut}", &shortcuts::current_label(PASTE_ACTION))
+}
+
+async fn copied_aside(plan: TransferPlan) -> Result<Vec<PathBuf>, LibraryError> {
+    gio::spawn_blocking(move || plan.run(&drag_export::volume_space))
+        .await
+        .unwrap_or_else(|_| Err(std::io::Error::other("the copy stopped").into()))
+}
+
+async fn save_converted_copy(
+    asset: &PigouneAssetObject,
+    folder: &Path,
+    frame_number: Option<usize>,
+    settings: ConversionSettings,
+    converted: Converted,
+) -> Result<(), String> {
+    let named_as_shown = pigoune_core::Asset {
+        display_name: asset.display_name(),
+        ..asset.asset().clone()
+    };
+    let folder = folder.to_path_buf();
+    let suffix = conversion_report::name_suffix(frame_number, converted.name_suffix.as_deref());
+    let extension = settings.format.extension();
+    gio::spawn_blocking(move || {
+        Library::save_converted(
+            &named_as_shown,
+            &folder,
+            suffix.as_deref(),
+            extension,
+            &converted.bytes,
+        )
+    })
+    .await
+    .map_err(|_| gettext("the conversion failed"))?
+    .map(|_| ())
+    .map_err(|error| error_messages::describe(&error))
 }
 
 async fn analyse_drawing(file: &Path, thumbnail_file: &Path) -> Option<Option<VisualAnalysis>> {

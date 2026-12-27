@@ -9,7 +9,9 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use adw::subclass::prelude::*;
-use pigoune_core::{AssetFilter, AssetId, AssetView, Library, Tag, TagCommand, TextField};
+use pigoune_core::{
+    AssetFilter, AssetId, AssetView, Dimensions, Library, Tag, TagCommand, TextField,
+};
 
 use super::PigouneWindow;
 use super::opening_tests::{Folder, Rig, fixture, library_with, pump, rig};
@@ -18,7 +20,8 @@ use crate::asset_preview::redraw_tests::{
     a_redraw_waiting_for_an_image_is_forgotten_with_it, title_of,
 };
 use crate::editor::panel_tests::{draw_a_rectangle, options_and_whole_heights, undo_everything};
-use crate::screenshot::ScreenshotOutcome;
+use crate::new_picture::NewPicture;
+use crate::screenshot::{ScreenshotOutcome, Shot};
 use crate::settings;
 use crate::tag_editor::{PigouneTagEditor, SharedTag};
 
@@ -666,7 +669,9 @@ fn a_new_capture_never_erases_the_one_that_waits() {
     let ask = || {
         let asking = window.clone();
         let asked = gtk::glib::spawn_future_local(async move {
-            asking.annotate_new_picture(&picture()).await;
+            asking
+                .annotate_new_picture(&NewPicture::from(picture()))
+                .await;
         });
         pump(SHORT);
         let question = window
@@ -1167,6 +1172,11 @@ fn a_capture_left_without_any_drawing_is_offered_again() {
     assert!(!draft.has_content(), "leaving the editor forgets it");
 }
 
+fn shot_in(path: &std::path::Path) -> Shot {
+    let taken = ScreenshotOutcome::Taken(path.to_path_buf());
+    gtk::glib::MainContext::default().block_on(Shot::opened(taken))
+}
+
 fn block_the_drafts() -> PathBuf {
     let folder = crate::capture_draft::Draft::standard()
         .folder()
@@ -1243,6 +1253,131 @@ fn images_dropped_on_a_collection_leave_no_copy_for_other_applications() {
     assert_eq!(operations(), 1, "only the files dragged outside are kept");
 }
 
+fn many_dragged_files_are_prepared_without_holding_the_window() {
+    let folder = Folder::new("drag-many");
+    crate::drag_files::HOLDS_NOTHING.set(true);
+    let rig = rig();
+    let window = &rig.window;
+    window.show_library(library_of_many(&folder));
+    let exports = open_root(window).join("cache/export");
+    let kept = || {
+        std::fs::read_dir(&exports).map_or(0, |entries| {
+            let folders = entries.flatten().filter(|entry| entry.path().is_dir());
+            folders.count()
+        })
+    };
+    let dragged = ids(window);
+    assert_eq!(dragged.len(), 240);
+    let files_of = |content: &gtk::gdk::ContentProvider| -> Vec<std::path::PathBuf> {
+        let files = content.value(gtk::gdk::FileList::static_type());
+        let files = files.expect("the files are given at once");
+        let files = files.get::<gtk::gdk::FileList>().expect("a list of files");
+        files.files().iter().filter_map(FileExt::path).collect()
+    };
+
+    let grid = &window.imp().asset_grid;
+    let once_ready = |assets: &[AssetId]| {
+        let start = std::time::Instant::now();
+        loop {
+            if let Some(content) = grid.drag_content(assets.to_vec()) {
+                return content;
+            }
+            assert!(start.elapsed() < std::time::Duration::from_secs(20));
+            pump(std::time::Duration::from_millis(5));
+        }
+    };
+
+    assert!(
+        grid.drag_content(dragged.clone()).is_none(),
+        "not ready yet"
+    );
+    let outside = once_ready(&dragged);
+    let formats = outside.formats().union_serialize_mime_types();
+    assert!(formats.contain_mime_type("text/uri-list"));
+    assert!(formats.contains_type(crate::drag_content::DraggedAssets::static_type()));
+    let files = files_of(&outside);
+    assert_eq!(files.len(), 240);
+    assert!(
+        files.iter().all(|file| file.is_file()),
+        "every copy is there"
+    );
+    assert_eq!(kept(), 1);
+
+    let _inside = once_ready(&dragged);
+    assert_eq!(kept(), 2);
+    window.drop_assets_on(AssetView::Favorites, &dragged[..1], false);
+    assert_eq!(kept(), 1, "only the files dragged outside are kept");
+
+    assert!(grid.drag_content(dragged.clone()).is_none());
+    grid.give_up_drag_files();
+    pump(SHORT);
+    assert_eq!(kept(), 1, "a button released too early leaves nothing");
+
+    assert!(grid.drag_content(dragged.clone()).is_none());
+    pump(SHORT);
+    grid.give_up_drag_files();
+    pump(SHORT);
+    assert_eq!(kept(), 1, "even when the files were ready");
+
+    grid.select_assets(&dragged[..2]);
+    assert!(grid.drag_content(dragged.clone()).is_none());
+    grid.escape();
+    pump(SHORT);
+    assert_eq!(kept(), 1, "a drag given up with Escape leaves nothing");
+    assert_eq!(
+        grid.selected_assets().len(),
+        2,
+        "and keeps what was selected"
+    );
+    grid.escape();
+    assert!(
+        grid.selected_assets().is_empty(),
+        "Escape clears the selection when nothing is being dragged"
+    );
+
+    let (clearing, given_up) = async_channel::bounded::<()>(1);
+    grid.imp().drag_given_up.replace(Some(given_up));
+    assert!(grid.drag_content(dragged[..1].to_vec()).is_none());
+    pump(SHORT);
+    assert!(
+        grid.drag_content(dragged[..1].to_vec()).is_none(),
+        "the copies given up are removed before new ones are made"
+    );
+    drop(clearing);
+    let _next = once_ready(&dragged[..1]);
+    assert_eq!(kept(), 2);
+
+    assert!(grid.drag_content(dragged.clone()).is_none());
+    let other = once_ready(&dragged[..120]);
+    assert_eq!(files_of(&other).len(), 120, "the last selection is dragged");
+    pump(SHORT);
+    assert_eq!(kept(), 3, "the copies nobody waits for are removed");
+    crate::drag_files::HOLDS_NOTHING.set(false);
+}
+
+fn what_is_copied_after_images_is_never_replaced_by_them() {
+    let folder = Folder::new("copied-after");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let copies = open_root(window).join("cache/clipboard");
+    window.imp().asset_grid.select_assets(&ids(window)[..2]);
+    let mut slow = Box::pin(window.copy_selected());
+    let mut waker = std::task::Context::from_waker(std::task::Waker::noop());
+    assert!(std::future::Future::poll(slow.as_mut(), &mut waker).is_pending());
+
+    window.clipboard().set_text("copied afterwards");
+    let context = gtk::glib::MainContext::default();
+    context.block_on(slow);
+
+    let text = context.block_on(window.clipboard().read_text_future());
+    assert_eq!(text.expect("read").as_deref(), Some("copied afterwards"));
+    let left = std::fs::read_dir(&copies).map_or(0, |entries| {
+        let folders = entries.flatten().filter(|entry| entry.path().is_dir());
+        folders.count()
+    });
+    assert_eq!(left, 0, "copies nobody received are removed");
+}
+
 fn going_back_while_a_capture_is_being_saved_never_loses_it() {
     let folder = Folder::new("save-then-back");
     let rig = opened(&folder);
@@ -1283,28 +1418,88 @@ fn a_screenshot_that_cannot_be_opened_stays_on_the_disk() {
         path
     };
 
+    let left_alone = shot("left-alone.png", 40);
+    window.annotate_screenshot(shot_in(&left_alone));
+    let draft = crate::capture_draft::Draft::standard();
+    pump_until(|| draft.load().is_some());
+    window.leave_editor();
+    assert!(left_alone.exists(), "the desktop keeps its copy by default");
+
+    crate::settings::store_bool(
+        window.settings(),
+        crate::settings::ONLY_KEEP_SCREENSHOTS_HERE,
+        true,
+    );
     let too_wide = shot("wide.png", 8001);
-    window.annotate_screenshot(ScreenshotOutcome::Taken(too_wide.clone()));
+    window.annotate_screenshot(shot_in(&too_wide));
     assert!(!window.is_editing());
     assert!(too_wide.exists(), "the only copy is kept");
 
     let accepted = shot("fine.png", 40);
-    window.annotate_screenshot(ScreenshotOutcome::Taken(accepted.clone()));
+    window.annotate_screenshot(shot_in(&accepted));
     assert!(window.is_editing());
     assert!(
         accepted.exists(),
         "it is the only copy until a draft exists"
     );
-    let draft = crate::capture_draft::Draft::standard();
     pump_until(|| !accepted.exists());
     assert!(!accepted.exists(), "nothing is left behind");
     assert!(draft.load().is_some(), "the draft took over");
     window.leave_editor();
 
     let left_at_once = shot("quick.png", 40);
-    window.annotate_screenshot(ScreenshotOutcome::Taken(left_at_once.clone()));
+    window.annotate_screenshot(shot_in(&left_at_once));
     window.leave_editor();
     assert!(!left_at_once.exists(), "nothing is left behind either");
+
+    let replaced = shot("replaced.png", 40);
+    let taken = shot_in(&replaced);
+    std::fs::write(&replaced, "something else").expect("written");
+    window.annotate_screenshot(taken);
+    pump_until(|| draft.load().is_some());
+    assert!(replaced.exists(), "another file is never deleted");
+    assert!(
+        last_toast().contains("could not be deleted"),
+        "{}",
+        last_toast()
+    );
+    window.leave_editor();
+}
+
+fn a_copied_picture_is_given_to_other_applications_the_quick_way() {
+    let shown = stripes_of(64);
+    let offered = |name: &str| {
+        let copy = fixture(name).canonicalize().expect("a real path");
+        crate::clipboard_content::provider(
+            std::slice::from_ref(&copy),
+            Some(&shown),
+            std::path::Path::new("/run"),
+        )
+    };
+    let main_loop = gtk::glib::MainContext::default();
+    let given = |content: &gtk::gdk::ContentProvider, mime_type: &str| {
+        let stream = gtk::gio::MemoryOutputStream::new_resizable();
+        main_loop.block_on(content.write_mime_type_future(
+            mime_type,
+            &stream,
+            gtk::glib::Priority::DEFAULT,
+        ))?;
+        stream.close(gtk::gio::Cancellable::NONE)?;
+        Ok::<_, gtk::glib::Error>(stream.steal_as_bytes())
+    };
+
+    let pasted = given(&offered("blue-photo.jpg"), "image/png").expect("a PNG is offered");
+    let quick = main_loop
+        .block_on(crate::image_conversion::quick_png_bytes(&shown))
+        .expect("encoded");
+    let unlabelled = [&pasted[..33], &pasted[46..]].concat();
+    assert!(unlabelled == quick, "it was not given the quick way");
+    let as_it_is = given(&offered("red-dot.png"), "image/png").expect("a PNG is offered");
+    let file = std::fs::read(fixture("red-dot.png")).expect("read");
+    let expected = pigoune_core::png_without_notes(&file).expect("a plain PNG");
+    assert!(as_it_is == expected, "a PNG was encoded again");
+    let alone = crate::picture_provider::PictureProvider::for_picture(&shown).expect("a picture");
+    assert!(given(alone.upcast_ref(), "image/tiff").is_err());
 }
 
 fn a_copy_offered_by_its_real_path_is_pasted_as_a_file_not_as_a_picture() {
@@ -1796,6 +1991,8 @@ fn a_frame_not_applied_yet_still_crops_what_leaves_the_editor() {
         .expect("read")
         .expect("a picture");
     assert_eq!((copied.width(), copied.height()), (100, 80));
+    let offered = window.clipboard().content().expect("still offered");
+    assert!(offered.formats().contain_mime_type("image/png"), "quickly");
 
     let saving = editor.clone();
     assert!(context.block_on(async move { saving.request_save().await }));
@@ -1939,14 +2136,12 @@ fn a_converted_image_takes_the_name_given_just_before() {
     let out = folder.0.join("out");
     std::fs::create_dir_all(&out).expect("a folder");
 
-    gtk::glib::MainContext::default()
-        .block_on(window.convert_one(
-            &asset,
-            &out,
-            None,
-            crate::image_conversion::ConversionSettings::default(),
-        ))
-        .expect("converted");
+    gtk::glib::MainContext::default().block_on(window.convert_all(
+        &[asset],
+        &gtk::gio::File::for_path(&out),
+        None,
+        crate::image_conversion::ConversionSettings::default(),
+    ));
 
     let written = std::fs::read_dir(&out)
         .expect("read")
@@ -1955,6 +2150,57 @@ fn a_converted_image_takes_the_name_given_just_before() {
         .expect("read");
     let name = written.file_name().to_string_lossy().into_owned();
     assert!(name.starts_with("Second name"), "{name}");
+}
+
+fn images_converted_together_keep_their_order_and_their_numbers() {
+    let folder = Folder::new("converted-together");
+    let rig = rig();
+    let window = &rig.window;
+    let source = folder.0.join("source");
+    std::fs::create_dir_all(&source).expect("a folder");
+    for side in [900, 40, 60, 300, 20] {
+        let file = source.join(format!("{side}.png"));
+        stripes_of(side).save_to_png(&file).expect("written");
+    }
+    let mut library = Library::create(&folder.0, "Sizes").expect("library");
+    library
+        .import_paths(
+            &[source],
+            None,
+            |_| true,
+            |_| pigoune_core::ImportControl::Continue,
+        )
+        .expect("imported");
+    window.show_library(library);
+    window.imp().asset_grid.select_assets(&ids(window));
+    let mut assets = window.targeted_assets();
+    assert_eq!(assets.len(), 5);
+    assets.sort_by_key(|asset| std::cmp::Reverse(asset.asset().dimensions.map(Dimensions::width)));
+    for asset in &assets {
+        window.rename_asset(asset, "Same name");
+    }
+    let out = folder.0.join("out");
+    std::fs::create_dir_all(&out).expect("a folder");
+
+    gtk::glib::MainContext::default().block_on(window.convert_all(
+        &assets,
+        &gtk::gio::File::for_path(&out),
+        None,
+        crate::image_conversion::ConversionSettings::default(),
+    ));
+
+    let mut written: Vec<(String, i32)> = std::fs::read_dir(&out)
+        .expect("read")
+        .map(|entry| entry.expect("read").path())
+        .map(|path| {
+            let side = gtk::gdk::Texture::from_filename(&path).expect("a picture");
+            let name = path.file_stem().expect("a name");
+            (name.to_string_lossy().into_owned(), side.width())
+        })
+        .collect();
+    written.sort_by_key(|(name, _)| (name.len(), name.clone()));
+    let sides: Vec<i32> = written.iter().map(|(_, side)| *side).collect();
+    assert_eq!(sides, [900, 300, 60, 40, 20], "{written:?}");
 }
 
 fn a_favorite_given_back_in_the_preview_returns_to_the_favorites() {
@@ -4156,6 +4402,138 @@ fn saving_annotations_without_a_library_is_never_silent() {
     window.imp().library.replace(library);
 }
 
+fn with_a_note(png: &[u8]) -> Vec<u8> {
+    let note = b"\0\0\0\x0dtEXtTaken\0by me\0\0\0\0\0\0";
+    [&png[..33], &note[..], &png[33..]].concat()
+}
+
+fn stored_original_of(window: &PigouneWindow, id: AssetId) -> Vec<u8> {
+    let library = window.imp().library.borrow();
+    let library = library.as_ref().expect("open");
+    let asset = library.asset(id).expect("read").expect("present");
+    std::fs::read(library.root().join(&asset.stored_path)).expect("read")
+}
+
+fn saved_capture(window: &PigouneWindow) -> Vec<u8> {
+    let before = ids(window);
+    let editor = window.imp().editor.get();
+    let saved = gtk::glib::MainContext::default().block_on(editor.request_save());
+    assert!(saved, "the capture is saved");
+    let id = ids(window)
+        .into_iter()
+        .find(|id| !before.contains(id))
+        .expect("the capture is in the library");
+    stored_original_of(window, id)
+}
+
+fn pixels_of(png: &[u8]) -> Vec<u8> {
+    let bytes = gtk::glib::Bytes::from(png);
+    let texture = gtk::gdk::Texture::from_bytes(&bytes).expect("a picture");
+    let mut downloader = gtk::gdk::TextureDownloader::new(&texture);
+    downloader.set_format(gtk::gdk::MemoryFormat::R8g8b8a8);
+    downloader.download_bytes().0.to_vec()
+}
+
+fn a_screenshot_is_saved_as_it_was_taken_without_its_notes() {
+    let folder = Folder::new("screenshot-as-taken");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let picture = stripes_of(200).save_to_png_bytes().to_vec();
+    let shot = folder.0.join("shot.png");
+    std::fs::write(&shot, with_a_note(&picture)).expect("written");
+
+    window.annotate_screenshot(shot_in(&shot));
+    let draft = crate::capture_draft::Draft::standard();
+    pump_until(|| draft.load().is_some());
+
+    let (kept, _) = draft.load().expect("a draft");
+    assert_eq!(std::fs::read(kept).expect("read"), picture);
+    assert_eq!(saved_capture(window), picture);
+}
+
+fn a_picture_left_before_it_is_encoded_comes_back_whole() {
+    let folder = Folder::new("left-at-once");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let shown = stripes_of(300);
+    let pixels = pixels_of(&shown.save_to_png_bytes());
+    let draft = crate::capture_draft::Draft::standard();
+    window.annotate_texture(&shown);
+
+    assert!(window.keep_draft(), "the picture is kept at once");
+    let (kept, document) = draft.load().expect("a draft");
+    let kept_at_once = std::fs::read(&kept).expect("read");
+    assert_eq!(pixels_of(&kept_at_once), pixels);
+
+    window.close_editor();
+    let editor = window.imp().editor.get();
+    editor.resume(&kept, document).expect("resumed");
+    window.show_editor();
+    let saved = saved_capture(window);
+    assert!(
+        crate::new_picture::is_a_png(&saved),
+        "the library gets a PNG"
+    );
+    assert_eq!(pixels_of(&saved), pixels);
+    assert!(!draft.has_content());
+}
+
+fn saving_uses_the_encoding_that_already_runs() {
+    let folder = Folder::new("one-encoding");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.annotate_texture(&stripes_of(300));
+    let imp = window.imp().editor.get();
+    assert!(imp.imp().original_png.borrow().is_none(), "not encoded yet");
+
+    let saved = saved_capture(window);
+
+    assert_eq!(
+        pixels_of(&saved),
+        pixels_of(&stripes_of(300).save_to_png_bytes())
+    );
+    assert!(
+        imp.imp().original_png.borrow().is_none(),
+        "nothing is kept in memory once the editor is closed"
+    );
+}
+
+fn given_by_another_application(window: &PigouneWindow, png: Vec<u8>) -> NewPicture {
+    let clipboard = window.clipboard();
+    let content =
+        gtk::gdk::ContentProvider::for_bytes("image/png", &gtk::glib::Bytes::from_owned(png));
+    clipboard.set_content(Some(&content)).expect("offered");
+    let reading = crate::pasted_content::read_from(
+        &clipboard,
+        crate::pasted_content::Giver::AnotherApplication,
+    );
+    match gtk::glib::MainContext::default().block_on(reading) {
+        crate::pasted_content::Pasted::Image(picture) => picture,
+        _ => panic!("a picture is given"),
+    }
+}
+
+fn a_pasted_png_is_imported_as_it_was_given() {
+    let folder = Folder::new("paste-as-given");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let before = ids(window);
+    let png = stripes_of(200).save_to_png_bytes().to_vec();
+    let picture = given_by_another_application(window, with_a_note(&png));
+    assert_eq!(picture.png.as_deref(), Some(png.as_slice()));
+
+    let guard = window.begin_import().expect("the paste starts");
+    let main_loop = gtk::glib::MainContext::default();
+    main_loop.block_on(window.import_pasted_image(&guard, picture, None));
+    drop(guard);
+
+    let id = ids(window)
+        .into_iter()
+        .find(|id| !before.contains(id))
+        .expect("imported");
+    assert_eq!(stored_original_of(window, id), png);
+}
+
 fn a_late_screenshot_asks_before_it_replaces_annotations() {
     let folder = Folder::new("late-screenshot");
     let rig = opened(&folder);
@@ -4172,7 +4550,7 @@ fn a_late_screenshot_asks_before_it_replaces_annotations() {
     let taken = shot.clone();
     gtk::glib::spawn_future_local(async move {
         receiving
-            .receive_late_screenshot(ScreenshotOutcome::Taken(taken))
+            .receive_late_screenshot(Shot::opened(ScreenshotOutcome::Taken(taken)).await)
             .await;
     });
     pump(SHORT);
@@ -4209,7 +4587,7 @@ fn a_late_screenshot_never_erases_annotations_kept_aside() {
     let taken = shot.clone();
     gtk::glib::spawn_future_local(async move {
         receiving
-            .receive_late_screenshot(ScreenshotOutcome::Taken(taken))
+            .receive_late_screenshot(Shot::opened(ScreenshotOutcome::Taken(taken)).await)
             .await;
     });
     pump(SHORT);
@@ -4733,7 +5111,35 @@ fn a_question_about_the_trash_only_concerns_its_own_library() {
     question.force_close();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 151] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 159] = [
+    (
+        "what_is_copied_after_images_is_never_replaced_by_them",
+        what_is_copied_after_images_is_never_replaced_by_them,
+    ),
+    (
+        "many_dragged_files_are_prepared_without_holding_the_window",
+        many_dragged_files_are_prepared_without_holding_the_window,
+    ),
+    (
+        "images_converted_together_keep_their_order_and_their_numbers",
+        images_converted_together_keep_their_order_and_their_numbers,
+    ),
+    (
+        "a_screenshot_is_saved_as_it_was_taken_without_its_notes",
+        a_screenshot_is_saved_as_it_was_taken_without_its_notes,
+    ),
+    (
+        "a_picture_left_before_it_is_encoded_comes_back_whole",
+        a_picture_left_before_it_is_encoded_comes_back_whole,
+    ),
+    (
+        "saving_uses_the_encoding_that_already_runs",
+        saving_uses_the_encoding_that_already_runs,
+    ),
+    (
+        "a_pasted_png_is_imported_as_it_was_given",
+        a_pasted_png_is_imported_as_it_was_given,
+    ),
     (
         "chosen_files_go_to_the_collection_where_the_import_was_asked",
         chosen_files_go_to_the_collection_where_the_import_was_asked,
@@ -5057,6 +5463,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 151] = [
     (
         "every_field_has_a_name_for_screen_readers",
         every_field_has_a_name_for_screen_readers,
+    ),
+    (
+        "a_copied_picture_is_given_to_other_applications_the_quick_way",
+        a_copied_picture_is_given_to_other_applications_the_quick_way,
     ),
     (
         "a_copy_offered_by_its_real_path_is_pasted_as_a_file_not_as_a_picture",

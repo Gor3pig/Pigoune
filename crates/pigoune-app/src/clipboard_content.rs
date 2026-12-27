@@ -1,10 +1,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 
 use crate::drag_content::{files_provider, needs_real_paths, path_list};
+use crate::picture_provider::offered_picture_of;
 use crate::thumbnails;
 
 const PAGE_PICTURE_PIXELS: u32 = 2048;
@@ -59,7 +59,7 @@ fn image_providers(copy: &Path, picture: Option<&gdk::Texture>) -> Vec<gdk::Cont
         ));
     }
     if let Some(texture) = picture {
-        providers.push(gdk::ContentProvider::for_value(&texture.to_value()));
+        providers.push(offered_picture_of(texture, copy));
     }
     providers
 }
@@ -102,6 +102,16 @@ mod tests {
         std::fs::create_dir_all(copy.parent().expect("a folder")).expect("a scratch folder");
         std::fs::copy(&source, &copy).expect("a copy of the fixture");
         copy
+    }
+
+    #[test]
+    fn a_picture_is_offered_as_a_quick_png_and_as_a_picture() {
+        let copy = fixture("red-dot.png");
+        let picture = picture_of(&copy).expect("the picture is read");
+        let formats = super::provider(&[copy], Some(&picture), Path::new("/run")).formats();
+
+        assert!(formats.contain_mime_type(crate::picture_provider::PNG_MIME_TYPE));
+        assert!(formats.contains_type(gtk::gdk::Texture::static_type()));
     }
 
     #[test]

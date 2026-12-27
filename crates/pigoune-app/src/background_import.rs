@@ -11,7 +11,7 @@ use pigoune_core::{
     CollectionId, ImportControl, ImportError, ImportProgress, ImportSummary, Library,
 };
 
-use crate::image_check::ImageCheck;
+use crate::image_check::ImageChecks;
 use crate::import_progress_dialog::PigouneImportProgressDialog;
 
 const PROGRESS_DIALOG_DELAY: Duration = Duration::from_millis(500);
@@ -33,11 +33,11 @@ pub async fn run(
     let worker_cancel_requested = Arc::clone(&cancel_requested);
     let work = gio::spawn_blocking(move || {
         let mut library = library;
-        let image_check = ImageCheck::start();
-        let result = library.import_paths(
+        let mut image_checks = ImageChecks::start();
+        let result = library.import_paths_checking(
             &paths,
             target,
-            |path| image_check.is_intact(path),
+            |files| image_checks.are_intact(files),
             |progress| {
                 let _ = progress_sender.send_blocking(progress);
                 if worker_cancel_requested.load(Ordering::Relaxed) {

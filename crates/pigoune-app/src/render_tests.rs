@@ -1452,8 +1452,8 @@ fn the_png_export_carries_pixels_and_nothing_else(rig: &Rig) {
     }
     assert_eq!(
         kinds,
-        ["IHDR", "IDAT", "IEND"],
-        "no metadata chunk and no extra layer"
+        ["IHDR", "cICP", "sRGB", "IDAT", "IEND"],
+        "nothing but the pixels and the meaning of their colors"
     );
     let width = u32::from_be_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);
     let height = u32::from_be_bytes([bytes[20], bytes[21], bytes[22], bytes[23]]);
@@ -1726,6 +1726,7 @@ fn rendering_suite() {
     crate::asset_grid::mosaic_tests::the_mosaic_is_built_only_when_asked_for_and_shares_the_grid_model();
     crate::asset_grid::mosaic_tests::the_mosaic_rows_fill_the_width_and_scrolling_brings_other_tiles();
     crate::asset_grid::mosaic_tests::a_click_selects_and_the_keys_move_the_cursor();
+    crate::asset_grid::mosaic_tests::a_tile_waiting_for_its_drag_stays_when_an_image_arrives();
     crate::asset_grid::mosaic_tests::the_three_sizes_set_the_row_height_and_the_zoom_actions_step_them();
     crate::asset_grid::mosaic_tests::a_mosaic_built_after_the_size_was_chosen_starts_with_it();
     crate::asset_grid::mosaic_tests::the_lasso_chooses_what_it_covers();

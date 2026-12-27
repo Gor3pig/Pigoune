@@ -1,10 +1,10 @@
 use std::path::PathBuf;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gtk::{gdk, glib};
 
-use crate::animation::SHORTEST_FRAME;
 use crate::frame_cache::FrameCache;
+use crate::frame_clock::{FrameClock, SHORTEST_FRAME};
 use crate::thumbnails;
 
 const FRAME_BYTE_BUDGET: usize = 256 * 1024 * 1024;
@@ -42,6 +42,7 @@ impl AnimationPlayer {
         let source = FrameSource {
             file,
             image: None,
+            next_decoded: 0,
             cache: FrameCache::new(frame_count, FRAME_BYTE_BUDGET),
         };
         let task = glib::spawn_future_local(drive(source, received, show));
@@ -76,16 +77,18 @@ async fn drive(
     let Some(mut frame) = source.frame(0).await else {
         return;
     };
+    let mut clock = FrameClock::default();
     loop {
         show(&frame.texture, state);
         let command = if state.playing {
-            match glib::future_with_timeout(frame.delay.max(SHORTEST_FRAME), commands.recv()).await
-            {
+            let pause = clock.pause_after(frame.delay, Instant::now());
+            match glib::future_with_timeout(pause, commands.recv()).await {
                 Ok(Ok(command)) => Some(command),
                 Ok(Err(_)) => return,
                 Err(_) => None,
             }
         } else {
+            clock.restart();
             let Ok(command) = commands.recv().await else {
                 return;
             };
@@ -108,12 +111,14 @@ async fn drive(
 struct FrameSource {
     file: PathBuf,
     image: Option<glycin::Image>,
+    next_decoded: usize,
     cache: FrameCache<DecodedFrame>,
 }
 
 impl FrameSource {
     async fn frame(&mut self, index: usize) -> Option<DecodedFrame> {
-        if let Some(frame) = self.cache.get(index) {
+        let follows_the_decoder = index == self.next_decoded && !self.cache.holds_every_frame();
+        if !follows_the_decoder && let Some(frame) = self.cache.get(index) {
             return Some(frame);
         }
         for _ in 0..=self.cache.frame_count() {
@@ -138,6 +143,7 @@ impl FrameSource {
             texture: frame.texture(),
             delay: frame.delay().unwrap_or(SHORTEST_FRAME),
         };
+        self.next_decoded = (index + 1) % self.cache.frame_count();
         self.cache.keep(index, decoded.clone(), bytes);
         Some((index, decoded))
     }
@@ -152,7 +158,7 @@ mod tests {
 
     use gtk::{gdk, glib};
 
-    use super::{AnimationPlayer, PlaybackState};
+    use super::{AnimationPlayer, FrameCache, FrameSource, PlaybackState};
 
     const RED: [u8; 3] = [255, 0, 0];
     const GREEN: [u8; 3] = [0, 255, 0];
@@ -183,6 +189,34 @@ mod tests {
     fn last(shown: &Shown) -> (usize, bool, [u8; 3]) {
         let (state, pixel) = *shown.borrow().last().expect("a frame was shown");
         (state.index, state.playing, pixel)
+    }
+
+    #[test]
+    fn an_animation_too_big_to_be_kept_never_decodes_a_frame_in_vain() {
+        let context = glib::MainContext::new();
+        context
+            .with_thread_default(|| {
+                let mut source = FrameSource {
+                    file: fixture("blinking.png"),
+                    image: None,
+                    next_decoded: 0,
+                    cache: FrameCache::new(3, 0),
+                };
+                context.block_on(async {
+                    let first = source.frame(0).await.expect("decoded");
+                    source.cache = FrameCache::new(3, 1);
+                    source.cache.keep(0, first, 1);
+                    for index in [1, 2, 0, 1, 2, 0] {
+                        source.frame(index).await.expect("decoded");
+                        assert_eq!(source.next_decoded, (index + 1) % 3);
+                    }
+                    source.frame(0).await.expect("kept");
+                    assert_eq!(source.next_decoded, 1, "a step back uses what is kept");
+                    source.frame(2).await.expect("decoded");
+                    assert_eq!(source.next_decoded, 0);
+                });
+            })
+            .expect("the context is free");
     }
 
     #[test]

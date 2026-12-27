@@ -40,6 +40,12 @@ impl PreparedFile {
     pub(super) fn byte_size(&self) -> u64 {
         self.digest.byte_size
     }
+
+    pub(super) fn pixels(&self) -> u64 {
+        self.media
+            .dimensions
+            .map_or(0, |size| u64::from(size.width()) * u64::from(size.height()))
+    }
 }
 
 impl Library {

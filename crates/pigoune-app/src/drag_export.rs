@@ -172,14 +172,17 @@ mod tests {
             .collect::<Vec<_>>()
             .join("\n");
         let question = body.find("output_is_allowed").expect("the opening asks");
-        let copy = body
-            .find("opening_copy_checking")
-            .expect("the copy is made with the space check");
+        let copy = body.find("self.opening_copy(").expect("the copy is made");
         let launch = body
             .find("launch_future")
             .expect("the application is launched");
         assert!(question < copy && copy < launch);
-        assert!(!body.contains(".opening_copy("));
+        assert!(!body.contains("library.opening_copy"));
+        let copy = body_of(window, "async fn opening_copy(", 18);
+        assert!(copy.contains("opening_plan") && copy.contains("copied_aside"));
+        let aside = body_of(window, "async fn copied_aside(", 5);
+        assert!(aside.contains("spawn_blocking"), "the window stays alive");
+        assert!(aside.contains("volume_space"), "the space is checked");
     }
 
     #[test]
@@ -193,10 +196,16 @@ mod tests {
     #[test]
     fn no_failure_of_the_drag_preparation_is_swallowed_without_a_message() {
         let window = include_str!("window.rs");
-        let body = body_of(window, "fn offer_export_copies(", 40);
-        assert!(!body.contains("Some(Err(_))"), "every error is reported");
-        assert!(body.contains("preparation_text"));
-        assert!(body.contains("g_debug!"));
+        let at_once = body_of(window, "fn files_to_drag(", 22);
+        assert!(!at_once.contains("Err(_)"), "every error is reported");
+        assert!(include_str!("drag_files.rs").contains("&drag_export::volume_space"));
+        let later = body_of(window, "fn drag_reactions(", 12);
+        for body in [at_once, later] {
+            assert!(body.contains("tell_drag_failure"));
+        }
+        let told = body_of(window, "fn tell_drag_failure(", 16);
+        assert!(told.contains("no_room_text") && told.contains("preparation_text"));
+        assert!(told.contains("g_debug!"));
     }
 
     #[test]
@@ -254,7 +263,7 @@ mod tests {
         assert!(body.contains("readable_source"));
         assert!(!body.contains("output_is_allowed"));
         let copy = body_of(window, "async fn annotated_copy_to_show(", 16);
-        assert!(copy.contains("flat_files_for") && copy.contains("opening_copy_checking"));
+        assert!(copy.contains("flat_files_for") && copy.contains("self.opening_copy("));
         assert!(!copy.contains("output_is_allowed"));
     }
 

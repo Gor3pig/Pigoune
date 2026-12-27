@@ -6,8 +6,12 @@ use std::time::Duration;
 use super::frame_timing::FrameTally;
 use super::{AnimationTiming, InspectError};
 
+const SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 const SIGNATURE_LENGTH: i64 = 8;
+const CHUNK_HEADER_LENGTH: usize = 8;
 const CHUNK_CHECKSUM_LENGTH: i64 = 4;
+const CHUNK_FRAME_LENGTH: usize = 12;
+const IMAGE_HEADER: &[u8; 4] = b"IHDR";
 const ANIMATION_CONTROL: &[u8; 4] = b"acTL";
 const FRAME_CONTROL: &[u8; 4] = b"fcTL";
 const IMAGE_DATA: &[u8; 4] = b"IDAT";
@@ -17,6 +21,27 @@ const FRAME_DELAY_END: usize = 24;
 const DEFAULT_DELAY_DENOMINATOR: u16 = 100;
 const MICROSECONDS_PER_SECOND: u64 = 1_000_000;
 const FRAMES_OF_AN_ANIMATION: u32 = 2;
+const PICTURE_CHUNKS: [&[u8; 4]; 16] = [
+    IMAGE_HEADER,
+    IMAGE_DATA,
+    IMAGE_END,
+    b"PLTE",
+    b"tRNS",
+    b"cHRM",
+    b"gAMA",
+    b"sBIT",
+    b"sRGB",
+    b"cICP",
+    b"mDCV",
+    b"cLLI",
+    b"bKGD",
+    b"hIST",
+    b"pHYs",
+    b"sPLT",
+];
+const LOOSE_COLOR_CHUNKS: [&[u8; 4]; 2] = [b"cHRM", b"gAMA"];
+const EXACT_COLOR_CHUNKS: [&[u8; 4]; 2] = [b"sRGB", b"cICP"];
+const NOTE_CHUNKS: [&[u8; 4]; 4] = [b"tEXt", b"zTXt", b"iTXt", b"tIME"];
 
 enum Chunk {
     AnimationControl { frames: u32 },
@@ -35,6 +60,45 @@ pub fn is_animated(path: &Path) -> Result<bool, InspectError> {
 pub fn timing(path: &Path) -> Option<AnimationTiming> {
     let file = File::open(path).ok()?;
     tally_frames(&mut BufReader::new(file)).timing()
+}
+
+#[must_use]
+pub fn png_without_notes(png: &[u8]) -> Option<Vec<u8>> {
+    let mut rest = png.strip_prefix(SIGNATURE)?;
+    let mut kept = Vec::with_capacity(png.len());
+    kept.extend_from_slice(SIGNATURE);
+    let mut is_first = true;
+    let (mut has_loose_colors, mut has_exact_colors) = (false, false);
+    loop {
+        let (chunk, following) = split_chunk(rest)?;
+        let kind = chunk
+            .get(4..CHUNK_HEADER_LENGTH)?
+            .first_chunk::<4>()
+            .copied()?;
+        if is_first && &kind != IMAGE_HEADER {
+            return None;
+        }
+        is_first = false;
+        has_loose_colors |= LOOSE_COLOR_CHUNKS.contains(&&kind);
+        has_exact_colors |= EXACT_COLOR_CHUNKS.contains(&&kind);
+        if PICTURE_CHUNKS.contains(&&kind) {
+            kept.extend_from_slice(chunk);
+        } else if !NOTE_CHUNKS.contains(&&kind) {
+            return None;
+        }
+        if &kind == IMAGE_END {
+            return (has_exact_colors || !has_loose_colors).then_some(kept);
+        }
+        rest = following;
+    }
+}
+
+fn split_chunk(bytes: &[u8]) -> Option<(&[u8], &[u8])> {
+    let length = u32::from_be_bytes(*bytes.first_chunk::<4>()?);
+    let whole = usize::try_from(length)
+        .ok()?
+        .checked_add(CHUNK_FRAME_LENGTH)?;
+    bytes.split_at_checked(whole)
 }
 
 fn declared_frames(reader: &mut (impl Read + Seek)) -> Option<u32> {
@@ -124,9 +188,7 @@ mod tests {
     use std::io::Cursor;
     use std::time::Duration;
 
-    use super::{declared_frames, frame_delay, tally_frames};
-
-    const SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
+    use super::{SIGNATURE, declared_frames, frame_delay, png_without_notes, tally_frames};
 
     fn chunk(kind: [u8; 4], data: &[u8]) -> Vec<u8> {
         let length = u32::try_from(data.len()).expect("small chunk");
@@ -217,5 +279,79 @@ mod tests {
     fn a_fast_animation_lasts_as_long_as_its_frames() {
         let ten_seconds = frame_delay(1, 60) * 600;
         assert!(ten_seconds.as_secs_f64() > 9.99, "{ten_seconds:?}");
+    }
+
+    fn bytes_of(chunks: &[Vec<u8>]) -> Vec<u8> {
+        png(chunks).into_inner()
+    }
+
+    #[test]
+    fn the_notes_of_a_png_are_dropped_and_the_picture_is_not_touched() {
+        let picture = [
+            header(),
+            chunk(*b"sRGB", &[0]),
+            chunk(*b"IDAT", &[1, 2]),
+            chunk(*b"IDAT", &[3]),
+            chunk(*b"IEND", &[]),
+        ];
+        let mut noted = picture.to_vec();
+        noted.insert(1, chunk(*b"tEXt", b"Software\0someone"));
+        noted.insert(3, chunk(*b"tIME", &[0; 7]));
+        noted.insert(5, chunk(*b"iTXt", b"where"));
+        noted.push(b"left after the end".to_vec());
+
+        assert_eq!(
+            png_without_notes(&bytes_of(&noted)),
+            Some(bytes_of(&picture))
+        );
+        assert_eq!(
+            png_without_notes(&bytes_of(&picture)),
+            Some(bytes_of(&picture))
+        );
+    }
+
+    #[test]
+    fn a_png_whose_colors_are_named_exactly_can_also_describe_them_loosely() {
+        for exact in [chunk(*b"sRGB", &[0]), chunk(*b"cICP", &[1, 13, 0, 1])] {
+            let png = bytes_of(&[
+                header(),
+                chunk(*b"gAMA", &[0, 0, 0xB1, 0x8F]),
+                exact,
+                chunk(*b"IDAT", &[1]),
+                chunk(*b"IEND", &[]),
+            ]);
+            assert_eq!(png_without_notes(&png), Some(png.clone()));
+        }
+    }
+
+    #[test]
+    fn a_png_that_holds_anything_else_is_not_taken_as_it_is() {
+        for stranger in [
+            animation_control(3),
+            chunk(*b"eXIf", &[1]),
+            chunk(*b"zzZz", &[1]),
+            chunk(*b"iCCP", b"profile"),
+            chunk(*b"gAMA", &[0, 0, 0xB1, 0x8F]),
+        ] {
+            let png = bytes_of(&[
+                header(),
+                stranger,
+                chunk(*b"IDAT", &[1]),
+                chunk(*b"IEND", &[]),
+            ]);
+            assert_eq!(png_without_notes(&png), None);
+        }
+    }
+
+    #[test]
+    fn a_png_that_is_cut_or_misplaced_is_refused_without_a_panic() {
+        let whole = bytes_of(&[header(), chunk(*b"IDAT", &[1; 40]), chunk(*b"IEND", &[])]);
+        for length in 0..whole.len() {
+            assert_eq!(png_without_notes(&whole[..length]), None, "{length} bytes");
+        }
+        let headless = bytes_of(&[chunk(*b"IDAT", &[1]), chunk(*b"IEND", &[])]);
+        assert_eq!(png_without_notes(&headless), None);
+        let endless = [SIGNATURE, &[0xFF; 12]].concat();
+        assert_eq!(png_without_notes(&endless), None);
     }
 }

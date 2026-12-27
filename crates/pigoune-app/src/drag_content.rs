@@ -53,14 +53,13 @@ pub fn files_provider(copies: &[PathBuf], documents: &Path) -> gdk::ContentProvi
 
 pub fn drag_provider(
     dragged: Vec<AssetId>,
-    copies: &[PathBuf],
-    documents: &Path,
+    files: Option<gdk::ContentProvider>,
 ) -> gdk::ContentProvider {
     let inside = gdk::ContentProvider::for_value(&DraggedAssets(dragged).to_value());
-    if copies.is_empty() {
-        return inside;
+    match files {
+        Some(files) => gdk::ContentProvider::new_union(&[inside, files]),
+        None => inside,
     }
-    gdk::ContentProvider::new_union(&[inside, files_provider(copies, documents)])
 }
 
 #[cfg(test)]
@@ -71,6 +70,8 @@ mod tests {
     use gtk::gdk::prelude::ContentProviderExt;
     use gtk::glib::prelude::StaticType;
     use pigoune_core::AssetId;
+
+    use crate::drag_files::DragFiles;
 
     use super::{DraggedAssets, drag_provider, files_provider, needs_real_paths, uri_list};
 
@@ -138,14 +139,17 @@ mod tests {
             vec![inside_documents()],
             vec![outside_documents()],
         ] {
-            let provider = drag_provider(assets.clone(), &copies, &documents());
+            let provider = {
+                let files = DragFiles::Ready(copies).provider(&documents());
+                drag_provider(assets.clone(), files)
+            };
             assert!(
                 provider
                     .formats()
                     .contains_type(DraggedAssets::static_type())
             );
         }
-        let none = drag_provider(assets.clone(), &[], &documents());
+        let none = drag_provider(assets.clone(), DragFiles::None.provider(&documents()));
         assert!(!none.formats().contain_mime_type("text/uri-list"));
     }
 }

@@ -51,6 +51,22 @@ pub struct ClipboardInstall {
 }
 
 impl ClipboardInstall {
+    pub fn begin(library_root: &Path, copies: &[PathBuf]) -> Result<Self, LibraryError> {
+        let refused = || LibraryError::NotFound(copies.first().cloned().unwrap_or_default());
+        let clipboard_root = layout::clipboard_dir(library_root);
+        let operation = operation_folder(&clipboard_root, copies).ok_or_else(refused)?;
+        let clipboard_root = canonical(&clipboard_root);
+        let operation = clipboard_root.join(operation.file_name().ok_or_else(refused)?);
+        let mut all = registry();
+        slots_of(&mut all, &clipboard_root)
+            .pending
+            .push(operation.clone());
+        Ok(Self {
+            clipboard_root,
+            operation,
+        })
+    }
+
     pub fn commit(self) {
         let mut all = registry();
         let slots = slots_of(&mut all, &self.clipboard_root);
@@ -81,19 +97,7 @@ impl Library {
         &self,
         copies: &[PathBuf],
     ) -> Result<ClipboardInstall, LibraryError> {
-        let refused = || LibraryError::NotFound(copies.first().cloned().unwrap_or_default());
-        let clipboard_root = layout::clipboard_dir(&self.root);
-        let operation = operation_folder(&clipboard_root, copies).ok_or_else(refused)?;
-        let clipboard_root = canonical(&clipboard_root);
-        let operation = clipboard_root.join(operation.file_name().ok_or_else(refused)?);
-        let mut all = registry();
-        slots_of(&mut all, &clipboard_root)
-            .pending
-            .push(operation.clone());
-        Ok(ClipboardInstall {
-            clipboard_root,
-            operation,
-        })
+        ClipboardInstall::begin(&self.root, copies)
     }
 }
 

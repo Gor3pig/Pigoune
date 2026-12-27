@@ -151,7 +151,42 @@ to change it.
   too, so scrolling a library without thumbnails does not block the window.
 - The flattened picture of an annotated image (`annotated_files.rs`) is prepared as soon as the
   image is selected, and `quick_png_bytes` compresses it lightly: copying a large photo does not
-  have to wait, for a slightly larger file. Convert and Export keeps the usual compression.
+  have to wait, for a larger file. Copies, drags, Open With and Export To hand out that file;
+  Convert and Export and the export of the editor write a smaller file with `png_bytes`, the PNG
+  encoder of GTK run in a background thread, which is both faster and tighter than the one of
+  glycin on photos.
+- A single picture put on the clipboard, from the library or from the editor, is also offered as a
+  PNG by `picture_provider.rs`, which compresses it lightly each time an application pastes it and
+  sends it in pieces of 4096 bytes, so a slow receiver never blocks the window: a larger write can
+  wait on a blocking pipe, and a buffered stream freezes GTK on X11 when it is flushed. Pictures
+  with more than 8 bits per color, or outside sRGB, are left to GTK so that nothing is lost, and
+  so is an encoding that fails or takes too long. A copied file that is already a PNG is handed out
+  as it is, without its text notes (`png_without_notes` in the core), instead of being encoded again.
+- A screenshot, or a PNG pasted from another application, keeps its own bytes in `NewPicture`
+  (`new_picture.rs`): saving it writes them without their notes instead of encoding the picture
+  again, and a draft that has to be written at once, when the window closes, falls back to an
+  uncompressed TIFF. The desktop keeps its own copy of a screenshot; `taken_screenshot.rs` deletes
+  it only when the person asked for it in Preferences, and only if the file still holds exactly the
+  bytes that were read. In the Flatpak, the document portal does not allow that deletion, so
+  `screenshot_preferences.rs` asks for the folder of the screenshots once.
+- Work repeated over many images goes through `InOrder` (`in_order.rs`), which runs a few jobs at
+  once and gives their results in the order of the list: up to four images when a search for
+  duplicates analyzes what is missing, up to three for Convert and Export, where
+  `ConversionTurns` lets fewer large images be converted at once, to spare the memory.
+- An animation waits for its next frame with `FrameClock` (`frame_clock.rs`), which takes the time
+  spent decoding out of the delay, so it plays at the speed written in the file; after a long
+  interruption it carries on from there instead of rushing. When an animation is too big to be
+  kept whole, `FrameSource` keeps following the decoder instead of the few frames it kept, which
+  would make it decode the beginning again at each turn.
+- Files handed to other applications are planned from the database (`TransferPlan` in the core) and
+  copied in a background thread. Copies made at the same time share the budget and the free space
+  through `Reservation`, and never clean up the folder of one another (`Underway`). A drag starts
+  once its copies are written (`drag_files.rs`): it waits up to 250 ms, and past that the
+  pointer shows progress and the drag starts with the next movement after the last copy, so an
+  application never receives a promise that it would give up on. Releasing the button or
+  pressing Escape before that stops the copies and removes them. A tile gets a new
+  `GtkDragSource` as soon as its drag is dropped, because GTK would otherwise end a drag that
+  the receiver has not finished with a null pointer, which stops the application.
 - The count of a single view comes from `Library::view_count`; `view_counts` is kept for the
   sidebar, where the smart collections are counted in one pass over the library.
 - `build.rs` compiles the Blueprint files, the GResource bundle, the development translations
@@ -247,7 +282,9 @@ My logos.pigoune/
 2. The original is fingerprinted. A file already in the library is never copied twice: it is
    reported, added to the target collection or restored from the trash.
 3. New images are fully decoded by glycin before they are accepted, so damaged files are
-   listed instead of imported.
+   listed instead of imported. Up to four images are decoded at once, fewer when they are very
+   large; the files are still stored one by one, in their order. Images decoded together share one
+   decoder process, so those it refuses are checked again one by one before being reported.
 4. The file is copied into a hidden `files/.<uuid>.partial/` folder and fingerprinted again.
 5. Records are written in batches of about one second. Each batch moves its copies to their
    final folder and commits in one go. Leftover `.partial` folders are removed when a library

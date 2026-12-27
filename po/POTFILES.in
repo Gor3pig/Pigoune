@@ -101,3 +101,4 @@ crates/pigoune-app/src/whats_new.rs
 crates/pigoune-app/src/shortcuts.rs
 crates/pigoune-app/src/shortcuts_page.rs
 crates/pigoune-app/src/collection_skipping.rs
+crates/pigoune-app/src/screenshot_preferences.rs

@@ -280,6 +280,16 @@
       <summary>Open assets on double-click</summary>
       <description>Whether a double-click opens an asset in its default application instead of the preview.</description>
     </key>
+    <key name="only-keep-screenshots-here" type="b">
+      <default>false</default>
+      <summary>Keep screenshots only in Pigoune</summary>
+      <description>Whether the copy the desktop saves of a screenshot taken from Pigoune is deleted once Pigoune has it.</description>
+    </key>
+    <key name="screenshots-folder" type="s">
+      <default>""</default>
+      <summary>Screenshots folder</summary>
+      <description>Folder where the desktop saves its screenshots, needed by the Flatpak version to delete them. Empty when it was not chosen.</description>
+    </key>
     <key name="search-everywhere" type="b">
       <default>false</default>
       <summary>Search the whole library</summary>

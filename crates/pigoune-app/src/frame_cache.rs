@@ -17,6 +17,10 @@ impl<T: Clone> FrameCache<T> {
         self.frames.len()
     }
 
+    pub fn holds_every_frame(&self) -> bool {
+        self.frames.iter().all(Option::is_some)
+    }
+
     pub fn get(&self, index: usize) -> Option<T> {
         self.frames.get(index).cloned().flatten()
     }
@@ -62,6 +66,7 @@ mod tests {
         cache.keep(2, "c", 10);
         assert_eq!(cache.get(1), Some("b"));
         assert_eq!(cache.get(2), None);
+        assert!(!cache.holds_every_frame());
     }
 
     #[test]
@@ -71,6 +76,7 @@ mod tests {
         cache.keep(0, "a", 10);
         cache.keep(1, "b", 5);
         assert_eq!(cache.get(1), Some("b"));
+        assert!(cache.holds_every_frame());
     }
 
     #[test]

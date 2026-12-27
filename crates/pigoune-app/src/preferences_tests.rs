@@ -4,6 +4,7 @@ use adw::prelude::*;
 
 use crate::asset_grid::view_tests::settle;
 use crate::preferences_dialog;
+use crate::screenshot_preferences::Rows;
 use crate::settings;
 
 const LONGEST_WAIT: Duration = Duration::from_secs(10);
@@ -27,6 +28,90 @@ fn combo_titled(root: &gtk::Widget, title: &str) -> Option<adw::ComboRow> {
 pub fn the_preferences_window() {
     the_thumbnail_size_rows_show_and_change_the_stored_sizes();
     the_longest_page_names_are_shown_whole();
+    screenshots_are_left_to_the_desktop_until_the_user_decides();
+    a_sandboxed_pigoune_needs_the_folder_of_the_screenshots();
+    the_folder_of_the_screenshots_is_asked_once_however_often_the_window_opens();
+}
+
+thread_local! {
+    static ASKED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+fn the_folder_of_the_screenshots_is_asked_once_however_often_the_window_opens() {
+    let _ = adw::init();
+    let settings = settings::load_in_memory();
+    let opened = || {
+        let button = gtk::Button::new();
+        let rows = Rows {
+            switch: adw::SwitchRow::new(),
+            folder_row: adw::ActionRow::new(),
+            settings: settings.clone(),
+            needs_a_folder: true,
+        };
+        rows.folder_row.add_suffix(&button);
+        rows.connect(&button, |_| ASKED.with(|asked| asked.set(asked.get() + 1)));
+        (rows, button)
+    };
+    let closed = opened().0.switch.downgrade();
+    assert!(closed.upgrade().is_none(), "a closed window is forgotten");
+
+    let (rows, button) = opened();
+    rows.switch.set_active(true);
+    assert_eq!(ASKED.with(std::cell::Cell::get), 1);
+    button.emit_clicked();
+    assert_eq!(ASKED.with(std::cell::Cell::get), 2);
+}
+
+fn screenshots_are_left_to_the_desktop_until_the_user_decides() {
+    let _ = adw::init();
+    let settings = settings::load_in_memory();
+    assert!(!settings.boolean(settings::ONLY_KEEP_SCREENSHOTS_HERE));
+    assert_eq!(settings::screenshots_folder(&settings), None);
+    let rows = screenshot_rows(&settings, false);
+
+    rows.switch.set_active(true);
+
+    assert!(settings.boolean(settings::ONLY_KEEP_SCREENSHOTS_HERE));
+    assert!(!rows.folder_row.is_visible(), "no folder is needed");
+}
+
+fn screenshot_rows(settings: &gtk::gio::Settings, needs_a_folder: bool) -> Rows {
+    let rows = Rows {
+        switch: adw::SwitchRow::new(),
+        folder_row: adw::ActionRow::new(),
+        settings: settings.clone(),
+        needs_a_folder,
+    };
+    rows.connect(&gtk::Button::new(), |_| ());
+    rows
+}
+
+fn a_sandboxed_pigoune_needs_the_folder_of_the_screenshots() {
+    let _ = adw::init();
+    let settings = settings::load_in_memory();
+    let rows = screenshot_rows(&settings, true);
+    assert!(!rows.folder_row.is_visible());
+
+    rows.switch.set_active(true);
+    assert!(rows.folder_row.is_visible());
+    rows.folder_answered(None);
+    assert!(
+        !rows.switch.is_active(),
+        "nothing can be deleted without it"
+    );
+    assert!(!settings.boolean(settings::ONLY_KEEP_SCREENSHOTS_HERE));
+
+    let folder = std::path::PathBuf::from("/srv/Images & co/Captures d’écran");
+    rows.switch.set_active(true);
+    rows.folder_answered(Some(&folder));
+    assert!(rows.switch.is_active());
+    assert_eq!(settings::screenshots_folder(&settings), Some(folder));
+    assert_eq!(
+        rows.folder_row.subtitle().as_deref(),
+        Some("/srv/Images & co/Captures d’écran")
+    );
+    rows.folder_answered(None);
+    assert!(rows.switch.is_active(), "the earlier folder still serves");
 }
 
 fn the_thumbnail_size_rows_show_and_change_the_stored_sizes() {

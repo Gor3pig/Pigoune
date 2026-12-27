@@ -8,6 +8,7 @@ use gtk::glib;
 use pigoune_core::Library;
 
 use crate::dropped_content::{Dropped, DroppedImage};
+use crate::new_picture::NewPicture;
 
 use super::opening_tests::{Folder, fixture, library_with, rig};
 use super::{PigouneWindow, WELCOME_PAGE};
@@ -381,7 +382,11 @@ pub fn a_pasted_image_that_cannot_be_saved_gets_a_message_about_the_paste() {
     glib::MainContext::default().block_on(async move {
         let guard = started.begin_import().expect("the paste starts");
         started
-            .import_pasted_image(&guard, &texture, started.target_collection())
+            .import_pasted_image(
+                &guard,
+                NewPicture::from(texture),
+                started.target_collection(),
+            )
             .await;
     });
 

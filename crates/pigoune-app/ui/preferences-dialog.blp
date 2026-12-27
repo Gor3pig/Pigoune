@@ -212,6 +212,29 @@ Adw.PreferencesDialog dialog {
     }
 
     Adw.PreferencesGroup {
+      title: _("Screenshots");
+
+      Adw.SwitchRow only_keep_screenshots_here_row {
+        title: _("Keep Screenshots Only in Pigoune");
+        subtitle: _("The copy your desktop saves in the Pictures folder is deleted");
+      }
+
+      Adw.ActionRow screenshots_folder_row {
+        visible: false;
+        title: _("Your Desktop’s Screenshots Folder");
+        use-markup: false;
+        subtitle-lines: 2;
+        activatable-widget: screenshots_folder_button;
+
+        Button screenshots_folder_button {
+          label: _("C_hoose…");
+          use-underline: true;
+          valign: center;
+        }
+      }
+    }
+
+    Adw.PreferencesGroup {
       title: C_("preferences group", "Search");
 
       Adw.SwitchRow search_everywhere_row {

@@ -96,7 +96,9 @@ pub use error::{
     AdoptError, AnnotatedError, CollectionError, ImportError, LibraryError, RemoveRecordError,
     ReplaceError, cache_entry_label, storage_entry_label,
 };
-pub use export::{CopyFailure, CopyReport, FlatFiles, SelectionExportPlan};
+pub use export::{
+    CopyFailure, CopyReport, FlatFiles, SelectionExportPlan, TransferPlan, discard_exports,
+};
 pub use export_lifetime::{SpaceProbe, VolumeSpace};
 pub use health::{HealthIssue, HealthPlan, HealthProgress, HealthReport, HealthTarget};
 pub use history::{Change, ChangeStamp, HISTORY_LIMIT, UndoError};

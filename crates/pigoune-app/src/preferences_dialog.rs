@@ -7,6 +7,7 @@ use crate::image_text_reading;
 use crate::languages;
 use crate::list_look;
 use crate::relaunch;
+use crate::screenshot_preferences;
 use crate::settings;
 use crate::shortcuts_page;
 use crate::toasts;
@@ -92,6 +93,7 @@ pub fn present(parent: &impl IsA<gtk::Widget>, settings: &gio::Settings) {
             follow_choice(&row, settings, key, choices);
         }
     }
+    screenshot_preferences::follow(&builder, settings);
     let Some(dialog) = builder.object::<adw::PreferencesDialog>("dialog") else {
         return;
     };

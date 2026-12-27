@@ -1,9 +1,9 @@
 use std::path::PathBuf;
-use std::time::Duration;
+use std::time::Instant;
 
 use gtk::{gdk, gio, glib};
 
-pub const SHORTEST_FRAME: Duration = Duration::from_millis(20);
+use crate::frame_clock::FrameClock;
 
 pub fn play(file: PathBuf, show_frame: impl Fn(&gdk::Texture) + 'static) -> glib::JoinHandle<()> {
     glib::spawn_future_local(async move {
@@ -12,6 +12,7 @@ pub fn play(file: PathBuf, show_frame: impl Fn(&gdk::Texture) + 'static) -> glib
         let Ok(mut image) = loader.load().await else {
             return;
         };
+        let mut clock = FrameClock::default();
         loop {
             let Ok(frame) = image.next_frame().await else {
                 return;
@@ -20,7 +21,7 @@ pub fn play(file: PathBuf, show_frame: impl Fn(&gdk::Texture) + 'static) -> glib
             let Some(delay) = frame.delay() else {
                 return;
             };
-            glib::timeout_future(delay.max(SHORTEST_FRAME)).await;
+            glib::timeout_future(clock.pause_after(delay, Instant::now())).await;
         }
     })
 }

@@ -472,6 +472,117 @@ fn only_new_supported_images_are_checked() {
     assert_eq!(checked, ["new.gif"]);
 }
 
+fn groups_checked(fixture: &mut Fixture, folder: &str) -> (Vec<Vec<String>>, ImportSummary) {
+    let mut groups = Vec::new();
+    let summary = fixture
+        .library
+        .import_paths_checking(
+            &[fixture.sources.join(folder)],
+            None,
+            |files| {
+                let names = files.iter().map(|file| {
+                    let name = file.file_name().expect("file name");
+                    name.to_string_lossy().into_owned()
+                });
+                groups.push(names.collect::<Vec<_>>());
+                files
+                    .iter()
+                    .map(|file| !file.to_string_lossy().contains("damaged"))
+                    .collect()
+            },
+            |_| ImportControl::Continue,
+        )
+        .expect("import runs");
+    (groups, summary)
+}
+
+#[test]
+fn several_images_are_checked_together_and_stored_in_their_order() {
+    let mut fixture = Fixture::new();
+    for index in 0..7 {
+        let state = if index == 2 { "damaged" } else { "fine" };
+        fixture.write(&format!("Lot/{index}-{state}.svg"), &numbered_svg(index));
+    }
+    fixture.write("Lot/1-notes.txt", b"text");
+    fixture.write("Lot/3-same.svg", &numbered_svg(3));
+
+    let (groups, summary) = groups_checked(&mut fixture, "Lot");
+
+    assert_completed(&summary);
+    assert!(groups.iter().all(|group| group.len() <= 4), "{groups:?}");
+    assert!(groups.iter().any(|group| group.len() > 1), "{groups:?}");
+    assert_eq!(
+        summary.unreadable,
+        [fixture.sources.join("Lot/2-damaged.svg")]
+    );
+    assert_eq!(summary.unsupported, 1);
+    assert_eq!(summary.already_present, 1);
+    let assets = fixture.library.visible_assets().expect("assets listed");
+    let names: Vec<String> = summary
+        .imported
+        .iter()
+        .filter_map(|id| assets.iter().find(|asset| asset.id == *id))
+        .map(|asset| asset.display_name.clone())
+        .collect();
+    assert_eq!(
+        names,
+        ["0-fine", "1-fine", "3-fine", "4-fine", "5-fine", "6-fine"]
+    );
+}
+
+#[test]
+fn very_large_images_are_checked_one_at_a_time() {
+    let mut fixture = Fixture::new();
+    for index in 0..3 {
+        let drawing = format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10000\" height=\"8000\"><rect width=\"{index}\" height=\"8\"/></svg>"
+        );
+        fixture.write(&format!("Lot/{index}.svg"), drawing.as_bytes());
+    }
+    fixture.write("Lot/8.svg", &numbered_svg(8));
+    fixture.write("Lot/9.svg", &numbered_svg(9));
+
+    let (groups, summary) = groups_checked(&mut fixture, "Lot");
+
+    assert_eq!(summary.imported.len(), 5);
+    assert_eq!(
+        groups,
+        [
+            vec!["0.svg"],
+            vec!["1.svg"],
+            vec!["2.svg", "8.svg", "9.svg"]
+        ]
+    );
+}
+
+#[test]
+fn a_cancelled_import_keeps_only_what_came_before() {
+    let mut fixture = Fixture::new();
+    for index in 0..8 {
+        fixture.write(&format!("Lot/{index}.svg"), &numbered_svg(index));
+    }
+
+    let summary = fixture
+        .library
+        .import_paths_checking(
+            &[fixture.sources.join("Lot")],
+            None,
+            |files| vec![true; files.len()],
+            |progress| {
+                if progress.done == 2 {
+                    ImportControl::Cancel
+                } else {
+                    ImportControl::Continue
+                }
+            },
+        )
+        .expect("import runs");
+
+    assert!(matches!(summary.ending, ImportEnding::Cancelled));
+    assert_eq!(summary.imported.len(), 2);
+    assert_eq!(fixture.library.visible_assets().expect("listed").len(), 2);
+}
+
 #[test]
 fn every_file_of_a_large_folder_is_kept_after_reopening() {
     let mut fixture = Fixture::new();

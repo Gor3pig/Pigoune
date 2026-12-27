@@ -1,6 +1,5 @@
 use std::cell::{Cell, RefCell};
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -26,6 +25,9 @@ use crate::image_conversion;
 use crate::layers_model;
 use crate::layers_panel::{self, LayerAction, LayerRow, LayersPanel, LayersView};
 use crate::mask_alert::{self, MaskChoice, Operation, Scope};
+use crate::new_picture::{self, NewPicture};
+use crate::picture_provider;
+use crate::taken_screenshot::TakenScreenshot;
 use crate::tool_flow;
 use crate::zoom_view::PointerEvent;
 
@@ -192,7 +194,9 @@ mod imp {
         pub draft_pending: Cell<bool>,
         pub draft_generation: Cell<u64>,
         pub original_in_draft: Cell<bool>,
-        pub taken_file: RefCell<Option<std::path::PathBuf>>,
+        pub original_png: RefCell<Option<glib::Bytes>>,
+        pub encoding: RefCell<Option<async_channel::Receiver<std::convert::Infallible>>>,
+        pub taken_file: RefCell<Option<crate::taken_screenshot::TakenScreenshot>>,
         pub replaced_asset: Cell<Option<AssetId>>,
         pub saving: Cell<bool>,
         pub tool_memory: RefCell<ToolMemory>,
@@ -238,6 +242,11 @@ mod imp {
     impl BinImpl for PigouneEditor {}
 }
 
+async fn encoded_original(texture: &gdk::Texture) -> Option<glib::Bytes> {
+    let png = image_conversion::png_bytes(texture).await.ok()?;
+    Some(glib::Bytes::from_owned(png))
+}
+
 async fn write_export(file: &gio::File, bytes: Vec<u8>) -> bool {
     match file.path().filter(|path| !path.exists()) {
         Some(path) => gio::spawn_blocking(move || write_new_file(&path, &bytes).is_ok())
@@ -281,11 +290,18 @@ impl PigouneEditor {
     }
 
     pub fn resume(&self, image: &Path, document: AnnotationDocument) -> Result<(), glib::Error> {
-        let texture = gdk::Texture::from_filename(image)?;
+        let file = gio::File::for_path(image);
+        let (kept, _) = file.load_bytes(gio::Cancellable::NONE)?;
+        let texture = gdk::Texture::from_bytes(&kept)?;
         let imp = self.imp();
         imp.draft_generation.set(imp.draft_generation.get() + 1);
         imp.original_in_draft.set(true);
         self.show_texture(&texture, Some(EditSession::restored(document)), None);
+        if new_picture::is_a_png(&kept) {
+            imp.original_png.replace(Some(kept));
+        } else {
+            self.keep_original_in_draft();
+        }
         Ok(())
     }
 
@@ -311,26 +327,31 @@ impl PigouneEditor {
             && !imp.original_in_draft.get()
             && let Some(texture) = imp.zoom_view.texture()
         {
-            let png = texture.save_to_png_bytes();
-            if capture_draft::Draft::standard()
-                .store_original(&png)
-                .is_ok()
-            {
-                imp.original_in_draft.set(true);
-                self.remove_taken_file();
-            }
+            let known = imp.original_png.borrow().clone();
+            self.store_original(&known.unwrap_or_else(|| new_picture::copied_at_once(&texture)));
         }
         let is_original_kept = imp.replaced_asset.get().is_some() || imp.original_in_draft.get();
         self.flush_draft() && is_original_kept
     }
 
-    pub fn remove_once_kept(&self, taken: PathBuf) {
+    fn store_original(&self, picture: &glib::Bytes) {
+        let stored = capture_draft::Draft::standard().store_original(picture);
+        if stored.is_ok() {
+            self.imp().original_in_draft.set(true);
+            self.remove_taken_file();
+        }
+    }
+
+    pub fn remove_once_kept(&self, taken: TakenScreenshot) {
         self.imp().taken_file.replace(Some(taken));
     }
 
     fn remove_taken_file(&self) {
-        if let Some(taken) = self.imp().taken_file.take() {
-            let _ = fs::remove_file(taken);
+        let taken = self.imp().taken_file.take();
+        if taken.is_some_and(|taken| !taken.delete()) {
+            self.notice(&gettext(
+                "The copy saved by your desktop could not be deleted",
+            ));
         }
     }
 
@@ -343,27 +364,41 @@ impl PigouneEditor {
             return;
         };
         let generation = imp.draft_generation.get();
+        let known = imp.original_png.borrow().clone();
+        let (working, finished) = async_channel::bounded(1);
+        imp.encoding.replace(Some(finished));
         glib::spawn_future_local(glib::clone!(
             #[weak(rename_to = editor)]
             self,
             async move {
-                let Ok(png) = image_conversion::png_bytes(&texture).await else {
+                let _working = working;
+                let encoded = match known {
+                    Some(png) => Some(png),
+                    None => encoded_original(&texture).await,
+                };
+                let Some(png) = encoded else {
                     return;
                 };
-                let imp = editor.imp();
-                if imp.draft_generation.get() != generation || imp.original_in_draft.get() {
+                if editor.imp().draft_generation.get() != generation {
                     return;
                 }
-                if capture_draft::Draft::standard()
-                    .store_original(&png)
-                    .is_ok()
-                {
-                    imp.original_in_draft.set(true);
-                    editor.remove_taken_file();
-                    editor.flush_draft();
-                }
+                editor.imp().original_png.replace(Some(png.clone()));
+                editor.store_original(&png);
+                editor.flush_draft();
             }
         ));
+    }
+
+    async fn original_png(&self, texture: &gdk::Texture) -> Option<glib::Bytes> {
+        let encoding = self.imp().encoding.borrow().clone();
+        if let Some(finished) = encoding {
+            let _ = finished.recv().await;
+        }
+        let known = self.imp().original_png.borrow().clone();
+        match known {
+            Some(png) => Some(png),
+            None => encoded_original(texture).await,
+        }
     }
 
     fn schedule_draft(&self) {
@@ -384,12 +419,18 @@ impl PigouneEditor {
         );
     }
 
+    #[cfg(test)]
     pub fn open_texture(&self, texture: &gdk::Texture) {
+        self.open_picture(&NewPicture::from(texture.clone()));
+    }
+
+    pub fn open_picture(&self, picture: &NewPicture) {
         let imp = self.imp();
         imp.draft_generation.set(imp.draft_generation.get() + 1);
         imp.original_in_draft.set(false);
         capture_draft::Draft::standard().clear();
-        self.show_texture(texture, None, None);
+        self.show_texture(&picture.texture, None, None);
+        imp.original_png.replace(picture.png.clone());
         self.keep_original_in_draft();
     }
 
@@ -407,6 +448,7 @@ impl PigouneEditor {
             self.choose_tool(EditorTool::Select);
         }
         imp.pixel_cache.clear();
+        self.forget_original();
         imp.tool_memory
             .borrow_mut()
             .start_an_image(width.min(height));
@@ -437,6 +479,12 @@ impl PigouneEditor {
         imp.drawing.borrow_mut().crop_editor = None;
         imp.zoom_view.show_image(None, 1, 1, false);
         imp.pixel_cache.clear();
+        self.forget_original();
+    }
+
+    fn forget_original(&self) {
+        self.imp().original_png.take();
+        self.imp().encoding.take();
     }
 
     #[template_callback]
@@ -2045,7 +2093,11 @@ impl PigouneEditor {
             self.show_output_failure(&gettext("Unable to Copy the Image"));
             return;
         };
-        self.clipboard().set_texture(&texture);
+        let content = picture_provider::offered_picture(&texture);
+        if self.clipboard().set_content(Some(&content)).is_err() {
+            self.show_output_failure(&gettext("Unable to Copy the Image"));
+            return;
+        }
         self.notice(&gettext("Image copied to the clipboard"));
     }
 
@@ -2087,7 +2139,7 @@ impl PigouneEditor {
         let generation = imp.draft_generation.get();
         let source_png = match (item, imp.zoom_view.texture()) {
             (Some(_), _) => Some(Vec::new()),
-            (None, Some(texture)) => image_conversion::png_bytes(&texture).await.ok(),
+            (None, Some(texture)) => self.original_png(&texture).await.map(|png| png.to_vec()),
             (None, None) => return false,
         };
         let Some(source_png) = source_png else {

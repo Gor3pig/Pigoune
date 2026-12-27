@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 use std::fs::{self, File};
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 
@@ -195,18 +195,7 @@ impl Library {
     }
 
     pub fn discard_export_copies(&self, copies: &[PathBuf]) {
-        let root = layout::export_dir(&self.root);
-        let operation = copies.first().and_then(|copy| copy.parent());
-        if cache_guard::check_folder(&self.root, &root).is_err() {
-            return;
-        }
-        for entry in export_lifetime::list_entries(&root) {
-            if entry.kind == EntryKind::Operation
-                && operation == Some(root.join(&entry.name).as_path())
-            {
-                let _ = export_lifetime::remove_entry(&root, &entry);
-            }
-        }
+        discard_exports(&self.root, copies);
     }
 
     pub(super) fn export_operation(
@@ -223,6 +212,7 @@ impl Library {
             || self.transfer_items(assets, flats),
             now_ms,
             space,
+            &|| true,
         )
     }
 
@@ -292,18 +282,46 @@ impl Library {
         now_ms: u64,
         space: SpaceProbe<'_>,
     ) -> Result<Vec<PathBuf>, LibraryError> {
+        self.clipboard_plan(assets, flats)?
+            .map_or_else(|| Ok(Vec::new()), |plan| plan.run_at(now_ms, space))
+    }
+
+    pub fn export_plan(
+        &self,
+        assets: &[AssetId],
+        flats: &FlatFiles,
+    ) -> Result<Option<TransferPlan>, LibraryError> {
+        self.transfer_plan(TransferFolder::Export, assets, flats)
+    }
+
+    pub fn clipboard_plan(
+        &self,
+        assets: &[AssetId],
+        flats: &FlatFiles,
+    ) -> Result<Option<TransferPlan>, LibraryError> {
+        self.transfer_plan(TransferFolder::Clipboard, assets, flats)
+    }
+
+    pub fn opening_plan(
+        &self,
+        asset: AssetId,
+        flats: &FlatFiles,
+    ) -> Result<Option<TransferPlan>, LibraryError> {
+        self.transfer_plan(TransferFolder::Opening(asset), &[asset], flats)
+    }
+
+    fn transfer_plan(
+        &self,
+        folder: TransferFolder,
+        assets: &[AssetId],
+        flats: &FlatFiles,
+    ) -> Result<Option<TransferPlan>, LibraryError> {
         let items = self.transfer_items(assets, flats)?;
-        if items.is_empty() {
-            return Ok(Vec::new());
-        }
-        run_operation(
-            &layout::clipboard_dir(&self.root),
-            &self.root,
-            &live_transfer::is_protected,
-            || Ok(items),
-            now_ms,
-            space,
-        )
+        Ok((!items.is_empty()).then(|| TransferPlan {
+            folder,
+            library_root: self.root.clone(),
+            items,
+        }))
     }
 
     pub fn save_pasted_image(
@@ -346,22 +364,10 @@ impl Library {
         now_ms: u64,
         space: SpaceProbe<'_>,
     ) -> Result<Option<PathBuf>, LibraryError> {
-        let items = self.transfer_items(&[asset], flats)?;
-        if items.is_empty() {
+        let Some(plan) = self.opening_plan(asset, flats)? else {
             return Ok(None);
-        }
-        let opening = layout::opening_dir(&self.root);
-        cache_guard::check_folder(&self.root, &opening)?;
-        export_lifetime::secure_root(&opening)?;
-        let copies = run_operation(
-            &opening.join(asset.to_string()),
-            &self.root,
-            &live_transfer::is_protected,
-            || Ok(items),
-            now_ms,
-            space,
-        )?;
-        Ok(copies.into_iter().next())
+        };
+        Ok(plan.run_at(now_ms, space)?.into_iter().next())
     }
 
     pub fn export_to(
@@ -527,8 +533,77 @@ fn now_ms() -> u64 {
         .map_or(0, |elapsed| u64::try_from(elapsed.as_millis()).unwrap_or(0))
 }
 
+const SLICE_BYTES: u64 = 8 * 1024 * 1024;
+
 fn random_part() -> u64 {
     Uuid::now_v7().as_u64_pair().1
+}
+
+pub struct TransferPlan {
+    folder: TransferFolder,
+    library_root: PathBuf,
+    items: Vec<ExportItem>,
+}
+
+enum TransferFolder {
+    Export,
+    Clipboard,
+    Opening(AssetId),
+}
+
+impl TransferPlan {
+    pub fn run(self, space: SpaceProbe<'_>) -> Result<Vec<PathBuf>, LibraryError> {
+        self.run_at(now_ms(), space)
+    }
+
+    pub fn run_while(
+        self,
+        space: SpaceProbe<'_>,
+        is_wanted: &dyn Fn() -> bool,
+    ) -> Result<Vec<PathBuf>, LibraryError> {
+        self.run_at_while(now_ms(), space, is_wanted)
+    }
+
+    #[must_use]
+    pub fn files(&self) -> usize {
+        self.items.len()
+    }
+
+    #[must_use]
+    pub fn bytes(&self) -> u64 {
+        self.items.iter().map(|item| item.bytes).sum()
+    }
+
+    fn run_at(self, now_ms: u64, space: SpaceProbe<'_>) -> Result<Vec<PathBuf>, LibraryError> {
+        self.run_at_while(now_ms, space, &|| true)
+    }
+
+    fn run_at_while(
+        self,
+        now_ms: u64,
+        space: SpaceProbe<'_>,
+        is_wanted: &dyn Fn() -> bool,
+    ) -> Result<Vec<PathBuf>, LibraryError> {
+        let root = match self.folder {
+            TransferFolder::Export => layout::export_dir(&self.library_root),
+            TransferFolder::Clipboard => layout::clipboard_dir(&self.library_root),
+            TransferFolder::Opening(asset) => {
+                let opening = layout::opening_dir(&self.library_root);
+                cache_guard::check_folder(&self.library_root, &opening)?;
+                export_lifetime::secure_root(&opening)?;
+                opening.join(asset.to_string())
+            }
+        };
+        run_operation(
+            &root,
+            &self.library_root,
+            &live_transfer::is_protected,
+            || Ok(self.items),
+            now_ms,
+            space,
+            is_wanted,
+        )
+    }
 }
 
 pub(super) fn transfer_budget_roots(library_root: &Path) -> Vec<PathBuf> {
@@ -553,31 +628,34 @@ fn run_operation(
     items_for: impl FnOnce() -> Result<Vec<ExportItem>, LibraryError>,
     now_ms: u64,
     space: SpaceProbe<'_>,
+    is_wanted: &dyn Fn() -> bool,
 ) -> Result<Vec<PathBuf>, LibraryError> {
     cache_guard::check_folder(library_root, root)?;
     export_lifetime::secure_root(root)?;
     export_lifetime::remove_unfinished(root);
     let items = items_for()?;
-    let needed = items.iter().map(|item| item.bytes).sum();
+    let bytes: u64 = items.iter().map(|item| item.bytes).sum();
+    let (_reservation, others) = export_lifetime::Reservation::of(library_root, bytes);
     let budget_roots = transfer_budget_roots(library_root);
     let budget_roots: Vec<&Path> = budget_roots.iter().map(PathBuf::as_path).collect();
-    export_lifetime::make_room_across(&budget_roots, now_ms, needed, protected, &mut || {
+    export_lifetime::make_room_across(&budget_roots, now_ms, bytes, others, protected, &mut || {
         space(root)
     })
     .map_err(|shortage| match shortage {
         Shortage::Disk => LibraryError::StorageFull,
         Shortage::Copies => LibraryError::TooManyCopies,
     })?;
-    let operation = loop {
+    let (operation, _underway) = loop {
         let name = export_lifetime::operation_name(now_ms, random_part());
+        let underway = export_lifetime::Underway::begin(&name);
         match export_lifetime::create_staging(root, &name) {
-            Ok(_) => break name,
+            Ok(_) => break (name, underway),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
             Err(error) => return Err(error.into()),
         }
     };
     let staging = root.join(export_lifetime::staging_name(&operation));
-    let outcome = fill_operation(&items, &staging).and_then(|(names, bytes)| {
+    let outcome = fill_operation(&items, &staging, is_wanted).and_then(|(names, bytes)| {
         export_lifetime::publish(root, &operation, bytes)?;
         Ok(names)
     });
@@ -596,6 +674,7 @@ fn run_operation(
 fn fill_operation(
     items: &[ExportItem],
     staging: &Path,
+    is_wanted: &dyn Fn() -> bool,
 ) -> Result<(Vec<String>, u64), LibraryError> {
     let mut taken = HashSet::new();
     let mut names = Vec::with_capacity(items.len());
@@ -604,12 +683,40 @@ fn fill_operation(
         let mut source = item.source.read()?;
         let (mut file, copy) =
             create_free_file(staging, &item.base, item.extension.as_deref(), &mut taken)?;
-        bytes += io::copy(&mut source, &mut file)?;
+        bytes += copy_while(&mut source, &mut file, is_wanted)?;
         if let Some(name) = copy.file_name() {
             names.push(name.to_string_lossy().into_owned());
         }
     }
     Ok((names, bytes))
+}
+
+fn copy_while(source: &mut File, copy: &mut File, is_wanted: &dyn Fn() -> bool) -> io::Result<u64> {
+    let mut bytes = 0;
+    loop {
+        if !is_wanted() {
+            return Err(io::ErrorKind::Interrupted.into());
+        }
+        let written = io::copy(&mut source.take(SLICE_BYTES), copy)?;
+        bytes += written;
+        if written < SLICE_BYTES {
+            return Ok(bytes);
+        }
+    }
+}
+
+pub fn discard_exports(library_root: &Path, copies: &[PathBuf]) {
+    let root = layout::export_dir(library_root);
+    let operation = copies.first().and_then(|copy| copy.parent());
+    if cache_guard::check_folder(library_root, &root).is_err() {
+        return;
+    }
+    for entry in export_lifetime::list_entries(&root) {
+        if entry.kind == EntryKind::Operation && operation == Some(root.join(&entry.name).as_path())
+        {
+            let _ = export_lifetime::remove_entry(&root, &entry);
+        }
+    }
 }
 
 pub fn forget_exports(root: &Path) {
@@ -849,6 +956,155 @@ mod operations {
         assert!(matches!(result, Err(LibraryError::StorageFull)));
         assert!(recent[0].exists());
         assert_eq!(entries(&library), before);
+    }
+
+    #[test]
+    fn a_copy_that_begins_never_removes_the_one_that_is_still_being_written() {
+        let (_workspace, mut library) = library();
+        let png = import(&mut library, "red-dot.png");
+        let plan = |library: &Library| {
+            library
+                .clipboard_plan(&[png], &FlatFiles::new())
+                .expect("planned")
+                .expect("one image")
+        };
+        let clipboard = super::layout::clipboard_dir(library.root());
+        std::fs::create_dir_all(&clipboard).expect("folder");
+        let name = super::export_lifetime::operation_name(NOW, 7);
+        let staging =
+            super::export_lifetime::create_staging(&clipboard, &name).expect("being written");
+        let underway = super::export_lifetime::Underway::begin(&name);
+
+        let other = plan(&library).run(&roomy).expect("copied");
+        assert!(staging.is_dir());
+        assert!(other[0].exists());
+
+        drop(underway);
+        plan(&library).run(&roomy).expect("copied");
+        assert!(!staging.exists());
+        assert!(other[0].exists());
+    }
+
+    #[test]
+    fn a_copy_no_longer_wanted_stops_and_leaves_nothing() {
+        let (_workspace, mut library) = library();
+        let assets = [
+            import(&mut library, "red-dot.png"),
+            import(&mut library, "blue-photo.jpg"),
+        ];
+        let plan = library
+            .export_plan(&assets, &FlatFiles::new())
+            .expect("planned")
+            .expect("two images");
+        assert_eq!(plan.files(), 2);
+        let sizes = ["red-dot.png", "blue-photo.jpg"]
+            .map(|name| fs::metadata(fixture(name)).expect("read").len());
+        assert_eq!(plan.bytes(), sizes.iter().sum::<u64>());
+        let asked = std::cell::Cell::new(0);
+
+        let stopped = plan.run_while(&roomy, &|| {
+            asked.set(asked.get() + 1);
+            asked.get() < 2
+        });
+
+        assert!(stopped.is_err());
+        assert!(entries(&library).is_empty(), "{:?}", entries(&library));
+    }
+
+    #[test]
+    fn a_big_file_stops_on_the_way_and_is_whole_when_it_is_wanted() {
+        let workspace = tempfile::tempdir().expect("a folder");
+        let original = workspace.path().join("original");
+        let big = super::SLICE_BYTES * 2 + 5;
+        let content: Vec<u8> = (0..big).map(|index| (index % 251) as u8).collect();
+        fs::write(&original, &content).expect("written");
+        let copy_to = |name: &str, slices: u64| {
+            let asked = std::cell::Cell::new(0);
+            let mut source = fs::File::open(&original).expect("opened");
+            let path = workspace.path().join(name);
+            let mut file = fs::File::create(&path).expect("created");
+            let outcome = super::copy_while(&mut source, &mut file, &|| {
+                asked.set(asked.get() + 1);
+                asked.get() <= slices
+            });
+            (outcome, fs::read(path).expect("read"))
+        };
+
+        let (stopped, partial) = copy_to("stopped", 1);
+        assert_eq!(
+            stopped.expect_err("stopped").kind(),
+            std::io::ErrorKind::Interrupted
+        );
+        assert_eq!(partial.len() as u64, super::SLICE_BYTES);
+
+        let (finished, whole) = copy_to("whole", u64::MAX);
+        assert_eq!(finished.expect("copied"), big);
+        assert!(whole == content, "the copy is the same as the original");
+    }
+
+    #[test]
+    fn a_copy_leaves_room_for_the_ones_still_being_made() {
+        let (_workspace, mut library) = library();
+        let png = import(&mut library, "red-dot.png");
+        let copy = || library.export_operation(&[png], &FlatFiles::new(), NOW, &roomy);
+        let (reservation, _) = super::export_lifetime::Reservation::of(library.root(), 8 * GIB);
+
+        assert!(matches!(copy(), Err(LibraryError::TooManyCopies)));
+
+        drop(reservation);
+        assert!(copy().is_ok());
+    }
+
+    #[test]
+    fn what_another_copy_already_wrote_is_not_counted_twice() {
+        let (_workspace, mut library) = library();
+        let png = import(&mut library, "red-dot.png");
+        let tight = |_: &Path| {
+            Some(VolumeSpace {
+                free: 6 * GIB,
+                total: 20 * GIB,
+            })
+        };
+        let copy = || library.export_operation(&[png], &FlatFiles::new(), NOW, &tight);
+        let _reservation = super::export_lifetime::Reservation::of(library.root(), 6 * GIB);
+        let other = super::export_lifetime::operation_name(NOW, 42);
+        let _underway = super::export_lifetime::Underway::begin(&other);
+        let clipboard = library.root().join("cache/clipboard");
+        super::export_lifetime::secure_root(&clipboard).expect("created");
+        let staging = super::export_lifetime::create_staging(&clipboard, &other).expect("created");
+        let half_written = fs::File::create(staging.join("huge.tif")).expect("created");
+
+        assert!(matches!(copy(), Err(LibraryError::StorageFull)));
+
+        half_written.set_len(5 * GIB).expect("written");
+        assert!(copy().is_ok());
+    }
+
+    #[test]
+    fn many_copies_made_at_once_all_arrive_whole() {
+        let (_workspace, mut library) = library();
+        let png = import(&mut library, "red-dot.png");
+        let expected = fs::read(fixture("red-dot.png")).expect("read");
+        let plans: Vec<_> = (0..24)
+            .map(|_| library.clipboard_plan(&[png], &FlatFiles::new()))
+            .map(|plan| plan.expect("planned").expect("one image"))
+            .collect();
+
+        let copies: Vec<Vec<PathBuf>> = std::thread::scope(|scope| {
+            let running: Vec<_> = plans
+                .into_iter()
+                .map(|plan| scope.spawn(|| plan.run(&roomy).expect("copied")))
+                .collect();
+            running
+                .into_iter()
+                .map(|copy| copy.join().expect("finished"))
+                .collect()
+        });
+
+        assert_eq!(copies.len(), 24);
+        for copy in copies {
+            assert_eq!(fs::read(&copy[0]).expect("read"), expected);
+        }
     }
 
     #[test]

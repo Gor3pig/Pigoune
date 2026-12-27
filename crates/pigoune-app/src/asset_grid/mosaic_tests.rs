@@ -122,6 +122,52 @@ pub fn the_mosaic_rows_fill_the_width_and_scrolling_brings_other_tiles() {
     window.close();
 }
 
+pub fn a_tile_waiting_for_its_drag_stays_when_an_image_arrives() {
+    let (window, grid) = shown_grid();
+    show_mosaic(&grid);
+    let view = grid.mosaic_view().expect("built");
+    wait_until(|| view.tiles().len() > 3);
+    let tiles = view.tiles();
+    let tile = tiles.iter().find(|tile| tile.position() == 2);
+    let tile = tile.expect("near the top").clone();
+    let grabbed = tile.thumbnail().asset().expect("an image").id();
+    let hidden = std::rc::Rc::new(std::cell::Cell::new(0));
+    tile.connect_unmap(glib::clone!(
+        #[strong]
+        hidden,
+        move |_| hidden.set(hidden.get() + 1)
+    ));
+    let with_an_arrival: Vec<PigouneAssetObject> = std::iter::once(ASSETS + 1)
+        .chain(1..=ASSETS)
+        .map(object)
+        .collect();
+    let places_shown = || -> Vec<bool> {
+        let tiles = view.tiles();
+        (0..3)
+            .map(|place| tiles.iter().any(|tile| tile.position() == place))
+            .collect()
+    };
+
+    view.keep_tile_of(Some(tile.thumbnail().upcast_ref()));
+    grid.show_assets(&with_an_arrival);
+    wait_until(|| places_shown() == [true; 3]);
+    assert_eq!(hidden.get(), 0, "the gesture goes on");
+    assert!(view.tiles().contains(&tile));
+    assert_eq!(
+        tile.thumbnail().asset().map(|asset| asset.id()),
+        Some(grabbed)
+    );
+
+    let without: Vec<PigouneAssetObject> = with_an_arrival
+        .into_iter()
+        .filter(|asset| asset.id() != grabbed)
+        .collect();
+    grid.show_assets(&without);
+    wait_until(|| hidden.get() == 1);
+    assert_eq!(hidden.get(), 1, "an image that left takes its tile away");
+    window.close();
+}
+
 pub fn a_click_selects_and_the_keys_move_the_cursor() {
     let (window, grid) = shown_grid();
     show_mosaic(&grid);

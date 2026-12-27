@@ -34,12 +34,12 @@ pub use library::{
     OriginalFile, PROBABLE_DETAIL_GAP, RemovalError, RemoveRecordError, ReplaceError,
     SIMILAR_DISTANCE, SelectionExportPlan, SimilarAsset, SimilarSearch, SmartCollection,
     SmartCollectionCommand, SmartCollectionError, SmartCollectionId, SpaceProbe, StorageUse,
-    TRASH_RETENTION, Tag, TagCommand, TagError, TagId, TextField, TrashEmptied, UndoError,
-    VERY_CLOSE_DISTANCE, ViewCounts, VolumeSpace, cache_entry_label, cache_file, comparable,
-    create_cache_folder, free_backup_path, library_display_name, line_with_query,
-    oldest_compatible_version, open_plain_file, query_groups, query_text, query_word_count,
-    restore_backup, same_tag_name, storage_entry_label, thumbnail_cache_bytes_in, with_typed_texts,
-    write_new_file, write_render_file, write_thumbnail_file,
+    TRASH_RETENTION, Tag, TagCommand, TagError, TagId, TextField, TransferPlan, TrashEmptied,
+    UndoError, VERY_CLOSE_DISTANCE, ViewCounts, VolumeSpace, cache_entry_label, cache_file,
+    comparable, create_cache_folder, discard_exports, free_backup_path, library_display_name,
+    line_with_query, oldest_compatible_version, open_plain_file, query_groups, query_text,
+    query_word_count, restore_backup, same_tag_name, storage_entry_label, thumbnail_cache_bytes_in,
+    with_typed_texts, write_new_file, write_render_file, write_thumbnail_file,
 };
 pub use media::{
     AnimationTiming, Archive, ArchiveEntry, ArchiveError, AssetColor, AssetFormat, AssetShape,
@@ -49,9 +49,9 @@ pub use media::{
     container_format_of, container_preview, dominant_colors, first_stored_text, gimp_dimensions,
     gimp_file_is_intact, gimp_problem, icon_from_pngs, is_gimp_file, is_layered_file,
     is_photoshop_file, jpeg_end, layered_format_of, layered_preview_png, page_count, page_file,
-    photoshop_file_is_intact, photoshop_problem, read_merged_image, read_merged_image_file,
-    read_merged_image_from, render_gimp_file, single_size_icon, visual_analysis, visual_detail,
-    visual_hash,
+    photoshop_file_is_intact, photoshop_problem, png_without_notes, read_merged_image,
+    read_merged_image_file, read_merged_image_from, render_gimp_file, single_size_icon,
+    visual_analysis, visual_detail, visual_hash,
 };
 pub use ocr::{
     OcrEngine, OcrError, OcrSetup, recipe as ocr_recipe, stop_reading, tesseract_language,

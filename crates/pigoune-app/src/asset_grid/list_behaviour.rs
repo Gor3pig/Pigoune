@@ -6,7 +6,7 @@ use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 use pigoune_core::AssetId;
 
-use super::{MENU_KEYS, PigouneAssetGrid};
+use super::{MENU_KEYS, PigouneAssetGrid, once_dropped};
 use crate::asset_list::AssetList;
 use crate::asset_object::PigouneAssetObject;
 use crate::found_flash;
@@ -83,11 +83,7 @@ impl PigouneAssetGrid {
                 }
                 match key {
                     gdk::Key::F2 => rename(),
-                    gdk::Key::Escape => {
-                        if let Some(selection) = grid.selection() {
-                            selection.unselect_all();
-                        }
-                    }
+                    gdk::Key::Escape => grid.escape(),
                     _ => return glib::Propagation::Proceed,
                 }
                 glib::Propagation::Stop
@@ -236,9 +232,12 @@ impl PigouneAssetGrid {
             widget,
             #[upgrade_or]
             None,
-            move |_, _, _| {
+            move |source, _, _| {
+                if source.drag().is_some() {
+                    return None;
+                }
                 let dragged = grid.assets_dragged_from(&asset_behind(&widget)?);
-                Some(grid.drag_content(dragged))
+                grid.content_once_ready(source, dragged)
             }
         ));
         source.connect_drag_begin(glib::clone!(
@@ -250,19 +249,23 @@ impl PigouneAssetGrid {
                 if let Some(picture) = thumbnail_picture_of_row(&widget) {
                     grid.show_drag_icon(source, drag, &picture, asset_behind(&widget).as_ref());
                 }
+                once_dropped(source, drag, move || grid.make_row_draggable(&widget));
             }
         ));
         source.connect_drag_end(glib::clone!(
             #[weak(rename_to = grid)]
             self,
-            move |_, _, _| {
-                grid.imp().drag_caption.take();
+            move |_, drag, _| {
+                if grid.is_the_last_offer(&drag.content()) {
+                    grid.imp().drag_caption.take();
+                }
             }
         ));
         source.connect_drag_cancel(|_, _, reason| {
             glib::g_debug!("pigoune", "the drag out was cancelled: {reason:?}");
             false
         });
+        self.follow_release(&source);
         widget.add_controller(source);
     }
 

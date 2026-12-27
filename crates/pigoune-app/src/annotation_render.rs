@@ -1205,7 +1205,18 @@ fn push_region_clip(snapshot: &gtk::Snapshot, shape: &Shape, region: Rect) {
     }
 }
 
+const NEVER_TRANSLUCENT: [gdk::MemoryFormat; 5] = [
+    gdk::MemoryFormat::R8g8b8,
+    gdk::MemoryFormat::B8g8r8,
+    gdk::MemoryFormat::R16g16b16,
+    gdk::MemoryFormat::G8,
+    gdk::MemoryFormat::G16,
+];
+
 fn lets_light_through(texture: &gdk::Texture) -> bool {
+    if NEVER_TRANSLUCENT.contains(&texture.format()) {
+        return false;
+    }
     let mut downloader = gdk::TextureDownloader::new(texture);
     downloader.set_format(gdk::MemoryFormat::R8g8b8a8);
     let (bytes, stride) = downloader.download_bytes();

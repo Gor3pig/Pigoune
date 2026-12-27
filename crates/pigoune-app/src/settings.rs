@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use gtk::gio;
 use gtk::prelude::*;
 
@@ -59,12 +61,19 @@ pub const ANIMATE_ON_HOVER: &str = "animate-on-hover";
 pub const LAST_VIEW: &str = "last-view";
 pub const CONFIRM_EMPTY_TRASH: &str = "confirm-empty-trash";
 pub const AUTO_EMPTY_TRASH: &str = "auto-empty-trash";
+pub const ONLY_KEEP_SCREENSHOTS_HERE: &str = "only-keep-screenshots-here";
+pub const SCREENSHOTS_FOLDER: &str = "screenshots-folder";
 pub const EXPORT_FORMAT: &str = "export-format";
 pub const EXPORT_QUALITY: &str = "export-quality";
 pub const EXPORT_BACKGROUND: &str = "export-background";
 pub const EXPORT_KEEP_TRANSPARENCY: &str = "export-keep-transparency";
 pub const EXPORT_SIZE_UNIT: &str = "export-size-unit";
 pub const EXPORT_ICON_SIZES: &str = "export-icon-sizes";
+
+pub fn screenshots_folder(settings: &gio::Settings) -> Option<PathBuf> {
+    let folder = settings.string(SCREENSHOTS_FOLDER);
+    (!folder.is_empty()).then(|| PathBuf::from(folder.as_str()))
+}
 
 pub fn load() -> gio::Settings {
     open(None)

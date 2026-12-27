@@ -13,6 +13,7 @@ use crate::asset_object::PigouneAssetObject;
 use crate::asset_sort::{SortCriterion, SortedAsset};
 use crate::asset_tile::{PigouneAssetTile, favorite_badge_size};
 use crate::drag_content;
+use crate::drag_files::{Cleared, DragFiles, Preparation};
 use crate::drag_icon;
 use crate::found_flash;
 use crate::grid_columns;
@@ -26,6 +27,24 @@ mod mosaic_panel;
 mod view_mode;
 
 pub use view_mode::{LIST_MODE, MOSAIC_MODE};
+
+fn once_dropped(source: &gtk::DragSource, drag: &gdk::Drag, renew: impl FnOnce() + 'static) {
+    let source = source.downgrade();
+    let renew = std::cell::RefCell::new(Some(renew));
+    drag.connect_drop_performed(move |_| {
+        let (Some(source), Some(renew)) = (source.upgrade(), renew.take()) else {
+            return;
+        };
+        glib::idle_add_local_once(move || {
+            if source.drag().is_some()
+                && let Some(widget) = source.widget()
+            {
+                widget.remove_controller(&source);
+                renew();
+            }
+        });
+    });
+}
 
 #[cfg(test)]
 pub mod view_tests;
@@ -116,7 +135,11 @@ mod imp {
         pub assets: gio::ListStore,
         pub thumbnails: Rc<ThumbnailCache>,
         pub export_copies: RefCell<Option<super::ExportCopies>>,
-        pub drag_copies: RefCell<Vec<std::path::PathBuf>>,
+        pub drag_files: RefCell<crate::drag_files::DragFiles>,
+        pub drag_preparation: RefCell<Option<super::DragPreparation>>,
+        pub waiting_source: glib::WeakRef<gtk::DragSource>,
+        pub drag_given_up: RefCell<Option<crate::drag_files::Cleared>>,
+        pub drag_offer: glib::WeakRef<gtk::gdk::ContentProvider>,
         pub drag_caption: RefCell<Option<gtk::Label>>,
         pub selection_callback: RefCell<Option<super::SelectionCallback>>,
         pub removing: Cell<bool>,
@@ -169,7 +192,11 @@ mod imp {
                 assets: gio::ListStore::new::<PigouneAssetObject>(),
                 thumbnails: Rc::default(),
                 export_copies: RefCell::default(),
-                drag_copies: RefCell::default(),
+                drag_files: RefCell::default(),
+                drag_preparation: RefCell::default(),
+                waiting_source: glib::WeakRef::new(),
+                drag_given_up: RefCell::default(),
+                drag_offer: glib::WeakRef::new(),
                 drag_caption: RefCell::default(),
                 selection_callback: RefCell::default(),
                 removing: Cell::default(),
@@ -325,7 +352,8 @@ fn forget_controller(controller: &gtk::EventControllerLegacy) {
     }
 }
 
-type ExportCopies = Rc<dyn Fn(&[AssetId]) -> Vec<PathBuf>>;
+type DragPreparation = (Vec<AssetId>, Preparation);
+type ExportCopies = Rc<dyn Fn(&[AssetId]) -> DragFiles>;
 type SelectionCallback = Rc<dyn Fn(Vec<PigouneAssetObject>)>;
 type PreviewCallback = Rc<dyn Fn(Option<u32>)>;
 
@@ -898,11 +926,7 @@ impl PigouneAssetGrid {
                 }
                 match key {
                     gdk::Key::F2 => callback(),
-                    gdk::Key::Escape => {
-                        if let Some(selection) = grid.selection() {
-                            selection.unselect_all();
-                        }
-                    }
+                    gdk::Key::Escape => grid.escape(),
                     _ => return glib::Propagation::Proceed,
                 }
                 glib::Propagation::Stop
@@ -1277,12 +1301,12 @@ impl PigouneAssetGrid {
             tile,
             #[upgrade_or]
             None,
-            move |_, _, _| {
-                if grid.imp().held_item.borrow().is_some() {
+            move |source, _, _| {
+                if source.drag().is_some() || grid.imp().held_item.borrow().is_some() {
                     return None;
                 }
                 let dragged = grid.assets_dragged_from(&tile.asset()?);
-                Some(grid.drag_content(dragged))
+                grid.content_once_ready(source, dragged)
             }
         ));
         source.connect_drag_begin(glib::clone!(
@@ -1290,24 +1314,25 @@ impl PigouneAssetGrid {
             self,
             #[weak]
             tile,
-            move |source, drag| grid.show_drag_icon(
-                source,
-                drag,
-                &tile.picture(),
-                tile.asset().as_ref()
-            )
+            move |source, drag| {
+                grid.show_drag_icon(source, drag, &tile.picture(), tile.asset().as_ref());
+                once_dropped(source, drag, move || grid.make_draggable(&tile));
+            }
         ));
         source.connect_drag_end(glib::clone!(
             #[weak(rename_to = grid)]
             self,
-            move |_, _, _| {
-                grid.imp().drag_caption.take();
+            move |_, drag, _| {
+                if grid.is_the_last_offer(&drag.content()) {
+                    grid.imp().drag_caption.take();
+                }
             }
         ));
         source.connect_drag_cancel(|_, _, reason| {
             glib::g_debug!("pigoune", "the drag out was cancelled: {reason:?}");
             false
         });
+        self.follow_release(&source);
         tile.add_controller(source);
     }
 
@@ -1315,21 +1340,149 @@ impl PigouneAssetGrid {
         self.imp().thumbnails.clone()
     }
 
-    pub fn connect_export_copies(&self, export: impl Fn(&[AssetId]) -> Vec<PathBuf> + 'static) {
+    pub fn connect_export_copies(&self, export: impl Fn(&[AssetId]) -> DragFiles + 'static) {
         self.imp().export_copies.replace(Some(Rc::new(export)));
     }
 
-    pub(crate) fn drag_content(&self, dragged: Vec<AssetId>) -> gdk::ContentProvider {
-        let export = self.imp().export_copies.borrow().clone();
-        let copies = export.map(|export| export(&dragged)).unwrap_or_default();
-        let content =
-            drag_content::drag_provider(dragged, &copies, &drag_content::documents_mount());
-        self.imp().drag_copies.replace(copies);
+    fn content_once_ready(
+        &self,
+        source: &gtk::DragSource,
+        dragged: Vec<AssetId>,
+    ) -> Option<gdk::ContentProvider> {
+        let content = self.drag_content(dragged);
+        if content.is_none() {
+            source.set_state(gtk::EventSequenceState::Claimed);
+            self.imp().waiting_source.set(Some(source));
+            self.keep_waiting_tile(source.widget().as_ref());
+        }
         content
     }
 
+    pub(crate) fn drag_content(&self, dragged: Vec<AssetId>) -> Option<gdk::ContentProvider> {
+        let waiting = self.imp().drag_preparation.take();
+        let files = match waiting {
+            Some((ids, preparation)) if ids == dragged => {
+                match preparation.within(Duration::ZERO) {
+                    DragFiles::Preparing(preparation) => {
+                        let waiting = Some((dragged, preparation));
+                        self.imp().drag_preparation.replace(waiting);
+                        return None;
+                    }
+                    files => files,
+                }
+            }
+            other => {
+                if let Some((_, preparation)) = other {
+                    self.stop_preparing(preparation);
+                }
+                let export = self.imp().export_copies.borrow().clone();
+                export.map(|export| export(&dragged)).unwrap_or_default()
+            }
+        };
+        if let DragFiles::Preparing(preparation) = files {
+            self.wait_for_drag_files(dragged, preparation);
+            return None;
+        }
+        self.set_cursor(None);
+        self.keep_waiting_tile(None);
+        let offered = files.provider(&drag_content::documents_mount());
+        let content = drag_content::drag_provider(dragged, offered);
+        self.imp().drag_files.replace(files);
+        self.imp().drag_offer.set(Some(&content));
+        Some(content)
+    }
+
+    fn wait_for_drag_files(&self, dragged: Vec<AssetId>, preparation: Preparation) {
+        let done = preparation.done();
+        self.imp()
+            .drag_preparation
+            .replace(Some((dragged, preparation)));
+        self.set_cursor_from_name(Some("progress"));
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to = grid)]
+            self,
+            async move {
+                let _ = done.recv().await;
+                let waiting = grid.imp().drag_preparation.borrow();
+                let is_this_one = waiting
+                    .as_ref()
+                    .is_some_and(|(_, preparation)| preparation.done().same_channel(&done));
+                drop(waiting);
+                if is_this_one {
+                    grid.set_cursor_from_name(Some("grabbing"));
+                }
+            }
+        ));
+    }
+
+    fn follow_release(&self, source: &gtk::DragSource) {
+        source.connect_end(glib::clone!(
+            #[weak(rename_to = grid)]
+            self,
+            move |_, _| grid.give_up_drag_files()
+        ));
+        source.connect_cancel(glib::clone!(
+            #[weak(rename_to = grid)]
+            self,
+            move |_, _| grid.give_up_drag_files()
+        ));
+    }
+
+    pub(crate) fn give_up_drag_files(&self) {
+        if let Some((_, preparation)) = self.imp().drag_preparation.take() {
+            self.stop_preparing(preparation);
+            self.set_cursor(None);
+            self.keep_waiting_tile(None);
+        }
+    }
+
+    fn stop_preparing(&self, preparation: Preparation) {
+        self.imp()
+            .drag_given_up
+            .replace(Some(preparation.give_up()));
+    }
+
+    pub fn forget_drag_of_the_previous_library(&self) {
+        self.cancel_waiting_drag();
+        self.imp().drag_given_up.take();
+    }
+
+    pub fn drag_given_up(&self) -> Option<Cleared> {
+        self.imp().drag_given_up.borrow().clone()
+    }
+
+    fn keep_waiting_tile(&self, thumbnail: Option<&gtk::Widget>) {
+        if let Some(view) = self.mosaic_view() {
+            view.keep_tile_of(thumbnail);
+        }
+    }
+
+    pub(crate) fn escape(&self) {
+        if self.cancel_waiting_drag() {
+            return;
+        }
+        if let Some(selection) = self.selection() {
+            selection.unselect_all();
+        }
+    }
+
+    fn cancel_waiting_drag(&self) -> bool {
+        if self.imp().drag_preparation.borrow().is_none() {
+            return false;
+        }
+        if let Some(source) = self.imp().waiting_source.upgrade() {
+            source.reset();
+        }
+        self.give_up_drag_files();
+        true
+    }
+
+    fn is_the_last_offer(&self, content: &gdk::ContentProvider) -> bool {
+        self.imp().drag_offer.upgrade().as_ref() == Some(content)
+    }
+
     pub fn take_drag_copies(&self) -> Vec<PathBuf> {
-        self.imp().drag_copies.take()
+        self.imp().drag_files.take().into_copies()
     }
 
     pub fn show_drag_caption(&self, markup: Option<&str>) {

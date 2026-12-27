@@ -2,7 +2,7 @@ use std::path::Path;
 
 use glycin::config::MimeType;
 use gtk::prelude::*;
-use gtk::{gdk, gio};
+use gtk::{gdk, gio, glib};
 use pigoune_core::{Dimensions, RgbaImage, fitted_within};
 
 use crate::desktop_frame::Frame;
@@ -13,6 +13,7 @@ use crate::wallpaper_framing::{self, BLUR_BRIGHTNESS, BLUR_SHARE, Backdrop, Look
 use crate::zoom_math::Size;
 
 const RGBA_CHANNELS: usize = 4;
+const RGB_CHANNELS: usize = 3;
 const OPAQUE: u16 = 255;
 const DEFAULT_QUALITY: u8 = 90;
 const QUICK_COMPRESSION: u8 = 20;
@@ -22,6 +23,15 @@ const BLUR_REDUCTION: u32 = 8;
 const LARGEST_TILE_SCREENS: u64 = 4;
 const LARGEST_WALLPAPER_SOURCE: f64 = 8192.0;
 const LONGEST_TILE: f64 = 1_000_000.0;
+const WITH_TRANSPARENCY: [gdk::MemoryFormat; 7] = [
+    gdk::MemoryFormat::B8g8r8a8Premultiplied,
+    gdk::MemoryFormat::A8r8g8b8Premultiplied,
+    gdk::MemoryFormat::R8g8b8a8Premultiplied,
+    gdk::MemoryFormat::B8g8r8a8,
+    gdk::MemoryFormat::A8r8g8b8,
+    gdk::MemoryFormat::R8g8b8a8,
+    gdk::MemoryFormat::A8b8g8r8,
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TargetFormat {
@@ -70,6 +80,50 @@ impl TargetFormat {
             Self::Webp => MimeType::WEBP,
             Self::Avif => MimeType::AVIF,
             Self::Ico => MimeType::ICO,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct PixelLayout {
+    downloaded: gdk::MemoryFormat,
+    encoded: glycin::MemoryFormat,
+    channels: usize,
+}
+
+impl PixelLayout {
+    const RGBA: Self = Self {
+        downloaded: gdk::MemoryFormat::R8g8b8a8,
+        encoded: glycin::MemoryFormat::R8g8b8a8,
+        channels: RGBA_CHANNELS,
+    };
+    const RGB: Self = Self {
+        downloaded: gdk::MemoryFormat::R8g8b8,
+        encoded: glycin::MemoryFormat::R8g8b8,
+        channels: RGB_CHANNELS,
+    };
+    const GRAY_ALPHA: Self = Self {
+        downloaded: gdk::MemoryFormat::G8a8,
+        encoded: glycin::MemoryFormat::G8a8,
+        channels: 2,
+    };
+    const GRAY: Self = Self {
+        downloaded: gdk::MemoryFormat::G8,
+        encoded: glycin::MemoryFormat::G8,
+        channels: 1,
+    };
+
+    fn closest_to(format: gdk::MemoryFormat) -> Self {
+        match format {
+            gdk::MemoryFormat::R8g8b8
+            | gdk::MemoryFormat::B8g8r8
+            | gdk::MemoryFormat::B8g8r8x8
+            | gdk::MemoryFormat::X8r8g8b8
+            | gdk::MemoryFormat::R8g8b8x8
+            | gdk::MemoryFormat::X8b8g8r8 => Self::RGB,
+            gdk::MemoryFormat::G8a8 => Self::GRAY_ALPHA,
+            gdk::MemoryFormat::G8 => Self::GRAY,
+            _ => Self::RGBA,
         }
     }
 }
@@ -212,7 +266,7 @@ async fn icon(
             Some(original) => shrunk(original.clone(), side).await?,
             None => load(source, side).await?,
         };
-        let png = encode_png(image.centered_on_square(side), settings).await?;
+        let png = icon_png(image.centered_on_square(side), settings).await?;
         pictures.push((
             Dimensions::new(side, side).ok_or(ConversionError::EncodingFailed)?,
             png,
@@ -229,6 +283,12 @@ async fn icon(
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lifetime {
+    Kept,
+    Passing,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WallpaperStep {
     Loading,
     Framing,
@@ -240,6 +300,7 @@ pub async fn wallpaper(
     place: impl Fn((u32, u32)) -> Frame,
     screen: (u32, u32),
     look: Look,
+    lifetime: Lifetime,
     on_step: impl Fn(WallpaperStep),
 ) -> Result<Vec<u8>, ConversionError> {
     on_step(WallpaperStep::Loading);
@@ -256,9 +317,7 @@ pub async fn wallpaper(
     };
     let backdrop = look.backdrop;
     let loaded = if look.mirrored {
-        gio::spawn_blocking(move || loaded.mirrored())
-            .await
-            .map_err(|_| ConversionError::EncodingFailed)?
+        aside(move || loaded.mirrored()).await?
     } else {
         loaded
     };
@@ -282,7 +341,7 @@ pub async fn wallpaper(
     };
     let solid = RgbaImage::linear_gradient(screen.0, screen.1, (background, background), 0.0);
     let darkness = look.darkness;
-    let canvas = gio::spawn_blocking(move || {
+    let canvas = aside(move || {
         let opaque = canvas.placed_over(&solid, 0, 0);
         if darkness > 0.0 {
             opaque.dimmed(1.0 - darkness)
@@ -290,8 +349,7 @@ pub async fn wallpaper(
             opaque
         }
     })
-    .await
-    .map_err(|_| ConversionError::EncodingFailed)?;
+    .await?;
     let settings = ConversionSettings {
         format: TargetFormat::Png,
         keep_transparency: false,
@@ -299,7 +357,15 @@ pub async fn wallpaper(
         ..ConversionSettings::default()
     };
     on_step(WallpaperStep::Saving);
-    encode(canvas, settings).await
+    match lifetime {
+        Lifetime::Kept => encode(canvas, settings).await,
+        Lifetime::Passing => {
+            encode_with(canvas, settings, |creator| {
+                let _ = creator.set_encoding_compression(QUICK_COMPRESSION);
+            })
+            .await
+        }
+    }
 }
 
 fn blank(screen: (u32, u32)) -> Result<RgbaImage, ConversionError> {
@@ -339,9 +405,7 @@ async fn mosaic(
     }
     let tile = resized(loaded.clone(), tile_width, tile_height).await?;
     let (left, top) = (offset_of_a_tile(image.x), offset_of_a_tile(image.y));
-    gio::spawn_blocking(move || tile.tiled(screen.0, screen.1, left, top))
-        .await
-        .map_err(|_| ConversionError::EncodingFailed)
+    aside(move || tile.tiled(screen.0, screen.1, left, top)).await
 }
 
 fn on_whole_pixels(image: Frame) -> Frame {
@@ -415,9 +479,7 @@ async fn blurred_backdrop(
     )
     .await?;
     let radius = whole_side(screen_size.width * BLUR_SHARE / f64::from(BLUR_REDUCTION));
-    let blurred = gio::spawn_blocking(move || small.blurred(radius).dimmed(BLUR_BRIGHTNESS))
-        .await
-        .map_err(|_| ConversionError::EncodingFailed)?;
+    let blurred = aside(move || small.blurred(radius).dimmed(BLUR_BRIGHTNESS)).await?;
     resized(blurred, screen.0, screen.1).await
 }
 
@@ -437,10 +499,11 @@ async fn framed_image(
     natural: (u32, u32),
 ) -> Result<RgbaImage, ConversionError> {
     let image = sized_image(source, decoded, screen.scaled(natural)).await?;
-    Ok(match screen.framing {
+    aside(move || match screen.framing {
         Framing::Fill => image.cropped_to_center(screen.width, screen.height),
         Framing::Fit => image.centered_on(screen.width, screen.height),
     })
+    .await
 }
 
 async fn sized_image(
@@ -459,7 +522,13 @@ async fn sized_image(
 }
 
 async fn resized(image: RgbaImage, width: u32, height: u32) -> Result<RgbaImage, ConversionError> {
-    gio::spawn_blocking(move || image.resized(width, height))
+    aside(move || image.resized(width, height)).await
+}
+
+async fn aside<Outcome: Send + 'static>(
+    work: impl FnOnce() -> Outcome + Send + 'static,
+) -> Result<Outcome, ConversionError> {
+    gio::spawn_blocking(work)
         .await
         .map_err(|_| ConversionError::EncodingFailed)
 }
@@ -480,47 +549,116 @@ async fn load(source: &Source<'_>, vector_side: u32) -> Result<RgbaImage, Conver
             .ok_or(ConversionError::Unreadable)?
             .drawing(source.drawn_shape),
     };
-    pixels_of(&texture)
+    aside(move || pixels_of(&texture)).await?
 }
 
 async fn encode(
     image: RgbaImage,
     settings: ConversionSettings,
 ) -> Result<Vec<u8>, ConversionError> {
-    encode_compressed(image, settings, None).await
+    if settings.format == TargetFormat::Png {
+        return aside(move || {
+            let (width, height) = (image.width(), image.height());
+            let (layout, pixels) = laid_out(image, settings);
+            texture_of(width, height, layout, pixels).map(|texture| compact_png(&texture))
+        })
+        .await?;
+    }
+    encode_with(image, settings, |creator| {
+        if settings.format.has_quality() {
+            let _ = creator.set_encoding_quality(settings.quality);
+        }
+    })
+    .await
 }
 
-async fn encode_compressed(
+async fn encode_with(
     image: RgbaImage,
     settings: ConversionSettings,
-    compression: Option<u8>,
+    adjust: impl FnOnce(&mut glycin::Creator),
 ) -> Result<Vec<u8>, ConversionError> {
-    let (width, height) = (image.width(), image.height());
-    let (memory_format, pixels) = if settings.is_transparent() {
-        (glycin::MemoryFormat::R8g8b8a8, image.into_pixels())
-    } else if settings.format.keeps_transparency() {
+    let size = (image.width(), image.height());
+    let (layout, pixels) = aside(move || laid_out(image, settings)).await?;
+    encode_frame(settings.format, size, layout.encoded, pixels, adjust).await
+}
+
+fn laid_out(image: RgbaImage, settings: ConversionSettings) -> (PixelLayout, Vec<u8>) {
+    if settings.is_transparent() {
+        (PixelLayout::RGBA, image.into_pixels())
+    } else if settings.format.keeps_transparency() && settings.format != TargetFormat::Png {
         (
-            glycin::MemoryFormat::R8g8b8a8,
+            PixelLayout::RGBA,
             opaque(image.pixels(), settings.background),
         )
     } else {
         (
-            glycin::MemoryFormat::R8g8b8,
+            PixelLayout::RGB,
             flattened(image.pixels(), settings.background),
         )
-    };
-    let mut creator = glycin::Creator::new(settings.format.mime_type())
+    }
+}
+
+fn texture_of(
+    width: u32,
+    height: u32,
+    layout: PixelLayout,
+    pixels: Vec<u8>,
+) -> Result<gdk::Texture, ConversionError> {
+    let columns = usize::try_from(width).map_err(|_| ConversionError::TooLarge)?;
+    let width = i32::try_from(width).map_err(|_| ConversionError::TooLarge)?;
+    let height = i32::try_from(height).map_err(|_| ConversionError::TooLarge)?;
+    Ok(gdk::MemoryTexture::new(
+        width,
+        height,
+        layout.downloaded,
+        &glib::Bytes::from_owned(pixels),
+        columns * layout.channels,
+    )
+    .upcast())
+}
+
+fn compact_png(texture: &gdk::Texture) -> Vec<u8> {
+    let compact = without_useless_transparency(texture);
+    compact
+        .as_ref()
+        .unwrap_or(texture)
+        .save_to_png_bytes()
+        .to_vec()
+}
+
+fn without_useless_transparency(texture: &gdk::Texture) -> Option<gdk::Texture> {
+    let is_plain = WITH_TRANSPARENCY.contains(&texture.format())
+        && texture.color_state().equivalent(&gdk::ColorState::srgb());
+    if !is_plain {
+        return None;
+    }
+    let (width, height) = size_of(texture).ok()?;
+    let rgba = straight_rgba(texture);
+    let (pixels, _) = rgba.as_chunks::<RGBA_CHANNELS>();
+    if pixels.iter().any(|[.., alpha]| *alpha != u8::MAX) {
+        return None;
+    }
+    let mut rgb = Vec::with_capacity(pixels.len() * RGB_CHANNELS);
+    for [red, green, blue, _] in pixels {
+        rgb.extend_from_slice(&[*red, *green, *blue]);
+    }
+    texture_of(width, height, PixelLayout::RGB, rgb).ok()
+}
+
+async fn encode_frame(
+    format: TargetFormat,
+    (width, height): (u32, u32),
+    memory_format: glycin::MemoryFormat,
+    pixels: Vec<u8>,
+    adjust: impl FnOnce(&mut glycin::Creator),
+) -> Result<Vec<u8>, ConversionError> {
+    let mut creator = glycin::Creator::new(format.mime_type())
         .await
         .map_err(|_| ConversionError::EncodingFailed)?;
     creator
         .add_frame(width, height, memory_format, pixels)
         .map_err(|_| ConversionError::EncodingFailed)?;
-    if settings.format.has_quality() {
-        let _ = creator.set_encoding_quality(settings.quality);
-    }
-    if let Some(compression) = compression {
-        let _ = creator.set_encoding_compression(compression);
-    }
+    adjust(&mut creator);
     let encoded = creator
         .create()
         .await
@@ -529,36 +667,55 @@ async fn encode_compressed(
 }
 
 pub async fn png_bytes(texture: &gdk::Texture) -> Result<Vec<u8>, ConversionError> {
-    encode_png(pixels_of(texture)?, ConversionSettings::default()).await
+    let texture = texture.clone();
+    aside(move || compact_png(&texture)).await
 }
 
 pub async fn quick_png_bytes(texture: &gdk::Texture) -> Result<Vec<u8>, ConversionError> {
-    let settings = ConversionSettings::default();
-    encode_compressed(pixels_of(texture)?, settings, Some(QUICK_COMPRESSION)).await
+    let size = size_of(texture)?;
+    let layout = PixelLayout::closest_to(texture.format());
+    let texture = texture.clone();
+    let pixels = aside(move || packed_pixels(&texture, layout)).await?;
+    encode_frame(TargetFormat::Png, size, layout.encoded, pixels, |creator| {
+        let _ = creator.set_encoding_compression(QUICK_COMPRESSION);
+    })
+    .await
+}
+
+fn size_of(texture: &gdk::Texture) -> Result<(u32, u32), ConversionError> {
+    let width = u32::try_from(texture.width()).map_err(|_| ConversionError::Unreadable)?;
+    let height = u32::try_from(texture.height()).map_err(|_| ConversionError::Unreadable)?;
+    Ok((width, height))
 }
 
 fn pixels_of(texture: &gdk::Texture) -> Result<RgbaImage, ConversionError> {
-    let width = u32::try_from(texture.width()).map_err(|_| ConversionError::Unreadable)?;
-    let height = u32::try_from(texture.height()).map_err(|_| ConversionError::Unreadable)?;
+    let (width, height) = size_of(texture)?;
     RgbaImage::new(width, height, straight_rgba(texture)).ok_or(ConversionError::Unreadable)
 }
 
-async fn encode_png(
+async fn icon_png(
     image: RgbaImage,
     settings: ConversionSettings,
 ) -> Result<Vec<u8>, ConversionError> {
-    let settings = ConversionSettings {
-        format: TargetFormat::Png,
-        ..settings
+    let size = (image.width(), image.height());
+    let pixels = if settings.is_transparent() {
+        image.into_pixels()
+    } else {
+        opaque(image.pixels(), settings.background)
     };
-    encode(image, settings).await
+    let layout = PixelLayout::RGBA.encoded;
+    encode_frame(TargetFormat::Png, size, layout, pixels, |_| ()).await
 }
 
 fn straight_rgba(texture: &gdk::Texture) -> Vec<u8> {
+    packed_pixels(texture, PixelLayout::RGBA)
+}
+
+fn packed_pixels(texture: &gdk::Texture, layout: PixelLayout) -> Vec<u8> {
     let mut downloader = gdk::TextureDownloader::new(texture);
-    downloader.set_format(gdk::MemoryFormat::R8g8b8a8);
+    downloader.set_format(layout.downloaded);
     let (bytes, stride) = downloader.download_bytes();
-    let row_length = usize::try_from(texture.width()).unwrap_or(0) * RGBA_CHANNELS;
+    let row_length = usize::try_from(texture.width()).unwrap_or(0) * layout.channels;
     let rows = usize::try_from(texture.height()).unwrap_or(0);
     let mut pixels = Vec::with_capacity(row_length * rows);
     for row in bytes.chunks(stride.max(1)) {
@@ -605,8 +762,8 @@ mod tests {
     use pigoune_core::{Dimensions, RgbaImage};
 
     use super::{
-        ConversionError, ConversionSettings, Converted, Source, TargetFormat, convert, flattened,
-        mosaic, png_bytes, quick_png_bytes, straight_rgba, undistorted_size, wallpaper,
+        ConversionError, ConversionSettings, Converted, Lifetime, Source, TargetFormat, convert,
+        flattened, mosaic, png_bytes, quick_png_bytes, straight_rgba, undistorted_size, wallpaper,
     };
     use crate::desktop_frame::Frame;
     use crate::export_size::{CustomSize, Framing, ScreenSize, SizeUnit};
@@ -769,6 +926,46 @@ mod tests {
         assert_eq!(png_size(&double.expect("converted").bytes), (6, 4));
     }
 
+    fn wallpaper_made(lifetime: Lifetime) -> Vec<u8> {
+        let file = fixture("red-dot.png");
+        let source = Source {
+            file: &file,
+            is_vector: false,
+            natural: (256, 256),
+            drawn_shape: None,
+            still: Some(grained(256)),
+        };
+        let place = |_| Frame {
+            x: 0.0,
+            y: 0.0,
+            width: 192.0,
+            height: 192.0,
+        };
+        let look = Look {
+            backdrop: Backdrop::Color(WHITE),
+            mirrored: false,
+            darkness: 0.0,
+        };
+        let screen = (192, 108);
+        let context = glib::MainContext::new();
+        context
+            .with_thread_default(|| {
+                context.block_on(wallpaper(&source, place, screen, look, lifetime, |_| ()))
+            })
+            .expect("context available")
+            .expect("the wallpaper is made")
+    }
+
+    #[test]
+    fn a_passing_wallpaper_shows_the_same_picture_as_one_that_is_kept() {
+        let kept = wallpaper_made(Lifetime::Kept);
+        let passing = wallpaper_made(Lifetime::Passing);
+
+        assert_ne!(kept, passing, "a passing wallpaper is made the quick way");
+        assert_eq!(png_size(&passing), (192, 108));
+        assert!(shown_by(kept) == shown_by(passing), "a pixel has changed");
+    }
+
     #[test]
     fn a_wallpaper_is_framed_with_the_proportions_that_are_drawn() {
         let file = fixture("red-dot.png");
@@ -797,7 +994,14 @@ mod tests {
         let context = glib::MainContext::new();
         context
             .with_thread_default(|| {
-                context.block_on(wallpaper(&source, place, (16, 9), look, |_| ()))
+                context.block_on(wallpaper(
+                    &source,
+                    place,
+                    (16, 9),
+                    look,
+                    Lifetime::Kept,
+                    |_| (),
+                ))
             })
             .expect("context available")
             .expect("the wallpaper is made");
@@ -1008,6 +1212,85 @@ mod tests {
             let intact = straight_rgba(&decoded) == straight_rgba(&texture);
             assert!(intact, "a pixel has changed");
         }
+    }
+
+    fn shown_by(png: Vec<u8>) -> Vec<u8> {
+        let decoded = gdk::Texture::from_bytes(&glib::Bytes::from_owned(png)).expect("a PNG");
+        straight_rgba(&decoded)
+    }
+
+    fn row_in(format: gdk::MemoryFormat, pixels: &[u8], pixel_bytes: usize) -> gdk::Texture {
+        let width = i32::try_from(pixels.len() / pixel_bytes).expect("small");
+        let bytes = glib::Bytes::from(pixels);
+        gdk::MemoryTexture::new(width, 1, format, &bytes, pixels.len()).upcast()
+    }
+
+    fn encoded(texture: &gdk::Texture) -> Vec<u8> {
+        let context = glib::MainContext::new();
+        context
+            .with_thread_default(|| context.block_on(png_bytes(texture)))
+            .expect("context available")
+            .expect("encoded")
+    }
+
+    const DEPTH_AND_KIND: std::ops::Range<usize> = 24..26;
+    const RGB: u8 = 2;
+    const RGB_AND_ALPHA: u8 = 6;
+
+    #[test]
+    fn only_a_transparency_that_shows_is_written_in_a_png() {
+        use gdk::MemoryFormat as Format;
+        for (format, solid, faded) in [
+            (Format::R8g8b8a8, [9, 8, 7, 255], [9, 8, 7, 254]),
+            (
+                Format::R8g8b8a8Premultiplied,
+                [9, 8, 7, 255],
+                [9, 8, 7, 128],
+            ),
+            (
+                Format::B8g8r8a8Premultiplied,
+                [9, 8, 7, 255],
+                [9, 8, 7, 128],
+            ),
+            (Format::A8r8g8b8, [255, 9, 8, 7], [0, 9, 8, 7]),
+        ] {
+            let opaque = row_in(format, &solid.repeat(3), 4);
+            let mixed = row_in(format, &[solid, solid, faded].concat(), 4);
+            for (texture, kind) in [(opaque, RGB), (mixed, RGB_AND_ALPHA)] {
+                let png = encoded(&texture);
+                assert_eq!(png[DEPTH_AND_KIND], [8, kind], "{format:?}");
+                assert_eq!(shown_by(png), straight_rgba(&texture), "{format:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_png_keeps_the_finest_colors_of_the_picture() {
+        let fine: Vec<u8> = [500_u16, 40_001, 65_535]
+            .into_iter()
+            .flat_map(u16::to_ne_bytes)
+            .collect();
+
+        let png = encoded(&row_in(gdk::MemoryFormat::R16g16b16, &fine, 6));
+
+        assert_eq!(png[DEPTH_AND_KIND], [16, RGB]);
+        let decoded = gdk::Texture::from_bytes(&glib::Bytes::from_owned(png)).expect("a PNG");
+        let mut downloader = gdk::TextureDownloader::new(&decoded);
+        downloader.set_format(gdk::MemoryFormat::R16g16b16);
+        assert_eq!(downloader.download_bytes().0.as_ref(), fine);
+    }
+
+    #[test]
+    fn the_pictures_of_an_icon_always_have_their_transparency() {
+        let settings = without_transparency(TargetFormat::Ico);
+        let icon = converted("dark-circle.svg", (24, 24), settings).expect("converted");
+        let png = icon
+            .bytes
+            .windows(4)
+            .position(|name| name == b"IHDR")
+            .map(|name| name - 12)
+            .expect("a PNG inside");
+        assert_eq!(icon.bytes[png..][DEPTH_AND_KIND], [8, RGB_AND_ALPHA]);
     }
 
     fn without_transparency(format: TargetFormat) -> ConversionSettings {

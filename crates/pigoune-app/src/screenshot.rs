@@ -1,10 +1,13 @@
+use std::fs;
 use std::path::PathBuf;
 use std::time::Duration;
 
 use gtk::prelude::*;
 use gtk::{gio, glib};
 
+use crate::new_picture::NewPicture;
 use crate::portal_request::{self, Listener, PORTAL_NAME, PORTAL_PATH};
+use crate::taken_screenshot::TakenScreenshot;
 
 const SCREENSHOT_INTERFACE: &str = "org.freedesktop.portal.Screenshot";
 const RESPONSE_TIMEOUT: Duration = Duration::from_secs(300);
@@ -16,6 +19,34 @@ pub enum ScreenshotOutcome {
     Taken(PathBuf),
     Cancelled,
     Failed,
+}
+
+#[derive(Debug)]
+pub enum Shot {
+    Taken(TakenScreenshot, NewPicture),
+    Cancelled,
+    Failed,
+}
+
+impl Shot {
+    pub async fn opened(outcome: ScreenshotOutcome) -> Self {
+        match outcome {
+            ScreenshotOutcome::Taken(path) => Self::read(path).await.unwrap_or(Self::Failed),
+            ScreenshotOutcome::Cancelled => Self::Cancelled,
+            ScreenshotOutcome::Failed => Self::Failed,
+        }
+    }
+
+    async fn read(path: PathBuf) -> Option<Self> {
+        let file = path.clone();
+        let content = gio::spawn_blocking(move || fs::read(file))
+            .await
+            .ok()?
+            .ok()?;
+        let content = glib::Bytes::from_owned(content);
+        let picture = NewPicture::of_bytes(content.clone()).await?;
+        Some(Self::Taken(TakenScreenshot::new(path, content), picture))
+    }
 }
 
 pub async fn take() -> ScreenshotOutcome {

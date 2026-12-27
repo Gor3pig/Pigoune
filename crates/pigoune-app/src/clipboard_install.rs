@@ -1,9 +1,9 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use gettextrs::gettext;
 use gtk::gdk;
 use gtk::glib;
-use pigoune_core::Library;
+use pigoune_core::ClipboardInstall;
 
 use crate::{clipboard_content, drag_content};
 
@@ -34,19 +34,24 @@ pub enum Failure {
 }
 
 pub fn install(
-    library: &Library,
+    library_root: &Path,
     sink: &impl ContentSink,
     copies: &[PathBuf],
 ) -> Result<(), Failure> {
-    let pending = library
-        .begin_clipboard_install(copies)
-        .map_err(|_| Failure::NotRegistered)?;
+    let pending =
+        ClipboardInstall::begin(library_root, copies).map_err(|_| Failure::NotRegistered)?;
     if sink.offer(copies).is_err() {
         pending.abandon();
         return Err(Failure::Refused);
     }
     pending.commit();
     Ok(())
+}
+
+pub fn forget(library_root: &Path, copies: &[PathBuf]) {
+    if let Ok(unused) = ClipboardInstall::begin(library_root, copies) {
+        unused.abandon();
+    }
 }
 
 pub fn storage_text() -> String {
@@ -61,9 +66,8 @@ pub fn failure_text() -> String {
 mod tests {
     use std::cell::Cell;
     use std::fs;
-    use std::path::Path;
 
-    use pigoune_core::{FlatFiles, ImportOutcome};
+    use pigoune_core::{FlatFiles, ImportOutcome, Library};
 
     use super::*;
 
@@ -145,7 +149,7 @@ mod tests {
         let copies = copy(&library, asset);
         let sink = Sink::accepting();
 
-        let result = install(&library, &sink, &copies);
+        let result = install(library.root(), &sink, &copies);
 
         assert_eq!(result, Ok(()));
         assert_eq!(sink.offered.get(), 1);
@@ -157,11 +161,11 @@ mod tests {
         let workspace = Workspace::new();
         let (library, asset) = library(&workspace);
         let old = copy(&library, asset);
-        assert_eq!(install(&library, &Sink::accepting(), &old), Ok(()));
+        assert_eq!(install(library.root(), &Sink::accepting(), &old), Ok(()));
         let new = copy(&library, asset);
         let sink = Sink::refusing();
 
-        let result = install(&library, &sink, &new);
+        let result = install(library.root(), &sink, &new);
 
         assert_eq!(result, Err(Failure::Refused));
         assert_eq!(sink.offered.get(), 1);
@@ -185,7 +189,7 @@ mod tests {
         fs::write(&stranger, b"png").expect("file");
         let sink = Sink::accepting();
 
-        let result = install(&library, &sink, std::slice::from_ref(&stranger));
+        let result = install(library.root(), &sink, std::slice::from_ref(&stranger));
 
         assert_eq!(result, Err(Failure::NotRegistered));
         assert_eq!(sink.offered.get(), 0);
@@ -207,13 +211,11 @@ mod tests {
             .expect("the copy is in the window");
         let body: String = window[start..]
             .lines()
-            .take(60)
+            .take(80)
             .collect::<Vec<_>>()
             .join("\n");
         let question = body.find("output_is_allowed").expect("the copy asks");
-        let copy = body
-            .find("clipboard_copies_checking")
-            .expect("the copy is made");
+        let copy = body.find("clipboard_plan").expect("the copy is made");
         let install = body
             .find("clipboard_install::install")
             .expect("the content is installed");

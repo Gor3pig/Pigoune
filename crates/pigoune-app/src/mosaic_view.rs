@@ -103,6 +103,8 @@ mod imp {
         pub layout: RefCell<MosaicLayout>,
         pub tiles: RefCell<HashMap<u32, MosaicTile>>,
         pub pool: RefCell<Vec<MosaicTile>>,
+        pub kept: RefCell<Option<MosaicTile>>,
+        pub waiting: glib::WeakRef<gtk::Widget>,
         pub thumbnails: RefCell<Option<Rc<ThumbnailCache>>>,
         pub look: RefCell<Rc<ListLook>>,
         pub row_height: Cell<i32>,
@@ -133,6 +135,8 @@ mod imp {
                 layout: RefCell::default(),
                 tiles: RefCell::default(),
                 pool: RefCell::default(),
+                kept: RefCell::default(),
+                waiting: glib::WeakRef::new(),
                 thumbnails: RefCell::default(),
                 look: RefCell::default(),
                 row_height: Cell::new(DEFAULT_ROW_HEIGHT),
@@ -203,6 +207,9 @@ mod imp {
                 tile.unparent();
             }
             for tile in self.pool.take() {
+                tile.unparent();
+            }
+            if let Some(tile) = self.kept.take() {
                 tile.unparent();
             }
         }
@@ -315,6 +322,7 @@ impl PigouneMosaicView {
             }
         }
         self.release_tiles();
+        self.release_kept_tile();
         imp.cursor.clear();
         imp.anchor.clear();
         let Some(model) = model else {
@@ -347,6 +355,10 @@ impl PigouneMosaicView {
 
     pub fn set_make_draggable(&self, make_draggable: TileCallback) {
         self.imp().make_draggable.replace(Some(make_draggable));
+    }
+
+    pub fn keep_tile_of(&self, thumbnail: Option<&gtk::Widget>) {
+        self.imp().waiting.set(thumbnail);
     }
 
     pub fn connect_activated(&self, callback: PositionCallback) {
@@ -593,8 +605,13 @@ impl PigouneMosaicView {
     fn release_tiles(&self) {
         let imp = self.imp();
         let tiles = imp.tiles.take();
+        let waiting = imp.waiting.upgrade();
         let mut pool = imp.pool.borrow_mut();
         for (_, tile) in tiles {
+            if waiting.as_ref() == Some(tile.thumbnail().upcast_ref()) {
+                imp.kept.replace(Some(tile));
+                continue;
+            }
             tile.thumbnail().forget_asset();
             tile.set_visible(false);
             pool.push(tile);
@@ -643,6 +660,25 @@ impl PigouneMosaicView {
                 -1,
             );
         }
+        self.release_kept_tile();
+    }
+
+    fn release_kept_tile(&self) {
+        if let Some(tile) = self.imp().kept.take() {
+            tile.thumbnail().forget_asset();
+            tile.set_visible(false);
+            self.imp().pool.borrow_mut().push(tile);
+        }
+    }
+
+    fn kept_tile_showing(&self, position: u32) -> Option<MosaicTile> {
+        let mut kept = self.imp().kept.borrow_mut();
+        let shown = kept.as_ref()?.thumbnail().asset()?.id();
+        if self.asset_at(position)?.id() == shown {
+            kept.take()
+        } else {
+            None
+        }
     }
 
     fn recycle_tiles_outside(&self, wanted: &[(u32, Frame)]) {
@@ -668,7 +704,10 @@ impl PigouneMosaicView {
         if let Some(tile) = imp.tiles.borrow().get(&position) {
             return tile.clone();
         }
-        let tile = imp.pool.borrow_mut().pop().unwrap_or_else(|| {
+        let reused = self
+            .kept_tile_showing(position)
+            .or_else(|| imp.pool.borrow_mut().pop());
+        let tile = reused.unwrap_or_else(|| {
             let tile = MosaicTile::new();
             tile.set_parent(self);
             if let Some(make_draggable) = imp.make_draggable.borrow().as_ref() {

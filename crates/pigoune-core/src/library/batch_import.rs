@@ -1,14 +1,17 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 
 use rusqlite::Connection;
 
-use super::import::{self, ImportOutcome};
+use super::import::{self, ImportOutcome, PreparedFile};
 use super::import_batch::ImportBatch;
 use super::import_plan::{ImportPlan, PlannedFile};
 use super::{AssetId, CollectionId, ImportError, Library, LibraryError, collection};
 
 pub const LARGE_FILE_BYTES: u64 = 50_000_000;
+pub const MOST_CHECKED_AT_ONCE: usize = 4;
+const MOST_PIXELS_AT_ONCE: u64 = 100_000_000;
+const MOST_BYTES_AT_ONCE: u64 = 200_000_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ImportProgress {
@@ -117,12 +120,27 @@ impl Library {
         &mut self,
         paths: &[PathBuf],
         target: Option<CollectionId>,
-        is_intact: impl FnMut(&Path) -> bool,
+        mut is_intact: impl FnMut(&Path) -> bool,
+        on_progress: impl FnMut(ImportProgress) -> ImportControl,
+    ) -> Result<ImportSummary, ImportError> {
+        self.import_paths_checking(
+            paths,
+            target,
+            |files| files.iter().map(|file| is_intact(file)).collect(),
+            on_progress,
+        )
+    }
+
+    pub fn import_paths_checking(
+        &mut self,
+        paths: &[PathBuf],
+        target: Option<CollectionId>,
+        are_intact: impl FnMut(&[&Path]) -> Vec<bool>,
         on_progress: impl FnMut(ImportProgress) -> ImportControl,
     ) -> Result<ImportSummary, ImportError> {
         let outside_transaction = self.connection.is_autocommit();
         let before = self.connection.total_changes();
-        let mut result = self.import_in_batches(paths, target, is_intact, on_progress);
+        let mut result = self.import_in_batches(paths, target, are_intact, on_progress);
         if let Ok(summary) = &mut result {
             summary.known_without_file = self.count_without_file(&summary.already_known);
         }
@@ -178,7 +196,7 @@ impl Library {
         &mut self,
         paths: &[PathBuf],
         target: Option<CollectionId>,
-        mut is_intact: impl FnMut(&Path) -> bool,
+        mut are_intact: impl FnMut(&[&Path]) -> Vec<bool>,
         mut on_progress: impl FnMut(ImportProgress) -> ImportControl,
     ) -> Result<ImportSummary, ImportError> {
         self.ensure_target_is_usable(target)?;
@@ -194,13 +212,15 @@ impl Library {
         let mut folders = FolderCollections::new(target);
         let mut batch = ImportBatch::begin(&self.connection)?;
         let mut saved = summary.saved();
+        let mut upcoming = Upcoming::default();
 
         for (done, file) in plan.files.iter().enumerate() {
             if on_progress(ImportProgress { done, total }) == ImportControl::Cancel {
                 summary.ending = ImportEnding::Cancelled;
                 break;
             }
-            let result = self.import_planned(file, &mut folders, &mut is_intact, &mut batch);
+            let checked = upcoming.next(self, &plan.files[done..], &mut are_intact);
+            let result = self.import_checked(file, checked, &mut folders, &mut batch);
             if let Some(serious) = summary.record(result) {
                 summary.ending = ImportEnding::Interrupted(serious);
                 break;
@@ -224,15 +244,18 @@ impl Library {
         Ok(summary)
     }
 
-    fn import_planned(
+    fn import_checked(
         &mut self,
         file: &PlannedFile,
+        checked: Result<Checked, ImportError>,
         folders: &mut FolderCollections,
-        is_intact: &mut impl FnMut(&Path) -> bool,
         batch: &mut ImportBatch,
     ) -> Result<(ImportOutcome, u64), ImportError> {
-        let prepared = import::prepare(&file.source)?;
-        if !self.is_already_stored(&prepared)? && !is_intact(&file.source) {
+        let Checked {
+            prepared,
+            is_intact,
+        } = checked?;
+        if !is_intact && !self.is_already_stored(&prepared)? {
             return Err(ImportError::Unreadable(file.source.clone()));
         }
         let outcome = self.store_prepared(
@@ -241,6 +264,87 @@ impl Library {
             batch,
         )?;
         Ok((outcome, prepared.byte_size()))
+    }
+}
+
+struct Checked {
+    prepared: PreparedFile,
+    is_intact: bool,
+}
+
+#[derive(Default)]
+struct Upcoming {
+    checked: VecDeque<Result<Checked, ImportError>>,
+    waiting: Option<PreparedFile>,
+}
+
+impl Upcoming {
+    fn next(
+        &mut self,
+        library: &Library,
+        files: &[PlannedFile],
+        are_intact: &mut impl FnMut(&[&Path]) -> Vec<bool>,
+    ) -> Result<Checked, ImportError> {
+        if self.checked.is_empty() {
+            self.look_ahead(library, files, are_intact);
+        }
+        self.checked.pop_front().unwrap_or_else(|| {
+            Err(ImportError::Unreadable(
+                files
+                    .first()
+                    .map(|file| file.source.clone())
+                    .unwrap_or_default(),
+            ))
+        })
+    }
+
+    fn look_ahead(
+        &mut self,
+        library: &Library,
+        files: &[PlannedFile],
+        are_intact: &mut impl FnMut(&[&Path]) -> Vec<bool>,
+    ) {
+        let mut group = Vec::new();
+        let (mut pixels, mut bytes) = (0_u64, 0_u64);
+        for file in files.iter().take(MOST_CHECKED_AT_ONCE) {
+            let prepared = match self.waiting.take() {
+                Some(prepared) => Ok(prepared),
+                None => import::prepare(&file.source),
+            };
+            if let Ok(prepared) = &prepared {
+                pixels = pixels.saturating_add(prepared.pixels());
+                bytes = bytes.saturating_add(prepared.byte_size());
+            }
+            let is_too_much = pixels > MOST_PIXELS_AT_ONCE || bytes > MOST_BYTES_AT_ONCE;
+            match prepared {
+                Ok(prepared) if is_too_much && !group.is_empty() => {
+                    self.waiting = Some(prepared);
+                    break;
+                }
+                prepared => group.push(prepared.and_then(|prepared| {
+                    let is_known = library.is_already_stored(&prepared)?;
+                    Ok((prepared, is_known))
+                })),
+            }
+        }
+        let unknown: Vec<&Path> = group
+            .iter()
+            .zip(files)
+            .filter(|(found, _)| matches!(found, Ok((_, false))))
+            .map(|(_, file)| file.source.as_path())
+            .collect();
+        let mut verdicts = if unknown.is_empty() {
+            Vec::new()
+        } else {
+            are_intact(&unknown)
+        }
+        .into_iter();
+        self.checked.extend(group.into_iter().map(|found| {
+            found.map(|(prepared, is_known)| Checked {
+                prepared,
+                is_intact: is_known || verdicts.next().unwrap_or(false),
+            })
+        }));
     }
 }
 

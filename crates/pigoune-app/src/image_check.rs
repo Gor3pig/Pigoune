@@ -1,10 +1,13 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
+use std::thread;
+use std::time::Duration;
 
 use gtk::{gdk, gio, glib};
 use pigoune_core::JpegEnd;
 
 const PROBE_PIXELS: u32 = 64;
+const DECODER_RESTART: Duration = Duration::from_millis(100);
 const SAMPLE_PNG: [u8; 70] = [
     0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
     0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
@@ -98,6 +101,58 @@ impl ImageCheck {
     }
 }
 
+pub struct ImageChecks {
+    checks: Vec<ImageCheck>,
+}
+
+impl ImageChecks {
+    pub fn start() -> Self {
+        Self {
+            checks: vec![ImageCheck::start()],
+        }
+    }
+
+    pub fn are_intact(&mut self, files: &[&Path]) -> Vec<bool> {
+        if let [file] = files {
+            return vec![self.checks[0].is_intact(file)];
+        }
+        while self.checks.len() < files.len() {
+            self.checks.push(ImageCheck::start());
+        }
+        let mut verdicts: Vec<bool> = thread::scope(|scope| {
+            let running: Vec<_> = files
+                .iter()
+                .zip(&self.checks)
+                .map(|(file, check)| scope.spawn(|| check.is_intact(file)))
+                .collect();
+            running
+                .into_iter()
+                .map(|check| check.join().unwrap_or(false))
+                .collect()
+        });
+        let alone = &self.checks[0];
+        let restart = || thread::sleep(DECODER_RESTART);
+        check_refusals_alone(files, &mut verdicts, restart, |file| alone.is_intact(file));
+        verdicts
+    }
+}
+
+fn check_refusals_alone(
+    files: &[&Path],
+    verdicts: &mut [bool],
+    let_the_decoder_restart: impl Fn(),
+    mut is_intact: impl FnMut(&Path) -> bool,
+) {
+    let mut follows_a_refusal = true;
+    for (file, verdict) in files.iter().zip(verdicts).filter(|(_, verdict)| !**verdict) {
+        if follows_a_refusal {
+            let_the_decoder_restart();
+        }
+        *verdict = is_intact(file);
+        follows_a_refusal = !*verdict;
+    }
+}
+
 pub async fn decoder_works() -> bool {
     decode(glycin::Loader::new_vec(SAMPLE_PNG.to_vec()))
         .await
@@ -111,10 +166,11 @@ async fn decode(loader: glycin::Loader) -> Result<(), glycin::Error> {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
     use std::fs;
     use std::path::{Path, PathBuf};
 
-    use super::ImageCheck;
+    use super::{ImageCheck, ImageChecks, check_refusals_alone};
 
     fn fixture(name: &str) -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -195,6 +251,43 @@ mod tests {
         }
 
         fs::remove_file(&file).expect("removed");
+    }
+
+    #[test]
+    fn a_damaged_image_never_condemns_the_ones_checked_with_it() {
+        let files = ["damaged", "one", "two", "fine"].map(Path::new);
+        let mut verdicts = [false, false, false, true];
+        let mut checked = Vec::new();
+        let decoder_runs = Cell::new(false);
+
+        check_refusals_alone(
+            &files,
+            &mut verdicts,
+            || decoder_runs.set(true),
+            |file| {
+                checked.push(file.to_path_buf());
+                decoder_runs.replace(file != Path::new("damaged")) && file != Path::new("damaged")
+            },
+        );
+
+        assert_eq!(verdicts, [false, true, true, true]);
+        assert_eq!(checked, ["damaged", "one", "two"].map(PathBuf::from));
+    }
+
+    #[test]
+    fn images_checked_together_each_keep_their_own_verdict() {
+        let files = [
+            fixture("woven-photo.jpg"),
+            fixture("texture-raw.dds"),
+            fixture("red-dot.png"),
+            fixture("gradient.kra"),
+        ];
+        let files: Vec<&Path> = files.iter().map(PathBuf::as_path).collect();
+        let mut checks = ImageChecks::start();
+        for _ in 0..5 {
+            assert_eq!(checks.are_intact(&files), [true, false, true, true]);
+        }
+        assert_eq!(checks.are_intact(&files[1..2]), [false]);
     }
 
     #[test]
