@@ -693,9 +693,13 @@ Choose **Take a Screenshot** in the import menu, press <kbd>Ctrl</kbd>+<kbd>Shif
 
 Pigoune hides its window, and your desktop asks you to choose the area, a window or the whole screen.
 
-Your desktop also saves its own copy of the screenshot, usually in the **Screenshots** folder of **Pictures**. To avoid the duplicate, turn on **Preferences › Behavior › Keep Screenshots Only in Pigoune**: that copy is deleted once Pigoune has the screenshot. With the Flatpak, Pigoune first asks you to choose that folder, because it is not allowed to delete anything there without your permission. Screenshots you take without Pigoune are never touched.
+Your desktop also saves its own copy of the screenshot, usually in **Pictures** or in its **Screenshots** folder. To avoid the duplicate, turn on **Preferences › Behavior › Keep Screenshots Only in Pigoune**: that copy is deleted for good, without going through the trash, once Pigoune has the screenshot. With the Flatpak, Pigoune first asks you to choose the folder where your desktop saves its screenshots, because it is not allowed to delete anything there without your permission.
 
-With this setting on, a screenshot you leave without saving it is not kept anywhere.
+Pigoune only deletes the very file your desktop has just saved for it, after checking its location, its date and its content. If anything is in doubt, the copy stays where it is and Pigoune tells you. Screenshots you take without Pigoune, and all your other files, are never touched.
+
+Two cases with the Flatpak: if your desktop saves its screenshots in another folder, Pigoune gives you its name so that you can choose it; and on an older system, such as Ubuntu 24.04, Pigoune cannot know where the copy is, so it always stays.
+
+With this setting on, a screenshot you leave without saving it is not kept anywhere. If your computer stops at the very moment of the deletion, the copy may be found next to its usual place, in a folder named “Pigoune” followed by letters and digits.
 
 #### Paste an image
 

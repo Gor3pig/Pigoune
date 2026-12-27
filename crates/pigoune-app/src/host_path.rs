@@ -26,9 +26,28 @@ pub fn shown_path(path: &Path) -> PathBuf {
         return known;
     }
     let shown = host_document_path(&document.id)
-        .map_or_else(|| path.to_path_buf(), |host| host.join(&document.inside));
+        .map_or_else(|| path.to_path_buf(), |host| document.placed_in(&host));
     KNOWN_HOST_PATHS.with_borrow_mut(|known| known.insert(path.to_path_buf(), shown.clone()));
     shown
+}
+
+#[must_use]
+pub fn true_path(path: &Path) -> Option<PathBuf> {
+    let mount = glib::user_runtime_dir().join(DOCUMENTS_MOUNT_NAME);
+    true_path_beside(path, &mount, host_document_path)
+}
+
+fn true_path_beside(
+    path: &Path,
+    mount: &Path,
+    host_of: impl Fn(&str) -> Option<PathBuf>,
+) -> Option<PathBuf> {
+    if !path.starts_with(mount) {
+        return Some(path.to_path_buf());
+    }
+    let document = DocumentPath::within(path, mount)?;
+    let host = host_of(&document.id).filter(|host| host.is_absolute())?;
+    Some(document.placed_in(&host))
 }
 
 #[must_use]
@@ -58,6 +77,10 @@ impl DocumentPath {
             id: id.to_str()?.to_owned(),
             inside: components.as_path().to_path_buf(),
         })
+    }
+
+    fn placed_in(&self, host: &Path) -> PathBuf {
+        host.components().chain(self.inside.components()).collect()
     }
 }
 
@@ -89,7 +112,7 @@ fn path_from_bytes(bytes: &[u8]) -> PathBuf {
 mod tests {
     use std::path::{Path, PathBuf};
 
-    use super::{DocumentPath, path_from_bytes};
+    use super::{DocumentPath, path_from_bytes, true_path_beside};
 
     const MOUNT: &str = "/run/user/1000/doc";
 
@@ -130,6 +153,38 @@ mod tests {
         assert_eq!(
             DocumentPath::within(Path::new("/run/user/1000/doc/a1b2"), Path::new(MOUNT)),
             None
+        );
+    }
+
+    #[test]
+    fn a_true_path_is_never_guessed() {
+        let mount = Path::new(MOUNT);
+        let host = |id: &str| (id == "a1b2").then(|| PathBuf::from("/srv/Pictures/shot.png"));
+        let of = |path: &str| true_path_beside(Path::new(path), mount, host);
+        let expected = Some(PathBuf::from("/srv/Pictures/shot.png"));
+
+        assert_eq!(of("/srv/Pictures/shot.png"), expected);
+        let given = of("/run/user/1000/doc/a1b2/shot.png").expect("known");
+        assert_eq!(given.as_os_str(), "/srv/Pictures/shot.png");
+        assert_eq!(of("/run/user/1000/doc/unknown/shot.png"), None);
+        assert_eq!(of("/run/user/1000/doc/a1b2"), None);
+        assert_eq!(
+            true_path_beside(Path::new("/run/user/1000/doc/a1b2/shot.png"), mount, |_| {
+                Some(PathBuf::new())
+            }),
+            None
+        );
+    }
+
+    #[test]
+    fn a_true_path_inside_a_folder_keeps_its_inner_part() {
+        assert_eq!(
+            true_path_beside(
+                Path::new("/run/user/1000/doc/a1b2/Pictures/Screenshots"),
+                Path::new(MOUNT),
+                |_| Some(PathBuf::from("/srv/Pictures"))
+            ),
+            Some(PathBuf::from("/srv/Pictures/Screenshots"))
         );
     }
 

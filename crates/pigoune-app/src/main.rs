@@ -216,7 +216,9 @@ fn main() -> glib::ExitCode {
         page_renderer::stop_all();
         pigoune_core::stop_reading();
     });
-    application.run()
+    let code = application.run();
+    taken_screenshot::wait_for_the_deletions();
+    code
 }
 
 fn setup_translations() {

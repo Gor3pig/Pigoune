@@ -17,7 +17,13 @@ pub fn create_private_folder(folder: &Path) -> io::Result<()> {
     if let Some(parent) = folder.parent() {
         fs::create_dir_all(parent)?;
     }
-    fs::DirBuilder::new().mode(OWNER_ONLY).create(folder)
+    fs::DirBuilder::new().mode(OWNER_ONLY).create(folder)?;
+    if let Some(parent) = folder.parent()
+        && let Ok(parent) = fs::File::open(parent)
+    {
+        let _ = parent.sync_all();
+    }
+    Ok(())
 }
 
 #[derive(Debug, Clone)]
@@ -48,6 +54,21 @@ impl Draft {
 
     pub fn store_original(&self, png: &[u8]) -> io::Result<()> {
         self.write_atomically(UNFINISHED_ORIGINAL_NAME, ORIGINAL_NAME, png)
+    }
+
+    pub fn original_alone(&self) -> Option<(PathBuf, AnnotationDocument)> {
+        let original = self.folder.join(ORIGINAL_NAME);
+        (self.has_original() && !self.is_out_of_reach())
+            .then(|| (original, AnnotationDocument::default()))
+    }
+
+    pub fn has_original(&self) -> bool {
+        self.folder.join(ORIGINAL_NAME).is_file()
+    }
+
+    pub fn can_be_resumed_with(&self, png: &[u8]) -> bool {
+        self.load()
+            .is_some_and(|(original, _)| fs::read(original).is_ok_and(|kept| kept == png))
     }
 
     pub fn store_document(&self, document: &AnnotationDocument) -> io::Result<()> {
@@ -132,6 +153,33 @@ mod tests {
             Options::new(),
         );
         AnnotationDocument::new(None, vec![AnnotationObject::new(1, shape)])
+    }
+
+    #[test]
+    fn only_a_whole_draft_of_the_same_original_can_be_resumed() {
+        let draft = fresh();
+        assert!(!draft.can_be_resumed_with(b"pixels"));
+        draft.store_original(b"pixels").expect("stored");
+        assert!(!draft.can_be_resumed_with(b"pixels"), "half of a draft");
+        draft.store_document(&document()).expect("stored");
+        assert!(draft.can_be_resumed_with(b"pixels"));
+        assert!(!draft.can_be_resumed_with(b"others"));
+        draft.clear();
+        assert!(!draft.can_be_resumed_with(b"pixels"));
+    }
+
+    #[test]
+    fn an_original_without_a_readable_document_is_still_offered() {
+        let draft = fresh();
+        assert!(draft.original_alone().is_none());
+        draft.store_original(b"pixels").expect("stored");
+        assert!(draft.load().is_none());
+        let (original, document) = draft.original_alone().expect("an original");
+        assert_eq!(std::fs::read(original).expect("readable"), b"pixels");
+        assert_eq!(document, AnnotationDocument::default());
+        std::fs::write(draft.folder().join("document.json"), "not json").expect("damaged");
+        assert!(draft.original_alone().is_some(), "the picture is not lost");
+        draft.clear();
     }
 
     #[test]

@@ -1174,7 +1174,7 @@ fn a_capture_left_without_any_drawing_is_offered_again() {
 
 fn shot_in(path: &std::path::Path) -> Shot {
     let taken = ScreenshotOutcome::Taken(path.to_path_buf());
-    gtk::glib::MainContext::default().block_on(Shot::opened(taken))
+    gtk::glib::MainContext::default().block_on(Shot::opened(taken, std::time::SystemTime::now()))
 }
 
 fn block_the_drafts() -> PathBuf {
@@ -1398,44 +1398,73 @@ fn going_back_while_a_capture_is_being_saved_never_loses_it() {
     assert!(!window.is_editing(), "the editor closes once it is saved");
 }
 
-fn a_screenshot_that_cannot_be_opened_stays_on_the_disk() {
-    let folder = Folder::new("screenshot-kept");
-    let rig = opened(&folder);
-    let window = &rig.window;
-    let shot = |name: &str, width: i32| {
+struct ScreenshotRig {
+    folder: Folder,
+    rig: Rig,
+}
+
+impl ScreenshotRig {
+    fn new(name: &str) -> Self {
+        let folder = Folder::new(name);
+        let rig = opened(&folder);
+        let it = Self { folder, rig };
+        it.only_keep_here(true);
+        it
+    }
+
+    fn only_keep_here(&self, wanted: bool) {
+        crate::settings::store_bool(
+            self.rig.window.settings(),
+            crate::settings::ONLY_KEEP_SCREENSHOTS_HERE,
+            wanted,
+        );
+    }
+
+    fn shot(&self, name: &str, width: i32, shade: u8) -> PathBuf {
         let bytes = usize::try_from(width).expect("a width") * 4;
         let texture = gtk::gdk::MemoryTexture::new(
             width,
             1,
             gtk::gdk::MemoryFormat::R8g8b8a8,
-            &gtk::glib::Bytes::from_owned(vec![90_u8; bytes]),
+            &gtk::glib::Bytes::from_owned(vec![shade; bytes]),
             bytes,
         );
-        let path = folder.0.join(name);
+        let path = self.folder.0.join(name);
         texture
             .save_to_png(&path)
             .expect("the screenshot is written");
         path
-    };
+    }
+}
 
-    let left_alone = shot("left-alone.png", 40);
-    window.annotate_screenshot(shot_in(&left_alone));
+fn was_told_that_a_copy_stayed() -> bool {
+    last_toast().contains("could not be deleted")
+}
+
+fn forget_toasts() {
+    super::import_tests::TOASTS.with(|shown| shown.borrow_mut().clear());
+}
+
+fn a_screenshot_that_cannot_be_opened_stays_on_the_disk() {
+    let it = ScreenshotRig::new("screenshot-kept");
+    let window = &it.rig.window;
     let draft = crate::capture_draft::Draft::standard();
+
+    it.only_keep_here(false);
+    let left_alone = it.shot("left-alone.png", 40, 90);
+    window.annotate_screenshot(shot_in(&left_alone));
     pump_until(|| draft.load().is_some());
-    window.leave_editor();
+    window.abandon_what_is_edited();
+    pump(SHORT);
     assert!(left_alone.exists(), "the desktop keeps its copy by default");
 
-    crate::settings::store_bool(
-        window.settings(),
-        crate::settings::ONLY_KEEP_SCREENSHOTS_HERE,
-        true,
-    );
-    let too_wide = shot("wide.png", 8001);
+    it.only_keep_here(true);
+    let too_wide = it.shot("wide.png", 8001, 90);
     window.annotate_screenshot(shot_in(&too_wide));
     assert!(!window.is_editing());
     assert!(too_wide.exists(), "the only copy is kept");
 
-    let accepted = shot("fine.png", 40);
+    let accepted = it.shot("fine.png", 40, 90);
     window.annotate_screenshot(shot_in(&accepted));
     assert!(window.is_editing());
     assert!(
@@ -1447,23 +1476,144 @@ fn a_screenshot_that_cannot_be_opened_stays_on_the_disk() {
     assert!(draft.load().is_some(), "the draft took over");
     window.leave_editor();
 
-    let left_at_once = shot("quick.png", 40);
+    let left_at_once = it.shot("quick.png", 40, 90);
     window.annotate_screenshot(shot_in(&left_at_once));
-    window.leave_editor();
+    window.abandon_what_is_edited();
+    pump_until(|| !left_at_once.exists());
     assert!(!left_at_once.exists(), "nothing is left behind either");
 
-    let replaced = shot("replaced.png", 40);
+    let replaced = it.shot("replaced.png", 40, 90);
     let taken = shot_in(&replaced);
     std::fs::write(&replaced, "something else").expect("written");
+    forget_toasts();
     window.annotate_screenshot(taken);
-    pump_until(|| draft.load().is_some());
+    pump_until(was_told_that_a_copy_stayed);
     assert!(replaced.exists(), "another file is never deleted");
-    assert!(
-        last_toast().contains("could not be deleted"),
-        "{}",
-        last_toast()
-    );
+    assert!(was_told_that_a_copy_stayed(), "{}", last_toast());
     window.leave_editor();
+    assert!(left_alone.exists() && too_wide.exists());
+}
+
+fn a_screenshot_is_kept_when_the_setting_is_turned_off_in_time() {
+    let it = ScreenshotRig::new("screenshot-turned-off");
+    let window = &it.rig.window;
+    let draft = crate::capture_draft::Draft::standard();
+    let taken = it.shot("taken.png", 40, 90);
+    window.annotate_screenshot(shot_in(&taken));
+    it.only_keep_here(false);
+    pump_until(|| draft.load().is_some());
+    pump(SHORT);
+    assert!(draft.load().is_some());
+    assert!(taken.exists(), "the setting is read again before deleting");
+    window.leave_editor();
+}
+
+fn saving_another_picture_never_deletes_an_earlier_screenshot() {
+    let it = ScreenshotRig::new("screenshot-replaced");
+    let window = &it.rig.window;
+    let draft = crate::capture_draft::Draft::standard();
+    let blocked = block_the_drafts();
+    let first = it.shot("first.png", 40, 90);
+    let second = it.shot("second.png", 40, 60);
+    window.annotate_screenshot(shot_in(&first));
+    pump(SHORT);
+    assert!(first.exists(), "no draft holds it");
+    std::fs::remove_file(&blocked).expect("drafts can be written again");
+
+    window.annotate_screenshot(shot_in(&second));
+    pump_until(|| !second.exists());
+    assert!(!second.exists());
+    assert!(first.exists(), "nothing holds the first one");
+    window.leave_editor();
+
+    let blocked = block_the_drafts();
+    window.annotate_screenshot(shot_in(&first));
+    pump(SHORT);
+    std::fs::remove_file(&blocked).expect("drafts can be written again");
+    window.annotate_texture(&picture());
+    pump_until(|| draft.load().is_some());
+    window.abandon_what_is_edited();
+    pump(SHORT);
+    assert!(
+        first.exists(),
+        "a pasted picture does not replace it either"
+    );
+}
+
+fn an_old_question_never_discards_a_newer_screenshot() {
+    let it = ScreenshotRig::new("screenshot-old-question");
+    let window = &it.rig.window;
+    let draft = crate::capture_draft::Draft::standard();
+    let editor = window.imp().editor.get();
+    let first = it.shot("first.png", 40, 90);
+    let second = it.shot("second.png", 40, 60);
+    window.annotate_screenshot(shot_in(&first));
+    pump_until(|| !first.exists());
+    editor.go_back();
+    pump(SHORT);
+    let question = window
+        .visible_dialog()
+        .and_downcast::<adw::AlertDialog>()
+        .expect("a question about the first one");
+
+    window.annotate_screenshot(shot_in(&second));
+    pump_until(|| !second.exists());
+    question.emit_by_name::<()>("response", &[&"discard"]);
+    pump(SHORT);
+
+    assert!(window.is_editing(), "the second one is still on screen");
+    assert!(draft.load().is_some(), "and still kept");
+    question.force_close();
+    pump(SHORT);
+    window.leave_editor();
+}
+
+fn a_draft_written_only_when_leaving_still_removes_the_copy() {
+    let it = ScreenshotRig::new("screenshot-late-draft");
+    let window = &it.rig.window;
+    let blocked = block_the_drafts();
+    let taken = it.shot("taken.png", 40, 90);
+    window.annotate_screenshot(shot_in(&taken));
+    pump(SHORT);
+    assert!(taken.exists(), "no draft holds it");
+    std::fs::remove_file(&blocked).expect("drafts can be written again");
+    assert!(window.keep_draft());
+    pump_until(|| !taken.exists());
+    assert!(!taken.exists(), "the draft took over");
+    window.leave_editor();
+}
+
+fn a_draft_that_disappeared_is_written_again_before_leaving() {
+    let it = ScreenshotRig::new("screenshot-draft-lost");
+    let window = &it.rig.window;
+    let draft = crate::capture_draft::Draft::standard();
+    let taken = it.shot("taken.png", 40, 90);
+    window.annotate_screenshot(shot_in(&taken));
+    pump_until(|| !taken.exists());
+    draft.clear();
+    assert!(window.keep_draft());
+    assert!(draft.load().is_some(), "the only copy is safe again");
+    window.leave_editor();
+}
+
+fn a_screenshot_without_a_draft_is_deleted_once_the_library_holds_it() {
+    let it = ScreenshotRig::new("screenshot-saved");
+    let window = &it.rig.window;
+    let before = ids(window).len();
+    let blocked = block_the_drafts();
+    let taken = it.shot("taken.png", 40, 90);
+    window.annotate_screenshot(shot_in(&taken));
+    pump(SHORT);
+    assert!(taken.exists(), "no draft holds it");
+
+    let editor = window.imp().editor.get();
+    let saved = gtk::glib::MainContext::default().block_on(editor.request_save());
+
+    assert!(saved);
+    assert_eq!(ids(window).len(), before + 1);
+    pump_until(|| !taken.exists());
+    std::fs::remove_file(&blocked).expect("drafts can be written again");
+    assert!(!taken.exists(), "the library holds it now");
 }
 
 fn a_copied_picture_is_given_to_other_applications_the_quick_way() {
@@ -4550,7 +4700,13 @@ fn a_late_screenshot_asks_before_it_replaces_annotations() {
     let taken = shot.clone();
     gtk::glib::spawn_future_local(async move {
         receiving
-            .receive_late_screenshot(Shot::opened(ScreenshotOutcome::Taken(taken)).await)
+            .receive_late_screenshot(
+                Shot::opened(
+                    ScreenshotOutcome::Taken(taken),
+                    std::time::SystemTime::now(),
+                )
+                .await,
+            )
             .await;
     });
     pump(SHORT);
@@ -4587,7 +4743,13 @@ fn a_late_screenshot_never_erases_annotations_kept_aside() {
     let taken = shot.clone();
     gtk::glib::spawn_future_local(async move {
         receiving
-            .receive_late_screenshot(Shot::opened(ScreenshotOutcome::Taken(taken)).await)
+            .receive_late_screenshot(
+                Shot::opened(
+                    ScreenshotOutcome::Taken(taken),
+                    std::time::SystemTime::now(),
+                )
+                .await,
+            )
             .await;
     });
     pump(SHORT);
@@ -4938,10 +5100,18 @@ fn a_draft_out_of_reach_for_a_moment_is_kept() {
 
     std::fs::write(&document, "not json").expect("damaged for good");
     rig.window.offer_draft();
+    let question = rig
+        .window
+        .visible_dialog()
+        .and_downcast::<adw::AlertDialog>()
+        .expect("the picture is offered without its annotations");
+    assert!(draft.has_original());
+    question.emit_by_name::<()>("response", &[&"discard"]);
     assert!(
         !draft.has_content(),
         "a damaged draft is not offered for ever"
     );
+    question.force_close();
 }
 
 fn a_draft_whose_image_cannot_be_drawn_is_kept_until_it_is_discarded() {
@@ -5111,7 +5281,7 @@ fn a_question_about_the_trash_only_concerns_its_own_library() {
     question.force_close();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 159] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 165] = [
     (
         "what_is_copied_after_images_is_never_replaced_by_them",
         what_is_copied_after_images_is_never_replaced_by_them,
@@ -5475,6 +5645,30 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 159] = [
     (
         "a_screenshot_that_cannot_be_opened_stays_on_the_disk",
         a_screenshot_that_cannot_be_opened_stays_on_the_disk,
+    ),
+    (
+        "a_screenshot_is_kept_when_the_setting_is_turned_off_in_time",
+        a_screenshot_is_kept_when_the_setting_is_turned_off_in_time,
+    ),
+    (
+        "saving_another_picture_never_deletes_an_earlier_screenshot",
+        saving_another_picture_never_deletes_an_earlier_screenshot,
+    ),
+    (
+        "a_screenshot_without_a_draft_is_deleted_once_the_library_holds_it",
+        a_screenshot_without_a_draft_is_deleted_once_the_library_holds_it,
+    ),
+    (
+        "an_old_question_never_discards_a_newer_screenshot",
+        an_old_question_never_discards_a_newer_screenshot,
+    ),
+    (
+        "a_draft_written_only_when_leaving_still_removes_the_copy",
+        a_draft_written_only_when_leaving_still_removes_the_copy,
+    ),
+    (
+        "a_draft_that_disappeared_is_written_again_before_leaving",
+        a_draft_that_disappeared_is_written_again_before_leaving,
     ),
     (
         "going_back_while_a_capture_is_being_saved_never_loses_it",

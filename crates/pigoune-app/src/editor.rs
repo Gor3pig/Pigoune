@@ -27,7 +27,8 @@ use crate::layers_panel::{self, LayerAction, LayerRow, LayersPanel, LayersView};
 use crate::mask_alert::{self, MaskChoice, Operation, Scope};
 use crate::new_picture::{self, NewPicture};
 use crate::picture_provider;
-use crate::taken_screenshot::TakenScreenshot;
+use crate::settings;
+use crate::taken_screenshot::{Fate, TakenScreenshot};
 use crate::tool_flow;
 use crate::zoom_view::PointerEvent;
 
@@ -59,6 +60,8 @@ pub struct TextEdit {
     pub id: Option<u32>,
     pub anchor: Point,
 }
+
+type CopyToRemove = (TakenScreenshot, gio::Settings);
 
 mod imp {
     use super::{
@@ -196,7 +199,7 @@ mod imp {
         pub original_in_draft: Cell<bool>,
         pub original_png: RefCell<Option<glib::Bytes>>,
         pub encoding: RefCell<Option<async_channel::Receiver<std::convert::Infallible>>>,
-        pub taken_file: RefCell<Option<crate::taken_screenshot::TakenScreenshot>>,
+        pub taken_file: RefCell<Option<super::CopyToRemove>>,
         pub replaced_asset: Cell<Option<AssetId>>,
         pub saving: Cell<bool>,
         pub tool_memory: RefCell<ToolMemory>,
@@ -324,34 +327,92 @@ impl PigouneEditor {
     pub fn finish_draft(&self) -> bool {
         let imp = self.imp();
         if imp.replaced_asset.get().is_none()
-            && !imp.original_in_draft.get()
+            && !self.is_original_in_draft()
             && let Some(texture) = imp.zoom_view.texture()
         {
             let known = imp.original_png.borrow().clone();
             self.store_original(&known.unwrap_or_else(|| new_picture::copied_at_once(&texture)));
         }
-        let is_original_kept = imp.replaced_asset.get().is_some() || imp.original_in_draft.get();
-        self.flush_draft() && is_original_kept
+        let is_original_kept = imp.replaced_asset.get().is_some() || self.is_original_in_draft();
+        let is_kept = self.flush_draft() && is_original_kept;
+        if is_kept && self.has_a_taken_file() {
+            self.remove_the_taken_file_of_a_whole_draft();
+        }
+        is_kept
+    }
+
+    fn is_original_in_draft(&self) -> bool {
+        self.imp().original_in_draft.get() && capture_draft::Draft::standard().has_original()
     }
 
     fn store_original(&self, picture: &glib::Bytes) {
-        let stored = capture_draft::Draft::standard().store_original(picture);
-        if stored.is_ok() {
-            self.imp().original_in_draft.set(true);
+        let draft = capture_draft::Draft::standard();
+        if draft.store_original(picture).is_err() {
+            return;
+        }
+        self.imp().original_in_draft.set(true);
+        if self.has_a_taken_file() && self.flush_draft() && draft.can_be_resumed_with(picture) {
             self.remove_taken_file();
         }
     }
 
-    pub fn remove_once_kept(&self, taken: TakenScreenshot) {
-        self.imp().taken_file.replace(Some(taken));
+    fn remove_the_taken_file_of_a_whole_draft(&self) {
+        let picture = self.imp().original_png.borrow().clone();
+        let draft = capture_draft::Draft::standard();
+        if picture.is_some_and(|picture| draft.can_be_resumed_with(&picture)) {
+            self.remove_taken_file();
+        }
     }
 
-    fn remove_taken_file(&self) {
-        let taken = self.imp().taken_file.take();
-        if taken.is_some_and(|taken| !taken.delete()) {
-            self.notice(&gettext(
+    pub fn remove_once_kept(&self, taken: TakenScreenshot, settings: &gio::Settings) {
+        self.imp()
+            .taken_file
+            .replace(Some((taken, settings.clone())));
+    }
+
+    pub fn has_a_taken_file(&self) -> bool {
+        self.imp().taken_file.borrow().is_some()
+    }
+
+    pub fn remove_taken_file(&self) {
+        let Some((taken, settings)) = self.imp().taken_file.take() else {
+            return;
+        };
+        if !settings.boolean(settings::ONLY_KEEP_SCREENSHOTS_HERE) {
+            return;
+        }
+        let chosen = settings::screenshots_folder(&settings);
+        let deletion = taken.deletion(chosen);
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to = editor)]
+            self,
+            async move {
+                editor.tell_what_became_of_the_copy(&deletion.await);
+            }
+        ));
+    }
+
+    fn leave_the_taken_file(&self) {
+        let left = self.imp().taken_file.take();
+        if left.is_some_and(|(_, settings)| settings.boolean(settings::ONLY_KEEP_SCREENSHOTS_HERE))
+        {
+            self.tell_what_became_of_the_copy(&Fate::Kept);
+        }
+    }
+
+    fn tell_what_became_of_the_copy(&self, fate: &Fate) {
+        match fate {
+            Fate::Gone | Fate::LeftToTheSystem => {}
+            Fate::Kept => self.notice(&gettext(
                 "The copy saved by your desktop could not be deleted",
-            ));
+            )),
+            Fate::KeptIn(folder) => {
+                let name = folder.file_name().unwrap_or(folder.as_os_str());
+                let text = gettext(
+                    "Your desktop’s copy stayed in “{folder}”: choose this folder in Preferences",
+                );
+                self.notice(&text.replace("{folder}", &name.to_string_lossy()));
+            }
         }
     }
 
@@ -443,6 +504,7 @@ impl PigouneEditor {
         let width = u32::try_from(texture.width()).unwrap_or(1);
         let height = u32::try_from(texture.height()).unwrap_or(1);
         let imp = self.imp();
+        self.leave_the_taken_file();
         self.cancel_text();
         if imp.active_tool.get() == EditorTool::Crop {
             self.choose_tool(EditorTool::Select);
@@ -473,7 +535,7 @@ impl PigouneEditor {
     pub fn close(&self) {
         let imp = self.imp();
         imp.draft_generation.set(imp.draft_generation.get() + 1);
-        self.remove_taken_file();
+        self.leave_the_taken_file();
         self.cancel_text();
         self.stop_picking();
         imp.drawing.borrow_mut().crop_editor = None;
@@ -520,15 +582,25 @@ impl PigouneEditor {
         dialog.set_response_appearance("discard", adw::ResponseAppearance::Destructive);
         dialog.set_default_response(Some("cancel"));
         dialog.set_close_response("cancel");
+        let asked_about = self.shown_picture();
         dialog.connect_response(
             Some("discard"),
             glib::clone!(
                 #[weak(rename_to = editor)]
                 self,
-                move |_, _| editor.leave()
+                move |_, _| {
+                    if editor.shown_picture() == asked_about {
+                        editor.leave();
+                    }
+                }
             ),
         );
         dialog.present(Some(self));
+    }
+
+    pub fn shown_picture(&self) -> (u64, Option<AssetId>) {
+        let imp = self.imp();
+        (imp.draft_generation.get(), imp.replaced_asset.get())
     }
 
     fn leave(&self) {

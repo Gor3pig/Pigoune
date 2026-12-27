@@ -83,7 +83,7 @@ use crate::preview_flight::Flight;
 use crate::recent_libraries;
 use crate::restore_dialog::PigouneRestoreDialog;
 use crate::screen_size::{self, ScreenChoice};
-use crate::screenshot::{self, Shot};
+use crate::screenshot::Shot;
 use crate::search_provider::Reveal;
 use crate::settings;
 use crate::shortcuts;
@@ -4650,7 +4650,7 @@ impl PigouneWindow {
         let hold = GtkWindowExt::application(self).map(|application| application.hold());
         self.set_visible(false);
         glib::timeout_future(CAPTURE_SETTLE).await;
-        let shot = Shot::opened(screenshot::take().await).await;
+        let shot = Shot::taken_now().await;
         if self.is_closed() {
             return;
         }
@@ -4717,9 +4717,7 @@ impl PigouneWindow {
                         .settings()
                         .boolean(settings::ONLY_KEEP_SCREENSHOTS_HERE)
                 {
-                    let folder = settings::screenshots_folder(self.settings());
-                    let taken = taken.also_searched_in(folder);
-                    self.imp().editor.remove_once_kept(taken);
+                    self.imp().editor.remove_once_kept(taken, self.settings());
                 }
             }
             Shot::Failed => self.show_screenshot_failure(),
@@ -7305,7 +7303,7 @@ impl PigouneWindow {
         self.imp().editor.connect_closed(glib::clone!(
             #[weak(rename_to = window)]
             self,
-            move || window.leave_editor()
+            move || window.abandon_what_is_edited()
         ));
         self.imp().editor.connect_save(glib::clone!(
             #[weak(rename_to = window)]
@@ -7393,6 +7391,11 @@ impl PigouneWindow {
         let _ = fs::remove_dir_all(&folder);
         match stored {
             Some(Ok(id)) => {
+                if self.imp().editor.has_a_taken_file()
+                    && self.holds_exactly(id, &capture.source_png)
+                {
+                    self.imp().editor.remove_taken_file();
+                }
                 self.capture_saved(id);
                 true
             }
@@ -7493,7 +7496,7 @@ impl PigouneWindow {
     fn ask_about_draft(&self) -> Option<adw::AlertDialog> {
         capture_draft::Draft::previous_location().clear();
         let draft = capture_draft::Draft::standard();
-        let Some((original, document)) = draft.load() else {
+        let Some((original, document)) = draft.load().or_else(|| draft.original_alone()) else {
             if draft.has_content() {
                 self.show_toast(&gettext("An unsaved capture could not be recovered"));
             }
@@ -7541,6 +7544,24 @@ impl PigouneWindow {
         alert.present(Some(self));
         self.imp().draft_question.set(Some(&alert));
         Some(alert)
+    }
+
+    fn abandon_what_is_edited(&self) {
+        self.imp().editor.remove_taken_file();
+        self.leave_editor();
+    }
+
+    fn holds_exactly(&self, id: AssetId, picture: &[u8]) -> bool {
+        self.imp()
+            .library
+            .borrow()
+            .as_ref()
+            .and_then(|library| {
+                let asset = library.asset(id).ok().flatten()?;
+                library.original_of(&asset).ok()
+            })
+            .filter(|original| original.check().is_ok())
+            .is_some_and(|original| fs::read(original.path()).is_ok_and(|kept| kept == picture))
     }
 
     fn leave_editor(&self) {
@@ -7657,7 +7678,7 @@ impl PigouneWindow {
             if !self.confirm_leaving_editor(&unsaved).await {
                 return false;
             }
-            self.leave_editor();
+            self.abandon_what_is_edited();
         }
         self.save_window_state();
         self.store_finished_analyses();
@@ -7723,9 +7744,11 @@ impl PigouneWindow {
         dialog.set_response_appearance("save", adw::ResponseAppearance::Suggested);
         dialog.set_default_response(Some("save"));
         dialog.set_close_response("cancel");
+        let editor = &self.imp().editor;
+        let asked_about = editor.shown_picture();
         match dialog.choose_future(Some(self)).await.as_str() {
-            "save" => self.imp().editor.request_save().await,
-            "discard" => true,
+            "save" => editor.request_save().await,
+            "discard" => editor.shown_picture() == asked_about,
             _ => false,
         }
     }

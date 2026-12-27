@@ -1,6 +1,5 @@
-use std::fs;
 use std::path::PathBuf;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use gtk::prelude::*;
 use gtk::{gio, glib};
@@ -29,27 +28,30 @@ pub enum Shot {
 }
 
 impl Shot {
-    pub async fn opened(outcome: ScreenshotOutcome) -> Self {
+    pub async fn taken_now() -> Self {
+        let asked = SystemTime::now();
+        Self::opened(take().await, asked).await
+    }
+
+    pub async fn opened(outcome: ScreenshotOutcome, asked: SystemTime) -> Self {
         match outcome {
-            ScreenshotOutcome::Taken(path) => Self::read(path).await.unwrap_or(Self::Failed),
+            ScreenshotOutcome::Taken(path) => Self::read(path, asked).await.unwrap_or(Self::Failed),
             ScreenshotOutcome::Cancelled => Self::Cancelled,
             ScreenshotOutcome::Failed => Self::Failed,
         }
     }
 
-    async fn read(path: PathBuf) -> Option<Self> {
-        let file = path.clone();
-        let content = gio::spawn_blocking(move || fs::read(file))
+    async fn read(path: PathBuf, asked: SystemTime) -> Option<Self> {
+        let taken = gio::spawn_blocking(move || TakenScreenshot::read(path, asked))
             .await
             .ok()?
             .ok()?;
-        let content = glib::Bytes::from_owned(content);
-        let picture = NewPicture::of_bytes(content.clone()).await?;
-        Some(Self::Taken(TakenScreenshot::new(path, content), picture))
+        let picture = NewPicture::of_bytes(taken.content().clone()).await?;
+        Some(Self::Taken(taken, picture))
     }
 }
 
-pub async fn take() -> ScreenshotOutcome {
+async fn take() -> ScreenshotOutcome {
     let (sender, receiver) = async_channel::bounded(1);
     let Ok(connection) = gio::bus_get_future(gio::BusType::Session).await else {
         return ScreenshotOutcome::Failed;

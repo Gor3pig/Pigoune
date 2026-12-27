@@ -693,9 +693,13 @@ Choisissez **Faire une capture d’écran** dans le menu d’importation, appuye
 
 Pigoune cache sa fenêtre, et votre bureau vous demande de choisir la zone, une fenêtre ou tout l’écran.
 
-Votre bureau enregistre aussi sa propre copie de la capture, en général dans le dossier **Captures d’écran** du dossier **Images**. Pour éviter ce doublon, activez **Préférences › Comportement › Garder les captures d’écran uniquement dans Pigoune** : cette copie est supprimée une fois que Pigoune a reçu la capture. Avec le Flatpak, Pigoune vous demande d’abord de choisir ce dossier, car il n’a pas le droit d’y supprimer quoi que ce soit sans votre accord. Les captures que vous faites sans Pigoune ne sont jamais touchées.
+Votre bureau enregistre aussi sa propre copie de la capture, en général dans **Images** ou dans son dossier **Captures d’écran**. Pour éviter ce doublon, activez **Préférences › Comportement › Garder les captures d’écran uniquement dans Pigoune** : cette copie est supprimée définitivement, sans passer par la corbeille, une fois que Pigoune a reçu la capture. Avec le Flatpak, Pigoune vous demande d’abord de choisir le dossier où votre bureau enregistre ses captures, car il n’a pas le droit d’y supprimer quoi que ce soit sans votre accord.
 
-Quand ce réglage est activé, une capture que vous quittez sans l’enregistrer n’est gardée nulle part.
+Pigoune ne supprime que le fichier exact que votre bureau vient d’enregistrer pour lui, après avoir vérifié son emplacement, sa date et son contenu. Au moindre doute, la copie reste à sa place et Pigoune vous le dit. Les captures que vous faites sans Pigoune, et tous vos autres fichiers, ne sont jamais touchés.
+
+Deux cas avec le Flatpak : si votre bureau enregistre ses captures dans un autre dossier, Pigoune vous donne son nom pour que vous puissiez le choisir ; et sur un système plus ancien, comme Ubuntu 24.04, Pigoune ne peut pas savoir où est la copie, qui reste donc toujours en place.
+
+Quand ce réglage est activé, une capture que vous quittez sans l’enregistrer n’est gardée nulle part. Si votre ordinateur s’arrête au moment précis de la suppression, la copie peut se retrouver à côté de sa place habituelle, dans un dossier nommé « Pigoune » suivi de lettres et de chiffres.
 
 #### Coller une image
 

@@ -165,10 +165,21 @@ to change it.
 - A screenshot, or a PNG pasted from another application, keeps its own bytes in `NewPicture`
   (`new_picture.rs`): saving it writes them without their notes instead of encoding the picture
   again, and a draft that has to be written at once, when the window closes, falls back to an
-  uncompressed TIFF. The desktop keeps its own copy of a screenshot; `taken_screenshot.rs` deletes
-  it only when the person asked for it in Preferences, and only if the file still holds exactly the
-  bytes that were read. In the Flatpak, the document portal does not allow that deletion, so
-  `screenshot_preferences.rs` asks for the folder of the screenshots once.
+  uncompressed TIFF.
+- The desktop keeps its own copy of a screenshot. `taken_screenshot.rs` deletes it only when the
+  person asked for it in Preferences, and must never be able to delete anything else, so it never
+  searches. The file has to be the one the desktop named, a plain file with a single name, written
+  after the request, unchanged since it was read, and Pigoune must already hold the picture on
+  disk. It is first moved into an empty folder created next to it, checked again there, and only
+  then deleted; when a check fails, it is linked back without replacing anything, beside its place
+  if another file took it. A disk that cannot link files, such as FAT, could not give it back, so
+  nothing is moved there. A single line of the module deletes a file, only ever inside that folder,
+  and a test keeps it that way. `main` waits for a running deletion before the process ends.
+- In the Flatpak, the document portal does not allow that deletion, so `screenshot_preferences.rs`
+  asks for the folder of the screenshots once. `GetHostPaths` (portal 1.19 or later) then gives the
+  real place of the screenshot inside that folder, and the file handed out by the portal has to
+  disappear at the moment the copy is moved away, which proves that both are the same. Without
+  these answers, nothing is deleted.
 - Work repeated over many images goes through `InOrder` (`in_order.rs`), which runs a few jobs at
   once and gives their results in the order of the list: up to four images when a search for
   duplicates analyzes what is missing, up to three for Convert and Export, where
