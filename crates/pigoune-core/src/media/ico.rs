@@ -1,9 +1,9 @@
 use std::collections::BTreeSet;
-use std::fs::File;
+use std::fs::{self, File};
 use std::io::{self, BufReader, Read};
 use std::path::Path;
 
-use super::{Dimensions, InspectError};
+use super::{Dimensions, InspectError, png};
 
 const HEADER_LENGTH: usize = 6;
 const ENTRY_LENGTH: usize = 16;
@@ -11,6 +11,9 @@ const FULL_SIDE: u32 = 256;
 const SINGLE_IMAGE_OFFSET: usize = HEADER_LENGTH + ENTRY_LENGTH;
 const PLANES: u16 = 1;
 const BITS_PER_PIXEL: u16 = 32;
+const SIGNATURE: [u8; 4] = [0, 0, 1, 0];
+const MOST_FILE_BYTES: u64 = 64 * 1024 * 1024;
+const LARGEST_DECODED_DETAIL: u16 = 256;
 
 struct Entry {
     size: Option<Dimensions>,
@@ -95,6 +98,63 @@ pub fn single_size_icon(bytes: &[u8], size: Dimensions) -> Option<Vec<u8>> {
 }
 
 #[must_use]
+pub fn is_icon_file(path: &Path) -> bool {
+    let mut signature = [0; 4];
+    File::open(path)
+        .and_then(|mut file| file.read_exact(&mut signature))
+        .is_ok()
+        && signature == SIGNATURE
+}
+
+#[must_use]
+pub fn picture_to_unwrap_from_file(path: &Path) -> Option<Vec<u8>> {
+    if !is_icon_file(path) || fs::metadata(path).ok()?.len() > MOST_FILE_BYTES {
+        return None;
+    }
+    picture_to_unwrap(&fs::read(path).ok()?).map(<[u8]>::to_vec)
+}
+
+#[must_use]
+pub fn picture_to_unwrap(icon: &[u8]) -> Option<&[u8]> {
+    let header = icon.get(..HEADER_LENGTH)?;
+    if !header.starts_with(&SIGNATURE) {
+        return None;
+    }
+    let count = usize::from(u16::from_le_bytes([header[4], header[5]]));
+    let entries = icon.get(HEADER_LENGTH..HEADER_LENGTH + count * ENTRY_LENGTH)?;
+    let entry = entry_chosen_by_the_decoder(entries.as_chunks::<ENTRY_LENGTH>().0)?;
+    let picture = image_of(icon, entry)?;
+    let png::PictureHeader {
+        width,
+        height,
+        has_eight_bit_alpha,
+    } = png::picture_header(picture)?;
+    let fits_its_entry =
+        width.min(FULL_SIDE) == side(entry[0]) && height.min(FULL_SIDE) == side(entry[1]);
+    (fits_its_entry && !has_eight_bit_alpha).then_some(picture)
+}
+
+fn entry_chosen_by_the_decoder(entries: &[[u8; ENTRY_LENGTH]]) -> Option<&[u8; ENTRY_LENGTH]> {
+    let planes = |entry: &[u8; ENTRY_LENGTH]| u16::from_le_bytes([entry[4], entry[5]]);
+    let depth = |entry: &[u8; ENTRY_LENGTH]| u16::from_le_bytes([entry[6], entry[7]]);
+    if entries
+        .iter()
+        .any(|entry| planes(entry).max(depth(entry)) > LARGEST_DECODED_DETAIL)
+    {
+        return None;
+    }
+    let score = |entry: &[u8; ENTRY_LENGTH]| (depth(entry), side(entry[0]) * side(entry[1]));
+    let (last, others) = entries.split_last()?;
+    Some(others.iter().fold(last, |best, entry| {
+        if score(entry) > score(best) {
+            entry
+        } else {
+            best
+        }
+    }))
+}
+
+#[must_use]
 pub fn icon_from_pngs(images: &[(Dimensions, &[u8])]) -> Option<Vec<u8>> {
     let count = u16::try_from(images.len()).ok()?;
     let mut icon = vec![0, 0, 1, 0];
@@ -143,7 +203,10 @@ fn side(stored: u8) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{icon_from_pngs, read_entries, read_sizes, single_size_icon};
+    use super::{
+        icon_from_pngs, is_icon_file, picture_to_unwrap, picture_to_unwrap_from_file, read_entries,
+        read_sizes, single_size_icon,
+    };
     use crate::media::Dimensions;
 
     struct Image {
@@ -324,5 +387,108 @@ mod tests {
     #[test]
     fn an_icon_side_cannot_exceed_256_pixels() {
         assert_eq!(icon_from_pngs(&[(dimensions(300, 300), b"picture")]), None);
+    }
+
+    fn png(side: u32, depth: u8, color: u8, has_transparency: bool) -> Vec<u8> {
+        let chunk = |kind: &[u8; 4], data: &[u8]| {
+            let length = u32::try_from(data.len()).expect("small").to_be_bytes();
+            [&length[..], kind, data, &[0; 4]].concat()
+        };
+        let side = side.to_be_bytes();
+        let header = [&side[..], &side, &[depth, color, 0, 0, 0]].concat();
+        let transparency = if has_transparency {
+            chunk(b"tRNS", &[0; 6])
+        } else {
+            Vec::new()
+        };
+        [
+            b"\x89PNG\r\n\x1a\n".to_vec(),
+            chunk(b"IHDR", &header),
+            transparency,
+            chunk(b"IDAT", &[1; 9]),
+            chunk(b"IEND", &[]),
+        ]
+        .concat()
+    }
+
+    fn is_unwrapped(picture: &[u8]) -> bool {
+        picture_to_unwrap(&icon_with(&[image(16, 32, picture)])) == Some(picture)
+    }
+
+    #[test]
+    fn a_picture_without_transparency_is_taken_out_of_its_icon() {
+        for (depth, color) in [(8, 0), (8, 2), (8, 3), (4, 3), (8, 4), (16, 2), (16, 6)] {
+            assert!(
+                is_unwrapped(&png(16, depth, color, false)),
+                "{depth} {color}"
+            );
+        }
+        assert!(is_unwrapped(&png(16, 8, 0, true)));
+        assert!(is_unwrapped(&png(16, 16, 2, true)));
+    }
+
+    #[test]
+    fn a_picture_the_decoder_reads_stays_in_its_icon() {
+        for (depth, color, has_transparency) in
+            [(8, 6, false), (8, 2, true), (8, 3, true), (4, 3, true)]
+        {
+            assert!(!is_unwrapped(&png(16, depth, color, has_transparency)));
+        }
+        assert!(!is_unwrapped(b"a bitmap of an old icon"));
+    }
+
+    #[test]
+    fn only_the_picture_the_decoder_would_choose_counts() {
+        let opaque = png(32, 8, 2, false);
+        let transparent = png(16, 8, 6, false);
+
+        let large_opaque = icon_with(&[image(32, 32, &opaque), image(16, 32, &transparent)]);
+        assert_eq!(picture_to_unwrap(&large_opaque), Some(&opaque[..]));
+
+        let deep_transparent = icon_with(&[image(32, 24, &opaque), image(16, 32, &transparent)]);
+        assert_eq!(picture_to_unwrap(&deep_transparent), None);
+
+        let other = png(32, 8, 0, false);
+        let twins = icon_with(&[image(32, 32, &opaque), image(32, 32, &other)]);
+        assert_eq!(picture_to_unwrap(&twins), Some(&other[..]));
+    }
+
+    #[test]
+    fn a_picture_that_lies_about_its_size_stays_in_its_icon() {
+        assert!(!is_unwrapped(&png(48, 8, 2, false)));
+        let largest = png(512, 8, 2, false);
+        let icon = icon_with(&[image(0, 32, &largest)]);
+        assert_eq!(picture_to_unwrap(&icon), Some(&largest[..]));
+    }
+
+    #[test]
+    fn a_damaged_icon_gives_no_picture() {
+        let icon = icon_with(&[image(16, 32, &png(16, 8, 2, false))]);
+        for length in 0..icon.len() {
+            assert_eq!(picture_to_unwrap(&icon[..length]), None, "{length}");
+        }
+        for position in 0..icon.len() {
+            for value in [0, 1, 127, 255] {
+                let mut damaged = icon.clone();
+                damaged[position] = value;
+                let _ = picture_to_unwrap(&damaged);
+            }
+        }
+    }
+
+    #[test]
+    fn only_icon_files_are_opened_to_take_a_picture_out() {
+        let fixture = |name: &str| {
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/fixtures")
+                .join(name)
+        };
+        assert!(is_icon_file(&fixture("icon-gray.ico")));
+        assert!(picture_to_unwrap_from_file(&fixture("icon-gray.ico")).is_some());
+        assert!(is_icon_file(&fixture("icon-with-transparency.ico")));
+        assert!(picture_to_unwrap_from_file(&fixture("icon-with-transparency.ico")).is_none());
+        assert!(!is_icon_file(&fixture("red-dot.png")));
+        assert!(picture_to_unwrap_from_file(&fixture("red-dot.png")).is_none());
+        assert!(!is_icon_file(&fixture("missing.ico")));
     }
 }

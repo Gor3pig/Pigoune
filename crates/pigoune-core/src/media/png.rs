@@ -16,6 +16,11 @@ const ANIMATION_CONTROL: &[u8; 4] = b"acTL";
 const FRAME_CONTROL: &[u8; 4] = b"fcTL";
 const IMAGE_DATA: &[u8; 4] = b"IDAT";
 const IMAGE_END: &[u8; 4] = b"IEND";
+const TRANSPARENCY: &[u8; 4] = b"tRNS";
+const EIGHT_BITS: u8 = 8;
+const COLOR: u8 = 2;
+const PALETTE: u8 = 3;
+const COLOR_WITH_ALPHA: u8 = 6;
 const FRAME_DELAY_OFFSET: usize = 20;
 const FRAME_DELAY_END: usize = 24;
 const DEFAULT_DELAY_DENOMINATOR: u16 = 100;
@@ -91,6 +96,45 @@ pub fn png_without_notes(png: &[u8]) -> Option<Vec<u8>> {
         }
         rest = following;
     }
+}
+
+pub struct PictureHeader {
+    pub width: u32,
+    pub height: u32,
+    pub has_eight_bit_alpha: bool,
+}
+
+pub fn picture_header(png: &[u8]) -> Option<PictureHeader> {
+    let (header, mut rest) = split_chunk(png.strip_prefix(SIGNATURE)?)?;
+    if header.get(4..8)? != IMAGE_HEADER {
+        return None;
+    }
+    let side = |start: usize| {
+        Some(u32::from_be_bytes(
+            header.get(start..start + 4)?.try_into().ok()?,
+        ))
+    };
+    let is_expanded_to_alpha = match header.get(16..18)? {
+        [EIGHT_BITS, COLOR_WITH_ALPHA] => true,
+        [EIGHT_BITS, COLOR] | [_, PALETTE] => {
+            let mut has_transparency = false;
+            while let Some((chunk, after)) = split_chunk(rest) {
+                match chunk.get(4..8)? {
+                    kind if kind == TRANSPARENCY => has_transparency = true,
+                    kind if kind == IMAGE_DATA => break,
+                    _ => {}
+                }
+                rest = after;
+            }
+            has_transparency
+        }
+        _ => false,
+    };
+    Some(PictureHeader {
+        width: side(8)?,
+        height: side(12)?,
+        has_eight_bit_alpha: is_expanded_to_alpha,
+    })
 }
 
 fn split_chunk(bytes: &[u8]) -> Option<(&[u8], &[u8])> {

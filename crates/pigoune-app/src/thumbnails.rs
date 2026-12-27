@@ -159,6 +159,9 @@ fn store(texture: &gdk::Texture, thumbnail_file: &Path) {
 }
 
 async fn source_loader(file: &Path) -> Option<glycin::Loader> {
+    if pigoune_core::is_icon_file(file) {
+        return Some(icon_loader(file).await);
+    }
     if pigoune_core::container_format_of(file).is_none() {
         return Some(loader_for(file));
     }
@@ -168,6 +171,16 @@ async fn source_loader(file: &Path) -> Option<glycin::Loader> {
         .ok()
         .flatten()?;
     Some(glycin::Loader::new_vec(image))
+}
+
+async fn icon_loader(file: &Path) -> glycin::Loader {
+    let icon = file.to_path_buf();
+    let picture =
+        gio::spawn_blocking(move || pigoune_core::icon_file_picture_to_unwrap(&icon)).await;
+    match picture {
+        Ok(Some(picture)) => glycin::Loader::new_vec(picture),
+        _ => loader_for(file),
+    }
 }
 
 pub fn loader_for(file: &Path) -> glycin::Loader {
@@ -457,7 +470,11 @@ pub async fn load_icon_size(file: &Path, size: Dimensions) -> Option<DetailedIma
         .await
         .ok()?;
     let icon = pigoune_core::single_size_icon(&bytes, size)?;
-    let mut image = glycin::Loader::new_vec(icon).load().await.ok()?;
+    let picture = pigoune_core::icon_picture_to_unwrap(&icon).map(<[u8]>::to_vec);
+    let mut image = glycin::Loader::new_vec(picture.unwrap_or(icon))
+        .load()
+        .await
+        .ok()?;
     let frame = image.next_frame().await.ok()?;
     Some(DetailedImage {
         texture: frame.texture(),
@@ -677,11 +694,11 @@ mod tests {
     use gtk::prelude::*;
     use gtk::{gdk, glib};
 
-    use pigoune_core::AssetId;
+    use pigoune_core::{AssetId, Dimensions};
 
     use super::{
-        REMEMBERED_THUMBNAILS, ThumbnailCache, fit_within, load_detailed, load_stored, render,
-        scaled_to, shrink, thumbnail_of,
+        REMEMBERED_THUMBNAILS, ThumbnailCache, fit_within, load_detailed, load_icon_size,
+        load_stored, render, scaled_to, shrink, thumbnail_of,
     };
     use crate::asset_colors;
 
@@ -1283,6 +1300,34 @@ mod tests {
         let detailed = detailed.expect("the full image is drawn");
         assert!(detailed.is_vector);
         assert_eq!((detailed.width, detailed.height), (48, 24));
+    }
+
+    #[test]
+    fn an_icon_without_transparency_shows_its_colors_at_every_size() {
+        let file = layered_fixture("icon-without-transparency.ico");
+        let context = glib::MainContext::new();
+        let corner = |texture: &gdk::Texture| {
+            let mut downloader = gdk::TextureDownloader::new(texture);
+            downloader.set_format(gdk::MemoryFormat::R8g8b8a8);
+            downloader.download_bytes().0[..4].to_vec()
+        };
+        let (red, blue) = ([220, 60, 20, 255], [20, 120, 220, 255]);
+
+        let thumbnail = context.block_on(render(&file, 256)).expect("drawn");
+        assert_eq!((thumbnail.width(), thumbnail.height()), (32, 32));
+        assert_eq!(corner(&thumbnail), blue);
+
+        let detailed = context.block_on(load_detailed(&file, 640)).expect("drawn");
+        assert_eq!((detailed.width, detailed.height), (32, 32));
+        assert_eq!(corner(&detailed.texture), blue);
+
+        for (side, color) in [(16, red), (32, blue)] {
+            let size = Dimensions::new(side, side).expect("valid");
+            let icon = context.block_on(load_icon_size(&file, size));
+            let icon = icon.expect("every size is drawn");
+            assert_eq!((icon.width, icon.height), (side, side));
+            assert_eq!(corner(&icon.texture), color, "{side}");
+        }
     }
 
     #[test]

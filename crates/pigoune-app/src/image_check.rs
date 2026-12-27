@@ -3,7 +3,7 @@ use std::path::Path;
 use std::thread;
 use std::time::Duration;
 
-use gtk::{gdk, gio, glib};
+use gtk::{gdk, glib};
 use pigoune_core::JpegEnd;
 
 const PROBE_PIXELS: u32 = 64;
@@ -70,8 +70,10 @@ impl ImageCheck {
         if !self.decoder_works {
             return true;
         }
-        let mut loader = glycin::Loader::new(gio::File::for_path(path));
-        loader.use_expose_base_dir(false);
+        let loader = match pigoune_core::icon_file_picture_to_unwrap(path) {
+            Some(picture) => glycin::Loader::new_vec(picture),
+            None => crate::thumbnails::loader_for(path),
+        };
         match self.context.block_on(decode(loader)) {
             Ok(()) => self.has_all_its_pixels(path),
             Err(error) => error.is_out_of_memory() || error.is_timeout(),
@@ -227,6 +229,32 @@ mod tests {
         ] {
             assert!(check.is_intact(&fixture(name)), "{name}");
         }
+    }
+
+    #[test]
+    fn an_icon_is_intact_with_or_without_transparency() {
+        let check = ImageCheck::start();
+        for name in [
+            "icon-without-transparency.ico",
+            "icon-palette.ico",
+            "icon-gray.ico",
+            "icon-with-transparency.ico",
+        ] {
+            assert!(check.is_intact(&fixture(name)), "{name}");
+        }
+    }
+
+    #[test]
+    fn an_icon_whose_picture_is_cut_is_not_intact() {
+        let mut icon = fs::read(fixture("icon-gray.ico")).expect("fixture exists");
+        let end_of_pixels = icon.len() - 24;
+        icon[end_of_pixels..].fill(0);
+        let file = std::env::temp_dir().join(format!("pigoune-cut-{}.ico", std::process::id()));
+        fs::write(&file, icon).expect("written");
+
+        assert!(!ImageCheck::start().is_intact(&file));
+
+        fs::remove_file(&file).expect("removed");
     }
 
     #[test]

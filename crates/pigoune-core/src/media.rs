@@ -37,7 +37,10 @@ pub use color::{
 };
 pub use dimensions::Dimensions;
 pub use format::AssetFormat;
-pub use ico::{icon_from_pngs, single_size_icon};
+pub use ico::{
+    icon_from_pngs, is_icon_file, picture_to_unwrap as icon_picture_to_unwrap,
+    picture_to_unwrap_from_file as icon_file_picture_to_unwrap, single_size_icon,
+};
 pub use layered::{is_layered_file, layered_format_of, layered_preview_png};
 pub use pages::{PageFile, page_count, page_file};
 pub use png::png_without_notes;
