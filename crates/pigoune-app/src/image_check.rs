@@ -230,6 +230,21 @@ mod tests {
     }
 
     #[test]
+    fn a_photo_with_unusual_camera_notes_is_intact_and_upright() {
+        let photo = fixture("camera-notes.jpg");
+        assert!(ImageCheck::start().is_intact(&photo));
+
+        let size = gtk::glib::MainContext::new().block_on(async {
+            let image = glycin::Loader::new(gtk::gio::File::for_path(&photo))
+                .load()
+                .await
+                .expect("the photo is read");
+            (image.details().width(), image.details().height())
+        });
+        assert_eq!(size, (12, 24), "the photo is turned as the camera asked");
+    }
+
+    #[test]
     fn a_photo_cut_while_it_was_downloaded_is_not_intact_wherever_it_was_cut() {
         let bytes = fs::read(fixture("woven-photo.jpg")).expect("fixture exists");
         let file = std::env::temp_dir().join(format!("pigoune-woven-{}.jpg", std::process::id()));

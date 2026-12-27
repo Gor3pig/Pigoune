@@ -1250,27 +1250,27 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/glycin/glycin-4.0.0.crate",
-        "sha256": "dc9bb9cfa3d4db9eab0e2394f0e60fe4071fd31affd1704f2ecccc6bdd24c7b9",
-        "dest": "cargo/vendor/glycin-4.0.0"
+        "url": "https://static.crates.io/crates/glycin/glycin-4.0.5.crate",
+        "sha256": "7e5b54873fd0e4ea8fe447e4f2b8c670c485862b5d9d0d624dcc886bb3a89ecd",
+        "dest": "cargo/vendor/glycin-4.0.5"
     },
     {
         "type": "inline",
-        "contents": "{\"package\": \"dc9bb9cfa3d4db9eab0e2394f0e60fe4071fd31affd1704f2ecccc6bdd24c7b9\", \"files\": {}}",
-        "dest": "cargo/vendor/glycin-4.0.0",
+        "contents": "{\"package\": \"7e5b54873fd0e4ea8fe447e4f2b8c670c485862b5d9d0d624dcc886bb3a89ecd\", \"files\": {}}",
+        "dest": "cargo/vendor/glycin-4.0.5",
         "dest-filename": ".cargo-checksum.json"
     },
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/glycin-builtin/glycin-builtin-4.0.0.crate",
-        "sha256": "b801b326426a0ccb61899174b0a08c2316defd323cfe78be9aa6232a2efdfeac",
-        "dest": "cargo/vendor/glycin-builtin-4.0.0"
+        "url": "https://static.crates.io/crates/glycin-builtin/glycin-builtin-4.0.5.crate",
+        "sha256": "c47ae9011448c83bfa8841543c41d3c3dd20759096a1b565e366fd39d54029f3",
+        "dest": "cargo/vendor/glycin-builtin-4.0.5"
     },
     {
         "type": "inline",
-        "contents": "{\"package\": \"b801b326426a0ccb61899174b0a08c2316defd323cfe78be9aa6232a2efdfeac\", \"files\": {}}",
-        "dest": "cargo/vendor/glycin-builtin-4.0.0",
+        "contents": "{\"package\": \"c47ae9011448c83bfa8841543c41d3c3dd20759096a1b565e366fd39d54029f3\", \"files\": {}}",
+        "dest": "cargo/vendor/glycin-builtin-4.0.5",
         "dest-filename": ".cargo-checksum.json"
     },
     {
@@ -1289,27 +1289,27 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/glycin-core/glycin-core-4.0.0.crate",
-        "sha256": "9466e4f18a53312faee414ea85813d6674d4cb5badad059365c4882984b40201",
-        "dest": "cargo/vendor/glycin-core-4.0.0"
+        "url": "https://static.crates.io/crates/glycin-core/glycin-core-4.0.5.crate",
+        "sha256": "fdade20eb67ac75b5c306a99c594155e1096ea7aa536741f64158afa1ffdeb36",
+        "dest": "cargo/vendor/glycin-core-4.0.5"
     },
     {
         "type": "inline",
-        "contents": "{\"package\": \"9466e4f18a53312faee414ea85813d6674d4cb5badad059365c4882984b40201\", \"files\": {}}",
-        "dest": "cargo/vendor/glycin-core-4.0.0",
+        "contents": "{\"package\": \"fdade20eb67ac75b5c306a99c594155e1096ea7aa536741f64158afa1ffdeb36\", \"files\": {}}",
+        "dest": "cargo/vendor/glycin-core-4.0.5",
         "dest-filename": ".cargo-checksum.json"
     },
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/glycin-external/glycin-external-4.0.0.crate",
-        "sha256": "a7d335778b14437e1339d703afd1ce69e61df8ab5420882b4b7821b9a2ca9d4a",
-        "dest": "cargo/vendor/glycin-external-4.0.0"
+        "url": "https://static.crates.io/crates/glycin-external/glycin-external-4.0.5.crate",
+        "sha256": "2c9b985c8fe1d1c2cdc91566faa52f5d3226506201a4121580ae8cfcb71992e5",
+        "dest": "cargo/vendor/glycin-external-4.0.5"
     },
     {
         "type": "inline",
-        "contents": "{\"package\": \"a7d335778b14437e1339d703afd1ce69e61df8ab5420882b4b7821b9a2ca9d4a\", \"files\": {}}",
-        "dest": "cargo/vendor/glycin-external-4.0.0",
+        "contents": "{\"package\": \"2c9b985c8fe1d1c2cdc91566faa52f5d3226506201a4121580ae8cfcb71992e5\", \"files\": {}}",
+        "dest": "cargo/vendor/glycin-external-4.0.5",
         "dest-filename": ".cargo-checksum.json"
     },
     {
@@ -1471,14 +1471,14 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/gufo-exif/gufo-exif-0.5.0.crate",
-        "sha256": "e99100988e312c22c6f209663b289e727db3918d06fbcbbc2315149457b42b75",
-        "dest": "cargo/vendor/gufo-exif-0.5.0"
+        "url": "https://static.crates.io/crates/gufo-exif/gufo-exif-0.5.5.crate",
+        "sha256": "b7a91a52ac6ea8d25e0752b1f3552d7a8252dcdf0b0b8154d1118d5e2582129c",
+        "dest": "cargo/vendor/gufo-exif-0.5.5"
     },
     {
         "type": "inline",
-        "contents": "{\"package\": \"e99100988e312c22c6f209663b289e727db3918d06fbcbbc2315149457b42b75\", \"files\": {}}",
-        "dest": "cargo/vendor/gufo-exif-0.5.0",
+        "contents": "{\"package\": \"b7a91a52ac6ea8d25e0752b1f3552d7a8252dcdf0b0b8154d1118d5e2582129c\", \"files\": {}}",
+        "dest": "cargo/vendor/gufo-exif-0.5.5",
         "dest-filename": ".cargo-checksum.json"
     },
     {
