@@ -1253,6 +1253,20 @@ fn images_dropped_on_a_collection_leave_no_copy_for_other_applications() {
     assert_eq!(operations(), 1, "only the files dragged outside are kept");
 }
 
+fn drag_files_are_ready(grid: &crate::asset_grid::PigouneAssetGrid) -> bool {
+    let waiting = grid.imp().drag_preparation.borrow();
+    waiting
+        .as_ref()
+        .is_some_and(|(_, preparation)| preparation.done().is_closed())
+}
+
+fn wait_for_the_removal(grid: &crate::asset_grid::PigouneAssetGrid) {
+    pump_until(|| {
+        grid.drag_given_up()
+            .is_some_and(|cleared| cleared.is_closed())
+    });
+}
+
 fn many_dragged_files_are_prepared_without_holding_the_window() {
     let folder = Folder::new("drag-many");
     crate::drag_files::HOLDS_NOTHING.set(true);
@@ -1310,19 +1324,20 @@ fn many_dragged_files_are_prepared_without_holding_the_window() {
 
     assert!(grid.drag_content(dragged.clone()).is_none());
     grid.give_up_drag_files();
-    pump(SHORT);
+    wait_for_the_removal(grid);
     assert_eq!(kept(), 1, "a button released too early leaves nothing");
 
     assert!(grid.drag_content(dragged.clone()).is_none());
-    pump(SHORT);
+    pump_until(|| drag_files_are_ready(grid));
+    assert_eq!(kept(), 2, "the files are ready");
     grid.give_up_drag_files();
-    pump(SHORT);
+    wait_for_the_removal(grid);
     assert_eq!(kept(), 1, "even when the files were ready");
 
     grid.select_assets(&dragged[..2]);
     assert!(grid.drag_content(dragged.clone()).is_none());
     grid.escape();
-    pump(SHORT);
+    wait_for_the_removal(grid);
     assert_eq!(kept(), 1, "a drag given up with Escape leaves nothing");
     assert_eq!(
         grid.selected_assets().len(),
