@@ -60,7 +60,7 @@ async fn flattened(
     let document = AnnotationDocument::from_json(&render.document).ok()?;
     let texture = load_source(source).await?;
     let flat = render_flat_yielding(&texture, &document, widget).await?;
-    let png = image_conversion::png_bytes(&flat).await.ok()?;
+    let png = image_conversion::quick_png_bytes(&flat).await.ok()?;
     pigoune_core::write_render_file(&render.file, &png).ok()?;
     Some(render.file.clone())
 }

@@ -15,6 +15,7 @@ use crate::zoom_math::Size;
 const RGBA_CHANNELS: usize = 4;
 const OPAQUE: u16 = 255;
 const DEFAULT_QUALITY: u8 = 90;
+const QUICK_COMPRESSION: u8 = 20;
 const WHITE: [u8; 3] = [255, 255, 255];
 const BLACK: [u8; 3] = [0, 0, 0];
 const BLUR_REDUCTION: u32 = 8;
@@ -479,14 +480,20 @@ async fn load(source: &Source<'_>, vector_side: u32) -> Result<RgbaImage, Conver
             .ok_or(ConversionError::Unreadable)?
             .drawing(source.drawn_shape),
     };
-    let width = u32::try_from(texture.width()).map_err(|_| ConversionError::Unreadable)?;
-    let height = u32::try_from(texture.height()).map_err(|_| ConversionError::Unreadable)?;
-    RgbaImage::new(width, height, straight_rgba(&texture)).ok_or(ConversionError::Unreadable)
+    pixels_of(&texture)
 }
 
 async fn encode(
     image: RgbaImage,
     settings: ConversionSettings,
+) -> Result<Vec<u8>, ConversionError> {
+    encode_compressed(image, settings, None).await
+}
+
+async fn encode_compressed(
+    image: RgbaImage,
+    settings: ConversionSettings,
+    compression: Option<u8>,
 ) -> Result<Vec<u8>, ConversionError> {
     let (width, height) = (image.width(), image.height());
     let (memory_format, pixels) = if settings.is_transparent() {
@@ -511,6 +518,9 @@ async fn encode(
     if settings.format.has_quality() {
         let _ = creator.set_encoding_quality(settings.quality);
     }
+    if let Some(compression) = compression {
+        let _ = creator.set_encoding_compression(compression);
+    }
     let encoded = creator
         .create()
         .await
@@ -519,11 +529,18 @@ async fn encode(
 }
 
 pub async fn png_bytes(texture: &gdk::Texture) -> Result<Vec<u8>, ConversionError> {
+    encode_png(pixels_of(texture)?, ConversionSettings::default()).await
+}
+
+pub async fn quick_png_bytes(texture: &gdk::Texture) -> Result<Vec<u8>, ConversionError> {
+    let settings = ConversionSettings::default();
+    encode_compressed(pixels_of(texture)?, settings, Some(QUICK_COMPRESSION)).await
+}
+
+fn pixels_of(texture: &gdk::Texture) -> Result<RgbaImage, ConversionError> {
     let width = u32::try_from(texture.width()).map_err(|_| ConversionError::Unreadable)?;
     let height = u32::try_from(texture.height()).map_err(|_| ConversionError::Unreadable)?;
-    let image =
-        RgbaImage::new(width, height, straight_rgba(texture)).ok_or(ConversionError::Unreadable)?;
-    encode_png(image, ConversionSettings::default()).await
+    RgbaImage::new(width, height, straight_rgba(texture)).ok_or(ConversionError::Unreadable)
 }
 
 async fn encode_png(
@@ -583,13 +600,13 @@ fn blend(color: u8, background: u8, alpha: u8) -> u8 {
 mod tests {
     use std::path::{Path, PathBuf};
 
-    use gtk::glib;
     use gtk::prelude::*;
+    use gtk::{gdk, glib};
     use pigoune_core::{Dimensions, RgbaImage};
 
     use super::{
         ConversionError, ConversionSettings, Converted, Source, TargetFormat, convert, flattened,
-        mosaic, straight_rgba, undistorted_size, wallpaper,
+        mosaic, png_bytes, quick_png_bytes, straight_rgba, undistorted_size, wallpaper,
     };
     use crate::desktop_frame::Frame;
     use crate::export_size::{CustomSize, Framing, ScreenSize, SizeUnit};
@@ -944,6 +961,53 @@ mod tests {
                 })
             })
             .expect("context available")
+    }
+
+    fn grained(side: u32) -> gdk::Texture {
+        let mut grain = 1_u32;
+        let pixels: Vec<u8> = (0..side * side)
+            .flat_map(|at| {
+                grain = grain.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                let [.., noise] = grain.to_be_bytes().map(|byte| byte % 8);
+                let [.., shade] = (at / side).to_be_bytes();
+                [shade, shade / 2 + noise, 90 + noise, 255 - shade / 4]
+            })
+            .collect();
+        let side = i32::try_from(side).expect("small");
+        let stride = usize::try_from(side).expect("small") * 4;
+        gdk::MemoryTexture::new(
+            side,
+            side,
+            gdk::MemoryFormat::R8g8b8a8,
+            &glib::Bytes::from_owned(pixels),
+            stride,
+        )
+        .upcast()
+    }
+
+    #[test]
+    fn a_quick_png_is_compressed_less_and_keeps_every_pixel() {
+        let texture = grained(256);
+        let context = glib::MainContext::new();
+        let (compact, quick) = context
+            .with_thread_default(|| {
+                context.block_on(async {
+                    (png_bytes(&texture).await, quick_png_bytes(&texture).await)
+                })
+            })
+            .expect("context available");
+        let (compact, quick) = (compact.expect("encoded"), quick.expect("encoded"));
+        assert!(
+            quick.len() > compact.len(),
+            "the quick setting is not used: {} bytes against {}",
+            quick.len(),
+            compact.len()
+        );
+        for png in [compact, quick] {
+            let decoded = gdk::Texture::from_bytes(&glib::Bytes::from_owned(png)).expect("a PNG");
+            let intact = straight_rgba(&decoded) == straight_rgba(&texture);
+            assert!(intact, "a pixel has changed");
+        }
     }
 
     fn without_transparency(format: TargetFormat) -> ConversionSettings {

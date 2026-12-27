@@ -3351,6 +3351,12 @@ fn an_annotated_image_is_flattened_once_whatever_is_selected_meanwhile() {
     drop(slot);
     pump(LONG);
     assert!(flat.exists(), "the selected image is ready");
+    let prepared = std::fs::read(&flat).expect("read");
+    let shown = gtk::gdk::Texture::from_filename(&flat).expect("a picture");
+    let quick = gtk::glib::MainContext::default()
+        .block_on(crate::image_conversion::quick_png_bytes(&shown))
+        .expect("encoded");
+    assert!(prepared == quick, "it was not prepared the quick way");
 }
 
 fn the_keyboard_reaches_the_preview_even_when_the_clicked_row_takes_it_back() {

@@ -149,6 +149,9 @@ to change it.
   thumbnail is shrunk on the processor in a background task, `RgbaImage::shrunk_to` in the core
   averaging whole blocks before the quality filter, and its PNG is encoded in the background
   too, so scrolling a library without thumbnails does not block the window.
+- The flattened picture of an annotated image (`annotated_files.rs`) is prepared as soon as the
+  image is selected, and `quick_png_bytes` compresses it lightly: copying a large photo does not
+  have to wait, for a slightly larger file. Convert and Export keeps the usual compression.
 - The count of a single view comes from `Library::view_count`; `view_counts` is kept for the
   sidebar, where the smart collections are counted in one pass over the library.
 - `build.rs` compiles the Blueprint files, the GResource bundle, the development translations
