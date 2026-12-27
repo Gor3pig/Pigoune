@@ -173,10 +173,10 @@ fn points_of_version_3_2() -> Vec<Point> {
 fn points_of_version_4_3() -> Vec<Point> {
     vec![
         Point {
-            icon: "folder-pictures-symbolic",
-            title: gettext("Screenshots Only in Pigoune"),
+            icon: "camera-photo-symbolic",
+            title: gettext("No More Duplicate Screenshots"),
             text: gettext(
-                "A new setting in Preferences, under Behavior, deletes the copy your desktop saves once Pigoune has the screenshot. It is off by default.",
+                "When you take a screenshot with Pigoune, a new setting in Preferences can delete the extra copy your desktop saves. Your other screenshots are never touched. The setting is off by default.",
             ),
         },
         Point {

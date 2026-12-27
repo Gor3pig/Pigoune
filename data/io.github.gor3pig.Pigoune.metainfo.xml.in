@@ -126,12 +126,12 @@
   <releases>
     <release version="4.3.0" date="2026-12-27">
       <description>
-        <p>Pigoune 4.3.0 removes the long waits with large photos, and can keep your screenshots only in Pigoune.</p>
+        <p>Pigoune 4.3.0 removes the long waits with large photos, and can delete the extra copy your desktop saves when you take a screenshot with Pigoune.</p>
         <ul>
-          <li>A new setting, off by default, deletes the copy of a screenshot that your desktop saves, once Pigoune has it. No other file can be deleted.</li>
+          <li>When you take a screenshot with Pigoune, a new setting, off by default, deletes the extra copy saved by your desktop. Your other screenshots and files are never touched.</li>
           <li>Copying, pasting, importing and converting large photos take much less time, and the window no longer freezes after a screenshot.</li>
           <li>Valid photos from some cameras and icons without transparency are no longer refused as damaged.</li>
-          <li>The RPM, DEB and AppImage packages used to delete the copy saved by the desktop every time: they now keep it, unless you turn the setting on.</li>
+          <li>After a screenshot taken with Pigoune, the RPM, DEB and AppImage packages used to delete the copy saved by the desktop every time. They now keep it, unless you turn the setting on.</li>
         </ul>
       </description>
     </release>

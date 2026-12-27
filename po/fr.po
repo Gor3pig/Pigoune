@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 21:39+0100\n"
+"POT-Creation-Date: 2026-12-27 21:55+0100\n"
 "PO-Revision-Date: 2026-10-01 00:00+0200\n"
 "Last-Translator: Gor3pig\n"
 "Language-Team: French\n"
@@ -170,20 +170,22 @@ msgstr "Calques, tracés esquissés et colonne d’outils"
 
 #: data/io.github.gor3pig.Pigoune.metainfo.xml.in:129
 msgid ""
-"Pigoune 4.3.0 removes the long waits with large photos, and can keep your "
-"screenshots only in Pigoune."
+"Pigoune 4.3.0 removes the long waits with large photos, and can delete the "
+"extra copy your desktop saves when you take a screenshot with Pigoune."
 msgstr ""
 "Pigoune 4.3.0 supprime les longues attentes avec les grandes photos, et peut "
-"garder vos captures d’écran uniquement dans Pigoune."
+"supprimer la copie en trop que votre bureau enregistre quand vous faites une "
+"capture d’écran avec Pigoune."
 
 #: data/io.github.gor3pig.Pigoune.metainfo.xml.in:131
 msgid ""
-"A new setting, off by default, deletes the copy of a screenshot that your "
-"desktop saves, once Pigoune has it. No other file can be deleted."
+"When you take a screenshot with Pigoune, a new setting, off by default, "
+"deletes the extra copy saved by your desktop. Your other screenshots and "
+"files are never touched."
 msgstr ""
-"Un nouveau réglage, désactivé par défaut, supprime la copie d’une capture "
-"d’écran enregistrée par votre bureau, une fois que Pigoune l’a reçue. Aucun "
-"autre fichier ne peut être supprimé."
+"Quand vous faites une capture d’écran avec Pigoune, un nouveau réglage, "
+"désactivé par défaut, supprime la copie en trop enregistrée par votre "
+"bureau. Vos autres captures et vos autres fichiers ne sont jamais touchés."
 
 #: data/io.github.gor3pig.Pigoune.metainfo.xml.in:132
 msgid ""
@@ -204,11 +206,13 @@ msgstr ""
 
 #: data/io.github.gor3pig.Pigoune.metainfo.xml.in:134
 msgid ""
-"The RPM, DEB and AppImage packages used to delete the copy saved by the "
-"desktop every time: they now keep it, unless you turn the setting on."
+"After a screenshot taken with Pigoune, the RPM, DEB and AppImage packages "
+"used to delete the copy saved by the desktop every time. They now keep it, "
+"unless you turn the setting on."
 msgstr ""
-"Les paquets RPM, DEB et AppImage supprimaient toujours la copie enregistrée "
-"par le bureau : ils la gardent maintenant, sauf si vous activez le réglage."
+"Après une capture d’écran faite avec Pigoune, les paquets RPM, DEB et "
+"AppImage supprimaient toujours la copie enregistrée par le bureau. Ils la "
+"gardent maintenant, sauf si vous activez le réglage."
 
 #: data/io.github.gor3pig.Pigoune.metainfo.xml.in:140
 msgid ""
@@ -10961,16 +10965,18 @@ msgstr ""
 "arrière-plan, quand vous ne l’utilisez pas."
 
 #: crates/pigoune-app/src/whats_new.rs:177
-msgid "Screenshots Only in Pigoune"
-msgstr "Vos captures uniquement dans Pigoune"
+msgid "No More Duplicate Screenshots"
+msgstr "Fini les captures en double"
 
 #: crates/pigoune-app/src/whats_new.rs:179
 msgid ""
-"A new setting in Preferences, under Behavior, deletes the copy your desktop "
-"saves once Pigoune has the screenshot. It is off by default."
+"When you take a screenshot with Pigoune, a new setting in Preferences can "
+"delete the extra copy your desktop saves. Your other screenshots are never "
+"touched. The setting is off by default."
 msgstr ""
-"Un nouveau réglage, dans Préférences, Comportement, supprime la copie "
-"enregistrée par votre bureau une fois que Pigoune a reçu la capture. Il est "
+"Quand vous faites une capture d’écran avec Pigoune, un nouveau réglage dans "
+"les préférences peut supprimer la copie en trop enregistrée par votre "
+"bureau. Vos autres captures ne sont jamais touchées. Ce réglage est "
 "désactivé par défaut."
 
 #: crates/pigoune-app/src/whats_new.rs:184
@@ -11579,6 +11585,17 @@ msgstr "Non choisi"
 #: crates/pigoune-app/src/screenshot_preferences.rs:98
 msgid "Choose Your Desktop’s Screenshots Folder"
 msgstr "Choisir le dossier des captures d’écran de votre bureau"
+
+#~ msgid ""
+#~ "A new setting, off by default, deletes the copy of a screenshot that your "
+#~ "desktop saves, once Pigoune has it. No other file can be deleted."
+#~ msgstr ""
+#~ "Un nouveau réglage, désactivé par défaut, supprime la copie d’une capture "
+#~ "d’écran enregistrée par votre bureau, une fois que Pigoune l’a reçue. "
+#~ "Aucun autre fichier ne peut être supprimé."
+
+#~ msgid "Screenshots Only in Pigoune"
+#~ msgstr "Vos captures uniquement dans Pigoune"
 
 #~ msgid "The copy your desktop saves in the Pictures folder is deleted"
 #~ msgstr ""
