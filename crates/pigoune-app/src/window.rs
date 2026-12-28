@@ -4559,13 +4559,9 @@ impl PigouneWindow {
                 self.refresh_after_history_move();
                 let alert = adw::AlertDialog::new(
                     Some(&gettext("Unable to Undo")),
-                    Some(&format!(
-                        "{}\n\n{}",
-                        error_messages::describe_undo(&error),
-                        gettext(
-                            "This change was left as it is. {shortcut} now undoes the change before it."
-                        )
-                        .replace("{shortcut}", &shortcuts::current_label(UNDO_ACTION))
+                    Some(&undo_message::describe_failure(
+                        &error,
+                        &shortcuts::current_label(UNDO_ACTION),
                     )),
                 );
                 alert.add_response(CLOSE_RESPONSE, &gettext("_Close"));

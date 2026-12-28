@@ -34,6 +34,20 @@ pub enum UndoError {
     Duplicate(#[from] DuplicateError),
 }
 
+impl UndoError {
+    #[must_use]
+    pub fn may_pass(&self) -> bool {
+        match self {
+            Self::Asset(AssetError::Library(error))
+            | Self::Collection(CollectionError::Library(error))
+            | Self::Tag(TagError::Library(error))
+            | Self::SmartCollection(SmartCollectionError::Library(error))
+            | Self::Duplicate(DuplicateError::Library(error)) => error.may_pass(),
+            _ => false,
+        }
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct History {
     entries: VecDeque<Entry>,
@@ -135,7 +149,15 @@ impl Library {
         let Some(entry) = self.history.entries.pop_back() else {
             return Ok(None);
         };
-        let redo = self.run_change(&entry.inverse)?;
+        let redo = match self.run_change(&entry.inverse) {
+            Ok(redo) => redo,
+            Err(error) => {
+                if error.may_pass() {
+                    self.history.entries.push_back(entry);
+                }
+                return Err(error);
+            }
+        };
         self.history.redoable.push(Entry {
             stamp: entry.stamp,
             done: entry.done.clone(),
@@ -152,7 +174,15 @@ impl Library {
             Change::Collection(CollectionCommand::Trash { .. }) => &entry.done,
             _ => &entry.inverse,
         };
-        let inverse = self.run_change(again)?;
+        let inverse = match self.run_change(again) {
+            Ok(inverse) => inverse,
+            Err(error) => {
+                if error.may_pass() {
+                    self.history.redoable.push(entry);
+                }
+                return Err(error);
+            }
+        };
         if self.history.entries.len() == HISTORY_LIMIT {
             self.history.entries.pop_front();
         }
@@ -286,5 +316,66 @@ impl TagCommand {
             | Self::Recreate { .. } => false,
             Self::Batch(commands) => commands.iter().all(Self::changes_nothing),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{AssetCommand, AssetError, Library, LibraryError, TextField};
+    use super::UndoError;
+
+    fn limit_pages(library: &Library, pages: u32) {
+        library
+            .connection
+            .query_row(&format!("PRAGMA max_page_count = {pages}"), [], |row| {
+                row.get::<_, u32>(0)
+            })
+            .expect("the limit changes");
+    }
+
+    fn pages(library: &Library) -> u32 {
+        library
+            .connection
+            .query_row("PRAGMA page_count", [], |row| row.get(0))
+            .expect("pages are counted")
+    }
+
+    #[test]
+    fn an_undo_stopped_by_a_full_disk_can_be_tried_again() {
+        let workspace = tempfile::tempdir().expect("temporary directory");
+        let mut library = Library::create(workspace.path(), "Essai").expect("library");
+        let sample = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/red-dot.png");
+        library.import_file(sample.as_ref(), None).expect("import");
+        let asset = library.visible_assets().expect("assets")[0].id;
+        let long = "a long note ".repeat(20_000);
+        for value in [long.as_str(), "short"] {
+            library
+                .apply_asset_command(&AssetCommand::SetText {
+                    asset,
+                    field: TextField::Note,
+                    value: value.to_owned(),
+                })
+                .expect("the note changes");
+        }
+        library.connection.execute_batch("VACUUM").expect("vacuum");
+        let latest = library.latest_change();
+        limit_pages(&library, pages(&library));
+
+        let refused = library.undo();
+
+        assert!(
+            matches!(
+                refused,
+                Err(UndoError::Asset(AssetError::Library(
+                    LibraryError::StorageFull
+                )))
+            ),
+            "{refused:?}"
+        );
+        assert_eq!(library.latest_change(), latest);
+        limit_pages(&library, 1_000_000);
+        assert!(library.undo().expect("undo").is_some());
+        let note = library.asset(asset).expect("read").expect("asset").note;
+        assert_eq!(note, long.trim());
     }
 }

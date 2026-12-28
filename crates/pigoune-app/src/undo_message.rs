@@ -3,8 +3,10 @@ use std::collections::HashSet;
 use gettextrs::{gettext, ngettext};
 use pigoune_core::{
     AssetCommand, AssetId, Change, CollectionCommand, CollectionId, DuplicateCommand, Library,
-    SmartCollectionCommand, SmartCollectionId, TagCommand, TagId, TextField,
+    SmartCollectionCommand, SmartCollectionId, TagCommand, TagId, TextField, UndoError,
 };
+
+use crate::error_messages;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
@@ -39,6 +41,17 @@ pub fn describe(change: &Change, library: &Library, outcome: Outcome) -> String 
             || gettext("Last change redone"),
         )
     })
+}
+
+pub fn describe_failure(error: &UndoError, shortcut: &str) -> String {
+    let reason = error_messages::describe_undo(error);
+    if error.may_pass() {
+        return reason;
+    }
+    let next =
+        gettext("This change was left as it is. {shortcut} now undoes the change before it.")
+            .replace("{shortcut}", shortcut);
+    format!("{reason}\n\n{next}")
 }
 
 fn describe_duplicate(command: &DuplicateCommand, outcome: Outcome) -> String {
@@ -652,5 +665,23 @@ impl Names<'_> {
             .into_iter()
             .find(|tag| tag.id == id)
             .map(|tag| tag.name)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use pigoune_core::{AssetError, CollectionError, LibraryError, UndoError};
+
+    use super::describe_failure;
+
+    #[test]
+    fn only_a_forgotten_change_announces_the_one_before() {
+        let refused = UndoError::Collection(CollectionError::NotEmpty("Logos".to_owned()));
+        let full = UndoError::Asset(AssetError::Library(LibraryError::StorageFull));
+        let damaged = UndoError::Asset(AssetError::Library(LibraryError::Damaged));
+
+        assert!(describe_failure(&refused, "Ctrl+Z").contains("Ctrl+Z"));
+        assert!(describe_failure(&damaged, "Ctrl+Z").contains("Ctrl+Z"));
+        assert!(!describe_failure(&full, "Ctrl+Z").contains("Ctrl+Z"));
     }
 }

@@ -77,6 +77,24 @@ pub enum LibraryError {
     Database(rusqlite::Error),
 }
 
+impl LibraryError {
+    pub(super) fn may_pass(&self) -> bool {
+        match self {
+            Self::StorageFull | Self::PermissionDenied | Self::InUse | Self::Io(_) => true,
+            Self::Database(error) => matches!(
+                error.sqlite_error_code(),
+                Some(
+                    ErrorCode::CannotOpen
+                        | ErrorCode::SystemIoFailure
+                        | ErrorCode::DatabaseBusy
+                        | ErrorCode::DatabaseLocked
+                )
+            ),
+            _ => false,
+        }
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum ImportError {
     #[error("{0} is not in a supported format")]

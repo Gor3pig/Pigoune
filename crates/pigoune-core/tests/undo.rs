@@ -1,3 +1,5 @@
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use pigoune_core::{
@@ -276,6 +278,66 @@ fn a_refused_undo_is_forgotten_and_changes_nothing() {
     assert_eq!(fixture.shown(AssetView::Collection(logos)), vec![square]);
     assert!(fixture.undo().is_some());
     assert_eq!(fixture.name_of(dot), "red-dot");
+}
+
+fn with_a_folder_that_refuses_writes<T>(
+    fixture: &mut Fixture,
+    action: impl FnOnce(&mut Library) -> T,
+) -> Option<T> {
+    let root = fixture.library.root().to_path_buf();
+    fs::set_permissions(&root, fs::Permissions::from_mode(0o555)).expect("locked");
+    let refuses = fs::write(root.join("probe"), "x").is_err();
+    let outcome = action(&mut fixture.library);
+    fs::set_permissions(&root, fs::Permissions::from_mode(0o755)).expect("unlocked");
+    refuses.then_some(outcome)
+}
+
+#[test]
+fn an_undo_the_disk_refused_can_be_tried_again() {
+    let mut fixture = Fixture::new();
+    let dot = fixture.import("red-dot.png", None);
+    for name in ["Point", "Rond"] {
+        fixture.apply(&AssetCommand::Rename {
+            asset: dot,
+            name: name.to_owned(),
+        });
+    }
+    let latest = fixture.library.latest_change();
+
+    let Some(refused) = with_a_folder_that_refuses_writes(&mut fixture, Library::undo) else {
+        return;
+    };
+
+    assert!(refused.is_err());
+    assert_eq!(fixture.name_of(dot), "Rond");
+    assert_eq!(fixture.library.latest_change(), latest);
+    assert!(!fixture.library.can_redo());
+    assert!(fixture.undo().is_some());
+    assert_eq!(fixture.name_of(dot), "Point");
+    assert!(fixture.undo().is_some());
+    assert_eq!(fixture.name_of(dot), "red-dot");
+}
+
+#[test]
+fn a_redo_the_disk_refused_can_be_tried_again() {
+    let mut fixture = Fixture::new();
+    let dot = fixture.import("red-dot.png", None);
+    fixture.apply(&AssetCommand::Rename {
+        asset: dot,
+        name: "Point".to_owned(),
+    });
+    assert!(fixture.undo().is_some());
+    let latest = fixture.library.latest_redoable();
+
+    let Some(refused) = with_a_folder_that_refuses_writes(&mut fixture, Library::redo) else {
+        return;
+    };
+
+    assert!(refused.is_err());
+    assert_eq!(fixture.name_of(dot), "red-dot");
+    assert_eq!(fixture.library.latest_redoable(), latest);
+    assert!(fixture.redo().is_some());
+    assert_eq!(fixture.name_of(dot), "Point");
 }
 
 #[test]
