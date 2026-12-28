@@ -1973,6 +1973,85 @@ fn saving_once_the_editor_is_closed_shows_no_error() {
     assert!(window.visible_dialog().is_none(), "no false error is shown");
 }
 
+fn a_note_the_disk_refused_keeps_the_window_open_once() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let folder = Folder::new("refused-note");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let root = open_root(window);
+    let first = ids(window)[0];
+    window.present();
+    pump(SHORT);
+    window.imp().asset_grid.select_asset(first);
+    let allow = |mode: u32| {
+        std::fs::set_permissions(&root, std::fs::Permissions::from_mode(mode))
+            .expect("the access changes");
+    };
+    allow(0o555);
+    if std::fs::write(root.join("probe"), "x").is_ok() {
+        allow(0o755);
+        return;
+    }
+    window.imp().asset_details.type_note("last words");
+    window.imp().asset_details.imp().note_view.grab_focus();
+    pump(SHORT);
+
+    window.close();
+    pump(SHORT);
+    let stays = window.is_visible();
+    let explanations = window.dialogs().n_items();
+    let explanation = window.visible_dialog();
+    let explained = explanation.is_some();
+    let note_buffer = window.imp().asset_details.imp().note_view.buffer();
+    let (start, end) = note_buffer.bounds();
+    let typed = note_buffer.text(&start, &end, false);
+    if let Some(explanation) = explanation {
+        explanation.close();
+        pump(SHORT);
+    }
+    window.close();
+    pump(SHORT);
+    let leaves = !window.is_visible();
+    allow(0o755);
+
+    assert!(stays, "the note can still be copied");
+    assert!(explained, "the reason is told");
+    assert_eq!(explanations, 1, "the reason is told once");
+    assert_eq!(typed, "last words");
+    assert!(leaves, "a broken disk never prevents from leaving");
+}
+
+fn a_note_the_disk_refused_can_be_written_later() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let folder = Folder::new("later-note");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let root = open_root(window);
+    let first = ids(window)[0];
+    window.imp().asset_grid.select_asset(first);
+    let allow = |mode: u32| {
+        std::fs::set_permissions(&root, std::fs::Permissions::from_mode(mode))
+            .expect("the access changes");
+    };
+    allow(0o555);
+    if std::fs::write(root.join("probe"), "x").is_ok() {
+        allow(0o755);
+        return;
+    }
+    window.imp().asset_details.type_note("last words");
+    let context = gtk::glib::MainContext::default();
+
+    let first_try = context.block_on(window.confirm_leaving());
+    allow(0o755);
+    let second_try = context.block_on(window.confirm_leaving());
+
+    assert!(!first_try, "the note would have been lost");
+    assert!(second_try);
+    assert_eq!(stored_text(window, first, TextField::Note), "last words");
+}
+
 fn a_running_backup_is_noticed_behind_another_dialog() {
     let folder = Folder::new("busy-backup");
     let rig = opened(&folder);
@@ -5493,7 +5572,7 @@ fn a_question_about_the_trash_only_concerns_its_own_library() {
     question.force_close();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 170] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 172] = [
     (
         "what_is_copied_after_images_is_never_replaced_by_them",
         what_is_copied_after_images_is_never_replaced_by_them,
@@ -5849,6 +5928,14 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 170] = [
     (
         "a_pasted_picture_goes_where_the_user_was_when_pasting",
         a_pasted_picture_goes_where_the_user_was_when_pasting,
+    ),
+    (
+        "a_note_the_disk_refused_keeps_the_window_open_once",
+        a_note_the_disk_refused_keeps_the_window_open_once,
+    ),
+    (
+        "a_note_the_disk_refused_can_be_written_later",
+        a_note_the_disk_refused_can_be_written_later,
     ),
     (
         "a_running_backup_is_noticed_behind_another_dialog",

@@ -95,6 +95,7 @@ mod imp {
         pub showing: RefCell<Option<PigouneAssetObject>>,
         pub page_count: Cell<Option<u32>>,
         pub on_renamed: RefCell<Option<RenamedCallback>>,
+        pub saving_texts: Cell<bool>,
         pub on_text_changed: RefCell<Option<TextChangedCallback>>,
         #[template_child]
         pub favorite_button: TemplateChild<gtk::Button>,
@@ -447,6 +448,9 @@ impl PigouneAssetDetails {
         let Some(object) = imp.showing.borrow().clone() else {
             return;
         };
+        if imp.saving_texts.replace(true) {
+            return;
+        }
         for (field, typed) in self.typed_texts() {
             if typed.trim() != object.text(field)
                 && let Some(on_text_changed) = imp.on_text_changed.borrow().as_ref()
@@ -454,7 +458,16 @@ impl PigouneAssetDetails {
                 on_text_changed(&object, field, typed);
             }
         }
+        imp.saving_texts.set(false);
         self.summarize_credits();
+    }
+
+    pub(crate) fn has_unsaved_texts(&self) -> bool {
+        self.imp().showing.borrow().as_ref().is_some_and(|object| {
+            self.typed_texts()
+                .iter()
+                .any(|(field, typed)| typed.trim() != object.text(*field))
+        })
     }
 
     fn typed_texts(&self) -> [(TextField, String); 4] {

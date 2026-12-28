@@ -442,6 +442,7 @@ mod imp {
         pub draft_question: glib::WeakRef<adw::AlertDialog>,
         pub import_cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
         pub leave_confirmed: Cell<bool>,
+        pub unsaved_texts_told: Cell<bool>,
         pub warming: RefCell<Option<glib::JoinHandle<()>>>,
         pub update_news: RefCell<Option<UpdateNews>>,
         #[template_child]
@@ -821,7 +822,9 @@ mod imp {
 
     impl WindowImpl for PigouneWindow {
         fn close_request(&self) -> glib::Propagation {
-            self.asset_details.save_edits();
+            if self.obj().stays_for_unsaved_texts() && !self.leave_confirmed.get() {
+                return glib::Propagation::Stop;
+            }
             if !self.leave_confirmed.get()
                 && (self.obj().needs_leave_confirmation() || !self.obj().keep_draft())
             {
@@ -7753,8 +7756,18 @@ impl PigouneWindow {
         });
     }
 
+    fn stays_for_unsaved_texts(&self) -> bool {
+        let imp = self.imp();
+        imp.asset_details.save_edits();
+        let unsaved = imp.library.borrow().is_some() && imp.asset_details.has_unsaved_texts();
+        let already_told = imp.unsaved_texts_told.replace(unsaved);
+        unsaved && !already_told
+    }
+
     pub async fn confirm_leaving(&self) -> bool {
-        self.imp().asset_details.save_edits();
+        if self.stays_for_unsaved_texts() {
+            return false;
+        }
         if self.backup_or_restore_is_running() {
             self.explain_that_a_backup_is_running().await;
             return false;
