@@ -32,6 +32,7 @@ mod image_text;
 mod import;
 mod import_batch;
 mod import_plan;
+mod interrupted_write;
 mod known_backlog;
 mod layout;
 mod library_export;
@@ -62,7 +63,7 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::Duration;
 
-use rusqlite::{Connection, OpenFlags};
+use rusqlite::Connection;
 use uuid::Uuid;
 
 use crate::media::Dimensions;
@@ -203,8 +204,7 @@ impl Library {
 
         let exclusive_access = acquire_exclusive_access(root)?;
 
-        let mut connection =
-            Connection::open_with_flags(&database_path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+        let mut connection = interrupted_write::open(&database_path)?;
         if !schema::ensure_is_pigoune_database(&connection)? {
             return Err(LibraryError::NotALibrary(root.to_path_buf()));
         }

@@ -294,6 +294,13 @@ My logos.pigoune/
   A library created by a newer version of Pigoune is refused with a clear message.
 - SQLite runs with `journal_mode=DELETE` and `synchronous=FULL`: a library is a single file at
   rest and survives power failures.
+- `interrupted_write.rs` opens a database that was left in the middle of a write. SQLite first asks
+  whether another program is writing, and the document portal of Flatpak answers that question with an
+  input/output error, so a library outside the sandbox could no longer be opened after a crash or a
+  power cut. Only when that very question fails, the database is opened once with SQLite's
+  `unix-excl` file system, which takes a lock instead of asking: SQLite undoes the unfinished write
+  and removes its journal, then the database is opened as usual. `details_store.rs` does the same for
+  `visual-details.db`.
 - A library is locked while it is open, so that two windows cannot write to it at once.
 - The trash is a state in the database: files stay in place until the trash is emptied, which
   makes restoring exact.

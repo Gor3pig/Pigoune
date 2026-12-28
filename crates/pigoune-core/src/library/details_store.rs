@@ -4,7 +4,7 @@ use std::path::Path;
 
 use rusqlite::{Connection, ErrorCode};
 
-use super::{AssetId, LibraryError, layout};
+use super::{AssetId, LibraryError, interrupted_write, layout};
 
 const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS details.asset_details (
     asset_id TEXT PRIMARY KEY NOT NULL,
@@ -26,7 +26,15 @@ const FILE_SETTINGS: &str = "PRAGMA details.journal_mode = DELETE;
 
 pub fn attach(connection: &Connection, root: &Path) -> Result<(), LibraryError> {
     let path = layout::details_path(root);
-    match open_attached(connection, &path).and_then(|()| check_intact(connection)) {
+    let mut opened = open_attached(connection, &path);
+    if opened
+        .as_ref()
+        .is_err_and(interrupted_write::cannot_tell_who_writes)
+    {
+        let _ = connection.execute_batch("DETACH DATABASE details");
+        opened = interrupted_write::undo(&path).and_then(|()| open_attached(connection, &path));
+    }
+    match opened.and_then(|()| check_intact(connection)) {
         Ok(()) => {
             forget_orphans(connection);
             analyse_empty_images_once_more(connection);
