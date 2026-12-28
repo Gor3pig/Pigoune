@@ -5,7 +5,7 @@ use std::sync::Arc;
 use super::collection::{distinct_count, id_batches, ids_as_json};
 use super::query_cache::AssetRows;
 use super::view::{self, AssetView, SUBTREE};
-use super::{AssetId, Library, LibraryError, OriginalFile, layout};
+use super::{AssetId, CollectionId, Library, LibraryError, OriginalFile, layout};
 use crate::media::{
     self, AnimationTiming, AssetFormat, Dimensions, DominantColor, VisualAnalysis, VisualDetail,
     dominant_from_text,
@@ -85,6 +85,21 @@ impl Library {
             }
         }
         Ok(found)
+    }
+
+    pub(super) fn assets_directly_in(
+        &self,
+        collection: CollectionId,
+    ) -> Result<Vec<Asset>, LibraryError> {
+        let mut statement = self.connection.prepare(&format!(
+            "SELECT {ASSET_COLUMNS} FROM assets
+             WHERE id IN (SELECT asset_id FROM asset_collections WHERE collection_id = ?1)
+             AND trashed_at_unix_ms IS NULL
+             ORDER BY added_at_unix_ms, id"
+        ))?;
+        Ok(statement
+            .query_map([collection], asset_from_row)?
+            .collect::<Result<_, _>>()?)
     }
 
     pub fn all_are_favorite(&self, assets: &[AssetId]) -> Result<bool, LibraryError> {

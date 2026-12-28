@@ -189,22 +189,11 @@ impl Library {
         collection: CollectionId,
         context: &PlanContext,
     ) -> Result<Vec<FilePlan>, LibraryError> {
-        let mut statement = self.connection.prepare(
-            "SELECT assets.id FROM asset_collections
-             JOIN assets ON assets.id = asset_collections.asset_id
-             WHERE asset_collections.collection_id = ?1 AND assets.trashed_at_unix_ms IS NULL
-             ORDER BY assets.added_at_unix_ms, assets.id",
-        )?;
-        let ids = statement
-            .query_map([collection], |row| row.get(0))?
-            .collect::<Result<Vec<_>, _>>()?;
-        let mut files = Vec::new();
-        for id in ids {
-            if let Some(asset) = self.asset(id)? {
-                files.extend(self.file_plans(&asset, context));
-            }
-        }
-        Ok(files)
+        let assets = self.assets_directly_in(collection)?;
+        Ok(assets
+            .iter()
+            .flat_map(|asset| self.file_plans(asset, context))
+            .collect())
     }
 
     fn file_plans(&self, asset: &Asset, context: &PlanContext) -> Vec<FilePlan> {
