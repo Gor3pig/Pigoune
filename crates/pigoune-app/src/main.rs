@@ -199,11 +199,15 @@ mod zoom_comparison_tests;
 mod zoom_math;
 mod zoom_view;
 
+use std::time::Duration;
+
 use gettextrs::{bind_textdomain_codeset, bindtextdomain, textdomain};
 use gtk::prelude::*;
 use gtk::{gio, glib};
 
 use crate::config::{GETTEXT_PACKAGE, locale_dir};
+
+const LONGEST_SILENT_DELETION: Duration = Duration::from_secs(10);
 
 fn main() -> glib::ExitCode {
     languages::apply_chosen_language();
@@ -219,6 +223,7 @@ fn main() -> glib::ExitCode {
     });
     let code = application.run();
     taken_screenshot::wait_for_the_deletions();
+    pigoune_core::wait_for_deletions(LONGEST_SILENT_DELETION);
     code
 }
 

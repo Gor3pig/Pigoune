@@ -15,11 +15,11 @@ use gtk::{gdk, gio, glib, graphene};
 use pigoune_core::{
     AdoptError, AnnotatedError, AnnotationRender, AssetCommand, AssetError, AssetFilter, AssetId,
     AssetView, ChangeStamp, CollectionCommand, CollectionId, CollectionLook, CollectionPath,
-    CollectionRemoval, ConfirmedRemoval, Dimensions, DuplicateError, DuplicateKind, ExportProgress,
-    FlatFiles, HealthPlan, IgnoreId, IgnoredEntry, ImportError, ImportSummary, InterruptedWrite,
-    Library, LibraryError, LibraryExportReport, RemovalError, RenameRule, RgbaImage,
-    SIMILAR_DISTANCE, SimilarSearch, SmartCollection, SmartCollectionCommand, SmartCollectionId,
-    TRASH_RETENTION, Tag, TagCommand, TagError, TagId, TextField, TransferPlan, TrashEmptied,
+    CollectionRemoval, ConfirmedRemoval, Dimensions, DiscardedFiles, DuplicateError, DuplicateKind,
+    ExportProgress, FlatFiles, HealthPlan, IgnoreId, IgnoredEntry, ImportError, ImportSummary,
+    InterruptedWrite, Library, LibraryError, LibraryExportReport, RemovalError, RenameRule,
+    RgbaImage, SIMILAR_DISTANCE, SimilarSearch, SmartCollection, SmartCollectionCommand,
+    SmartCollectionId, TRASH_RETENTION, Tag, TagCommand, TagError, TagId, TextField, TransferPlan,
     UndoError, VisualAnalysis, VisualDetail, batch_command, dominant_colors, library_display_name,
     visual_analysis,
 };
@@ -4228,12 +4228,29 @@ impl PigouneWindow {
     }
 
     fn empty_trash(&self) {
-        match self.change_library(Library::empty_trash) {
+        match self.change_library(Library::take_trash_out) {
             Some(Err(error)) => self.show_library_error(&error),
-            Some(Ok(emptied)) => self.warn_about_files_left_behind(emptied.left_behind),
+            Some(Ok(discarded)) => self.delete_discarded_files(discarded),
             None => {}
         }
         self.refresh_assets();
+    }
+
+    fn delete_discarded_files(&self, discarded: DiscardedFiles) {
+        let hold = GtkWindowExt::application(self).map(|application| application.hold());
+        let generation = self.imp().library_generation.get();
+        let window = self.downgrade();
+        let work = gio::spawn_blocking(move || discarded.delete());
+        glib::spawn_future_local(async move {
+            let emptied = work.await;
+            drop(hold);
+            if let Ok(emptied) = emptied
+                && let Some(window) = window.upgrade()
+                && window.is_library_generation(generation)
+            {
+                window.warn_about_files_left_behind(emptied.left_behind);
+            }
+        });
     }
 
     fn warn_about_files_left_behind(&self, count: usize) {
@@ -4391,25 +4408,23 @@ impl PigouneWindow {
         {
             return;
         }
-        match self.change_library(Library::empty_expired_trash) {
-            Some(Ok(TrashEmptied {
-                removed: 0,
-                left_behind: 0,
-            }))
-            | None => {}
-            Some(Ok(emptied)) => {
+        match self.change_library(Library::take_expired_trash_out) {
+            Some(Ok(discarded)) if discarded.assets() == 0 => {}
+            None => {}
+            Some(Ok(discarded)) => {
+                let removed = discarded.assets();
+                self.delete_discarded_files(discarded);
                 self.refresh_assets();
                 let days = TRASH_RETENTION.as_secs() / SECONDS_PER_DAY;
                 self.show_toast(
                     &ngettext(
                         "{count} asset older than {days} days deleted from the trash for good",
                         "{count} assets older than {days} days deleted from the trash for good",
-                        u32::try_from(emptied.removed).unwrap_or(u32::MAX),
+                        u32::try_from(removed).unwrap_or(u32::MAX),
                     )
-                    .replace("{count}", &emptied.removed.to_string())
+                    .replace("{count}", &removed.to_string())
                     .replace("{days}", &days.to_string()),
                 );
-                self.warn_about_files_left_behind(emptied.left_behind);
             }
             Some(Err(error)) => self.show_library_error(&error),
         }

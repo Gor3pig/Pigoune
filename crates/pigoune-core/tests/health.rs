@@ -245,3 +245,55 @@ fn the_check_changes_nothing() {
 
     assert_eq!(library.visible_assets().expect("assets").len(), before);
 }
+
+#[test]
+fn files_being_deleted_are_not_reported_as_unrecorded() {
+    let workspace = tempfile::tempdir().expect("temporary folder");
+    let mut library = Library::create(workspace.path(), "Deleting").expect("library is created");
+    let asset = import(&mut library, "red-dot.png");
+    let file = stored_file(&library, asset);
+    library
+        .apply_asset_command(&pigoune_core::AssetCommand::SetTrashed {
+            assets: vec![asset],
+            trashed: true,
+        })
+        .expect("trashed");
+    let mut discarded = Some(library.take_trash_out().expect("taken out"));
+    let plan = library.health_plan().expect("planned");
+    let mut asked = 0;
+
+    let report = plan
+        .run(|_| {
+            asked += 1;
+            if asked == 3 {
+                assert!(file.exists());
+                let emptied = discarded.take().expect("still waiting").delete();
+                assert_eq!(emptied.left_behind, 0);
+            }
+            ControlFlow::Continue(())
+        })
+        .expect("not cancelled");
+
+    assert!(report.unrecorded.is_empty(), "{:?}", report.unrecorded);
+    assert!(!file.exists());
+}
+
+#[test]
+fn a_check_waiting_for_a_deletion_can_be_cancelled() {
+    let workspace = tempfile::tempdir().expect("temporary folder");
+    let mut library = Library::create(workspace.path(), "Waiting").expect("library is created");
+    let _discarded = library.take_trash_out().expect("taken out");
+    let plan = library.health_plan().expect("planned");
+    let mut asked = 0;
+
+    let report = plan.run(|_| {
+        asked += 1;
+        if asked < 4 {
+            ControlFlow::Continue(())
+        } else {
+            ControlFlow::Break(())
+        }
+    });
+
+    assert!(report.is_none());
+}

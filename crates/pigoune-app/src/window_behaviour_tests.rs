@@ -5583,7 +5583,26 @@ fn a_question_about_the_trash_only_concerns_its_own_library() {
     question.force_close();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 172] = [
+fn the_files_of_an_emptied_trash_are_deleted_in_the_background() {
+    let folder = Folder::new("trash-files");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let gone = ids(window)[0];
+    let file = {
+        let library = window.imp().library.borrow();
+        let library = library.as_ref().expect("a library");
+        let asset = library.asset(gone).expect("read").expect("recorded");
+        library.original_of(&asset).expect("safe").path().to_owned()
+    };
+    window.set_trashed(&[gone], true);
+
+    window.empty_trash();
+
+    assert_eq!(trashed(window), 0);
+    pump_until(|| !file.exists());
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 173] = [
     (
         "what_is_copied_after_images_is_never_replaced_by_them",
         what_is_copied_after_images_is_never_replaced_by_them,
@@ -6271,6 +6290,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 172] = [
     (
         "a_question_about_the_trash_only_concerns_its_own_library",
         a_question_about_the_trash_only_concerns_its_own_library,
+    ),
+    (
+        "the_files_of_an_emptied_trash_are_deleted_in_the_background",
+        the_files_of_an_emptied_trash_are_deleted_in_the_background,
     ),
 ];
 

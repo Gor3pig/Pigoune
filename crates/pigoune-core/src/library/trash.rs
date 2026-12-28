@@ -1,9 +1,11 @@
+use std::collections::HashMap;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use rusqlite::params;
 
+use super::deletion::Deletion;
 use super::{
     AssetId, Library, LibraryError, cache_guard, clock, details_store, ignored_duplicates, layout,
 };
@@ -16,16 +18,56 @@ pub struct TrashEmptied {
     pub left_behind: usize,
 }
 
+#[must_use]
+pub struct DiscardedFiles {
+    root: PathBuf,
+    assets: Vec<AssetId>,
+    _deletion: Deletion,
+}
+
+impl DiscardedFiles {
+    #[must_use]
+    pub fn assets(&self) -> usize {
+        self.assets.len()
+    }
+
+    #[must_use]
+    pub fn delete(self) -> TrashEmptied {
+        let renders = AnnotatedRenders::listed_in(&self.root);
+        let left_behind = self
+            .assets
+            .iter()
+            .filter(|asset| {
+                let is_gone = forget_files(&self.root, **asset, &renders);
+                Deletion::advance();
+                !is_gone
+            })
+            .count();
+        TrashEmptied {
+            removed: self.assets.len(),
+            left_behind,
+        }
+    }
+}
+
 impl Library {
     pub fn empty_trash(&mut self) -> Result<TrashEmptied, LibraryError> {
-        self.empty_trash_before(i64::MAX)
+        Ok(self.take_trash_out()?.delete())
     }
 
     pub fn empty_expired_trash(&mut self) -> Result<TrashEmptied, LibraryError> {
+        Ok(self.take_expired_trash_out()?.delete())
+    }
+
+    pub fn take_trash_out(&mut self) -> Result<DiscardedFiles, LibraryError> {
+        self.take_out_trash_before(i64::MAX)
+    }
+
+    pub fn take_expired_trash_out(&mut self) -> Result<DiscardedFiles, LibraryError> {
         let retention = i64::try_from(TRASH_RETENTION.as_millis()).unwrap_or(i64::MAX);
         let now = clock::now_unix_ms();
         self.restart_impossible_trash_dates(now)?;
-        self.empty_trash_before(now.saturating_sub(retention))
+        self.take_out_trash_before(now.saturating_sub(retention))
     }
 
     fn restart_impossible_trash_dates(&mut self, now_unix_ms: i64) -> Result<(), LibraryError> {
@@ -45,7 +87,11 @@ impl Library {
         Ok(())
     }
 
-    fn empty_trash_before(&mut self, limit_unix_ms: i64) -> Result<TrashEmptied, LibraryError> {
+    fn take_out_trash_before(
+        &mut self,
+        limit_unix_ms: i64,
+    ) -> Result<DiscardedFiles, LibraryError> {
+        let deletion = Deletion::begin(&self.root);
         let transaction = self.connection.transaction()?;
         let removed: Vec<AssetId> = {
             let mut statement = transaction.prepare(
@@ -71,25 +117,27 @@ impl Library {
         if !removed.is_empty() || removed_collections > 0 {
             self.history.clear();
         }
-        let left_behind = removed
-            .iter()
-            .filter(|asset| !forget_files(&self.root, **asset))
-            .count();
-        Ok(TrashEmptied {
-            removed: removed.len(),
-            left_behind,
+        Ok(DiscardedFiles {
+            root: self.root.clone(),
+            assets: removed,
+            _deletion: deletion,
         })
     }
 }
 
-fn forget_files(root: &Path, asset: AssetId) -> bool {
+fn forget_files(root: &Path, asset: AssetId, renders: &AnnotatedRenders) -> bool {
     let removed = super::storage_guard::remove_asset_folder(root, asset).is_ok();
-    forget_thumbnails(root, asset);
+    renders.forget(asset);
+    forget_plain_thumbnails(root, asset);
     removed
 }
 
 pub(super) fn forget_thumbnails(root: &Path, asset: AssetId) {
     forget_annotated_renders(root, asset);
+    forget_plain_thumbnails(root, asset);
+}
+
+fn forget_plain_thumbnails(root: &Path, asset: AssetId) {
     let thumbnails = layout::thumbnails_dir(root);
     if cache_guard::check_folder(root, &thumbnails).is_err() {
         return;
@@ -127,20 +175,39 @@ fn forget_drawings_in(bucket: &Path, asset: AssetId) {
 }
 
 pub(super) fn forget_annotated_renders(root: &Path, asset: AssetId) {
-    let annotated = layout::annotated_dir(root);
-    if cache_guard::check_folder(root, &annotated).is_err() {
-        return;
+    AnnotatedRenders::listed_in(root).forget(asset);
+}
+
+#[derive(Default)]
+struct AnnotatedRenders(HashMap<AssetId, Vec<PathBuf>>);
+
+impl AnnotatedRenders {
+    fn listed_in(root: &Path) -> Self {
+        let annotated = layout::annotated_dir(root);
+        if cache_guard::check_folder(root, &annotated).is_err() {
+            return Self::default();
+        }
+        let Ok(entries) = fs::read_dir(annotated) else {
+            return Self::default();
+        };
+        let mut renders: HashMap<AssetId, Vec<PathBuf>> = HashMap::new();
+        for entry in entries.flatten() {
+            let asset = entry
+                .file_name()
+                .to_str()
+                .and_then(layout::asset_of_annotated_render);
+            if let Some(asset) = asset
+                && entry.file_type().is_ok_and(|kind| kind.is_file())
+            {
+                renders.entry(asset).or_default().push(entry.path());
+            }
+        }
+        Self(renders)
     }
-    let Ok(entries) = fs::read_dir(annotated) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let named = entry
-            .file_name()
-            .to_str()
-            .is_some_and(|name| layout::is_annotated_render_of(asset, name));
-        if named && entry.file_type().is_ok_and(|kind| kind.is_file()) {
-            let _ = fs::remove_file(entry.path());
+
+    fn forget(&self, asset: AssetId) {
+        for render in self.0.get(&asset).into_iter().flatten() {
+            let _ = fs::remove_file(render);
         }
     }
 }

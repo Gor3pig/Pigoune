@@ -318,3 +318,28 @@ fn emptying_the_trash_does_not_count_a_folder_that_is_already_gone() {
     assert_eq!(emptied.removed, 1);
     assert_eq!(emptied.left_behind, 0);
 }
+
+#[test]
+fn the_records_leave_the_trash_before_their_files_are_deleted() {
+    let mut fixture = Fixture::new();
+    let gone = fixture.import("red-dot.png", None);
+    let kept = fixture.import("dark-circle.svg", None);
+    let gone_file = fixture.stored_file(gone);
+    let kept_file = fixture.stored_file(kept);
+    fixture.trash(&[gone]);
+
+    let discarded = fixture.library.take_trash_out().expect("taken out");
+
+    assert_eq!(discarded.assets(), 1);
+    assert!(fixture.library.asset(gone).expect("read").is_none());
+    assert!(gone_file.exists());
+    let again = fixture.import("red-dot.png", None);
+    let again_file = fixture.stored_file(again);
+
+    let emptied = discarded.delete();
+
+    assert_eq!((emptied.removed, emptied.left_behind), (1, 0));
+    assert!(!gone_file.exists());
+    assert!(kept_file.exists());
+    assert!(again_file.exists());
+}

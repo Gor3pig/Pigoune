@@ -13,6 +13,7 @@ mod clock;
 mod collection;
 mod collection_command;
 mod content;
+mod deletion;
 mod delivery;
 mod details_store;
 mod dimension_recheck;
@@ -85,6 +86,7 @@ pub use cache_guard::{
 };
 pub use collection::{Collection, CollectionLook, CollectionPath};
 pub use collection_command::{CollectionCommand, CollectionRemoval};
+pub use deletion::wait_for_deletions;
 pub use delivery::write_new_file;
 pub use drag_out::DragOutCheck;
 pub use duplicate_removal::{ConfirmedRemoval, MOST_CHOSEN_AT_ONCE, RemovalError};
@@ -136,7 +138,7 @@ pub use storage_guard::OriginalFile;
 pub use tag::{Tag, same_tag_name};
 pub use tag_command::{LONGEST_TAG_NAME, TagCommand, TagError};
 pub use thumbnail_cache::thumbnail_cache_bytes_in;
-pub use trash::{TRASH_RETENTION, TrashEmptied};
+pub use trash::{DiscardedFiles, TRASH_RETENTION, TrashEmptied};
 pub use typed_text_merging::with_typed_texts;
 pub use view::{AssetView, ViewCounts};
 

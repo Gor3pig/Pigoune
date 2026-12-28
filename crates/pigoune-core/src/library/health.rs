@@ -2,8 +2,13 @@ use std::collections::HashSet;
 use std::fs;
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::Duration;
 
+use super::deletion::Deletion;
 use super::{AssetId, Library, LibraryError, OriginalFile, content, layout};
+
+const DELETION_PATIENCE: Duration = Duration::from_millis(50);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HealthTarget {
@@ -109,6 +114,12 @@ impl HealthPlan {
         }
         if progress(HealthProgress { done: total, total }).is_break() {
             return None;
+        }
+        while Deletion::is_underway(&self.root) {
+            if progress(HealthProgress { done: total, total }).is_break() {
+                return None;
+            }
+            thread::sleep(DELETION_PATIENCE);
         }
         report.unrecorded = self.unrecorded_files();
         Some(report)

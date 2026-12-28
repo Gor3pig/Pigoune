@@ -108,6 +108,11 @@ pub fn annotated_render_owner(file_name: &str) -> Option<AssetId> {
         .then_some(id)
 }
 
+pub fn asset_of_annotated_render(file_name: &str) -> Option<AssetId> {
+    let id = file_name.get(..UUID_TEXT_LENGTH).and_then(AssetId::parse)?;
+    is_annotated_render_of(id, file_name).then_some(id)
+}
+
 pub fn is_annotated_render_of(id: AssetId, file_name: &str) -> bool {
     file_name
         .strip_prefix(&format!("{id}-"))
