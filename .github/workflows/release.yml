@@ -202,7 +202,8 @@ jobs:
         env:
           APPIMAGE_EXTRACT_AND_RUN: 1
         run: |
-          apt-get install -y --no-install-recommends xvfb xauth x11-utils dbus-daemon
+          apt-get purge -y --auto-remove libgtk-4-dev libadwaita-1-dev libgtk-4-1 libadwaita-1-0
+          apt-get install -y --no-install-recommends libegl1 libgl1 xvfb xauth x11-utils dbus-daemon
           .github/ci/check-that-it-starts.sh "$PWD"/Pigoune-*.AppImage
 
       - name: Attach the package to the release
