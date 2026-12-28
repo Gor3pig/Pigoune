@@ -247,12 +247,10 @@ impl Library {
                 continue;
             };
             let (source, extension) = self.source_of(asset, annotated.contains(id), flats)?;
-            let bytes = source.length()?;
             items.push(ExportItem {
                 source,
                 base: base_name_of(asset),
                 extension,
-                bytes,
             });
         }
         Ok(items)
@@ -525,7 +523,10 @@ struct ExportItem {
     source: Source,
     base: String,
     extension: Option<String>,
-    bytes: u64,
+}
+
+fn length_of(items: &[ExportItem]) -> Result<u64, LibraryError> {
+    items.iter().map(|item| item.source.length()).sum()
 }
 
 fn now_ms() -> u64 {
@@ -572,7 +573,7 @@ impl TransferPlan {
 
     #[must_use]
     pub fn bytes(&self) -> u64 {
-        self.items.iter().map(|item| item.bytes).sum()
+        length_of(&self.items).unwrap_or(0)
     }
 
     fn run_at(self, now_ms: u64, space: SpaceProbe<'_>) -> Result<Vec<PathBuf>, LibraryError> {
@@ -635,7 +636,7 @@ fn run_operation(
     export_lifetime::secure_root(root)?;
     export_lifetime::remove_unfinished(root);
     let items = items_for()?;
-    let bytes: u64 = items.iter().map(|item| item.bytes).sum();
+    let bytes = length_of(&items)?;
     let (_reservation, others) = export_lifetime::Reservation::of(library_root, bytes);
     let budget_roots = transfer_budget_roots(library_root);
     let budget_roots: Vec<&Path> = budget_roots.iter().map(PathBuf::as_path).collect();
@@ -726,13 +727,10 @@ pub fn private_copies(
 fn item_of_file(file: &Path) -> Result<ExportItem, LibraryError> {
     let text =
         |part: Option<&std::ffi::OsStr>| part.map(|part| part.to_string_lossy().into_owned());
-    let source = Source::Render(file.to_path_buf());
-    let bytes = source.length()?;
     Ok(ExportItem {
-        source,
+        source: Source::Render(file.to_path_buf()),
         base: text(file.file_stem()).ok_or_else(|| LibraryError::NotFound(file.to_path_buf()))?,
         extension: text(file.extension()),
-        bytes,
     })
 }
 
@@ -1063,6 +1061,23 @@ mod operations {
         plan(&library).run(&roomy).expect("copied");
         assert!(!staging.exists());
         assert!(other[0].exists());
+    }
+
+    #[test]
+    fn planning_a_copy_reads_no_file() {
+        let (_workspace, mut library) = library();
+        let id = import(&mut library, "red-dot.png");
+        let asset = library.asset(id).expect("read").expect("recorded");
+        let stored = library.original_of(&asset).expect("safe");
+        fs::remove_file(stored.path()).expect("removed");
+
+        let plan = library
+            .export_plan(&[id], &FlatFiles::new())
+            .expect("planned without looking at the file")
+            .expect("one image");
+
+        assert!(plan.run(&roomy).is_err());
+        assert!(entries(&library).is_empty(), "{:?}", entries(&library));
     }
 
     #[test]
