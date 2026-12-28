@@ -82,6 +82,7 @@ pub struct BackupPlan {
     root: PathBuf,
     folder_name: String,
     snapshot: Snapshot,
+    include_trash: bool,
     assets: Vec<AssetId>,
 }
 
@@ -141,9 +142,6 @@ impl Library {
             .to_str()
             .ok_or_else(|| LibraryError::UnsafeCache(snapshot.path.clone()))?;
         self.connection.execute("VACUUM main INTO ?1", [target])?;
-        if !include_trash {
-            drop_trashed_records(&snapshot.path)?;
-        }
         let assets = self.backed_up_assets(include_trash)?;
         let folder_name = self
             .root
@@ -154,6 +152,7 @@ impl Library {
             root: self.root.clone(),
             folder_name,
             snapshot,
+            include_trash,
             assets,
         })
     }
@@ -218,6 +217,9 @@ impl BackupPlan {
             .path
             .file_name()
             .map(|name| Underway::begin(&name.to_string_lossy()));
+        if !self.include_trash {
+            drop_trashed_records(&self.snapshot.path)?;
+        }
         let inventory = self.inventory()?;
         let total = inventory.entries.iter().map(|entry| entry.size).sum();
         let (archive, partial, file) = create_partial_archive(archive)?;
