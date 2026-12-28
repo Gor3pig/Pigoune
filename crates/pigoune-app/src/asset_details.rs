@@ -42,6 +42,12 @@ const TRASHED_PAGE: &str = "trashed";
 const PREVIEW_PIXELS: u32 = 512;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnsavedTexts {
+    asset: AssetId,
+    texts: Vec<(TextField, String)>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AnnotationAccess {
     None,
     Allowed { annotated: bool },
@@ -462,11 +468,14 @@ impl PigouneAssetDetails {
         self.summarize_credits();
     }
 
-    pub(crate) fn has_unsaved_texts(&self) -> bool {
-        self.imp().showing.borrow().as_ref().is_some_and(|object| {
-            self.typed_texts()
-                .iter()
-                .any(|(field, typed)| typed.trim() != object.text(*field))
+    pub(crate) fn unsaved_texts(&self) -> Option<UnsavedTexts> {
+        let showing = self.imp().showing.borrow();
+        let object = showing.as_ref()?;
+        let mut texts = Vec::from(self.typed_texts());
+        texts.retain(|(field, typed)| typed.trim() != object.text(*field));
+        (!texts.is_empty()).then(|| UnsavedTexts {
+            asset: object.id(),
+            texts,
         })
     }
 

@@ -1993,8 +1993,10 @@ fn a_note_the_disk_refused_keeps_the_window_open_once() {
         allow(0o755);
         return;
     }
-    window.imp().asset_details.type_note("last words");
-    window.imp().asset_details.imp().note_view.grab_focus();
+    let details = window.imp().asset_details.get();
+    details.type_note("last words");
+    details.imp().author_row.set_text("someone");
+    details.imp().note_view.grab_focus();
     pump(SHORT);
 
     window.close();
@@ -2010,6 +2012,14 @@ fn a_note_the_disk_refused_keeps_the_window_open_once() {
         explanation.close();
         pump(SHORT);
     }
+    details.type_note("other words");
+    window.close();
+    pump(SHORT);
+    let stays_for_others = window.is_visible();
+    if let Some(explanation) = window.visible_dialog() {
+        explanation.close();
+        pump(SHORT);
+    }
     window.close();
     pump(SHORT);
     let leaves = !window.is_visible();
@@ -2019,6 +2029,7 @@ fn a_note_the_disk_refused_keeps_the_window_open_once() {
     assert!(explained, "the reason is told");
     assert_eq!(explanations, 1, "the reason is told once");
     assert_eq!(typed, "last words");
+    assert!(stays_for_others, "words typed since then count too");
     assert!(leaves, "a broken disk never prevents from leaving");
 }
 

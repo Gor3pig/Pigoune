@@ -328,7 +328,7 @@ mod imp {
     use gtk::{gio, glib};
     use pigoune_core::{AssetFilter, AssetView, ChangeStamp, Dimensions, Library};
 
-    use crate::asset_details::PigouneAssetDetails;
+    use crate::asset_details::{PigouneAssetDetails, UnsavedTexts};
     use crate::asset_grid::PigouneAssetGrid;
     use std::rc::Rc;
 
@@ -442,7 +442,7 @@ mod imp {
         pub draft_question: glib::WeakRef<adw::AlertDialog>,
         pub import_cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
         pub leave_confirmed: Cell<bool>,
-        pub unsaved_texts_told: Cell<bool>,
+        pub unsaved_texts_told: RefCell<Option<UnsavedTexts>>,
         pub warming: RefCell<Option<glib::JoinHandle<()>>>,
         pub update_news: RefCell<Option<UpdateNews>>,
         #[template_child]
@@ -2790,6 +2790,14 @@ impl PigouneWindow {
         self.visible_dialog()
             .and_downcast::<adw::AlertDialog>()
             .is_some_and(|shown| shown.heading().as_deref() == Some(heading))
+    }
+
+    fn is_showing_an_alert_saying(&self, heading: &str, body: &str) -> bool {
+        self.visible_dialog()
+            .and_downcast::<adw::AlertDialog>()
+            .is_some_and(|shown| {
+                shown.heading().as_deref() == Some(heading) && shown.body() == body
+            })
     }
 
     fn is_showing_library_at(&self, root: &Path) -> bool {
@@ -5743,12 +5751,13 @@ impl PigouneWindow {
         match applied {
             Some(Ok(_)) => true,
             Some(Err(error)) => {
-                let alert = adw::AlertDialog::new(
-                    Some(&gettext("Unable to Change the Asset")),
-                    Some(&error_messages::describe_asset(&error)),
-                );
-                alert.add_response(CLOSE_RESPONSE, &gettext("_Close"));
-                alert.present(Some(self));
+                let title = gettext("Unable to Change the Asset");
+                let reason = error_messages::describe_asset(&error);
+                if !self.is_showing_an_alert_saying(&title, &reason) {
+                    let alert = adw::AlertDialog::new(Some(&title), Some(&reason));
+                    alert.add_response(CLOSE_RESPONSE, &gettext("_Close"));
+                    alert.present(Some(self));
+                }
                 false
             }
             None => false,
@@ -7759,9 +7768,13 @@ impl PigouneWindow {
     fn stays_for_unsaved_texts(&self) -> bool {
         let imp = self.imp();
         imp.asset_details.save_edits();
-        let unsaved = imp.library.borrow().is_some() && imp.asset_details.has_unsaved_texts();
-        let already_told = imp.unsaved_texts_told.replace(unsaved);
-        unsaved && !already_told
+        let unsaved = imp
+            .library
+            .borrow()
+            .as_ref()
+            .and_then(|_| imp.asset_details.unsaved_texts());
+        let told = imp.unsaved_texts_told.replace(unsaved.clone());
+        unsaved.is_some() && unsaved != told
     }
 
     pub async fn confirm_leaving(&self) -> bool {
