@@ -89,12 +89,30 @@ for binary in "${wrapped[@]}" "${plugins[@]}"; do
         fi
     done
 done
-cp -L /lib64/ld-linux-x86-64.so.2 "$app/usr/lib/ld-linux-x86-64.so.2"
-for module in /usr/lib/"$arch"-linux-gnu/libnss_files.so.2 /usr/lib/"$arch"-linux-gnu/libnss_dns.so.2; do
-    cp -L "$module" "$app/usr/lib/"
+glibc=$app/usr/lib/glibc
+mkdir -p "$glibc/gconv"
+dpkg -L libc6 | sed -n "s#^/usr/lib/$arch-linux-gnu/\([^/]*\.so\.[0-9]*\)\$#\1#p" | while read -r name; do
+    rm -f "$app/usr/lib/$name"
+    cp -L "/usr/lib/$arch-linux-gnu/$name" "$glibc/"
 done
-mkdir -p "$app/usr/lib/gconv"
-cp -r /usr/lib/"$arch"-linux-gnu/gconv/. "$app/usr/lib/gconv/"
+cp -r /usr/lib/"$arch"-linux-gnu/gconv/. "$glibc/gconv/"
+test -x "$glibc/ld-linux-x86-64.so.2"
+test -s "$glibc/libc.so.6"
+glibc_minor=$(ldd --version | sed -n '1s/.* 2\.\([0-9]*\)$/\1/p')
+test "$glibc_minor" -ge 43
+cat > "$app/usr/lib/launch" <<LAUNCH
+#!/bin/sh
+root=\$1
+shift
+system=/lib64/ld-linux-x86-64.so.2
+minor=\$("\$system" --version 2>/dev/null | sed -n '1s/.*release version 2\.\([0-9]*\).*/\1/p')
+if [ "\${minor:-0}" -gt $glibc_minor ]; then
+    exec "\$system" --library-path "\$root/usr/lib" "\$@"
+fi
+export GCONV_PATH="\$root/usr/lib/glibc/gconv"
+exec "\$root/usr/lib/glibc/ld-linux-x86-64.so.2" --library-path "\$root/usr/lib:\$root/usr/lib/glibc" "\$@"
+LAUNCH
+chmod +x "$app/usr/lib/launch"
 
 for binary in "${wrapped[@]}"; do
     real=$(basename "$binary")
@@ -118,7 +136,7 @@ export GS_FONTPATH="$root/usr/share/fonts/urw-base35"'
 here=\$(dirname "\$(readlink -f "\$0")")
 root=\${here%/usr/*}
 $extra
-exec "\$root/usr/lib/ld-linux-x86-64.so.2" --library-path "\$root/usr/lib" "\$here/$real" "\$@"
+exec "\$root/usr/lib/launch" "\$root" "\$here/$real" "\$@"
 WRAPPER
     chmod +x "$wrapper"
 done
@@ -157,7 +175,6 @@ here=$(dirname "$(readlink -f "$0")")
 export PIGOUNE_APPDIR=$here
 export PATH="$here/usr/bin:$PATH"
 export GSETTINGS_SCHEMA_DIR="$here/usr/share/glib-2.0/schemas"
-export GCONV_PATH="$here/usr/lib/gconv"
 export GLYCIN_DISABLE_SANDBOX=i-know-the-risks
 export GSK_RENDERER=${GSK_RENDERER:-ngl}
 runtimes=${XDG_RUNTIME_DIR:-/tmp}/pigoune-appimage-$(id -u)
