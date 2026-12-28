@@ -9,6 +9,7 @@ use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 use super::backup_io::{BackupPhase, BackupProgress, Meter};
+use super::export_lifetime::{self, Underway};
 use super::portable_name::with_accepted_name;
 use super::{AssetId, Library, LibraryError, cache_guard, ignored_duplicates, layout, schema};
 
@@ -179,7 +180,7 @@ pub(super) fn remove_interrupted_snapshots(root: &Path) {
             .and_then(|name| name.strip_prefix(SNAPSHOT_PREFIX))
             .and_then(|name| name.strip_suffix(SNAPSHOT_SUFFIX))
             .is_some_and(|id| Uuid::try_parse(id).is_ok());
-        if is_snapshot {
+        if is_snapshot && !name.to_str().is_some_and(export_lifetime::is_underway) {
             let _ = fs::remove_file(entry.path());
         }
     }
@@ -210,6 +211,11 @@ impl BackupPlan {
         verify: bool,
         progress: impl FnMut(BackupProgress) -> ControlFlow<()>,
     ) -> Result<Option<BackupReport>, BackupError> {
+        let _underway = self
+            .snapshot
+            .path
+            .file_name()
+            .map(|name| Underway::begin(&name.to_string_lossy()));
         let inventory = self.inventory()?;
         let total = inventory.entries.iter().map(|entry| entry.size).sum();
         let (archive, partial, file) = create_partial_archive(archive)?;

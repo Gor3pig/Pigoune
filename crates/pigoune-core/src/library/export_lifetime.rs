@@ -263,6 +263,10 @@ impl Drop for Underway {
     }
 }
 
+pub fn is_underway(operation: &str) -> bool {
+    underway().contains(operation)
+}
+
 fn underway() -> MutexGuard<'static, BTreeSet<String>> {
     UNDERWAY.lock().unwrap_or_else(PoisonError::into_inner)
 }

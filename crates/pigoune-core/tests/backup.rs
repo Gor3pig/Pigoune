@@ -584,6 +584,36 @@ fn the_working_copy_of_an_interrupted_backup_is_removed_at_the_next_opening() {
 }
 
 #[test]
+fn a_backup_goes_on_when_its_library_is_opened_again() {
+    let mut setup = Setup::new();
+    import(&mut setup.library, "green-square.webp");
+    let root = setup.library.root().to_path_buf();
+    let archive = setup.archive_path();
+    let plan = setup.library.backup_plan(true).expect("plan");
+    let mut library = Some(setup.library);
+
+    let report = plan
+        .run(&archive, true, |_| {
+            drop(library.take());
+            library = Some(Library::open(&root).expect("opened again"));
+            ControlFlow::Continue(())
+        })
+        .expect("backup succeeds")
+        .expect("not cancelled");
+    drop(plan);
+
+    let folder = setup.workspace.path().join("restored");
+    fs::create_dir(&folder).expect("restore folder");
+    let restored = restore(&report.archive, &folder);
+    assert_eq!(names_of(&restored, AssetView::All), ["green-square"]);
+    assert!(
+        leftovers(&root.join("cache"))
+            .iter()
+            .all(|name| !name.starts_with("backup-"))
+    );
+}
+
+#[test]
 fn names_that_look_like_windows_paths_survive_a_backup() {
     let workspace = tempfile::tempdir().expect("temporary directory");
     let mut library = Library::create(workspace.path(), "R\\D").expect("library");
