@@ -147,8 +147,7 @@ jobs:
 
       - name: Build the package
         run: |
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-            | sh -s -- -y --profile minimal --default-toolchain none
+          .github/ci/install-rust.sh
           . "$HOME/.cargo/env"
           packaging/build-deb.sh
 
@@ -195,8 +194,7 @@ jobs:
 
       - name: Build the package
         run: |
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-            | sh -s -- -y --profile minimal --default-toolchain none
+          .github/ci/install-rust.sh
           . "$HOME/.cargo/env"
           packaging/build-appimage.sh
 

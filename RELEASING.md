@@ -92,6 +92,10 @@ attached to the draft: the Flatpak package `pigoune-X.Y.Z.flatpak` (the recommen
 job of the release workflow, `complete`, fails when one of them is missing, so a failed
 package job must be fixed and rebuilt (see the last section) before publishing.
 
+The DEB and AppImage jobs, like the `Check` workflow, install Rust with
+`.github/ci/install-rust.sh`: it downloads the installer at a pinned version and checks its
+`sha256`, to update together.
+
 ## Release notes layout
 
 The notes of a GitHub release are written in English first, then in French, with the same

@@ -17,9 +17,8 @@ chown -R builder /work "$CARGO_HOME" "$RUSTUP_HOME"
 
 su builder --command '
     set -euo pipefail
-    curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs \
-        | sh -s -- -y --profile minimal --default-toolchain none
-    source "$CARGO_HOME/env"
     cd /work
+    .github/ci/install-rust.sh
+    source "$CARGO_HOME/env"
     PIGOUNE_REQUIRE_TEXT_READER=1 ./check.sh
 '
