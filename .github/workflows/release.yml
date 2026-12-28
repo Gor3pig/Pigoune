@@ -109,8 +109,11 @@ jobs:
           rpmbuild -bb packaging/pigoune.spec --define "_topdir $PWD/rpmbuild"
           cp rpmbuild/RPMS/x86_64/pigoune-*.rpm .
 
-      - name: Check that the package installs
-        run: dnf install -y --setopt=install_weak_deps=False ./pigoune-*.rpm
+      - name: Check that the package installs and starts
+        run: |
+          dnf install -y --setopt=install_weak_deps=False ./pigoune-*.rpm \
+            xorg-x11-server-Xvfb xorg-x11-xauth xwininfo dbus-daemon
+          .github/ci/check-that-it-starts.sh pigoune
 
       - name: Attach the package to the release
         env:
@@ -149,8 +152,10 @@ jobs:
           . "$HOME/.cargo/env"
           packaging/build-deb.sh
 
-      - name: Check that the package installs
-        run: apt-get install -y ./pigoune_*.deb
+      - name: Check that the package installs and starts
+        run: |
+          apt-get install -y ./pigoune_*.deb xvfb xauth x11-utils dbus-daemon
+          .github/ci/check-that-it-starts.sh pigoune
 
       - name: Attach the package to the release
         env:
@@ -194,6 +199,13 @@ jobs:
             | sh -s -- -y --profile minimal --default-toolchain none
           . "$HOME/.cargo/env"
           packaging/build-appimage.sh
+
+      - name: Check that the package starts
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: |
+          apt-get install -y --no-install-recommends xvfb xauth x11-utils dbus-daemon
+          .github/ci/check-that-it-starts.sh "$PWD"/Pigoune-*.AppImage
 
       - name: Attach the package to the release
         env:

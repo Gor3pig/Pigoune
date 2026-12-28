@@ -30,7 +30,9 @@ the tip of `dev`, so the two branches hold exactly the same commits and never dr
    container) and attaches it too, as does a third job for the DEB package
    (`packaging/build-deb.sh`, in an Ubuntu 26.04 container) and a fourth for the AppImage
    (`packaging/build-appimage.sh`, in the same container; it downloads the AppImage runtime
-   at a pinned version and checks its `sha256`, to update together when the runtime changes). The `Version` of the spec must match the tag, which the first
+   at a pinned version and checks its `sha256`, to update together when the runtime changes).
+   Each of these three jobs starts the package it built with `.github/ci/check-that-it-starts.sh`
+   and attaches it only if Pigoune opens its window. The `Version` of the spec must match the tag, which the first
    job checks. Write the release notes there, following the layout below, then publish it.
 5. Publishing the release starts the `Website` workflow, which puts the package in the signed
    Flatpak repository at `https://gor3pig.github.io/Pigoune/repo/`, and the DEB and RPM packages in the
@@ -117,4 +119,6 @@ content in both languages:
 ## Rebuilding a package
 
 The release workflow can also be started by hand from the Actions tab, with an existing tag,
-to rebuild and attach the Flatpak, RPM, DEB and AppImage packages of that release again.
+to rebuild and attach the Flatpak, RPM, DEB and AppImage packages of that release again. Choose
+that same tag under *Use workflow from*: the workflow calls scripts of `.github/ci`, which must
+come from the same version.
