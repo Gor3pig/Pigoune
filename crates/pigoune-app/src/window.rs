@@ -3193,6 +3193,15 @@ impl PigouneWindow {
         }))
     }
 
+    fn open_library_address(&self) -> Option<String> {
+        let library = self.imp().library.borrow();
+        Some(
+            known_everywhere(library.as_ref()?.root())
+                .to_string_lossy()
+                .into_owned(),
+        )
+    }
+
     fn store_recent_libraries(&self, paths: &[String]) {
         let paths: Vec<&str> = paths.iter().map(String::as_str).collect();
         if let Err(error) = self.settings().set_strv(settings::RECENT_LIBRARIES, paths) {
@@ -3203,11 +3212,7 @@ impl PigouneWindow {
 
     fn refresh_recent_libraries(&self) {
         let imp = self.imp();
-        let open = imp.library.borrow().as_ref().map(|library| {
-            known_everywhere(library.root())
-                .to_string_lossy()
-                .into_owned()
-        });
+        let open = self.open_library_address();
         let paths: Vec<String> =
             recent_libraries::limited(&self.recent_library_paths(), self.recent_libraries_limit())
                 .into_iter()
@@ -3267,12 +3272,7 @@ impl PigouneWindow {
 
     fn forget_recent_libraries(&self, kept: &[String]) {
         let before = self.recent_library_paths();
-        let open = self
-            .imp()
-            .library
-            .borrow()
-            .as_ref()
-            .map(|library| library.root().to_string_lossy().into_owned());
+        let open = self.open_library_address();
         let after: Vec<String> = before
             .iter()
             .filter(|path| kept.contains(path) || Some(*path) == open.as_ref())
