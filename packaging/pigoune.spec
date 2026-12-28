@@ -29,7 +29,7 @@ Requires:       glycin-loaders
 Requires:       bubblewrap
 Requires:       adwaita-icon-theme
 Recommends:     ghostscript
-Recommends:     tesseract
+Recommends:     /usr/bin/tesseract
 Recommends:     tesseract-langpack-deu
 Recommends:     tesseract-langpack-eng
 Recommends:     tesseract-langpack-fra
@@ -38,6 +38,14 @@ Recommends:     tesseract-langpack-nld
 Recommends:     tesseract-langpack-pol
 Recommends:     tesseract-langpack-por
 Recommends:     tesseract-langpack-spa
+Recommends:     tesseract-ocr-traineddata-deu
+Recommends:     tesseract-ocr-traineddata-eng
+Recommends:     tesseract-ocr-traineddata-fra
+Recommends:     tesseract-ocr-traineddata-ita
+Recommends:     tesseract-ocr-traineddata-nld
+Recommends:     tesseract-ocr-traineddata-pol
+Recommends:     tesseract-ocr-traineddata-por
+Recommends:     tesseract-ocr-traineddata-spa
 
 %description
 Pigoune is a GNOME application that keeps your icons, logos and
