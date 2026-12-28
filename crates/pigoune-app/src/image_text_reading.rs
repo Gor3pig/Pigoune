@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -6,15 +6,15 @@ use adw::prelude::*;
 use adw::subclass::prelude::ObjectSubclassIsExt;
 use gtk::{gio, glib};
 use pigoune_core::{
-    AnnotationRender, AssetFormat, AssetId, AssetView, LONGEST_PAGE_SIDE, Library, OcrEngine,
-    OcrError, OcrSetup, RgbaImage,
+    AnnotationRender, Asset, AssetFormat, AssetId, AssetView, LONGEST_PAGE_SIDE, OcrEngine,
+    OcrError, OcrSetup, OriginalFile, RgbaImage,
 };
 
 use pigoune_core::annotations::AnnotationDocument;
 
 use crate::analysis_pace::{LONGEST_UNRECORDED, Work};
 use crate::library_info_dialog::{AnalysisActions, ImageTextProgress};
-use crate::window::{PigouneWindow, readable_original};
+use crate::window::PigouneWindow;
 use crate::{annotated_files, asset_colors, error_messages, image_check, settings, thumbnails};
 
 const DRAWING_PIXELS: u32 = 1600;
@@ -226,7 +226,7 @@ async fn read_waiting_images(window: &glib::WeakRef<PigouneWindow>) -> Option<()
     loop {
         activity.wait_for_a_lull().await;
         window.upgrade()?.record_read_texts()?;
-        let batch = window.upgrade()?.next_batch(&away)?;
+        let batch = window.upgrade()?.next_batch(&away).await?;
         for image in &batch.images {
             if window.upgrade()?.has_texts_to_record() {
                 activity.wait_for_a_lull().await;
@@ -552,26 +552,46 @@ impl PigouneWindow {
         Ok(())
     }
 
-    fn next_batch(&self, away: &HashSet<AssetId>) -> Option<Batch> {
+    async fn next_batch(&self, away: &HashSet<AssetId>) -> Option<Batch> {
+        let (mut batch, originals) = self.waiting_batch(away)?;
+        let readable = gio::spawn_blocking(move || readable_among(&originals))
+            .await
+            .ok()?;
+        for image in &mut batch.images {
+            image.file = readable.get(&image.id).cloned();
+        }
+        Some(batch)
+    }
+
+    fn waiting_batch(&self, away: &HashSet<AssetId>) -> Option<(Batch, Vec<OriginalFile>)> {
         if !self.image_text_is_wanted() || self.imp().is_saving_power.get() {
             return None;
         }
         let (languages, recipe) = self.languages_now()?;
         let library = self.imp().library.borrow();
         let library = library.as_ref()?;
-        let mut images: Vec<WaitingImage> = library
+        let mut waiting = library
             .assets_awaiting_image_text(&recipe, WAITING_AT_ONCE + away.len())
-            .ok()?
-            .into_iter()
-            .filter(|id| !away.contains(id))
-            .filter_map(|id| waiting_image(library, id))
+            .ok()?;
+        waiting.retain(|id| !away.contains(id));
+        let assets = library.assets_among(&waiting).ok()?;
+        let mut annotations = library.annotation_renders_among(&waiting).ok()?;
+        let found = || waiting.iter().filter_map(|id| assets.get(id));
+        let originals = found()
+            .filter_map(|asset| library.original_of(asset).ok())
+            .collect();
+        let mut images: Vec<WaitingImage> = found()
+            .map(|asset| waiting_image(asset, annotations.remove(&asset.id)))
             .collect();
         images.sort_by_key(|image| image.work == Work::Heavy);
-        (!images.is_empty()).then(|| Batch {
-            generation: self.imp().library_generation.get(),
-            recipe,
-            languages,
-            images,
+        (!images.is_empty()).then(|| {
+            let batch = Batch {
+                generation: self.imp().library_generation.get(),
+                recipe,
+                languages,
+                images,
+            };
+            (batch, originals)
         })
     }
 
@@ -661,7 +681,7 @@ impl PigouneWindow {
     }
 }
 
-fn known_size(asset: &pigoune_core::Asset) -> (u32, u32) {
+fn known_size(asset: &Asset) -> (u32, u32) {
     match asset.format {
         AssetFormat::Svg | AssetFormat::Svgz => (u32::MAX, u32::MAX),
         _ => asset
@@ -670,28 +690,31 @@ fn known_size(asset: &pigoune_core::Asset) -> (u32, u32) {
     }
 }
 
-fn waiting_image(library: &Library, id: AssetId) -> Option<WaitingImage> {
-    let asset = library.asset(id).ok().flatten()?;
-    let annotation = library.annotation_render(id).ok()?;
+fn readable_among(originals: &[OriginalFile]) -> HashMap<AssetId, PathBuf> {
+    originals
+        .iter()
+        .filter(|original| original.check().is_ok())
+        .map(|original| (original.id(), original.path().to_path_buf()))
+        .collect()
+}
+
+fn waiting_image(asset: &Asset, annotation: Option<AnnotationRender>) -> WaitingImage {
     let usual = match asset.format {
         AssetFormat::Svg | AssetFormat::Svgz => DRAWING_PIXELS,
         _ => LONGEST_PAGE_SIDE,
     };
-    Some(WaitingImage {
-        id,
-        file: readable_original(library, &asset),
-        size: known_size(&asset),
-        work: Work::of(&asset),
-        pixels: shown_shape(&asset, annotation.as_ref())
+    WaitingImage {
+        id: asset.id,
+        file: None,
+        size: known_size(asset),
+        work: Work::of(asset),
+        pixels: shown_shape(asset, annotation.as_ref())
             .map_or(usual, |shape| pixels_to_read(usual, shape)),
         annotation,
-    })
+    }
 }
 
-fn shown_shape(
-    asset: &pigoune_core::Asset,
-    annotation: Option<&AnnotationRender>,
-) -> Option<(u32, u32)> {
+fn shown_shape(asset: &Asset, annotation: Option<&AnnotationRender>) -> Option<(u32, u32)> {
     annotation
         .and_then(|render| AnnotationDocument::from_json(&render.document).ok()?.crop)
         .map(|crop| (crop.width, crop.height))
