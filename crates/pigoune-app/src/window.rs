@@ -17,11 +17,11 @@ use pigoune_core::{
     AssetView, ChangeStamp, CollectionCommand, CollectionId, CollectionLook, CollectionPath,
     CollectionRemoval, ConfirmedRemoval, Dimensions, DiscardedFiles, DuplicateError, DuplicateKind,
     ExportProgress, FlatFiles, HealthPlan, IgnoreId, IgnoredEntry, ImportError, ImportSummary,
-    InterruptedWrite, Library, LibraryError, LibraryExportReport, RemovalError, RenameRule,
-    RgbaImage, SIMILAR_DISTANCE, SimilarSearch, SmartCollection, SmartCollectionCommand,
-    SmartCollectionId, TRASH_RETENTION, Tag, TagCommand, TagError, TagId, TextField, TransferPlan,
-    UndoError, VisualAnalysis, VisualDetail, batch_command, dominant_colors, library_display_name,
-    visual_analysis,
+    InterruptedWrite, Library, LibraryError, LibraryExportReport, OriginalFile, RemovalError,
+    RenameRule, RgbaImage, SIMILAR_DISTANCE, SimilarSearch, SmartCollection,
+    SmartCollectionCommand, SmartCollectionId, TRASH_RETENTION, Tag, TagCommand, TagError, TagId,
+    TextField, TransferPlan, UndoError, VisualAnalysis, VisualDetail, batch_command,
+    dominant_colors, library_display_name, visual_analysis,
 };
 
 use crate::analysis_pace::{self, LONGEST_UNRECORDED, Work};
@@ -3113,8 +3113,8 @@ impl PigouneWindow {
     ) -> Result<bool, String> {
         self.store_finished_drawings();
         let unhashed = self
-            .files_awaiting(|library| library.assets_awaiting_visual_hash(usize::MAX))
-            .unwrap_or_default();
+            .every_file_awaiting(|library| library.assets_awaiting_visual_hash(usize::MAX))
+            .await;
         if !unhashed.is_empty()
             && !self
                 .analyse_for_search(unhashed, false, canceled, progress)
@@ -3123,8 +3123,8 @@ impl PigouneWindow {
             return Ok(false);
         }
         let candidates = self
-            .files_awaiting(Library::duplicate_candidates_awaiting_detail)
-            .unwrap_or_default();
+            .every_file_awaiting(Library::duplicate_candidates_awaiting_detail)
+            .await;
         if candidates.is_empty() {
             return Ok(true);
         }
@@ -3191,16 +3191,33 @@ impl PigouneWindow {
         &self,
         awaiting: impl Fn(&Library) -> Result<Vec<AssetId>, LibraryError>,
     ) -> Option<Vec<(AssetId, PathBuf, PathBuf)>> {
+        Some(readable_files(self.originals_awaiting(awaiting)?))
+    }
+
+    async fn every_file_awaiting(
+        &self,
+        awaiting: impl Fn(&Library) -> Result<Vec<AssetId>, LibraryError>,
+    ) -> Vec<(AssetId, PathBuf, PathBuf)> {
+        let originals = self.originals_awaiting(awaiting).unwrap_or_default();
+        gio::spawn_blocking(move || readable_files(originals))
+            .await
+            .unwrap_or_default()
+    }
+
+    fn originals_awaiting(
+        &self,
+        awaiting: impl Fn(&Library) -> Result<Vec<AssetId>, LibraryError>,
+    ) -> Option<Vec<(OriginalFile, PathBuf)>> {
         let library = self.imp().library.borrow();
         let library = library.as_ref()?;
         let ids = awaiting(library).ok()?;
+        let assets = library.assets_among(&ids).ok()?;
         Some(
-            ids.into_iter()
-                .filter_map(|id| library.asset(id).ok().flatten())
+            ids.iter()
+                .filter_map(|id| assets.get(id))
                 .filter_map(|asset| {
                     Some((
-                        asset.id,
-                        readable_original(library, &asset)?,
+                        library.original_of(asset).ok()?,
                         library.thumbnail_file(asset.id, THUMBNAIL_PIXELS),
                     ))
                 })
@@ -9357,6 +9374,14 @@ impl PigouneWindow {
         settings::store_int(settings, settings::WINDOW_HEIGHT, height);
         settings::store_bool(settings, settings::WINDOW_MAXIMIZED, self.is_maximized());
     }
+}
+
+fn readable_files(originals: Vec<(OriginalFile, PathBuf)>) -> Vec<(AssetId, PathBuf, PathBuf)> {
+    originals
+        .into_iter()
+        .filter(|(original, _)| original.check().is_ok())
+        .map(|(original, thumbnail)| (original.id(), original.path().to_path_buf(), thumbnail))
+        .collect()
 }
 
 pub(crate) fn readable_original(library: &Library, asset: &pigoune_core::Asset) -> Option<PathBuf> {
