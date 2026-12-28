@@ -29,11 +29,22 @@ struct Contents {
     items: Vec<Item>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RestoreReport {
+    pub library: PathBuf,
+    pub missing: usize,
+}
+
+struct Extracted {
+    renamed: Vec<(PathBuf, PathBuf)>,
+    missing: usize,
+}
+
 pub fn restore_backup(
     archive: &Path,
     parent: &Path,
     progress: impl FnMut(BackupProgress) -> ControlFlow<()>,
-) -> Result<Option<PathBuf>, BackupError> {
+) -> Result<Option<RestoreReport>, BackupError> {
     if !parent.is_dir() {
         return Err(LibraryError::NotFound(parent.to_path_buf()).into());
     }
@@ -58,7 +69,7 @@ pub fn restore_backup(
             deliver,
         )
     });
-    let ControlFlow::Continue(renamed) = extracted? else {
+    let ControlFlow::Continue(Extracted { renamed, missing }) = extracted? else {
         return Ok(None);
     };
     if let Some(refused) = refused.into_iter().next() {
@@ -70,7 +81,10 @@ pub fn restore_backup(
     fs::create_dir_all(layout::files_dir(staging.path()))?;
     staging.promote_to(&destination)?;
     delivery::settle_folder(parent);
-    Ok(Some(destination))
+    Ok(Some(RestoreReport {
+        library: destination,
+        missing,
+    }))
 }
 
 fn extract_items<F: FnMut(BackupProgress) -> ControlFlow<()>>(
@@ -80,8 +94,9 @@ fn extract_items<F: FnMut(BackupProgress) -> ControlFlow<()>>(
     root: &Path,
     meter: &mut Meter<F>,
     deliver: &dyn Fn(Delivery<()>),
-) -> Result<ControlFlow<(), Vec<(PathBuf, PathBuf)>>, BackupError> {
+) -> Result<ControlFlow<(), Extracted>, BackupError> {
     let mut renamed = Vec::new();
+    let mut missing = 0;
     for item in items {
         if let Some(folder) = root.join(&item.relative).parent() {
             fs::create_dir_all(folder)?;
@@ -93,10 +108,12 @@ fn extract_items<F: FnMut(BackupProgress) -> ControlFlow<()>>(
         let path = root.join(&relative);
         if item.relative == Path::new(layout::DATABASE_FILE_NAME) {
             check_database(&path)?;
-            if let Some(missing) = first_missing_file(&path, items)?
+            let absent = missing_files(&path, items)?;
+            missing = absent.len();
+            if let Some(first) = absent.into_iter().next()
                 && has_an_altered_name(reader, &mut File::open(archive)?)?
             {
-                return Err(BackupError::Damaged(missing));
+                return Err(BackupError::Damaged(first));
             }
         }
         deliver(Delivery {
@@ -109,7 +126,7 @@ fn extract_items<F: FnMut(BackupProgress) -> ControlFlow<()>>(
             renamed.push((item.relative.clone(), relative));
         }
     }
-    Ok(ControlFlow::Continue(renamed))
+    Ok(ControlFlow::Continue(Extracted { renamed, missing }))
 }
 
 fn check_that_the_drive_accepts(folder: &Path) -> io::Result<()> {
@@ -226,17 +243,18 @@ fn check_database(database: &Path) -> Result<(), BackupError> {
     Ok(())
 }
 
-fn first_missing_file(database: &Path, items: &[Item]) -> Result<Option<String>, BackupError> {
+fn missing_files(database: &Path, items: &[Item]) -> Result<Vec<String>, BackupError> {
     let archived: HashSet<&Path> = items.iter().map(|item| item.relative.as_path()).collect();
     let connection = Connection::open_with_flags(database, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     let mut statement = connection.prepare("SELECT stored_path FROM assets")?;
+    let mut missing = Vec::new();
     for path in statement.query_map([], |row| row.get::<_, String>(0))? {
         let path = path?;
         if !archived.contains(Path::new(&path)) {
-            return Ok(Some(path));
+            missing.push(path);
         }
     }
-    Ok(None)
+    Ok(missing)
 }
 
 fn has_an_altered_name(

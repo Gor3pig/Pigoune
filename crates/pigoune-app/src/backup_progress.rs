@@ -1,4 +1,4 @@
-use gettextrs::gettext;
+use gettextrs::{gettext, ngettext};
 use gtk::glib;
 use pigoune_core::{BackupPhase, BackupProgress};
 
@@ -14,6 +14,15 @@ pub fn status_text(progress: &BackupProgress) -> String {
     gettext("{done} of {total}")
         .replace("{done}", &size_text(progress.done))
         .replace("{total}", &size_text(progress.total))
+}
+
+pub fn missing_text(assets: usize) -> String {
+    ngettext(
+        "{count} asset has no readable file and is not in the archive.",
+        "{count} assets have no readable file and are not in the archive.",
+        u32::try_from(assets).unwrap_or(u32::MAX),
+    )
+    .replace("{count}", &assets.to_string())
 }
 
 pub fn size_text(bytes: u64) -> String {

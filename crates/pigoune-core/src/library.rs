@@ -75,7 +75,7 @@ pub use asset::Asset;
 pub use asset_command::{AssetCommand, AssetError, TextField};
 pub use backup::{BACKUP_EXTENSION, BackupError, BackupPlan, BackupReport, free_backup_path};
 pub use backup_io::{BackupPhase, BackupProgress};
-pub use backup_restore::restore_backup;
+pub use backup_restore::{RestoreReport, restore_backup};
 pub use batch_import::{
     ImportControl, ImportEnding, ImportProgress, ImportSummary, LARGE_FILE_BYTES,
 };

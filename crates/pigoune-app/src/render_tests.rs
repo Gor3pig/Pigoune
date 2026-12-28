@@ -1744,6 +1744,7 @@ fn rendering_suite() {
     crate::backup_tests::a_backup_cancelled_while_running_closes_the_window_and_leaves_nothing();
     crate::backup_tests::the_restore_button_needs_both_a_backup_and_a_folder();
     crate::backup_tests::a_restored_backup_becomes_a_new_library_that_the_button_opens();
+    crate::backup_tests::a_restoration_tells_how_many_images_the_backup_lacks();
     crate::backup_tests::a_file_that_is_not_a_backup_is_refused_and_creates_nothing();
     crate::backup_tests::a_restoration_cancelled_while_running_closes_the_window_and_leaves_nothing(
     );

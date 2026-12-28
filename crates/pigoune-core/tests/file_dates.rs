@@ -163,7 +163,8 @@ fn a_backup_carries_the_dates_into_the_restored_library() {
     fs::create_dir(&target).expect("folder");
     let restored = restore_backup(&archive, &target, |_| ControlFlow::Continue(()))
         .expect("restore")
-        .expect("done");
+        .expect("done")
+        .library;
     drop(library);
     let reopened = Library::open(&restored).expect("opens");
     assert_eq!(

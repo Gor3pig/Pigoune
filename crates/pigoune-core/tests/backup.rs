@@ -78,7 +78,7 @@ fn restore(archive: &Path, folder: &Path) -> Library {
     let restored = restore_backup(archive, folder, keep_going)
         .expect("restore succeeds")
         .expect("not cancelled");
-    Library::open(&restored).expect("the restored library opens")
+    Library::open(&restored.library).expect("the restored library opens")
 }
 
 fn names_of(library: &Library, view: AssetView) -> Vec<String> {
@@ -215,10 +215,12 @@ fn restoring_twice_never_overwrites_an_existing_library() {
     let folder = setup.restore_folder();
     let first = restore_backup(&archive, &folder, keep_going)
         .expect("first")
-        .expect("done");
+        .expect("done")
+        .library;
     let second = restore_backup(&archive, &folder, keep_going)
         .expect("second")
-        .expect("done");
+        .expect("done")
+        .library;
     assert_eq!(first.file_name().expect("name"), "Essai.pigoune");
     assert_eq!(second.file_name().expect("name"), "Essai (2).pigoune");
     assert!(Library::open(&first).is_ok());
@@ -424,6 +426,38 @@ fn a_backup_made_without_a_missing_image_is_still_restored() {
     let restored = restore(&archive, &folder);
 
     assert_eq!(names_of(&restored, AssetView::All).len(), 2);
+}
+
+#[test]
+fn a_restoration_counts_the_images_missing_from_the_backup() {
+    let mut setup = Setup::new();
+    import(&mut setup.library, "red-dot.png");
+    let whole = setup.back_up(true, false);
+    let missing = import(&mut setup.library, "blue-photo.jpg");
+    let asset = setup.library.asset(missing).expect("read").expect("asset");
+    fs::remove_file(setup.library.root().join(&asset.stored_path)).expect("removed");
+    let partial = setup
+        .library
+        .backup_plan(true)
+        .expect("plan")
+        .run(
+            &setup.workspace.path().join("Partial.zip"),
+            true,
+            keep_going,
+        )
+        .expect("backup succeeds")
+        .expect("not cancelled")
+        .archive;
+    let folder = setup.restore_folder();
+    let missing_from = |archive: &Path| {
+        restore_backup(archive, &folder, keep_going)
+            .expect("restore succeeds")
+            .expect("not cancelled")
+            .missing
+    };
+
+    assert_eq!(missing_from(&whole), 0);
+    assert_eq!(missing_from(&partial), 1);
 }
 
 #[test]

@@ -348,6 +348,7 @@ pub fn a_restored_backup_becomes_a_new_library_that_the_button_opens() {
     assert!(restored.is_dir());
     let description = text(dialog.imp().done_page.description());
     assert!(description.contains("“Essai”"), "{description}");
+    assert!(!description.contains("readable file"), "{description}");
     assert!(!description.contains(&target.0.to_string_lossy().into_owned()));
     assert!(opened.borrow().is_empty(), "nothing opens by itself");
     drop(library);
@@ -363,6 +364,34 @@ pub fn a_restored_backup_becomes_a_new_library_that_the_button_opens() {
             .len(),
         2
     );
+    window.close();
+}
+
+pub fn a_restoration_tells_how_many_images_the_backup_lacks() {
+    let folder = Folder::new("restore-lacking");
+    let library = library_in(&folder, &["red-dot.png", "navy-tile.bmp"]);
+    let lost = {
+        let library = library.borrow();
+        let asset = library.visible_assets().expect("assets")[0].clone();
+        library.root().join(asset.stored_path)
+    };
+    std::fs::remove_file(lost).expect("removed");
+    let archive = archive_of(&library, &folder);
+    let target = Folder::new("restore-lacking-target");
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let (window, dialog) = open_restore(&opened);
+    dialog.choose_archive_file(archive);
+    dialog.choose_folder(target.0.clone());
+
+    dialog.imp().start_button.emit_clicked();
+    wait_until(|| restore_page(&dialog) == "done");
+
+    let description = text(dialog.imp().done_page.description());
+    assert!(
+        description.contains("1 asset has no readable file"),
+        "{description}"
+    );
+    dialog.close();
     window.close();
 }
 

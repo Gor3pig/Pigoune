@@ -309,14 +309,7 @@ impl PigouneBackupDialog {
             lines.push(gettext("The archive was verified."));
         }
         if report.unavailable > 0 {
-            lines.push(
-                ngettext(
-                    "{count} asset has no readable file and is not in the archive.",
-                    "{count} assets have no readable file and are not in the archive.",
-                    u32::try_from(report.unavailable).unwrap_or(u32::MAX),
-                )
-                .replace("{count}", &report.unavailable.to_string()),
-            );
+            lines.push(backup_progress::missing_text(report.unavailable));
         }
         imp.done_page
             .set_description(Some(&glib::markup_escape_text(&lines.join("\n"))));

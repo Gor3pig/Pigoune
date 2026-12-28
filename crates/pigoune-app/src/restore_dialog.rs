@@ -7,7 +7,9 @@ use adw::prelude::*;
 use adw::subclass::prelude::*;
 use gettextrs::gettext;
 use gtk::{gio, glib};
-use pigoune_core::{BACKUP_EXTENSION, BackupProgress, library_display_name, restore_backup};
+use pigoune_core::{
+    BACKUP_EXTENSION, BackupProgress, RestoreReport, library_display_name, restore_backup,
+};
 
 use crate::backup_progress;
 use crate::error_messages;
@@ -246,7 +248,7 @@ impl PigouneRestoreDialog {
         imp.running.set(false);
         self.set_can_close(true);
         match outcome {
-            Ok(Ok(Some(restored))) => self.show_done(restored),
+            Ok(Ok(Some(report))) => self.show_done(report),
             Ok(Ok(None)) => {
                 self.force_close();
             }
@@ -275,10 +277,15 @@ impl PigouneRestoreDialog {
             .set_label(&backup_progress::status_text(&progress));
     }
 
-    fn show_done(&self, restored: PathBuf) {
+    fn show_done(&self, report: RestoreReport) {
         let imp = self.imp();
-        let description = gettext("“{name}” was created in the folder you chose.")
+        let restored = report.library;
+        let mut description = gettext("“{name}” was created in the folder you chose.")
             .replace("{name}", &library_display_name(&restored));
+        if report.missing > 0 {
+            description.push('\n');
+            description.push_str(&backup_progress::missing_text(report.missing));
+        }
         imp.done_page
             .set_description(Some(&glib::markup_escape_text(&description)));
         imp.restored.replace(Some(restored));
