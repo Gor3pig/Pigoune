@@ -18,6 +18,7 @@ use crate::drag_icon;
 use crate::found_flash;
 use crate::grid_columns;
 use crate::held_modifiers::held;
+use crate::host_path;
 use crate::list_diff;
 use crate::thumbnails::ThumbnailCache;
 
@@ -1385,7 +1386,7 @@ impl PigouneAssetGrid {
         }
         self.set_cursor(None);
         self.keep_waiting_tile(None);
-        let offered = files.provider(&drag_content::documents_mount());
+        let offered = files.provider(&host_path::documents_mount());
         let content = drag_content::drag_provider(dragged, offered);
         self.imp().drag_files.replace(files);
         self.imp().drag_offer.set(Some(&content));

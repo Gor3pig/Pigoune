@@ -11,30 +11,45 @@ const PORTAL_OBJECT_PATH: &str = "/org/freedesktop/portal/documents";
 const PORTAL_INTERFACE: &str = "org.freedesktop.portal.Documents";
 const PORTAL_TIMEOUT_MS: i32 = 1000;
 const DOCUMENTS_MOUNT_NAME: &str = "doc";
+const DOCUMENTS_INSIDE_FLATPAK: &str = "/run/flatpak/doc";
 
 thread_local! {
     static KNOWN_HOST_PATHS: RefCell<HashMap<PathBuf, PathBuf>> = RefCell::new(HashMap::new());
 }
 
 #[must_use]
+pub fn documents_mount() -> PathBuf {
+    glib::user_runtime_dir().join(DOCUMENTS_MOUNT_NAME)
+}
+
+#[must_use]
+pub fn known_everywhere(path: &Path) -> PathBuf {
+    known_through(path, &documents_mount())
+}
+
+fn known_through(path: &Path, mount: &Path) -> PathBuf {
+    path.strip_prefix(DOCUMENTS_INSIDE_FLATPAK)
+        .map_or_else(|_| path.to_path_buf(), |inside| mount.join(inside))
+}
+
+#[must_use]
 pub fn shown_path(path: &Path) -> PathBuf {
-    let mount = glib::user_runtime_dir().join(DOCUMENTS_MOUNT_NAME);
-    let Some(document) = DocumentPath::within(path, &mount) else {
-        return path.to_path_buf();
+    let path = &known_everywhere(path);
+    let Some(document) = DocumentPath::within(path, &documents_mount()) else {
+        return path.clone();
     };
     if let Some(known) = KNOWN_HOST_PATHS.with_borrow(|known| known.get(path).cloned()) {
         return known;
     }
     let shown = host_document_path(&document.id)
-        .map_or_else(|| path.to_path_buf(), |host| document.placed_in(&host));
-    KNOWN_HOST_PATHS.with_borrow_mut(|known| known.insert(path.to_path_buf(), shown.clone()));
+        .map_or_else(|| path.clone(), |host| document.placed_in(&host));
+    KNOWN_HOST_PATHS.with_borrow_mut(|known| known.insert(path.clone(), shown.clone()));
     shown
 }
 
 #[must_use]
 pub fn true_path(path: &Path) -> Option<PathBuf> {
-    let mount = glib::user_runtime_dir().join(DOCUMENTS_MOUNT_NAME);
-    true_path_beside(path, &mount, host_document_path)
+    true_path_beside(path, &documents_mount(), host_document_path)
 }
 
 fn true_path_beside(
@@ -42,8 +57,9 @@ fn true_path_beside(
     mount: &Path,
     host_of: impl Fn(&str) -> Option<PathBuf>,
 ) -> Option<PathBuf> {
+    let path = &known_through(path, mount);
     if !path.starts_with(mount) {
-        return Some(path.to_path_buf());
+        return Some(path.clone());
     }
     let document = DocumentPath::within(path, mount)?;
     let host = host_of(&document.id).filter(|host| host.is_absolute())?;
@@ -112,7 +128,7 @@ fn path_from_bytes(bytes: &[u8]) -> PathBuf {
 mod tests {
     use std::path::{Path, PathBuf};
 
-    use super::{DocumentPath, path_from_bytes, true_path_beside};
+    use super::{DocumentPath, known_through, path_from_bytes, true_path_beside};
 
     const MOUNT: &str = "/run/user/1000/doc";
 
@@ -174,6 +190,45 @@ mod tests {
             }),
             None
         );
+    }
+
+    #[test]
+    fn both_addresses_of_the_documents_lead_to_the_same_true_path() {
+        let folder = |_: &str| Some(PathBuf::from("/srv/Pictures/Screenshots"));
+        for mount in [MOUNT, "/run/flatpak/doc"] {
+            let chosen = Path::new(mount).join("a1b2/Screenshots");
+            let shot = chosen.join("shot.png");
+            let true_path = |path: &Path| true_path_beside(path, Path::new(MOUNT), folder);
+            assert_eq!(
+                true_path(&chosen),
+                Some(PathBuf::from("/srv/Pictures/Screenshots"))
+            );
+            assert_eq!(
+                true_path(&shot),
+                Some(PathBuf::from("/srv/Pictures/Screenshots/shot.png"))
+            );
+            assert_eq!(
+                true_path_beside(&shot, Path::new(MOUNT), |_| None),
+                None,
+                "a silent portal never makes {mount} a true path"
+            );
+        }
+    }
+
+    #[test]
+    fn only_the_documents_of_the_sandbox_get_the_address_known_everywhere() {
+        let known = |path: &str| known_through(Path::new(path), Path::new(MOUNT));
+        assert_eq!(
+            known("/run/flatpak/doc/a1b2/Logos.pigoune"),
+            Path::new("/run/user/1000/doc/a1b2/Logos.pigoune")
+        );
+        for unchanged in [
+            "/run/user/1000/doc/a1b2/Logos.pigoune",
+            "/run/flatpak/documents/Logos.pigoune",
+            "/srv/run/flatpak/doc/a1b2/Logos.pigoune",
+        ] {
+            assert_eq!(known(unchanged), Path::new(unchanged));
+        }
     }
 
     #[test]

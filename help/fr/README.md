@@ -697,7 +697,13 @@ Votre bureau enregistre aussi sa propre copie de la capture, en général dans *
 
 Pigoune ne supprime que le fichier exact que votre bureau vient d’enregistrer pour lui, après avoir vérifié son emplacement, sa date et son contenu. Au moindre doute, la copie reste à sa place et Pigoune vous le dit. Les captures que vous faites sans Pigoune, et tous vos autres fichiers, ne sont jamais touchés.
 
-Deux cas avec le Flatpak : si votre bureau enregistre ses captures dans un autre dossier, Pigoune vous donne son nom pour que vous puissiez le choisir ; et sur un système plus ancien, comme Ubuntu 24.04, Pigoune ne peut pas savoir où est la copie, qui reste donc toujours en place.
+Quand la copie reste, Pigoune vous dit pourquoi :
+
+- **Elle est dans un autre dossier** : Pigoune vous donne son nom pour que vous puissiez le choisir dans les préférences.
+- **Le dossier choisi est en lecture seule pour Pigoune** : choisissez-le à nouveau dans les préférences, sans l’option de lecture seule du sélecteur de dossier.
+- **Votre système n’indique pas où est la copie** : cela arrive avec le Flatpak sur un système plus ancien, comme Ubuntu 24.04. La copie y reste toujours.
+- **Le disque ne permet pas une suppression sûre** : certains disques, souvent externes, ne pourraient pas rendre le fichier si une dernière vérification échouait, donc Pigoune n’y touche pas.
+- **La copie n’a pas pu être identifiée avec certitude** : par exemple, elle a été modifiée depuis la capture.
 
 Quand ce réglage est activé, une capture que vous quittez sans l’enregistrer n’est gardée nulle part. Si votre ordinateur s’arrête au moment précis de la suppression, la copie peut se retrouver à côté de sa place habituelle, dans un dossier nommé « Pigoune » suivi de lettres et de chiffres.
 

@@ -21,7 +21,18 @@ pub enum Fate {
     Gone,
     Kept,
     KeptIn(PathBuf),
+    KeptReadOnly(PathBuf),
+    KeptOnThisDisk,
+    NotLocated,
+    NotStoredYet,
     LeftToTheSystem,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Obstacle {
+    Doubt,
+    ReadOnly,
+    NoLinks,
 }
 
 #[derive(Debug, Clone)]
@@ -71,8 +82,10 @@ impl TakenScreenshot {
             return Fate::Gone;
         }
         match self.located(chosen, true_path) {
-            Ok(place) if self.delete_only_this_one(&place) => Fate::Gone,
-            Ok(_) => Fate::Kept,
+            Ok(place) => match self.delete_only_this_one(&place) {
+                Ok(()) => Fate::Gone,
+                Err(obstacle) => obstacle.fate_in(chosen),
+            },
             Err(fate) => fate,
         }
     }
@@ -82,7 +95,7 @@ impl TakenScreenshot {
         chosen: Option<&Path>,
         true_path: impl Fn(&Path) -> Option<PathBuf>,
     ) -> Result<PathBuf, Fate> {
-        let original = true_path(&self.path).ok_or(Fate::Kept)?;
+        let original = true_path(&self.path).ok_or(Fate::NotLocated)?;
         if original == self.path {
             return Ok(original);
         }
@@ -94,28 +107,22 @@ impl TakenScreenshot {
         reached.ok_or_else(|| where_it_stays(&original))
     }
 
-    fn delete_only_this_one(&self, place: &Path) -> bool {
-        let Some(stamp) = self.recognized_at(place) else {
-            return false;
-        };
-        let Some(aside) = Aside::next_to(place) else {
-            return false;
-        };
-        if !aside.could_be_given_back(place) {
-            return false;
-        }
+    fn delete_only_this_one(&self, place: &Path) -> Result<(), Obstacle> {
+        let stamp = self.recognized_at(place).ok_or(Obstacle::Doubt)?;
+        let aside = Aside::next_to(place)?;
+        aside.could_be_given_back(place)?;
         #[cfg(test)]
         tests::reach(tests::Step::Checked);
         if !aside.receive(place) {
-            return false;
+            return Err(Obstacle::Doubt);
         }
         #[cfg(test)]
         tests::reach(tests::Step::SetAside);
         if self.is_proven_by(&aside.file, stamp) && aside.delete() {
-            return true;
+            return Ok(());
         }
         aside.put_back(place);
-        false
+        Err(Obstacle::Doubt)
     }
 
     fn is_proven_by(&self, file: &Path, stamp: Stamp) -> bool {
@@ -144,6 +151,30 @@ impl TakenScreenshot {
 
     fn has_the_content_of(&self, file: &Path) -> bool {
         fs::read(file).is_ok_and(|content| content == self.content.as_ref())
+    }
+}
+
+impl Obstacle {
+    fn fate_in(self, chosen: Option<&Path>) -> Fate {
+        match (self, chosen) {
+            (Self::NoLinks, _) => Fate::KeptOnThisDisk,
+            (Self::ReadOnly, Some(folder)) => Fate::KeptReadOnly(folder.to_path_buf()),
+            (Self::ReadOnly, None) | (Self::Doubt, _) => Fate::Kept,
+        }
+    }
+
+    fn of_a_new_folder(error: &io::Error) -> Self {
+        match error.kind() {
+            io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem => Self::ReadOnly,
+            _ => Self::Doubt,
+        }
+    }
+
+    fn of_a_link(error: &io::Error) -> Self {
+        match error.kind() {
+            io::ErrorKind::PermissionDenied | io::ErrorKind::Unsupported => Self::NoLinks,
+            _ => Self::Doubt,
+        }
     }
 }
 
@@ -209,23 +240,25 @@ struct Aside {
 }
 
 impl Aside {
-    fn next_to(place: &Path) -> Option<Self> {
+    fn next_to(place: &Path) -> Result<Self, Obstacle> {
         let name = format!("Pigoune {}", glib::uuid_string_random());
-        let folder = place.parent()?.join(name);
-        let file = folder.join(place.file_name()?);
+        let folder = place.parent().ok_or(Obstacle::Doubt)?.join(name);
+        let file = folder.join(place.file_name().ok_or(Obstacle::Doubt)?);
         fs::DirBuilder::new()
             .mode(OWNER_ONLY)
             .create(&folder)
-            .ok()?;
-        Some(Self { folder, file })
+            .map_err(|error| Obstacle::of_a_new_folder(&error))?;
+        Ok(Self { folder, file })
     }
 
-    fn could_be_given_back(&self, place: &Path) -> bool {
-        let is_possible = fs::hard_link(place, &self.file).is_ok() && self.delete_name();
-        if !is_possible {
+    fn could_be_given_back(&self, place: &Path) -> Result<(), Obstacle> {
+        let trial = fs::hard_link(place, &self.file)
+            .map_err(|error| Obstacle::of_a_link(&error))
+            .and_then(|()| self.delete_name().then_some(()).ok_or(Obstacle::Doubt));
+        if trial.is_err() {
             self.close();
         }
-        is_possible
+        trial
     }
 
     fn receive(&self, place: &Path) -> bool {
@@ -313,14 +346,19 @@ fn where_it_stays(original: &Path) -> Fate {
 mod tests {
     use std::cell::RefCell;
     use std::collections::BTreeMap;
-    use std::fs;
-    use std::io::Write;
-    use std::os::unix::fs::symlink;
+    use std::fs::{self, Permissions};
+    use std::io::{self, Write};
+    use std::os::unix::fs::{PermissionsExt, symlink};
     use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicU32, Ordering};
     use std::time::{Duration, SystemTime};
 
-    use super::{Fate, TakenScreenshot};
+    use super::{Fate, Obstacle, TakenScreenshot};
+
+    const EPERM: i32 = 1;
+    const ENOENT: i32 = 2;
+    const ENOSYS: i32 = 38;
+    const EOPNOTSUPP: i32 = 95;
 
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub enum Step {
@@ -741,7 +779,7 @@ mod tests {
         let sandbox = place.in_a_sandbox();
         let taken = sandbox.taken();
         let fate = taken.delete_located(Some(&sandbox.chosen), |_| None);
-        assert_eq!(fate, Fate::Kept);
+        assert_eq!(fate, Fate::NotLocated);
 
         let original = place.shot.clone();
         let without_its_folder = |path: &Path| (path == sandbox.given).then(|| original.clone());
@@ -752,6 +790,30 @@ mod tests {
             );
         }
         assert_eq!(place.contents().len(), 2);
+    }
+
+    #[test]
+    fn a_folder_that_may_only_be_read_is_named_and_left_as_it_is() {
+        let place = Place::new();
+        let sandbox = place.in_a_sandbox();
+        let before = place.files();
+        let rights = |mode| fs::set_permissions(&place.pictures, Permissions::from_mode(mode));
+
+        rights(0o500).expect("read only");
+        let fate = sandbox.delete("~/Pictures/shot.png", "~/Pictures");
+        rights(0o700).expect("given back");
+
+        assert_eq!(fate, Fate::KeptReadOnly(sandbox.chosen.clone()));
+        assert!(before.keys().all(|file| file.exists()));
+    }
+
+    #[test]
+    fn a_disk_without_links_is_told_apart_from_a_doubt() {
+        let of = |code| Obstacle::of_a_link(&io::Error::from_raw_os_error(code));
+        for refused in [EPERM, EOPNOTSUPP, ENOSYS] {
+            assert_eq!(of(refused).fate_in(None), Fate::KeptOnThisDisk);
+        }
+        assert_eq!(of(ENOENT).fate_in(None), Fate::Kept);
     }
 
     #[test]

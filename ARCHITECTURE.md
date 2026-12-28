@@ -103,7 +103,10 @@ to change it.
   tests, for example `asset_sort.rs`, `grid_columns.rs`, `tag_cloud.rs` or `asset_facts.rs`.
 - Inside Flatpak, folders chosen in the file chooser arrive as document portal paths
   (`/run/user/<uid>/doc/<id>/...`). `host_path.rs` asks the portal for the real location, which
-  is only shown to the user: the library is still opened through the portal path.
+  is only shown to the user: the library is still opened through the portal path. Since
+  xdg-desktop-portal 1.22.2 the same folder can also arrive as `/run/flatpak/doc/<id>/...`, an
+  address that only exists inside the sandbox: `known_everywhere` turns it into the first form,
+  and every path that is compared, remembered or given to another application goes through it.
 - **Update banner.** Inside Flatpak, `flatpak_updates.rs` asks the Flatpak portal for an update
   monitor, which checks the repository Pigoune was installed from. Pigoune gets no network
   access of its own. `update_news.rs` turns the portal signals into a state (available,
@@ -179,7 +182,8 @@ to change it.
   asks for the folder of the screenshots once. `GetHostPaths` (portal 1.19 or later) then gives the
   real place of the screenshot inside that folder, and the file handed out by the portal has to
   disappear at the moment the copy is moved away, which proves that both are the same. Without
-  these answers, nothing is deleted.
+  these answers, nothing is deleted. `Fate` carries the reason why a copy stays, and `editor.rs`
+  words it, so that the user knows what to do.
 - Work repeated over many images goes through `InOrder` (`in_order.rs`), which runs a few jobs at
   once and gives their results in the order of the list: up to four images when a search for
   duplicates analyzes what is missing, up to three for Convert and Export, where

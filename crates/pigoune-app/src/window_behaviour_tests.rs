@@ -1453,7 +1453,7 @@ impl ScreenshotRig {
 }
 
 fn was_told_that_a_copy_stayed() -> bool {
-    last_toast().contains("could not be deleted")
+    last_toast().contains("could not be identified for certain")
 }
 
 fn forget_toasts() {
@@ -1535,7 +1535,9 @@ fn saving_another_picture_never_deletes_an_earlier_screenshot() {
     assert!(first.exists(), "no draft holds it");
     std::fs::remove_file(&blocked).expect("drafts can be written again");
 
+    forget_toasts();
     window.annotate_screenshot(shot_in(&second));
+    assert!(last_toast().contains("not stored yet"), "{}", last_toast());
     pump_until(|| !second.exists());
     assert!(!second.exists());
     assert!(first.exists(), "nothing holds the first one");

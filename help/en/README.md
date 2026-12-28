@@ -697,7 +697,13 @@ Your desktop also saves its own copy of the screenshot, usually in **Pictures** 
 
 Pigoune only deletes the very file your desktop has just saved for it, after checking its location, its date and its content. If anything is in doubt, the copy stays where it is and Pigoune tells you. Screenshots you take without Pigoune, and all your other files, are never touched.
 
-Two cases with the Flatpak: if your desktop saves its screenshots in another folder, Pigoune gives you its name so that you can choose it; and on an older system, such as Ubuntu 24.04, Pigoune cannot know where the copy is, so it always stays.
+When the copy stays, Pigoune tells you why:
+
+- **It is in another folder**: Pigoune gives you its name so that you can choose it in Preferences.
+- **The chosen folder is read-only for Pigoune**: choose it again in Preferences, without the read-only option of the folder chooser.
+- **Your system does not say where the copy is**: this happens with the Flatpak on an older system, such as Ubuntu 24.04. The copy always stays there.
+- **The disk does not allow a safe deletion**: some disks, often external ones, could not give the file back if a last check failed, so Pigoune does not touch it.
+- **The copy could not be identified for certain**: for example, it was changed since it was taken.
 
 With this setting on, a screenshot you leave without saving it is not kept anywhere. If your computer stops at the very moment of the deletion, the copy may be found next to its usual place, in a folder named “Pigoune” followed by letters and digits.
 

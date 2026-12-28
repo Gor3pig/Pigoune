@@ -11,6 +11,17 @@ pub fn with_opened(recent: &[String], opened: &str, limit: usize) -> Vec<String>
 }
 
 #[must_use]
+pub fn each_once(paths: impl Iterator<Item = String>) -> Vec<String> {
+    let mut found = Vec::new();
+    for path in paths {
+        if !found.contains(&path) {
+            found.push(path);
+        }
+    }
+    found
+}
+
+#[must_use]
 pub fn limited(recent: &[String], limit: usize) -> Vec<String> {
     recent.iter().take(limit).cloned().collect()
 }
@@ -64,7 +75,7 @@ fn parent_folder(path: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{labels, limited, with_opened, with_restored, without};
+    use super::{each_once, labels, limited, with_opened, with_restored, without};
 
     const LIMIT: usize = 5;
 
@@ -81,6 +92,12 @@ mod tests {
             with_restored(&paths(&["/new", "/a"]), &before, 3),
             paths(&["/new", "/a", "/b"])
         );
+    }
+
+    #[test]
+    fn a_library_listed_twice_keeps_its_first_place() {
+        let listed = paths(&["/b", "/a", "/b", "/c", "/a"]);
+        assert_eq!(each_once(listed.into_iter()), paths(&["/b", "/a", "/c"]));
     }
 
     #[test]

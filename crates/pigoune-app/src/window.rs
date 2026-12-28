@@ -66,7 +66,7 @@ use crate::export_progress::ExportRun;
 use crate::flatpak_updates::FlatpakUpdates;
 use crate::grid_header::SearchScope;
 use crate::health_page::{Adopted, HealthActions, Refusal, Replaced, Trashed};
-use crate::host_path;
+use crate::host_path::{self, known_everywhere};
 use crate::image_conversion::{self, ConversionSettings, Converted, Lifetime};
 use crate::import_progress_dialog::PigouneImportProgressDialog;
 use crate::import_report;
@@ -2720,7 +2720,7 @@ impl PigouneWindow {
             .library
             .borrow()
             .as_ref()
-            .is_some_and(|library| library.root() == root)
+            .is_some_and(|library| known_everywhere(library.root()) == known_everywhere(root))
     }
 
     fn show_library(&self, library: Library) {
@@ -2731,7 +2731,9 @@ impl PigouneWindow {
         self.close_library_info();
         let imp = self.imp();
         imp.window_title.set_title(&library.name());
-        let path = library.root().to_string_lossy().into_owned();
+        let path = known_everywhere(library.root())
+            .to_string_lossy()
+            .into_owned();
         settings::store_string(self.settings(), settings::LAST_LIBRARY_PATH, &path);
         imp.asset_grid.forget_assets();
         imp.asset_grid.forget_thumbnails();
@@ -3165,11 +3167,12 @@ impl PigouneWindow {
     }
 
     fn recent_library_paths(&self) -> Vec<String> {
-        self.settings()
-            .strv(settings::RECENT_LIBRARIES)
-            .iter()
-            .map(ToString::to_string)
-            .collect()
+        let stored = self.settings().strv(settings::RECENT_LIBRARIES);
+        recent_libraries::each_once(stored.iter().map(|path| {
+            known_everywhere(Path::new(path.as_str()))
+                .to_string_lossy()
+                .into_owned()
+        }))
     }
 
     fn store_recent_libraries(&self, paths: &[String]) {
@@ -3182,11 +3185,11 @@ impl PigouneWindow {
 
     fn refresh_recent_libraries(&self) {
         let imp = self.imp();
-        let open = imp
-            .library
-            .borrow()
-            .as_ref()
-            .map(|library| library.root().to_string_lossy().into_owned());
+        let open = imp.library.borrow().as_ref().map(|library| {
+            known_everywhere(library.root())
+                .to_string_lossy()
+                .into_owned()
+        });
         let paths: Vec<String> =
             recent_libraries::limited(&self.recent_library_paths(), self.recent_libraries_limit())
                 .into_iter()

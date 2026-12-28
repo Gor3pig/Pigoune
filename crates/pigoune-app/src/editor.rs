@@ -245,6 +245,35 @@ mod imp {
     impl BinImpl for PigouneEditor {}
 }
 
+fn copy_notice(fate: &Fate) -> Option<String> {
+    let about = |text: String, folder: &Path| {
+        let name = folder.file_name().unwrap_or(folder.as_os_str());
+        text.replace("{folder}", &name.to_string_lossy())
+    };
+    let text = match fate {
+        Fate::Gone | Fate::LeftToTheSystem => return None,
+        Fate::Kept => {
+            gettext("Your desktop’s copy could not be identified for certain: it was kept")
+        }
+        Fate::KeptIn(folder) => about(
+            gettext("Your desktop’s copy stayed in “{folder}”: choose this folder in Preferences"),
+            folder,
+        ),
+        Fate::KeptReadOnly(folder) => about(
+            gettext("“{folder}” is read-only for Pigoune: choose it again in Preferences"),
+            folder,
+        ),
+        Fate::KeptOnThisDisk => {
+            gettext("This disk does not allow a safe deletion: your desktop’s copy was kept")
+        }
+        Fate::NotLocated => {
+            gettext("This system does not say where your desktop’s copy is: it was kept")
+        }
+        Fate::NotStoredYet => gettext("Screenshot not stored yet: your desktop’s copy was kept"),
+    };
+    Some(text)
+}
+
 async fn encoded_original(texture: &gdk::Texture) -> Option<glib::Bytes> {
     let png = image_conversion::png_bytes(texture).await.ok()?;
     Some(glib::Bytes::from_owned(png))
@@ -396,23 +425,13 @@ impl PigouneEditor {
         let left = self.imp().taken_file.take();
         if left.is_some_and(|(_, settings)| settings.boolean(settings::ONLY_KEEP_SCREENSHOTS_HERE))
         {
-            self.tell_what_became_of_the_copy(&Fate::Kept);
+            self.tell_what_became_of_the_copy(&Fate::NotStoredYet);
         }
     }
 
     fn tell_what_became_of_the_copy(&self, fate: &Fate) {
-        match fate {
-            Fate::Gone | Fate::LeftToTheSystem => {}
-            Fate::Kept => self.notice(&gettext(
-                "The copy saved by your desktop could not be deleted",
-            )),
-            Fate::KeptIn(folder) => {
-                let name = folder.file_name().unwrap_or(folder.as_os_str());
-                let text = gettext(
-                    "Your desktop’s copy stayed in “{folder}”: choose this folder in Preferences",
-                );
-                self.notice(&text.replace("{folder}", &name.to_string_lossy()));
-            }
+        if let Some(text) = copy_notice(fate) {
+            self.notice(&text);
         }
     }
 

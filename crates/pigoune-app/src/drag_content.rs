@@ -4,6 +4,8 @@ use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 use pigoune_core::{AssetId, CollectionId, SmartCollectionId, TagId};
 
+use crate::host_path::known_everywhere;
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, glib::Boxed)]
 #[boxed_type(name = "PigouneDraggedAssets")]
 pub struct DraggedAssets(pub Vec<AssetId>);
@@ -20,25 +22,26 @@ pub struct DraggedTag(pub TagId);
 #[boxed_type(name = "PigouneDraggedSmartCollection")]
 pub struct DraggedSmartCollection(pub SmartCollectionId);
 
-pub fn documents_mount() -> PathBuf {
-    glib::user_runtime_dir().join("doc")
-}
-
 pub fn needs_real_paths(copies: &[PathBuf], documents: &Path) -> bool {
-    copies.iter().any(|copy| copy.starts_with(documents))
+    copies
+        .iter()
+        .any(|copy| known_everywhere(copy).starts_with(documents))
 }
 
 pub fn uri_list(copies: &[PathBuf]) -> glib::Bytes {
     let mut text = String::new();
     for copy in copies {
-        text.push_str(&gio::File::for_path(copy).uri());
+        text.push_str(&gio::File::for_path(known_everywhere(copy)).uri());
         text.push_str("\r\n");
     }
     glib::Bytes::from_owned(text.into_bytes())
 }
 
 pub fn path_list(copies: &[PathBuf]) -> glib::Bytes {
-    let paths: Vec<_> = copies.iter().map(|copy| copy.to_string_lossy()).collect();
+    let paths: Vec<_> = copies
+        .iter()
+        .map(|copy| known_everywhere(copy).to_string_lossy().into_owned())
+        .collect();
     glib::Bytes::from_owned(paths.join("\n").into_bytes())
 }
 
@@ -72,8 +75,11 @@ mod tests {
     use pigoune_core::AssetId;
 
     use crate::drag_files::DragFiles;
+    use crate::host_path::documents_mount;
 
-    use super::{DraggedAssets, drag_provider, files_provider, needs_real_paths, uri_list};
+    use super::{
+        DraggedAssets, drag_provider, files_provider, needs_real_paths, path_list, uri_list,
+    };
 
     fn documents() -> PathBuf {
         PathBuf::from("/run/user/1000/doc")
@@ -111,6 +117,19 @@ mod tests {
             "file:///run/user/1000/doc/7eab6aad/Ma%20biblioth%C3%A8que.pigoune/cache/export/op/a%20b.png\r\n\
              file:///data/app/cache/export/op/a.png\r\n"
         );
+    }
+
+    #[test]
+    fn an_address_of_the_sandbox_is_given_as_other_applications_know_it() {
+        let copy = PathBuf::from("/run/flatpak/doc/7eab6aad/Logos.pigoune/cache/a.png");
+        let mount = documents_mount();
+        let known = mount.join("7eab6aad/Logos.pigoune/cache/a.png");
+
+        assert!(needs_real_paths(std::slice::from_ref(&copy), &mount));
+        let paths = path_list(std::slice::from_ref(&copy));
+        assert_eq!(paths.as_ref(), known.to_string_lossy().as_bytes());
+        let addresses = String::from_utf8(uri_list(&[copy]).to_vec()).expect("text");
+        assert_eq!(addresses, format!("file://{}\r\n", known.display()));
     }
 
     #[test]
