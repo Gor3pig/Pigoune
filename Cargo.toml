@@ -29,3 +29,4 @@ opt-level = 2
 
 [profile.release]
 lto = "thin"
+codegen-units = 1
