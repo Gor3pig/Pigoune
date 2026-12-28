@@ -96,6 +96,21 @@ impl Preparation {
         }
     }
 
+    pub fn unless_failed(self) -> Option<Self> {
+        let (give, result) = mpsc::channel();
+        match self.result.try_recv() {
+            Ok(Err(error)) => {
+                (self.reactions.fail)(&error);
+                return None;
+            }
+            Ok(Ok(copies)) => {
+                let _ = give.send(Ok(copies));
+            }
+            Err(_) => return Some(self),
+        }
+        Some(Self { result, ..self })
+    }
+
     pub fn done(&self) -> async_channel::Receiver<()> {
         self.done.clone()
     }

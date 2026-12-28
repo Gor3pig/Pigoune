@@ -1454,6 +1454,33 @@ fn a_drag_released_before_its_files_are_ready_is_explained() {
     grid.escape();
     grid.release_the_drag();
     assert_eq!(told().len(), 1, "giving up on purpose needs no explanation");
+    wait_for_the_removal(grid);
+
+    assert!(grid.drag_content(ids(window)).is_none());
+    pump_until(|| drag_files_are_ready(grid));
+    grid.release_the_drag();
+    assert_eq!(told().len(), 2, "nothing was dropped although all is ready");
+    wait_for_the_removal(grid);
+    let exports = open_root(window).join("cache/export");
+    let left = std::fs::read_dir(exports).map_or(0, |entries| {
+        let folders = entries.flatten().filter(|entry| entry.path().is_dir());
+        folders.count()
+    });
+    assert_eq!(left, 0, "the copies nobody received are removed");
+
+    let (clearing, given_up) = async_channel::bounded::<()>(1);
+    grid.imp().drag_given_up.replace(Some(given_up));
+    assert!(grid.drag_content(ids(window)).is_none());
+    std::fs::remove_dir_all(open_root(window).join("files")).expect("removed");
+    drop(clearing);
+    pump_until(|| drag_files_are_ready(grid));
+    grid.release_the_drag();
+    assert_eq!(
+        told().last(),
+        Some(&crate::drag_export::preparation_text()),
+        "the real reason is given"
+    );
+    assert_eq!(told().len(), 3);
     crate::drag_files::HOLDS_NOTHING.set(false);
 }
 

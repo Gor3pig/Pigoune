@@ -1432,10 +1432,14 @@ impl PigouneAssetGrid {
     }
 
     pub(crate) fn release_the_drag(&self) {
-        if self.imp().drag_preparation.borrow().is_none() {
+        let Some((_, preparation)) = self.imp().drag_preparation.take() else {
             return;
-        }
-        self.give_up_drag_files();
+        };
+        self.show_no_waiting_drag();
+        let Some(preparation) = preparation.unless_failed() else {
+            return;
+        };
+        self.stop_preparing(preparation);
         if let Some(tell) = self.imp().dragged_too_early.borrow().as_ref() {
             tell();
         }
@@ -1448,9 +1452,13 @@ impl PigouneAssetGrid {
     pub(crate) fn give_up_drag_files(&self) {
         if let Some((_, preparation)) = self.imp().drag_preparation.take() {
             self.stop_preparing(preparation);
-            self.set_cursor(None);
-            self.keep_waiting_tile(None);
+            self.show_no_waiting_drag();
         }
+    }
+
+    fn show_no_waiting_drag(&self) {
+        self.set_cursor(None);
+        self.keep_waiting_tile(None);
     }
 
     fn stop_preparing(&self, preparation: Preparation) {
