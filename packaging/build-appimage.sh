@@ -82,6 +82,10 @@ for name in "${heif_plugin_names[@]}"; do
     plugins+=("$app/usr/lib/libheif/plugins/$name")
 done
 for binary in "${wrapped[@]}" "${plugins[@]}"; do
+    if ldd "$binary" | grep 'not found'; then
+        echo "$(basename "$binary") needs libraries that are not installed" >&2
+        exit 1
+    fi
     ldd "$binary" | sed -n 's/^[^=]*=> \(\/[^ ]*\) .*/\1/p;s/^[[:space:]]*\(\/[^ ]*\) (.*/\1/p' | while read -r library; do
         name=$(basename "$library")
         if ! [[ $name =~ $excluded ]]; then
