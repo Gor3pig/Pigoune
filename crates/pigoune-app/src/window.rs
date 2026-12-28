@@ -4258,8 +4258,11 @@ impl PigouneWindow {
         let window = self.downgrade();
         let work = gio::spawn_blocking(move || discarded.delete());
         glib::spawn_future_local(async move {
-            let emptied = work.await;
+            file_deletions::finished().await;
             drop(hold);
+        });
+        glib::spawn_future_local(async move {
+            let emptied = work.await;
             if let Ok(emptied) = emptied
                 && emptied.left_behind > 0
                 && let Some(window) = window.upgrade()
@@ -7783,10 +7786,7 @@ impl PigouneWindow {
                 && let Some(application) = window.application()
             {
                 if pigoune_core::deletions_are_underway() {
-                    let _hold = application.hold();
-                    window.close_without_asking();
-                    drop(window);
-                    file_deletions::finished().await;
+                    window.close_until_files_are_deleted(&application).await;
                     if !application.windows().is_empty() {
                         return;
                     }
@@ -7794,6 +7794,13 @@ impl PigouneWindow {
                 application.quit();
             }
         });
+    }
+
+    pub async fn close_until_files_are_deleted(self, application: &impl IsA<gio::Application>) {
+        let _hold = application.hold();
+        self.close_without_asking();
+        drop(self);
+        file_deletions::finished().await;
     }
 
     fn close_without_asking(&self) {

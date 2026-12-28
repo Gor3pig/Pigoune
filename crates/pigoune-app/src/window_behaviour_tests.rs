@@ -5625,6 +5625,37 @@ fn quitting_while_files_are_deleted_closes_the_window_at_once() {
     assert_eq!(discarded.delete().left_behind, 0);
 }
 
+fn restarting_while_files_are_deleted_closes_the_window_and_waits() {
+    let folder = Folder::new("restart-deletion");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    pump(SHORT);
+    let gone = ids(window)[0];
+    window.set_trashed(&[gone], true);
+    let discarded = window
+        .change_library(Library::take_trash_out)
+        .expect("a library")
+        .expect("taken out");
+    let application = GtkWindowExt::application(window)
+        .and_downcast::<adw::Application>()
+        .expect("an application");
+    let context = gtk::glib::MainContext::default();
+    let answer = Rc::new(Cell::new(None));
+    context.spawn_local({
+        let answer = Rc::clone(&answer);
+        async move { answer.set(Some(crate::relaunch::may_leave(&application).await)) }
+    });
+
+    pump_until(|| !window.is_visible());
+    pump(SHORT);
+
+    assert_eq!(answer.get(), None, "the files are still being deleted");
+    assert_eq!(discarded.delete().left_behind, 0);
+    pump_until(|| answer.get().is_some());
+    assert_eq!(answer.get(), Some(true));
+}
+
 fn files_that_cannot_be_deleted_are_told_even_in_another_library() {
     use std::os::unix::fs::PermissionsExt;
 
@@ -5662,7 +5693,7 @@ fn files_that_cannot_be_deleted_are_told_even_in_another_library() {
     assert!(last_toast().starts_with(&name), "{}", last_toast());
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 175] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 176] = [
     (
         "what_is_copied_after_images_is_never_replaced_by_them",
         what_is_copied_after_images_is_never_replaced_by_them,
@@ -6354,6 +6385,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 175] = [
     (
         "quitting_while_files_are_deleted_closes_the_window_at_once",
         quitting_while_files_are_deleted_closes_the_window_at_once,
+    ),
+    (
+        "restarting_while_files_are_deleted_closes_the_window_and_waits",
+        restarting_while_files_are_deleted_closes_the_window_and_waits,
     ),
     (
         "files_that_cannot_be_deleted_are_told_even_in_another_library",

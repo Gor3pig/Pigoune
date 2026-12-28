@@ -1,11 +1,15 @@
 use std::time::Duration;
 
-use gtk::glib;
+use gtk::gio;
 
-const BETWEEN_LOOKS: Duration = Duration::from_millis(50);
+const LONGEST_SILENCE: Duration = Duration::from_secs(10);
 
 pub async fn finished() {
-    while pigoune_core::deletions_are_underway() {
-        glib::timeout_future(BETWEEN_LOOKS).await;
+    if pigoune_core::deletions_are_underway() {
+        let _ = gio::spawn_blocking(wait).await;
     }
+}
+
+pub fn wait() {
+    pigoune_core::wait_for_deletions(LONGEST_SILENCE);
 }

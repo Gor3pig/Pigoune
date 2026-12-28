@@ -314,8 +314,8 @@ My logos.pigoune/
 - The trash is a state in the database: files stay in place until the trash is emptied, which
   makes restoring exact. Emptying it removes the records at once, then deletes the files in the
   background (`DiscardedFiles`). `deletion.rs` keeps count of the deletions under way: the program
-  only ends after them, and so does the health check, which would otherwise report the files still
-  to be deleted. A deletion shares the lock of its library, so another program waits for it, while
+  only ends after them, unless nothing moves for ten seconds, and so does the health check, which
+  would otherwise report the files still to be deleted. A deletion shares the lock of its library, so another program waits for it, while
   this one may open the library again.
 - Dates are stored as Unix timestamps in milliseconds.
 
