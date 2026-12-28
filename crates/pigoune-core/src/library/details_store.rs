@@ -38,13 +38,14 @@ pub fn attach(
     {
         let interrupted = match repair {
             Repair::NotAskedYet => return Err(LibraryError::InterruptedWrite),
-            Repair::Declined => return keep_in_memory(connection),
+            Repair::LeftForLater => return keep_in_memory(connection),
             Repair::Accepted(interrupted) => interrupted,
         };
         let _ = connection.execute_batch("DETACH DATABASE details");
         opened = match interrupted.undo_in_details() {
             Ok(()) => open_attached(connection, &path),
             Err(LibraryError::Database(error)) => Err(error),
+            Err(LibraryError::Damaged) => Err(damaged()),
             Err(_) => return keep_in_memory(connection),
         };
     }
@@ -125,11 +126,15 @@ fn check_intact(connection: &Connection) -> rusqlite::Result<()> {
     if verdict == "ok" {
         Ok(())
     } else {
-        Err(rusqlite::Error::SqliteFailure(
-            rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_CORRUPT),
-            None,
-        ))
+        Err(damaged())
     }
+}
+
+fn damaged() -> rusqlite::Error {
+    rusqlite::Error::SqliteFailure(
+        rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_CORRUPT),
+        None,
+    )
 }
 
 fn forget_orphans(connection: &Connection) {

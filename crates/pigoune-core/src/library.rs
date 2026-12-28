@@ -194,7 +194,11 @@ impl Library {
     }
 
     pub fn open_without_repair(root: &Path) -> Result<Self, LibraryError> {
-        Self::open_with(root, Repair::Declined, schema::migrate_to_current_version)
+        Self::open_with(
+            root,
+            Repair::LeftForLater,
+            schema::migrate_to_current_version,
+        )
     }
 
     #[cfg(feature = "migration-stops")]

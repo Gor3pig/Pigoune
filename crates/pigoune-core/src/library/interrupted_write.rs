@@ -10,7 +10,9 @@ use super::{LibraryError, layout, schema};
 
 const EXCLUSIVE_VFS: &str = "unix-excl";
 const JOURNAL_SUFFIX: &str = "-journal";
-const APPLICATION_ID_POSITION: u64 = 68;
+const HEADER_BYTES: usize = 72;
+const HEADER_START: &[u8] = b"SQLite format 3\0";
+const APPLICATION_ID_POSITION: usize = 68;
 const STILL_FOR: Duration = Duration::from_secs(3);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,7 +35,7 @@ pub struct InterruptedWrite {
 #[derive(Debug, Clone, Copy)]
 pub enum Repair<'a> {
     NotAskedYet,
-    Declined,
+    LeftForLater,
     Accepted(&'a InterruptedWrite),
 }
 
@@ -67,10 +69,14 @@ impl InterruptedWrite {
         if !journal_of(&database).exists() {
             return Ok(());
         }
-        if !is_written_by_pigoune(&database) {
+        if belongs_to_another_application(&database) {
             return Err(LibraryError::NotALibrary(self.root.clone()));
         }
-        Ok(replace_what_the_journal_holds(&open_alone(&database)?)?)
+        let connection = open_alone(&database)?;
+        if !schema::ensure_is_pigoune_database(&connection)? {
+            return Err(LibraryError::NotALibrary(self.root.clone()));
+        }
+        Ok(replace_what_the_journal_holds(&connection)?)
     }
 
     pub(super) fn undo_in_details(&self) -> Result<(), LibraryError> {
@@ -111,21 +117,22 @@ fn trace_of(file: &Path) -> Option<Trace> {
 pub fn reported(error: LibraryError, root: &Path) -> LibraryError {
     match error {
         LibraryError::Database(error) if cannot_tell_who_writes(&error) => {
-            if is_written_by_pigoune(&layout::database_path(root)) {
-                LibraryError::InterruptedWrite
-            } else {
+            if belongs_to_another_application(&layout::database_path(root)) {
                 LibraryError::NotALibrary(root.to_path_buf())
+            } else {
+                LibraryError::InterruptedWrite
             }
         }
         error => error,
     }
 }
 
-fn is_written_by_pigoune(database: &Path) -> bool {
-    let mut application_id = [0; 4];
-    File::open(database)
-        .and_then(|file| file.read_exact_at(&mut application_id, APPLICATION_ID_POSITION))
-        .is_ok_and(|()| i32::from_be_bytes(application_id) == schema::PIGOUNE_APPLICATION_ID)
+fn belongs_to_another_application(database: &Path) -> bool {
+    let mut header = [0; HEADER_BYTES];
+    let is_read = File::open(database).and_then(|file| file.read_exact_at(&mut header, 0));
+    is_read.is_ok()
+        && header.starts_with(HEADER_START)
+        && header[APPLICATION_ID_POSITION..] != schema::PIGOUNE_APPLICATION_ID.to_be_bytes()
 }
 
 pub fn cannot_tell_who_writes(error: &Error) -> bool {
@@ -336,6 +343,37 @@ mod tests {
             reported(unanswered, &root),
             LibraryError::NotALibrary(_)
         ));
+    }
+
+    #[test]
+    fn a_library_whose_first_page_was_being_written_is_repaired() {
+        for torn in [vec![0; 4_096], vec![0xa5; 512]] {
+            let folder = tempfile::tempdir().expect("folder");
+            let writing = write_without_finishing(folder.path(), REACHING_THE_DATABASE);
+            writing.execute_batch("ROLLBACK").expect("given up");
+            writing
+                .execute_batch(
+                    "BEGIN; CREATE TABLE more (text TEXT);
+                     UPDATE notes SET text = 'lost' || substr(text, 5);",
+                )
+                .expect("writing");
+            let root = copied_with_its_journal(folder.path());
+            let database = File::options()
+                .write(true)
+                .open(layout::database_path(&root))
+                .expect("opens");
+            database.write_all_at(&torn, 0).expect("torn");
+            drop(database);
+            let unanswered = LibraryError::Database(failure(ffi::SQLITE_IOERR_CHECKRESERVEDLOCK));
+            assert!(matches!(
+                reported(unanswered, &root),
+                LibraryError::InterruptedWrite
+            ));
+
+            seen_long_ago(&root).undo_in_library().expect("undone");
+
+            assert_eq!(kept_rows(&root), ROWS);
+        }
     }
 
     #[test]
