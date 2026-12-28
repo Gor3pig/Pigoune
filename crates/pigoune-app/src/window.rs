@@ -2774,13 +2774,15 @@ impl PigouneWindow {
                 move || alert.set_response_enabled(REPAIR_RESPONSE, true)
             ),
         );
-        if alert.choose_future(Some(self)).await != REPAIR_RESPONSE
-            || self.refuse_library_switch()
-            || self.is_showing_library_at(root)
-        {
+        let is_accepted = alert.choose_future(Some(self)).await == REPAIR_RESPONSE;
+        if !self.is_visible() || self.refuse_library_switch() || self.is_showing_library_at(root) {
             return None;
         }
-        Some(Library::open_after_repair(&interrupted))
+        if is_accepted {
+            Some(Library::open_after_repair(&interrupted))
+        } else {
+            Library::open_without_repair(root).ok().map(Ok)
+        }
     }
 
     fn is_showing_an_alert_titled(&self, heading: &str) -> bool {

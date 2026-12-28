@@ -314,7 +314,7 @@ pub(crate) fn with_kept_library<T>(
         .filter(|kept| kept.path == path && path.is_dir());
     let mut library = match kept {
         Some(kept) => kept.library,
-        None => Library::open(path).ok()?,
+        None => Library::open_without_repair(path).ok()?,
     };
     library.set_image_text_search(searches_image_text);
     let outcome = work(&library);

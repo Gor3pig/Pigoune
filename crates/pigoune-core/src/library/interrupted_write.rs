@@ -1,6 +1,6 @@
 use std::ffi::OsString;
-use std::fs;
-use std::os::unix::fs::MetadataExt;
+use std::fs::{self, File};
+use std::os::unix::fs::{FileExt, MetadataExt};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -10,6 +10,7 @@ use super::{LibraryError, layout, schema};
 
 const EXCLUSIVE_VFS: &str = "unix-excl";
 const JOURNAL_SUFFIX: &str = "-journal";
+const APPLICATION_ID_POSITION: u64 = 68;
 const STILL_FOR: Duration = Duration::from_secs(3);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,6 +28,13 @@ pub struct InterruptedWrite {
     seen_at: Instant,
     library: Traces,
     details: Traces,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum Repair<'a> {
+    NotAskedYet,
+    Declined,
+    Accepted(&'a InterruptedWrite),
 }
 
 impl InterruptedWrite {
@@ -55,14 +63,14 @@ impl InterruptedWrite {
     pub(super) fn undo_in_library(&self) -> Result<(), LibraryError> {
         let database = layout::database_path(&self.root);
         self.ensure_nothing_moved(&database, &self.library)?;
+        self.ensure_nothing_moved(&layout::details_path(&self.root), &self.details)?;
         if !journal_of(&database).exists() {
             return Ok(());
         }
-        let connection = open_alone(&database)?;
-        if !schema::ensure_is_pigoune_database(&connection)? {
+        if !is_written_by_pigoune(&database) {
             return Err(LibraryError::NotALibrary(self.root.clone()));
         }
-        Ok(replace_what_the_journal_holds(&connection)?)
+        Ok(replace_what_the_journal_holds(&open_alone(&database)?)?)
     }
 
     pub(super) fn undo_in_details(&self) -> Result<(), LibraryError> {
@@ -100,13 +108,24 @@ fn trace_of(file: &Path) -> Option<Trace> {
     })
 }
 
-pub fn reported(error: LibraryError) -> LibraryError {
+pub fn reported(error: LibraryError, root: &Path) -> LibraryError {
     match error {
         LibraryError::Database(error) if cannot_tell_who_writes(&error) => {
-            LibraryError::InterruptedWrite
+            if is_written_by_pigoune(&layout::database_path(root)) {
+                LibraryError::InterruptedWrite
+            } else {
+                LibraryError::NotALibrary(root.to_path_buf())
+            }
         }
         error => error,
     }
+}
+
+fn is_written_by_pigoune(database: &Path) -> bool {
+    let mut application_id = [0; 4];
+    File::open(database)
+        .and_then(|file| file.read_exact_at(&mut application_id, APPLICATION_ID_POSITION))
+        .is_ok_and(|()| i32::from_be_bytes(application_id) == schema::PIGOUNE_APPLICATION_ID)
 }
 
 pub fn cannot_tell_who_writes(error: &Error) -> bool {
@@ -168,6 +187,10 @@ mod tests {
 
     fn cut_in_the_middle_of_a_write(folder: &Path, pages_in_memory: u32) -> PathBuf {
         let _writing = write_without_finishing(folder, pages_in_memory);
+        copied_with_its_journal(folder)
+    }
+
+    fn copied_with_its_journal(folder: &Path) -> PathBuf {
         let living = layout::database_path(&living(folder));
         let cut = folder.join("Cut.pigoune");
         fs::create_dir_all(cut.join(layout::FILES_DIR_NAME)).expect("files");
@@ -288,13 +311,77 @@ mod tests {
     }
 
     #[test]
+    fn a_write_interrupted_in_another_application_is_left_as_it_is() {
+        const ANOTHER_APPLICATION: i32 = 1_234;
+        let folder = tempfile::tempdir().expect("folder");
+        let writing = write_without_finishing(folder.path(), REACHING_THE_DATABASE);
+        writing.execute_batch("ROLLBACK").expect("given up");
+        writing
+            .pragma_update(None, "application_id", ANOTHER_APPLICATION)
+            .expect("renamed");
+        writing
+            .execute_batch("BEGIN; UPDATE notes SET text = 'lost' || substr(text, 5);")
+            .expect("writing");
+        let root = copied_with_its_journal(folder.path());
+        let before = contents(&root);
+
+        assert!(matches!(
+            seen_long_ago(&root).undo_in_library(),
+            Err(LibraryError::NotALibrary(_))
+        ));
+
+        assert_eq!(contents(&root), before);
+        let unanswered = LibraryError::Database(failure(ffi::SQLITE_IOERR_CHECKRESERVEDLOCK));
+        assert!(matches!(
+            reported(unanswered, &root),
+            LibraryError::NotALibrary(_)
+        ));
+    }
+
+    #[test]
+    fn the_library_is_not_repaired_when_only_its_details_moved() {
+        let folder = tempfile::tempdir().expect("folder");
+        let root = cut_in_the_middle_of_a_write(folder.path(), REACHING_THE_DATABASE);
+        let interrupted = seen_long_ago(&root);
+        fs::write(journal_of(&layout::details_path(&root)), b"moving").expect("written");
+        let before = contents(&root);
+
+        assert!(matches!(
+            Library::open_after_repair(&interrupted),
+            Err(LibraryError::InUse)
+        ));
+
+        assert_eq!(contents(&root), before);
+    }
+
+    #[test]
+    fn details_too_damaged_to_be_repaired_are_said_to_be_damaged() {
+        let folder = tempfile::tempdir().expect("folder");
+        drop(Library::create(folder.path(), NAME).expect("library"));
+        let root = living(folder.path());
+        let details = layout::details_path(&root);
+        fs::write(&details, [0xa5; 8_192]).expect("damaged");
+        fs::write(journal_of(&details), [0; 4_096]).expect("journal");
+
+        let refused = seen_long_ago(&root).undo_in_details();
+
+        assert!(matches!(
+            refused,
+            Err(LibraryError::Database(Error::SqliteFailure(failure, _)))
+                if failure.code == rusqlite::ErrorCode::NotADatabase
+        ));
+    }
+
+    fn failure(code: i32) -> Error {
+        Error::SqliteFailure(ffi::Error::new(code), None)
+    }
+
+    #[test]
     fn only_the_question_left_unanswered_is_reported_as_an_interrupted_write() {
-        let failure = |code| {
-            reported(LibraryError::Database(Error::SqliteFailure(
-                ffi::Error::new(code),
-                None,
-            )))
-        };
+        let folder = tempfile::tempdir().expect("folder");
+        drop(Library::create(folder.path(), NAME).expect("library"));
+        let root = living(folder.path());
+        let failure = |code| reported(LibraryError::Database(failure(code)), &root);
 
         assert!(matches!(
             failure(ffi::SQLITE_IOERR_CHECKRESERVEDLOCK),
@@ -304,7 +391,7 @@ mod tests {
             assert!(matches!(failure(other), LibraryError::Database(_)));
         }
         assert!(matches!(
-            reported(LibraryError::Damaged),
+            reported(LibraryError::Damaged, &root),
             LibraryError::Damaged
         ));
     }

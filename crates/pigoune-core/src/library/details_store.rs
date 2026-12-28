@@ -4,7 +4,8 @@ use std::path::Path;
 
 use rusqlite::{Connection, ErrorCode};
 
-use super::{AssetId, InterruptedWrite, LibraryError, interrupted_write, layout};
+use super::interrupted_write::{self, Repair};
+use super::{AssetId, LibraryError, layout};
 
 const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS details.asset_details (
     asset_id TEXT PRIMARY KEY NOT NULL,
@@ -27,7 +28,7 @@ const FILE_SETTINGS: &str = "PRAGMA details.journal_mode = DELETE;
 pub fn attach(
     connection: &Connection,
     root: &Path,
-    interrupted: Option<&InterruptedWrite>,
+    repair: Repair<'_>,
 ) -> Result<(), LibraryError> {
     let path = layout::details_path(root);
     let mut opened = open_attached(connection, &path);
@@ -35,13 +36,17 @@ pub fn attach(
         .as_ref()
         .is_err_and(interrupted_write::cannot_tell_who_writes)
     {
-        let Some(interrupted) = interrupted else {
-            return Err(LibraryError::InterruptedWrite);
+        let interrupted = match repair {
+            Repair::NotAskedYet => return Err(LibraryError::InterruptedWrite),
+            Repair::Declined => return keep_in_memory(connection),
+            Repair::Accepted(interrupted) => interrupted,
         };
         let _ = connection.execute_batch("DETACH DATABASE details");
-        if interrupted.undo_in_details().is_ok() {
-            opened = open_attached(connection, &path);
-        }
+        opened = match interrupted.undo_in_details() {
+            Ok(()) => open_attached(connection, &path),
+            Err(LibraryError::Database(error)) => Err(error),
+            Err(_) => return keep_in_memory(connection),
+        };
     }
     match opened.and_then(|()| check_intact(connection)) {
         Ok(()) => {

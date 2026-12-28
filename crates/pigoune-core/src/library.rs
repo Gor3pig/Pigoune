@@ -111,6 +111,7 @@ pub use ignored_duplicates::{
 pub use image_text::line_with_query;
 pub use import::ImportOutcome;
 pub use interrupted_write::InterruptedWrite;
+use interrupted_write::Repair;
 pub use layout::{
     CACHE_DIR_NAME, DATABASE_FILE_NAME, FILES_DIR_NAME, LIBRARY_EXTENSION, library_display_name,
 };
@@ -177,15 +178,23 @@ impl Library {
     }
 
     pub fn open(root: &Path) -> Result<Self, LibraryError> {
-        Self::open_with(root, None, |connection, root| {
-            schema::migrate_to_current_version(connection, root)
-        })
+        Self::open_with(
+            root,
+            Repair::NotAskedYet,
+            schema::migrate_to_current_version,
+        )
     }
 
     pub fn open_after_repair(interrupted: &InterruptedWrite) -> Result<Self, LibraryError> {
-        Self::open_with(interrupted.root(), Some(interrupted), |connection, root| {
-            schema::migrate_to_current_version(connection, root)
-        })
+        Self::open_with(
+            interrupted.root(),
+            Repair::Accepted(interrupted),
+            schema::migrate_to_current_version,
+        )
+    }
+
+    pub fn open_without_repair(root: &Path) -> Result<Self, LibraryError> {
+        Self::open_with(root, Repair::Declined, schema::migrate_to_current_version)
     }
 
     #[cfg(feature = "migration-stops")]
@@ -193,14 +202,14 @@ impl Library {
         root: &Path,
         stop: schema::MigrationStop,
     ) -> Result<Self, LibraryError> {
-        Self::open_with(root, None, |connection, root| {
+        Self::open_with(root, Repair::NotAskedYet, |connection, root| {
             schema::migrate_halting_at(connection, root, stop)
         })
     }
 
     fn open_with(
         root: &Path,
-        interrupted: Option<&InterruptedWrite>,
+        repair: Repair<'_>,
         migrate: impl FnOnce(&mut Connection, &Path) -> Result<(), LibraryError>,
     ) -> Result<Self, LibraryError> {
         if !root.is_dir() {
@@ -212,12 +221,14 @@ impl Library {
 
         let exclusive_access = acquire_exclusive_access(root)?;
 
-        if let Some(interrupted) = interrupted {
+        if let Repair::Accepted(interrupted) = repair {
             interrupted.undo_in_library()?;
         }
         let mut connection =
             Connection::open_with_flags(&database_path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
-        if !schema::ensure_is_pigoune_database(&connection).map_err(interrupted_write::reported)? {
+        if !schema::ensure_is_pigoune_database(&connection)
+            .map_err(|error| interrupted_write::reported(error, root))?
+        {
             return Err(LibraryError::NotALibrary(root.to_path_buf()));
         }
         schema::ensure_is_writable(&connection)?;
@@ -230,7 +241,7 @@ impl Library {
 
         fs::create_dir_all(root.join(FILES_DIR_NAME))?;
         cache_guard::ensure_cache_folder(root)?;
-        details_store::attach(&connection, root, interrupted)?;
+        details_store::attach(&connection, root, repair)?;
         if found_version < schema::FORMAT_MOVING_VISUAL_DETAILS {
             let _ = connection.execute_batch("VACUUM");
         }

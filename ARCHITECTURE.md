@@ -300,9 +300,11 @@ My logos.pigoune/
   two programs apart. So a library outside the sandbox is never repaired silently: `Library::open`
   reports `InterruptedWrite`, and the window asks the user first. `interrupted_write.rs` remembers what
   the databases and their journals looked like when the question was asked, and
-  `Library::open_after_repair` refuses to touch anything unless they stayed exactly the same for three
-  seconds at least. The repair opens the database once with SQLite's `unix-excl` file system, which
-  takes a lock instead of asking.
+  `Library::open_after_repair` refuses to touch anything unless all of them stayed exactly the same for
+  three seconds at least. The repair opens the database once with SQLite's `unix-excl` file system,
+  which takes a lock instead of asking. When the user declines, `Library::open_without_repair` still
+  opens a library whose own database is sound: only `visual-details.db` was being written, and what it
+  holds is kept in memory for that session. The search provider, which cannot ask, does the same.
 - What the interface needs to know about a selection is read in one query for all of it
   (`tags_held_by`, `collections_held_by`, `assets_among`, `names_exposing_masks`,
   `annotation_renders_among`), never one query per image: every query makes SQLite look for a journal
