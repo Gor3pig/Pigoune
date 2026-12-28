@@ -1236,6 +1236,12 @@ This describes the Flatpak version, the recommended one. If you installed the RP
 
 Pigoune 4.0 upgrades the library to a new format the first time it opens it, so that it can keep the dates of your files. Pigoune 3.x cannot open a library upgraded this way. Before you update, close Pigoune and copy the library folder. To go back, open the copy with Pigoune 3. A backup made with Pigoune 4 cannot be opened by Pigoune 3.
 
+### Why does Pigoune offer to repair my library?
+
+Pigoune was interrupted while it was writing, by a power cut for example. Make sure that the library is not open in another application, such as a second version of Pigoune, then click **Repair and Open**. Pigoune undoes the unfinished change only: everything saved before it is kept. The button becomes available after three seconds.
+
+The Flatpak version asks this question for a library kept outside its private folder. In the other cases, the repair happens by itself.
+
 ### Why does Pigoune say a file is unreadable?
 
 The file is damaged, or is not really in the format its name suggests. Pigoune checks the content of each image, not just its extension.

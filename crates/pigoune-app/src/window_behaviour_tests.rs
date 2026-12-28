@@ -4569,6 +4569,16 @@ fn a_recent_library_that_is_away_stays_in_the_list() {
     assert_eq!(window.recent_library_paths(), [away]);
 }
 
+fn a_repair_can_only_be_accepted_after_a_pause() {
+    let alert = super::repair_alert(std::path::Path::new("/nowhere/Photos.pigoune"));
+
+    assert_eq!(alert.heading().as_deref(), Some("Repair “Photos”?"));
+    assert!(!alert.is_response_enabled(super::REPAIR_RESPONSE));
+    assert!(alert.is_response_enabled(super::CLOSE_RESPONSE));
+    assert_eq!(alert.close_response(), super::CLOSE_RESPONSE);
+    assert_eq!(alert.default_response(), None);
+}
+
 fn the_same_opening_failure_is_explained_once() {
     let folder = Folder::new("explained-once");
     let rig = opened(&folder);
@@ -5483,7 +5493,7 @@ fn a_question_about_the_trash_only_concerns_its_own_library() {
     question.force_close();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 169] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 170] = [
     (
         "what_is_copied_after_images_is_never_replaced_by_them",
         what_is_copied_after_images_is_never_replaced_by_them,
@@ -6091,6 +6101,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 169] = [
     (
         "a_recent_library_that_is_away_stays_in_the_list",
         a_recent_library_that_is_away_stays_in_the_list,
+    ),
+    (
+        "a_repair_can_only_be_accepted_after_a_pause",
+        a_repair_can_only_be_accepted_after_a_pause,
     ),
     (
         "the_same_opening_failure_is_explained_once",

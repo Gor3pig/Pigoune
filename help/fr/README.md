@@ -1236,6 +1236,12 @@ Cela décrit la version Flatpak, la recommandée. Si vous avez installé le paqu
 
 Pigoune 4.0 met la bibliothèque au nouveau format la première fois qu’il l’ouvre, afin de garder les dates de vos fichiers. Pigoune 3.x ne peut pas ouvrir une bibliothèque mise à niveau ainsi. Avant de mettre à jour, fermez Pigoune et copiez le dossier de la bibliothèque. Pour revenir en arrière, ouvrez la copie avec Pigoune 3. Une sauvegarde faite avec Pigoune 4 ne peut pas être ouverte par Pigoune 3.
 
+### Pourquoi Pigoune propose-t-il de réparer ma bibliothèque ?
+
+Pigoune a été interrompu pendant qu’il écrivait, par une coupure de courant par exemple. Assurez-vous que la bibliothèque n’est pas ouverte dans une autre application, comme une seconde version de Pigoune, puis cliquez sur **Réparer et ouvrir**. Pigoune annule seulement la modification inachevée : tout ce qui était enregistré avant est conservé. Le bouton devient disponible au bout de trois secondes.
+
+La version Flatpak pose cette question pour une bibliothèque rangée hors de son dossier privé. Dans les autres cas, la réparation se fait toute seule.
+
 ### Pourquoi Pigoune dit-il qu’un fichier est illisible ?
 
 Le fichier est endommagé, ou n’est pas vraiment dans le format qu’indique son nom. Pigoune vérifie le contenu de chaque image, pas seulement son extension.

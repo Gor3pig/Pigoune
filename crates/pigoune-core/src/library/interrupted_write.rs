@@ -1,25 +1,111 @@
-use std::path::Path;
+use std::ffi::OsString;
+use std::fs;
+use std::os::unix::fs::MetadataExt;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use rusqlite::{Connection, Error, OpenFlags, ffi};
 
-const EXCLUSIVE_VFS: &str = "unix-excl";
+use super::{LibraryError, layout, schema};
 
-pub fn open(path: &Path) -> rusqlite::Result<Connection> {
-    open_checked_by(path, first_read)
+const EXCLUSIVE_VFS: &str = "unix-excl";
+const JOURNAL_SUFFIX: &str = "-journal";
+const STILL_FOR: Duration = Duration::from_secs(3);
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Trace {
+    inode: u64,
+    length: u64,
+    modified: (i64, i64),
 }
 
-fn open_checked_by(
-    path: &Path,
-    read: impl FnOnce(&Connection) -> rusqlite::Result<()>,
-) -> rusqlite::Result<Connection> {
-    let connection = open_normally(path)?;
-    match read(&connection) {
-        Err(error) if cannot_tell_who_writes(&error) => {
-            drop(connection);
-            undo(path)?;
-            open_normally(path)
+type Traces = [Option<Trace>; 2];
+
+#[derive(Debug, Clone)]
+pub struct InterruptedWrite {
+    root: PathBuf,
+    seen_at: Instant,
+    library: Traces,
+    details: Traces,
+}
+
+impl InterruptedWrite {
+    #[must_use]
+    pub fn seen_in(root: &Path) -> Self {
+        let library = traces_of(&layout::database_path(root));
+        let details = traces_of(&layout::details_path(root));
+        Self {
+            root: root.to_path_buf(),
+            seen_at: Instant::now(),
+            library,
+            details,
         }
-        _ => Ok(connection),
+    }
+
+    #[must_use]
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    #[must_use]
+    pub fn time_before_repair(&self) -> Duration {
+        STILL_FOR.saturating_sub(self.seen_at.elapsed())
+    }
+
+    pub(super) fn undo_in_library(&self) -> Result<(), LibraryError> {
+        let database = layout::database_path(&self.root);
+        self.ensure_nothing_moved(&database, &self.library)?;
+        if !journal_of(&database).exists() {
+            return Ok(());
+        }
+        let connection = open_alone(&database)?;
+        if !schema::ensure_is_pigoune_database(&connection)? {
+            return Err(LibraryError::NotALibrary(self.root.clone()));
+        }
+        Ok(replace_what_the_journal_holds(&connection)?)
+    }
+
+    pub(super) fn undo_in_details(&self) -> Result<(), LibraryError> {
+        let database = layout::details_path(&self.root);
+        self.ensure_nothing_moved(&database, &self.details)?;
+        Ok(replace_what_the_journal_holds(&open_alone(&database)?)?)
+    }
+
+    fn ensure_nothing_moved(&self, database: &Path, seen: &Traces) -> Result<(), LibraryError> {
+        let is_settled = self.time_before_repair().is_zero();
+        if is_settled && *seen == traces_of(database) {
+            Ok(())
+        } else {
+            Err(LibraryError::InUse)
+        }
+    }
+}
+
+fn journal_of(database: &Path) -> PathBuf {
+    let mut journal = OsString::from(database);
+    journal.push(JOURNAL_SUFFIX);
+    PathBuf::from(journal)
+}
+
+fn traces_of(database: &Path) -> Traces {
+    [trace_of(database), trace_of(&journal_of(database))]
+}
+
+fn trace_of(file: &Path) -> Option<Trace> {
+    let metadata = fs::symlink_metadata(file).ok()?;
+    Some(Trace {
+        inode: metadata.ino(),
+        length: metadata.len(),
+        modified: (metadata.mtime(), metadata.mtime_nsec()),
+    })
+}
+
+pub fn reported(error: LibraryError) -> LibraryError {
+    match error {
+        LibraryError::Database(error) if cannot_tell_who_writes(&error) => {
+            LibraryError::InterruptedWrite
+        }
+        error => error,
     }
 }
 
@@ -31,14 +117,8 @@ pub fn cannot_tell_who_writes(error: &Error) -> bool {
     )
 }
 
-pub fn undo(path: &Path) -> rusqlite::Result<()> {
-    let connection = Connection::open_with_flags_and_vfs(
-        path,
-        OpenFlags::SQLITE_OPEN_READ_WRITE,
-        EXCLUSIVE_VFS,
-    )?;
-    first_read(&connection)?;
-    replace_what_the_journal_holds(&connection)
+fn open_alone(database: &Path) -> rusqlite::Result<Connection> {
+    Connection::open_with_flags_and_vfs(database, OpenFlags::SQLITE_OPEN_READ_WRITE, EXCLUSIVE_VFS)
 }
 
 fn replace_what_the_journal_holds(connection: &Connection) -> rusqlite::Result<()> {
@@ -46,44 +126,31 @@ fn replace_what_the_journal_holds(connection: &Connection) -> rusqlite::Result<(
     connection.pragma_update(None, "user_version", same)
 }
 
-fn open_normally(path: &Path) -> rusqlite::Result<Connection> {
-    Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)
-}
-
-fn first_read(connection: &Connection) -> rusqlite::Result<()> {
-    connection.query_row("SELECT count(*) FROM sqlite_master", [], |_| Ok(()))
-}
-
 #[cfg(test)]
 mod tests {
-    use std::cell::Cell;
-    use std::fs;
     use std::io::{self, BufRead};
-    use std::path::PathBuf;
     use std::process::{Command, Stdio};
 
+    use super::super::Library;
     use super::*;
 
     const ROWS: i64 = 2_000;
-    const LIVING: &str = "living.db";
+    const NAME: &str = "Living";
     const WRITING: &str = "writing";
-
-    fn journal_of(database: &Path) -> PathBuf {
-        let mut journal = database.as_os_str().to_owned();
-        journal.push("-journal");
-        PathBuf::from(journal)
-    }
-
     const REACHING_THE_DATABASE: u32 = 1;
     const ONLY_IN_THE_JOURNAL: u32 = 4_000;
 
+    fn living(folder: &Path) -> PathBuf {
+        folder.join("Living.pigoune")
+    }
+
     fn write_without_finishing(folder: &Path, pages_in_memory: u32) -> Connection {
-        let living = folder.join(LIVING);
-        let connection = Connection::open(&living).expect("opens");
+        drop(Library::create(folder, NAME).expect("library"));
+        let connection =
+            Connection::open(layout::database_path(&living(folder))).expect("database opens");
         connection
             .execute_batch(&format!(
-                "PRAGMA cache_size = {pages_in_memory}; PRAGMA user_version = 18;
-                 CREATE TABLE notes (text TEXT NOT NULL);"
+                "PRAGMA cache_size = {pages_in_memory}; CREATE TABLE notes (text TEXT NOT NULL);"
             ))
             .expect("prepared");
         connection
@@ -101,15 +168,31 @@ mod tests {
 
     fn cut_in_the_middle_of_a_write(folder: &Path, pages_in_memory: u32) -> PathBuf {
         let _writing = write_without_finishing(folder, pages_in_memory);
-        let living = folder.join(LIVING);
-        let cut = folder.join("cut.db");
-        fs::copy(&living, &cut).expect("copied");
-        fs::copy(journal_of(&living), journal_of(&cut)).expect("journal copied");
+        let living = layout::database_path(&living(folder));
+        let cut = folder.join("Cut.pigoune");
+        fs::create_dir_all(cut.join(layout::FILES_DIR_NAME)).expect("files");
+        fs::create_dir_all(cut.join(layout::CACHE_DIR_NAME)).expect("cache");
+        let database = layout::database_path(&cut);
+        fs::copy(&living, &database).expect("copied");
+        fs::copy(journal_of(&living), journal_of(&database)).expect("journal copied");
         cut
     }
 
-    fn kept_rows(connection: &Connection) -> i64 {
-        connection
+    fn seen_long_ago(root: &Path) -> InterruptedWrite {
+        InterruptedWrite {
+            seen_at: Instant::now().checked_sub(STILL_FOR).expect("earlier"),
+            ..InterruptedWrite::seen_in(root)
+        }
+    }
+
+    fn contents(root: &Path) -> [Vec<u8>; 2] {
+        let database = layout::database_path(root);
+        [&database, &journal_of(&database)].map(|file| fs::read(file).expect("read"))
+    }
+
+    fn kept_rows(root: &Path) -> i64 {
+        Connection::open(layout::database_path(root))
+            .expect("opens")
             .query_row(
                 "SELECT count(*) FROM notes WHERE text LIKE 'kept%'",
                 [],
@@ -118,63 +201,120 @@ mod tests {
             .expect("counted")
     }
 
-    fn unanswered_question() -> Error {
-        Error::SqliteFailure(ffi::Error::new(ffi::SQLITE_IOERR_CHECKRESERVEDLOCK), None)
-    }
-
     #[test]
-    fn an_interrupted_write_is_undone_when_the_system_cannot_tell_who_writes() {
+    fn an_interrupted_write_is_undone_once_it_is_asked_for() {
         for (pages_in_memory, journal_is_ready) in
             [(REACHING_THE_DATABASE, true), (ONLY_IN_THE_JOURNAL, false)]
         {
             let folder = tempfile::tempdir().expect("folder");
-            let database = cut_in_the_middle_of_a_write(folder.path(), pages_in_memory);
-            let journal = fs::read(journal_of(&database)).expect("journal");
-            assert_eq!(journal[0] != 0, journal_is_ready);
+            let root = cut_in_the_middle_of_a_write(folder.path(), pages_in_memory);
+            assert_eq!(contents(&root)[1][0] != 0, journal_is_ready);
 
-            let connection =
-                open_checked_by(&database, |_| Err(unanswered_question())).expect("opens again");
+            seen_long_ago(&root).undo_in_library().expect("undone");
 
-            assert!(!journal_of(&database).exists(), "gone before reopening");
-            assert_eq!(kept_rows(&connection), ROWS);
-            let others = Connection::open(&database).expect("not kept for ourselves");
-            assert_eq!(kept_rows(&others), ROWS);
-            let version: i32 = others
-                .pragma_query_value(None, "user_version", |row| row.get(0))
-                .expect("version");
-            assert_eq!(version, 18);
+            assert!(!journal_of(&layout::database_path(&root)).exists());
+            assert_eq!(kept_rows(&root), ROWS);
+            let library = Library::open(&root).expect("opens");
+            assert_eq!(
+                library.format_version().expect("version"),
+                schema::CURRENT_FORMAT_VERSION
+            );
         }
     }
 
     #[test]
-    fn a_database_that_reads_well_or_fails_otherwise_is_left_to_the_usual_path() {
+    fn repairing_opens_the_library_and_its_details() {
         let folder = tempfile::tempdir().expect("folder");
-        let database = cut_in_the_middle_of_a_write(folder.path(), REACHING_THE_DATABASE);
-        let reads = Cell::new(0);
+        let root = cut_in_the_middle_of_a_write(folder.path(), REACHING_THE_DATABASE);
 
-        for answer in [
-            Ok(()),
-            Err(Error::SqliteFailure(
-                ffi::Error::new(ffi::SQLITE_IOERR_READ),
-                None,
-            )),
-        ] {
-            let opened = open_checked_by(&database, |_| {
-                reads.set(reads.get() + 1);
-                answer
-            });
-            assert!(opened.is_ok());
-            assert!(journal_of(&database).exists(), "nothing was touched");
-        }
-        assert_eq!(reads.get(), 2);
+        let library = Library::open_after_repair(&seen_long_ago(&root)).expect("opens");
+
+        assert_eq!(library.root(), root);
+        assert_eq!(kept_rows(&root), ROWS);
     }
 
     #[test]
-    fn a_write_in_progress_in_another_program_is_never_undone() {
+    fn nothing_is_touched_before_the_files_stayed_still_long_enough() {
+        let folder = tempfile::tempdir().expect("folder");
+        let root = cut_in_the_middle_of_a_write(folder.path(), REACHING_THE_DATABASE);
+        let before = contents(&root);
+        let interrupted = InterruptedWrite::seen_in(&root);
+        assert!(interrupted.time_before_repair() > Duration::from_secs(1));
+
+        assert!(matches!(
+            Library::open_after_repair(&interrupted),
+            Err(LibraryError::InUse)
+        ));
+
+        assert_eq!(contents(&root), before);
+    }
+
+    #[test]
+    fn nothing_is_touched_when_a_file_moved_since_the_question() {
+        for changed in [0, 1] {
+            let folder = tempfile::tempdir().expect("folder");
+            let root = cut_in_the_middle_of_a_write(folder.path(), REACHING_THE_DATABASE);
+            let interrupted = seen_long_ago(&root);
+            let database = layout::database_path(&root);
+            let file = [database.clone(), journal_of(&database)][changed].clone();
+            let same = fs::read(&file).expect("read");
+            fs::write(&file, same).expect("written again");
+            let before = contents(&root);
+
+            assert!(matches!(
+                Library::open_after_repair(&interrupted),
+                Err(LibraryError::InUse)
+            ));
+
+            assert_eq!(contents(&root), before);
+        }
+    }
+
+    #[test]
+    fn the_database_of_another_application_is_refused() {
+        let folder = tempfile::tempdir().expect("folder");
+        let root = cut_in_the_middle_of_a_write(folder.path(), REACHING_THE_DATABASE);
+        let database = layout::database_path(&root);
+        fs::remove_file(journal_of(&database)).expect("removed");
+        fs::write(&database, b"").expect("emptied");
+        fs::write(journal_of(&database), b"").expect("emptied");
+
+        assert!(matches!(
+            seen_long_ago(&root).undo_in_library(),
+            Err(LibraryError::NotALibrary(_))
+        ));
+
+        assert_eq!(fs::read(&database).expect("read"), b"");
+    }
+
+    #[test]
+    fn only_the_question_left_unanswered_is_reported_as_an_interrupted_write() {
+        let failure = |code| {
+            reported(LibraryError::Database(Error::SqliteFailure(
+                ffi::Error::new(code),
+                None,
+            )))
+        };
+
+        assert!(matches!(
+            failure(ffi::SQLITE_IOERR_CHECKRESERVEDLOCK),
+            LibraryError::InterruptedWrite
+        ));
+        for other in [ffi::SQLITE_IOERR_READ, ffi::SQLITE_IOERR, ffi::SQLITE_BUSY] {
+            assert!(matches!(failure(other), LibraryError::Database(_)));
+        }
+        assert!(matches!(
+            reported(LibraryError::Damaged),
+            LibraryError::Damaged
+        ));
+    }
+
+    #[test]
+    fn a_write_that_the_system_knows_about_is_never_undone() {
         const WRITER: &str = "PIGOUNE_TEST_WRITER_FOLDER";
         const THIS_TEST: &str = concat!(
             "library::interrupted_write::tests::",
-            "a_write_in_progress_in_another_program_is_never_undone"
+            "a_write_that_the_system_knows_about_is_never_undone"
         );
         if let Some(folder) = std::env::var_os(WRITER) {
             let connection = write_without_finishing(Path::new(&folder), REACHING_THE_DATABASE);
@@ -198,15 +338,14 @@ mod tests {
                 .map_while(Result::ok)
                 .any(|line| line == WRITING)
         );
-        let database = folder.path().join(LIVING);
+        let root = living(folder.path());
 
-        let refused = undo(&database);
+        let refused = seen_long_ago(&root).undo_in_library();
 
         assert!(refused.is_err());
-        assert!(journal_of(&database).exists());
+        assert!(journal_of(&layout::database_path(&root)).exists());
         drop(writer.stdin.take());
         assert!(writer.wait().expect("ends").success());
-        let connection = open(&database).expect("opens");
-        assert_eq!(kept_rows(&connection), 0, "the other program finished");
+        assert_eq!(kept_rows(&root), 0, "the other program finished");
     }
 }

@@ -16,11 +16,11 @@ use pigoune_core::{
     AdoptError, AnnotatedError, AnnotationRender, AssetCommand, AssetError, AssetFilter, AssetId,
     AssetView, ChangeStamp, CollectionCommand, CollectionId, CollectionLook, CollectionPath,
     CollectionRemoval, ConfirmedRemoval, Dimensions, DuplicateError, DuplicateKind, ExportProgress,
-    FlatFiles, HealthPlan, IgnoreId, IgnoredEntry, ImportError, ImportSummary, Library,
-    LibraryError, LibraryExportReport, RemovalError, RenameRule, RgbaImage, SIMILAR_DISTANCE,
-    SimilarSearch, SmartCollection, SmartCollectionCommand, SmartCollectionId, TRASH_RETENTION,
-    Tag, TagCommand, TagError, TagId, TextField, TransferPlan, TrashEmptied, UndoError,
-    VisualAnalysis, VisualDetail, batch_command, dominant_colors, library_display_name,
+    FlatFiles, HealthPlan, IgnoreId, IgnoredEntry, ImportError, ImportSummary, InterruptedWrite,
+    Library, LibraryError, LibraryExportReport, RemovalError, RenameRule, RgbaImage,
+    SIMILAR_DISTANCE, SimilarSearch, SmartCollection, SmartCollectionCommand, SmartCollectionId,
+    TRASH_RETENTION, Tag, TagCommand, TagError, TagId, TextField, TransferPlan, TrashEmptied,
+    UndoError, VisualAnalysis, VisualDetail, batch_command, dominant_colors, library_display_name,
     visual_analysis,
 };
 
@@ -295,6 +295,7 @@ const CAPTURE_TAG: &str = "capture";
 const DEFAULT_VECTOR_EXPORT_PIXELS: u32 = 512;
 const OPEN_ANOTHER_RESPONSE: &str = "open-another";
 const RETRY_RESPONSE: &str = "retry";
+const REPAIR_RESPONSE: &str = "repair";
 const MERGE_RESPONSE: &str = "merge";
 const DELETE_RESPONSE: &str = "delete";
 const KEEP_SUB_TAGS_RESPONSE: &str = "keep-sub-tags";
@@ -1975,6 +1976,17 @@ impl PigouneWindow {
                     self.show_library(library);
                     return;
                 }
+                Err(LibraryError::InterruptedWrite) => match self.repaired_library(&root).await {
+                    Some(Ok(library)) => {
+                        self.show_library(library);
+                        return;
+                    }
+                    Some(Err(error)) => error,
+                    None => {
+                        self.give_up_reopening();
+                        return;
+                    }
+                },
                 Err(error) => error,
             };
             match self.ask_after_reopening_failure(&root, &error).await {
@@ -2727,10 +2739,54 @@ impl PigouneWindow {
         if self.refuse_library_switch() || self.is_showing_library_at(root) {
             return;
         }
+        self.open_or_explain(root);
+    }
+
+    fn open_or_explain(&self, root: &Path) {
         match Library::open(root) {
             Ok(library) => self.show_library(library),
+            Err(LibraryError::InterruptedWrite) => {
+                let window = self.clone();
+                let root = root.to_path_buf();
+                glib::spawn_future_local(async move {
+                    match window.repaired_library(&root).await {
+                        Some(Ok(library)) => window.show_library(library),
+                        Some(Err(error)) => window.show_opening_error(&root, &error),
+                        None => {}
+                    }
+                });
+            }
             Err(error) => self.show_opening_error(root, &error),
         }
+    }
+
+    async fn repaired_library(&self, root: &Path) -> Option<Result<Library, LibraryError>> {
+        let interrupted = InterruptedWrite::seen_in(root);
+        let alert = repair_alert(root);
+        if self.is_showing_an_alert_titled(&alert.heading()?) {
+            return None;
+        }
+        glib::timeout_add_local_once(
+            interrupted.time_before_repair(),
+            glib::clone!(
+                #[weak]
+                alert,
+                move || alert.set_response_enabled(REPAIR_RESPONSE, true)
+            ),
+        );
+        if alert.choose_future(Some(self)).await != REPAIR_RESPONSE
+            || self.refuse_library_switch()
+            || self.is_showing_library_at(root)
+        {
+            return None;
+        }
+        Some(Library::open_after_repair(&interrupted))
+    }
+
+    fn is_showing_an_alert_titled(&self, heading: &str) -> bool {
+        self.visible_dialog()
+            .and_downcast::<adw::AlertDialog>()
+            .is_some_and(|shown| shown.heading().as_deref() == Some(heading))
     }
 
     fn is_showing_library_at(&self, root: &Path) -> bool {
@@ -3376,10 +3432,7 @@ impl PigouneWindow {
         if self.is_showing_library_at(&root) {
             return;
         }
-        match Library::open(&root) {
-            Ok(library) => self.show_library(library),
-            Err(error) => self.show_opening_error(&root, &error),
-        }
+        self.open_or_explain(&root);
     }
 
     fn close_library_if_allowed(&self) {
@@ -9242,10 +9295,9 @@ impl PigouneWindow {
 
     fn show_opening_error(&self, root: &Path, error: &LibraryError) {
         let alert = opening_error_alert(root, error);
-        let is_shown_already = self
-            .visible_dialog()
-            .and_downcast::<adw::AlertDialog>()
-            .is_some_and(|shown| shown.heading() == alert.heading());
+        let is_shown_already = alert
+            .heading()
+            .is_some_and(|heading| self.is_showing_an_alert_titled(&heading));
         if !is_shown_already {
             alert.present(Some(self));
         }
@@ -9397,6 +9449,22 @@ fn opening_error_alert(root: &Path, error: &LibraryError) -> adw::AlertDialog {
     let heading = gettext("Unable to Open “{name}”").replace("{name}", &library_display_name(root));
     let alert = adw::AlertDialog::new(Some(&heading), Some(&error_messages::describe(error)));
     alert.add_response(CLOSE_RESPONSE, &gettext("_Close"));
+    alert
+}
+
+fn repair_alert(root: &Path) -> adw::AlertDialog {
+    let heading = gettext("Repair “{name}”?").replace("{name}", &library_display_name(root));
+    let alert = adw::AlertDialog::new(
+        Some(&heading),
+        Some(&error_messages::describe(&LibraryError::InterruptedWrite)),
+    );
+    alert.add_responses(&[
+        (CLOSE_RESPONSE, &gettext("_Cancel")),
+        (REPAIR_RESPONSE, &gettext("_Repair and Open")),
+    ]);
+    alert.set_response_appearance(REPAIR_RESPONSE, adw::ResponseAppearance::Suggested);
+    alert.set_response_enabled(REPAIR_RESPONSE, false);
+    alert.set_close_response(CLOSE_RESPONSE);
     alert
 }
 

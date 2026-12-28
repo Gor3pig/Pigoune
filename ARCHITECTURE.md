@@ -294,13 +294,15 @@ My logos.pigoune/
   A library created by a newer version of Pigoune is refused with a clear message.
 - SQLite runs with `journal_mode=DELETE` and `synchronous=FULL`: a library is a single file at
   rest and survives power failures.
-- `interrupted_write.rs` opens a database that was left in the middle of a write. SQLite first asks
-  whether another program is writing, and the document portal of Flatpak answers that question with an
-  input/output error, so a library outside the sandbox could no longer be opened after a crash or a
-  power cut. Only when that very question fails, the database is opened once with SQLite's
-  `unix-excl` file system, which takes a lock instead of asking: SQLite undoes the unfinished write
-  and removes its journal, then the database is opened as usual. `details_store.rs` does the same for
-  `visual-details.db`.
+- A write cut short by a crash or a power cut leaves a journal, which SQLite undoes at the next opening
+  after asking whether another program is still writing. The document portal of Flatpak answers that
+  question with an input/output error, even while another program does write, and its locks do not tell
+  two programs apart. So a library outside the sandbox is never repaired silently: `Library::open`
+  reports `InterruptedWrite`, and the window asks the user first. `interrupted_write.rs` remembers what
+  the databases and their journals looked like when the question was asked, and
+  `Library::open_after_repair` refuses to touch anything unless they stayed exactly the same for three
+  seconds at least. The repair opens the database once with SQLite's `unix-excl` file system, which
+  takes a lock instead of asking.
 - What the interface needs to know about a selection is read in one query for all of it
   (`tags_held_by`, `collections_held_by`, `assets_among`, `names_exposing_masks`,
   `annotation_renders_among`), never one query per image: every query makes SQLite look for a journal

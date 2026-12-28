@@ -117,6 +117,9 @@ pub fn describe(error: &LibraryError) -> String {
             "This library was created by a newer version of Pigoune. Update Pigoune to open it.",
         ),
         LibraryError::InUse => gettext("This library is already open in another Pigoune window."),
+        LibraryError::InterruptedWrite => gettext(
+            "Pigoune was interrupted while writing to this library. Make sure that the library is not open in another application, then repair it. Everything saved before the interruption is kept.",
+        ),
         LibraryError::StorageFull => {
             gettext("There is not enough free space on the disk. Free up some space and try again.")
         }

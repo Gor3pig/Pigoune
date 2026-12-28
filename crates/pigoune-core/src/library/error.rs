@@ -53,6 +53,10 @@ pub enum LibraryError {
     NewerFormat { found: u32, supported: u32 },
     #[error("the library is already open in another instance of Pigoune")]
     InUse,
+    #[error(
+        "a write to the library was interrupted, and the system cannot tell whether it goes on"
+    )]
+    InterruptedWrite,
     #[error("there is not enough free space on the disk")]
     StorageFull,
     #[error("the recent copies kept for other applications leave no room for these files")]
