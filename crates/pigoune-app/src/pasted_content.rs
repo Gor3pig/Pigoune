@@ -4,6 +4,7 @@ use gettextrs::gettext;
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 
+use crate::handed_files::FilesKeptInside;
 use crate::new_picture::NewPicture;
 use crate::patience::{Unanswered, answered, handed_over};
 
@@ -47,6 +48,11 @@ async fn read_what_is_given(
     clipboard: &gdk::Clipboard,
     giver: Giver,
 ) -> Result<Pasted, Unanswered> {
+    if giver == Giver::Pigoune
+        && let Some(files) = files_kept_inside(clipboard)
+    {
+        return Ok(Pasted::Files(files));
+    }
     let formats = clipboard.formats();
     if formats.contains_type(gdk::FileList::static_type())
         && let Ok(value) = answered(
@@ -73,6 +79,15 @@ async fn read_what_is_given(
         return Ok(Pasted::Image(NewPicture::from(texture)));
     }
     Ok(Pasted::Nothing)
+}
+
+fn files_kept_inside(clipboard: &gdk::Clipboard) -> Option<Vec<PathBuf>> {
+    let value = clipboard
+        .content()?
+        .value(FilesKeptInside::static_type())
+        .ok()?;
+    let FilesKeptInside(files) = value.get().ok()?;
+    (!files.is_empty()).then_some(files)
 }
 
 async fn whole_png(clipboard: &gdk::Clipboard) -> Option<glib::Bytes> {

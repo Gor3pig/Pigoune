@@ -6603,7 +6603,7 @@ impl PigouneWindow {
             .map(|collection| collection.name)
     }
 
-    fn show_toast(&self, text: &str) {
+    pub(crate) fn show_toast(&self, text: &str) {
         #[cfg(test)]
         import_tests::TOASTS.with(|shown| shown.borrow_mut().push(text.to_owned()));
         toasts::announce(&self.imp().toast_overlay, &adw::Toast::new(text));

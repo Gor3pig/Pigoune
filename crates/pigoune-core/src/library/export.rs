@@ -705,6 +705,36 @@ fn copy_while(source: &mut File, copy: &mut File, is_wanted: &dyn Fn() -> bool) 
     }
 }
 
+pub fn private_copies(
+    private_root: &Path,
+    files: &[PathBuf],
+    space: SpaceProbe<'_>,
+) -> Result<Vec<PathBuf>, LibraryError> {
+    fs::create_dir_all(private_root)?;
+    run_operation(
+        &layout::export_dir(private_root),
+        private_root,
+        &|_| false,
+        || files.iter().map(|file| item_of_file(file)).collect(),
+        now_ms(),
+        space,
+        &|| true,
+    )
+}
+
+fn item_of_file(file: &Path) -> Result<ExportItem, LibraryError> {
+    let text =
+        |part: Option<&std::ffi::OsStr>| part.map(|part| part.to_string_lossy().into_owned());
+    let source = Source::Render(file.to_path_buf());
+    let bytes = source.length()?;
+    Ok(ExportItem {
+        source,
+        base: text(file.file_stem()).ok_or_else(|| LibraryError::NotFound(file.to_path_buf()))?,
+        extension: text(file.extension()),
+        bytes,
+    })
+}
+
 pub fn discard_exports(library_root: &Path, copies: &[PathBuf]) {
     let root = layout::export_dir(library_root);
     let operation = copies.first().and_then(|copy| copy.parent());
@@ -810,8 +840,57 @@ pub(super) fn free_name(
 #[cfg(test)]
 mod tests {
     use std::collections::HashSet;
+    use std::fs;
 
-    use super::{export_base_name, free_name, strip_extension};
+    use super::super::{export_lifetime, layout};
+    use super::{
+        export_base_name, forget_exports, free_name, now_ms, private_copies, strip_extension,
+    };
+
+    #[test]
+    fn private_copies_keep_their_names_leave_the_files_alone_and_end_with_the_day() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let root = folder.path().join("private");
+        let given = [
+            folder.path().join("été n°1 #50% l'image.png"),
+            folder.path().join("a.b.svg"),
+        ];
+        for file in &given {
+            fs::write(file, "content").expect("written");
+        }
+
+        let copies = private_copies(&root, &given, &|_| None).expect("copied");
+
+        let names = |files: &[std::path::PathBuf]| -> Vec<_> {
+            files
+                .iter()
+                .map(|file| file.file_name().map(std::ffi::OsStr::to_owned))
+                .collect()
+        };
+        assert_eq!(names(&copies), names(&given));
+        assert!(given.iter().all(|file| file.is_file()));
+        forget_exports(&root);
+        assert!(copies.iter().all(|copy| copy.is_file()), "still being read");
+
+        let operation = copies[0].parent().expect("an operation");
+        let two_days_ago = now_ms() - 48 * 60 * 60 * 1000;
+        let old = layout::export_dir(&root).join(export_lifetime::operation_name(two_days_ago, 7));
+        fs::rename(operation, &old).expect("aged");
+        forget_exports(&root);
+        assert!(!old.exists());
+        assert!(given.iter().all(|file| file.is_file()));
+    }
+
+    #[test]
+    fn a_link_is_never_followed_to_make_a_private_copy() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let secret = folder.path().join("secret.png");
+        fs::write(&secret, "secret").expect("written");
+        let link = folder.path().join("link.png");
+        std::os::unix::fs::symlink(&secret, &link).expect("linked");
+
+        assert!(private_copies(&folder.path().join("private"), &[link], &|_| None).is_err());
+    }
 
     #[test]
     fn an_extension_is_removed_only_where_the_name_really_ends_with_it() {

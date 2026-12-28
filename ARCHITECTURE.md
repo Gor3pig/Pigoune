@@ -107,6 +107,13 @@ to change it.
   xdg-desktop-portal 1.22.2 the same folder can also arrive as `/run/flatpak/doc/<id>/...`, an
   address that only exists inside the sandbox: `known_everywhere` turns it into the first form,
   and every path that is compared, remembered or given to another application goes through it.
+- **Files given to other applications.** The portal refuses to hand over a file that already
+  belongs to its document system, and a document address is only readable by the application it
+  was made for. For a library opened through the portal, `handed_files.rs` therefore offers two
+  things when files are dragged or copied: their real addresses, for receivers that can read the
+  disk, and private copies in the cache folder of Pigoune, which the file transfer portal
+  accepts. Both are worked out off the main thread, and the private copies are only made when a
+  receiver asks for them. They follow the same lifetime as the other export copies.
 - **Update banner.** Inside Flatpak, `flatpak_updates.rs` asks the Flatpak portal for an update
   monitor, which checks the repository Pigoune was installed from. Pigoune gets no network
   access of its own. `update_news.rs` turns the portal signals into a state (available,

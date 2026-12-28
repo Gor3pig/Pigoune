@@ -2230,11 +2230,11 @@ msgstr "Nessuna cartella scelta"
 msgid "C_hoose…"
 msgstr "_Scegli…"
 
-#: crates/pigoune-app/src/application.rs:176
+#: crates/pigoune-app/src/application.rs:178
 msgid "Unable to Open the Help"
 msgstr "Impossibile aprire l’aiuto"
 
-#: crates/pigoune-app/src/application.rs:201
+#: crates/pigoune-app/src/application.rs:203
 msgid "translator-credits"
 msgstr "Gor3pig"
 
@@ -2529,7 +2529,7 @@ msgid "_Export"
 msgstr "_Esporta"
 
 #: crates/pigoune-app/src/editor.rs:2261
-#: crates/pigoune-app/src/pasted_content.rs:95
+#: crates/pigoune-app/src/pasted_content.rs:110
 msgid "Capture"
 msgstr "Cattura"
 
@@ -2992,6 +2992,13 @@ msgid ""
 msgstr ""
 "Impossibile preparare questi file da trascinare fuori da Pigoune. Il "
 "trascinamento all’interno di Pigoune continua a funzionare"
+
+#: crates/pigoune-app/src/handed_files.rs:221
+msgid ""
+"These files could not be given to the other application. Export them instead"
+msgstr ""
+"Non è stato possibile passare questi file all’altra applicazione. In "
+"alternativa, esportali"
 
 #: crates/pigoune-app/src/export_outcome.rs:26
 msgid "its annotated version could not be created"
@@ -8913,8 +8920,8 @@ msgstr "Colore personalizzato {code}"
 msgid "Custom Color"
 msgstr "Colore personalizzato"
 
-#: crates/pigoune-app/src/pasted_content.rs:113
-#: crates/pigoune-app/src/pasted_content.rs:114
+#: crates/pigoune-app/src/pasted_content.rs:128
+#: crates/pigoune-app/src/pasted_content.rs:129
 msgid "Pasted image"
 msgstr "Immagine incollata"
 

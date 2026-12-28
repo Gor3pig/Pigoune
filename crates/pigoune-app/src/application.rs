@@ -7,6 +7,7 @@ use gtk::{gio, glib};
 use crate::config::{self, APP_ID, RESOURCE_BASE_PATH, VERSION};
 use crate::first_launch;
 use crate::fonts;
+use crate::handed_files;
 use crate::help_url;
 use crate::icon_theme;
 use crate::launch_failure;
@@ -48,6 +49,7 @@ pub fn build() -> adw::Application {
     application.connect_startup(|_| icon_theme::keep_gnome_icons());
     application.connect_startup(|_| fonts::register());
     application.connect_startup(|_| wallpaper_cache::forget_old_files());
+    application.connect_startup(|_| handed_files::forget_old_copies());
     application.connect_startup(install_actions);
     application.connect_startup(|application| {
         theme_selector::follow(application, &settings::load());

@@ -1,9 +1,11 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 
-use crate::drag_content::{files_provider, needs_real_paths, path_list};
+use crate::drag_content::{files_provider, needs_real_paths};
+use crate::handed_files::HandedFiles;
 use crate::picture_provider::offered_picture_of;
 use crate::thumbnails;
 
@@ -30,13 +32,12 @@ pub fn provider(
     picture: Option<&gdk::Texture>,
     documents: &Path,
 ) -> gdk::ContentProvider {
-    let mut providers = vec![files_provider(copies, documents)];
-    if needs_real_paths(copies, documents) {
-        providers.push(gdk::ContentProvider::for_bytes(
-            "text/plain;charset=utf-8",
-            &path_list(copies),
-        ));
-    }
+    let files = if needs_real_paths(copies, documents) {
+        HandedFiles::of(copies).with_their_paths_as_text().upcast()
+    } else {
+        files_provider(copies, documents)
+    };
+    let mut providers = vec![files];
     if let [single] = copies {
         providers.extend(image_providers(single, picture));
     }

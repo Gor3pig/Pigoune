@@ -2231,11 +2231,11 @@ msgstr "Geen map gekozen"
 msgid "C_hoose…"
 msgstr "_Kiezen…"
 
-#: crates/pigoune-app/src/application.rs:176
+#: crates/pigoune-app/src/application.rs:178
 msgid "Unable to Open the Help"
 msgstr "Kan de hulp niet openen"
 
-#: crates/pigoune-app/src/application.rs:201
+#: crates/pigoune-app/src/application.rs:203
 msgid "translator-credits"
 msgstr "Gor3pig"
 
@@ -2529,7 +2529,7 @@ msgid "_Export"
 msgstr "_Exporteren"
 
 #: crates/pigoune-app/src/editor.rs:2261
-#: crates/pigoune-app/src/pasted_content.rs:95
+#: crates/pigoune-app/src/pasted_content.rs:110
 msgid "Capture"
 msgstr "Opname"
 
@@ -2992,6 +2992,13 @@ msgid ""
 msgstr ""
 "Deze bestanden konden niet worden voorbereid om uit Pigoune te slepen. "
 "Slepen binnen Pigoune werkt nog steeds"
+
+#: crates/pigoune-app/src/handed_files.rs:221
+msgid ""
+"These files could not be given to the other application. Export them instead"
+msgstr ""
+"Deze bestanden konden niet aan de andere toepassing worden doorgegeven. "
+"Exporteer ze in plaats daarvan"
 
 #: crates/pigoune-app/src/export_outcome.rs:26
 msgid "its annotated version could not be created"
@@ -8928,8 +8935,8 @@ msgstr "Aangepaste kleur {code}"
 msgid "Custom Color"
 msgstr "Aangepaste kleur"
 
-#: crates/pigoune-app/src/pasted_content.rs:113
-#: crates/pigoune-app/src/pasted_content.rs:114
+#: crates/pigoune-app/src/pasted_content.rs:128
+#: crates/pigoune-app/src/pasted_content.rs:129
 msgid "Pasted image"
 msgstr "Geplakte afbeelding"
 

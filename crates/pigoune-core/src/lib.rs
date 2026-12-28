@@ -36,10 +36,11 @@ pub use library::{
     SmartCollectionCommand, SmartCollectionError, SmartCollectionId, SpaceProbe, StorageUse,
     TRASH_RETENTION, Tag, TagCommand, TagError, TagId, TextField, TransferPlan, TrashEmptied,
     UndoError, VERY_CLOSE_DISTANCE, ViewCounts, VolumeSpace, cache_entry_label, cache_file,
-    comparable, create_cache_folder, discard_exports, free_backup_path, library_display_name,
-    line_with_query, oldest_compatible_version, open_plain_file, query_groups, query_text,
-    query_word_count, restore_backup, same_tag_name, storage_entry_label, thumbnail_cache_bytes_in,
-    with_typed_texts, write_new_file, write_render_file, write_thumbnail_file,
+    comparable, create_cache_folder, discard_exports, forget_exports, free_backup_path,
+    library_display_name, line_with_query, oldest_compatible_version, open_plain_file,
+    private_copies, query_groups, query_text, query_word_count, restore_backup, same_tag_name,
+    storage_entry_label, thumbnail_cache_bytes_in, with_typed_texts, write_new_file,
+    write_render_file, write_thumbnail_file,
 };
 pub use media::{
     AnimationTiming, Archive, ArchiveEntry, ArchiveError, AssetColor, AssetFormat, AssetShape,

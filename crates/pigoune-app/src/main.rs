@@ -88,6 +88,7 @@ mod grid_columns;
 mod grid_header;
 mod group_mosaic;
 mod group_name;
+mod handed_files;
 mod health_page;
 mod held_keys;
 mod held_modifiers;

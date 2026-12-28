@@ -98,6 +98,7 @@ pub use error::{
 };
 pub use export::{
     CopyFailure, CopyReport, FlatFiles, SelectionExportPlan, TransferPlan, discard_exports,
+    forget_exports, private_copies,
 };
 pub use export_lifetime::{SpaceProbe, VolumeSpace};
 pub use health::{HealthIssue, HealthPlan, HealthProgress, HealthReport, HealthTarget};

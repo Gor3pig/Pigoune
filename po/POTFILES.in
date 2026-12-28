@@ -13,6 +13,7 @@ crates/pigoune-app/src/editor_palette.rs
 crates/pigoune-app/src/editor_tool.rs
 crates/pigoune-app/src/clipboard_install.rs
 crates/pigoune-app/src/drag_export.rs
+crates/pigoune-app/src/handed_files.rs
 crates/pigoune-app/src/export_outcome.rs
 crates/pigoune-app/src/layers_panel.rs
 crates/pigoune-app/src/mask_alert.rs

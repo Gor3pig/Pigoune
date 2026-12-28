@@ -4,6 +4,7 @@ use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 use pigoune_core::{AssetId, CollectionId, SmartCollectionId, TagId};
 
+use crate::handed_files::HandedFiles;
 use crate::host_path::known_everywhere;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, glib::Boxed)]
@@ -47,7 +48,7 @@ pub fn path_list(copies: &[PathBuf]) -> glib::Bytes {
 
 pub fn files_provider(copies: &[PathBuf], documents: &Path) -> gdk::ContentProvider {
     if needs_real_paths(copies, documents) {
-        gdk::ContentProvider::for_bytes("text/uri-list", &uri_list(copies))
+        HandedFiles::of(copies).upcast()
     } else {
         let files: Vec<gio::File> = copies.iter().map(gio::File::for_path).collect();
         gdk::ContentProvider::for_value(&gdk::FileList::from_array(&files).to_value())

@@ -2225,11 +2225,11 @@ msgstr ""
 msgid "C_hoose…"
 msgstr ""
 
-#: crates/pigoune-app/src/application.rs:176
+#: crates/pigoune-app/src/application.rs:178
 msgid "Unable to Open the Help"
 msgstr ""
 
-#: crates/pigoune-app/src/application.rs:201
+#: crates/pigoune-app/src/application.rs:203
 msgid "translator-credits"
 msgstr ""
 
@@ -2513,7 +2513,7 @@ msgid "_Export"
 msgstr ""
 
 #: crates/pigoune-app/src/editor.rs:2261
-#: crates/pigoune-app/src/pasted_content.rs:95
+#: crates/pigoune-app/src/pasted_content.rs:110
 msgid "Capture"
 msgstr ""
 
@@ -2961,6 +2961,11 @@ msgstr ""
 msgid ""
 "These files could not be prepared to drag out of Pigoune. Dragging inside "
 "Pigoune still works"
+msgstr ""
+
+#: crates/pigoune-app/src/handed_files.rs:221
+msgid ""
+"These files could not be given to the other application. Export them instead"
 msgstr ""
 
 #: crates/pigoune-app/src/export_outcome.rs:26
@@ -8679,8 +8684,8 @@ msgstr ""
 msgid "Custom Color"
 msgstr ""
 
-#: crates/pigoune-app/src/pasted_content.rs:113
-#: crates/pigoune-app/src/pasted_content.rs:114
+#: crates/pigoune-app/src/pasted_content.rs:128
+#: crates/pigoune-app/src/pasted_content.rs:129
 msgid "Pasted image"
 msgstr ""
 
