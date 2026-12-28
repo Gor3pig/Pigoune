@@ -109,6 +109,12 @@ fn settle(file: File, path: &Path, bytes: u64) -> io::Result<()> {
     check_size(path, bytes)
 }
 
+pub(super) fn settle_folder(folder: &Path) {
+    if let Ok(folder) = File::open(folder) {
+        let _ = folder.sync_all();
+    }
+}
+
 fn check_size(path: &Path, bytes: u64) -> io::Result<()> {
     let kept = fs::metadata(path).map_err(at_destination)?.len();
     if kept < bytes {

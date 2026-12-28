@@ -321,6 +321,49 @@ fn cancelling_a_restore_leaves_nothing_behind() {
 }
 
 #[test]
+fn a_restored_file_the_drive_did_not_keep_is_never_announced_as_done() {
+    let mut setup = Setup::new();
+    import(&mut setup.library, "blue-photo.jpg");
+    let archive = setup.back_up(true, false);
+    let folder = setup.restore_folder();
+
+    let outcome = restore_backup(&archive, &folder, |progress| {
+        if progress.done == progress.total {
+            let image = only_image_under(&folder).expect("the image is being written");
+            File::options()
+                .write(true)
+                .open(image)
+                .expect("opened")
+                .set_len(0)
+                .expect("cut");
+        }
+        ControlFlow::Continue(())
+    });
+
+    assert!(
+        matches!(outcome, Err(BackupError::Library(_))),
+        "{outcome:?}"
+    );
+    assert!(leftovers(&folder).is_empty());
+}
+
+fn only_image_under(folder: &Path) -> Option<PathBuf> {
+    fs::read_dir(folder)
+        .ok()?
+        .flatten()
+        .map(|entry| entry.path())
+        .find_map(|path| {
+            if path.is_dir() {
+                only_image_under(&path)
+            } else {
+                path.extension()
+                    .is_some_and(|extension| extension == "jpg")
+                    .then_some(path)
+            }
+        })
+}
+
+#[test]
 fn a_flipped_byte_in_a_stored_file_is_reported_and_no_library_is_left() {
     let mut setup = Setup::new();
     import(&mut setup.library, "green-square.webp");

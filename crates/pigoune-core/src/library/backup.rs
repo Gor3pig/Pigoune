@@ -11,7 +11,9 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter};
 use super::backup_io::{BackupPhase, BackupProgress, Meter};
 use super::export_lifetime::{self, Underway};
 use super::portable_name::with_accepted_name;
-use super::{AssetId, Library, LibraryError, cache_guard, ignored_duplicates, layout, schema};
+use super::{
+    AssetId, Library, LibraryError, cache_guard, delivery, ignored_duplicates, layout, schema,
+};
 
 pub const BACKUP_EXTENSION: &str = "zip";
 const ZIP_LIMIT: u64 = 0xFFFF_FFFF;
@@ -423,6 +425,9 @@ fn publish(partial: &Path, wanted: PathBuf) -> io::Result<PathBuf> {
     fs::rename(partial, &archive).inspect_err(|_| {
         let _ = fs::remove_file(&archive);
     })?;
+    if let Some(folder) = archive.parent() {
+        delivery::settle_folder(folder);
+    }
     Ok(archive)
 }
 

@@ -10,6 +10,7 @@ use zip::ZipArchive;
 
 use super::backup::BackupError;
 use super::backup_io::{BackupPhase, BackupProgress, Meter};
+use super::delivery::{self, Delivery};
 use super::portable_name::with_accepted_name;
 use super::staging::StagingDir;
 use super::{LibraryError, layout, schema};
@@ -46,35 +47,69 @@ pub fn restore_backup(
         StagingDir::create(path).map(|staging| (name.to_owned(), staging))
     })?;
     let destination = free_destination(parent, &folder_name);
-    let mut renamed = Vec::new();
     let mut meter = Meter::new(BackupPhase::Restoring, total, progress);
-    for item in &contents.items {
-        if let Some(folder) = staging.path().join(&item.relative).parent() {
-            fs::create_dir_all(folder)?;
-        }
-        let (relative, file) = create_accepted_file(staging.path(), &item.relative)?;
-        if extract_item(&mut reader, item, file, &mut meter)?.is_break() {
-            return Ok(None);
-        }
-        if item.relative == Path::new(layout::DATABASE_FILE_NAME) {
-            let database = staging.path().join(&relative);
-            check_database(&database)?;
-            if let Some(missing) = first_missing_file(&database, &contents.items)?
-                && has_an_altered_name(&mut reader, &mut File::open(archive)?)?
-            {
-                return Err(BackupError::Damaged(missing));
-            }
-        }
-        if relative != item.relative {
-            renamed.push((item.relative.clone(), relative));
-        }
+    let (extracted, refused) = delivery::delivering(contents.items.len(), |deliver| {
+        extract_items(
+            archive,
+            &mut reader,
+            &contents.items,
+            staging.path(),
+            &mut meter,
+            deliver,
+        )
+    });
+    let ControlFlow::Continue(renamed) = extracted? else {
+        return Ok(None);
+    };
+    if let Some(refused) = refused.into_iter().next() {
+        return Err(refused.error.into());
     }
     if !renamed.is_empty() {
         record_new_names(&staging.path().join(layout::DATABASE_FILE_NAME), &renamed)?;
     }
     fs::create_dir_all(layout::files_dir(staging.path()))?;
     staging.promote_to(&destination)?;
+    delivery::settle_folder(parent);
     Ok(Some(destination))
+}
+
+fn extract_items<F: FnMut(BackupProgress) -> ControlFlow<()>>(
+    archive: &Path,
+    reader: &mut ZipArchive<File>,
+    items: &[Item],
+    root: &Path,
+    meter: &mut Meter<F>,
+    deliver: &dyn Fn(Delivery<()>),
+) -> Result<ControlFlow<(), Vec<(PathBuf, PathBuf)>>, BackupError> {
+    let mut renamed = Vec::new();
+    for item in items {
+        if let Some(folder) = root.join(&item.relative).parent() {
+            fs::create_dir_all(folder)?;
+        }
+        let (relative, mut file) = create_accepted_file(root, &item.relative)?;
+        let ControlFlow::Continue(bytes) = extract_item(reader, item, &mut file, meter)? else {
+            return Ok(ControlFlow::Break(()));
+        };
+        let path = root.join(&relative);
+        if item.relative == Path::new(layout::DATABASE_FILE_NAME) {
+            check_database(&path)?;
+            if let Some(missing) = first_missing_file(&path, items)?
+                && has_an_altered_name(reader, &mut File::open(archive)?)?
+            {
+                return Err(BackupError::Damaged(missing));
+            }
+        }
+        deliver(Delivery {
+            file,
+            path,
+            bytes,
+            tag: (),
+        });
+        if relative != item.relative {
+            renamed.push((item.relative.clone(), relative));
+        }
+    }
+    Ok(ControlFlow::Continue(renamed))
 }
 
 fn check_that_the_drive_accepts(folder: &Path) -> io::Result<()> {
@@ -162,13 +197,12 @@ fn record_new_names(database: &Path, renamed: &[(PathBuf, PathBuf)]) -> Result<(
 fn extract_item<F: FnMut(BackupProgress) -> ControlFlow<()>>(
     reader: &mut ZipArchive<File>,
     item: &Item,
-    mut file: File,
+    file: &mut File,
     meter: &mut Meter<F>,
-) -> Result<ControlFlow<()>, BackupError> {
+) -> Result<ControlFlow<(), u64>, BackupError> {
     let mut entry = reader.by_index(item.index)?;
-    match meter.copy(&mut entry, &mut file) {
-        Ok(ControlFlow::Continue(_)) => Ok(ControlFlow::Continue(())),
-        Ok(ControlFlow::Break(())) => Ok(ControlFlow::Break(())),
+    match meter.copy(&mut entry, file) {
+        Ok(copied) => Ok(copied),
         Err(error) if error.kind() == io::ErrorKind::InvalidData => Err(BackupError::Damaged(
             item.relative.to_string_lossy().into_owned(),
         )),
