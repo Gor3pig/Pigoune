@@ -302,8 +302,9 @@ My logos.pigoune/
   and removes its journal, then the database is opened as usual. `details_store.rs` does the same for
   `visual-details.db`.
 - What the interface needs to know about a selection is read in one query for all of it
-  (`tags_held_by`, `collections_held_by`, `assets_among`), never one query per image: every query makes
-  SQLite look for a journal again, which is slow through the document portal.
+  (`tags_held_by`, `collections_held_by`, `assets_among`, `names_exposing_masks`,
+  `annotation_renders_among`), never one query per image: every query makes SQLite look for a journal
+  again, which is slow through the document portal.
 - A library is locked while it is open, so that two windows cannot write to it at once.
 - The trash is a state in the database: files stay in place until the trash is emptied, which
   makes restoring exact.

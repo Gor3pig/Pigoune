@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::cache_guard::{CacheFile, cache_file};
 use super::collection::{id_batches, ids_as_json};
-use super::{AssetId, FlatFiles, Library, LibraryError};
+use super::{AnnotationRender, AssetId, FlatFiles, Library, LibraryError};
 use crate::annotations::AnnotationDocument;
 
 #[derive(Debug, Default)]
@@ -16,6 +16,13 @@ struct AnnotatedRow {
     content_hash: String,
     display_name: String,
     document: String,
+}
+
+impl AnnotatedRow {
+    fn exposes_masks(&self) -> bool {
+        AnnotationDocument::from_json(&self.document)
+            .is_ok_and(|document| !document.exposed_masks().is_empty())
+    }
 }
 
 impl Library {
@@ -44,13 +51,39 @@ impl Library {
             } else {
                 check.not_ready += 1;
             }
-            if AnnotationDocument::from_json(&row.document)
-                .is_ok_and(|document| !document.exposed_masks().is_empty())
-            {
+            if row.exposes_masks() {
                 check.hidden_mask_names.push(row.display_name.clone());
             }
         }
         check
+    }
+
+    pub fn names_exposing_masks(&self, assets: &[AssetId]) -> Result<Vec<String>, LibraryError> {
+        let mut exposing = HashMap::new();
+        for batch in id_batches(assets) {
+            for (id, row) in self.annotated_rows(&batch)? {
+                if row.exposes_masks() {
+                    exposing.insert(id, row.display_name);
+                }
+            }
+        }
+        Ok(assets
+            .iter()
+            .filter_map(|id| exposing.get(id).cloned())
+            .collect())
+    }
+
+    pub fn annotation_renders_among(
+        &self,
+        assets: &[AssetId],
+    ) -> Result<HashMap<AssetId, AnnotationRender>, LibraryError> {
+        let mut renders = HashMap::new();
+        for batch in id_batches(assets) {
+            for (id, row) in self.annotated_rows(&batch)? {
+                renders.insert(id, self.render_of(id, &row.content_hash, row.document));
+            }
+        }
+        Ok(renders)
     }
 
     fn annotated_rows(

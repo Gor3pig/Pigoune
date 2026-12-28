@@ -426,20 +426,21 @@ impl Library {
         folder: &Path,
         flats: &FlatFiles,
     ) -> Result<SelectionExportPlan, LibraryError> {
-        let annotated = self.annotated_ids()?;
+        let annotated = self.annotated_among(assets)?;
+        let found = self.assets_among(assets)?;
         let mut copies = Vec::new();
         for id in assets {
-            let Some(asset) = self.asset(*id)? else {
+            let Some(asset) = found.get(id) else {
                 continue;
             };
-            let (source, extension) = match self.source_of(&asset, annotated.contains(id), flats) {
+            let (source, extension) = match self.source_of(asset, annotated.contains(id), flats) {
                 Ok((source, extension)) => (Ok(source), extension),
                 Err(error) => (Err(io::Error::other(error)), None),
             };
             copies.push(PlannedCopy {
                 asset: asset.id,
                 display_name: asset.display_name.clone(),
-                base: base_name_of(&asset),
+                base: base_name_of(asset),
                 extension,
                 source,
             });

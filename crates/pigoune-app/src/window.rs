@@ -1240,11 +1240,18 @@ impl PigouneWindow {
             let Some(library) = library.as_ref() else {
                 return FlatFiles::new();
             };
-            ids.iter()
+            let mut renders = library.annotation_renders_among(ids).unwrap_or_default();
+            let annotated: Vec<AssetId> = ids
+                .iter()
+                .copied()
+                .filter(|id| renders.contains_key(id))
+                .collect();
+            let assets = library.assets_among(&annotated).unwrap_or_default();
+            annotated
+                .iter()
                 .filter_map(|id| {
-                    let render = library.annotation_render(*id).ok().flatten()?;
-                    let asset = library.asset(*id).ok().flatten()?;
-                    Some((*id, render, readable_original(library, &asset)?))
+                    let source = readable_original(library, assets.get(id)?)?;
+                    Some((*id, renders.remove(id)?, source))
                 })
                 .collect()
         };
@@ -1348,20 +1355,7 @@ impl PigouneWindow {
         let Some(library) = library.as_ref() else {
             return Ok(Vec::new());
         };
-        let mut names = Vec::new();
-        for id in ids {
-            let exposed = match library.annotation_document(*id) {
-                Ok(document) => {
-                    document.is_some_and(|document| !document.exposed_masks().is_empty())
-                }
-                Err(AnnotatedError::Library(error)) => return Err(error),
-                Err(_) => false,
-            };
-            if exposed && let Some(asset) = library.asset(*id)? {
-                names.push(asset.display_name);
-            }
-        }
-        Ok(names)
+        library.names_exposing_masks(ids)
     }
 
     async fn output_is_allowed(&self, ids: &[AssetId], operation: Operation) -> bool {

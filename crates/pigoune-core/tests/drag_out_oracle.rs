@@ -212,6 +212,23 @@ impl Lab {
             },
         );
         assert_eq!(&optimized, reference);
+        assert_eq!(
+            self.library
+                .names_exposing_masks(ids)
+                .expect("masks are read"),
+            reference.check.hidden_mask_names
+        );
+        let renders = self
+            .library
+            .annotation_renders_among(ids)
+            .expect("renders are read");
+        assert!(renders.keys().all(|id| ids.contains(id)));
+        for id in ids {
+            assert_eq!(
+                renders.get(id).cloned(),
+                self.library.annotation_render(*id).expect("render is read")
+            );
+        }
     }
 
     fn nothing_exposes_an_original_among_the_exports(&self, ids: &[AssetId]) {
@@ -342,6 +359,19 @@ fn a_sensitive_hidden_mask_is_named_and_refuses_the_whole_selection() {
         Some(Refusal::HiddenMasks(vec!["photo-2".to_owned()]))
     );
     assert_eq!(observation.exposed, None);
+}
+
+#[test]
+fn masks_that_cannot_be_read_are_an_error_never_an_absence_of_masks() {
+    let mut lab = Lab::new();
+    let masked = lab.photo(1);
+    lab.annotate(masked, &blur(true, 1.0));
+    let database = Connection::open(lab.library.root().join("library.db")).expect("database");
+    database
+        .execute_batch("ALTER TABLE asset_annotations RENAME TO elsewhere")
+        .expect("renamed");
+
+    assert!(lab.library.names_exposing_masks(&[masked]).is_err());
 }
 
 #[test]
