@@ -127,7 +127,7 @@ impl Library {
                 return Err(error);
             }
         };
-        batch.commit(&self.connection)?;
+        self.commit_batch(batch)?;
         match outcome {
             ImportOutcome::Imported(id) => Ok(id),
             ImportOutcome::AlreadyPresent(id)

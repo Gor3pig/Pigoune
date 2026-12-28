@@ -226,7 +226,7 @@ impl Library {
                 break;
             }
             if batch.is_due() {
-                if let Err(failure) = batch.commit(&self.connection) {
+                if let Err(failure) = self.commit_batch(batch) {
                     summary.return_to(saved);
                     summary.ending = ImportEnding::Interrupted(failure);
                     return Ok(summary);
@@ -235,7 +235,7 @@ impl Library {
                 batch = ImportBatch::begin(&self.connection)?;
             }
         }
-        if let Err(failure) = batch.commit(&self.connection) {
+        if let Err(failure) = self.commit_batch(batch) {
             summary.return_to(saved);
             if !matches!(summary.ending, ImportEnding::Interrupted(_)) {
                 summary.ending = ImportEnding::Interrupted(failure);
@@ -631,6 +631,44 @@ mod cache_tests {
 
         assert_eq!(summary.restored_from_trash, 1);
         assert_eq!(fixture.cached(), (false, false, false));
+    }
+
+    #[test]
+    fn a_restoration_the_import_could_not_keep_leaves_the_history_alone() {
+        let mut fixture = fixture();
+        let trashed = fixture.variant();
+        let id = fixture.import(std::slice::from_ref(&trashed)).imported[0];
+        fixture
+            .library
+            .apply_asset_command(&AssetCommand::SetTrashed {
+                assets: vec![id],
+                trashed: true,
+            })
+            .expect("trashed");
+        let paths = [fixture.variant(), trashed, fixture.variant()];
+        let files = fixture.library.root.join("files");
+        let moved = fixture.workspace.path().join("files-away");
+
+        let summary = fixture
+            .library
+            .import_paths(
+                &paths,
+                None,
+                |_| true,
+                |progress| {
+                    if progress.done == 2 {
+                        fs::rename(&files, &moved).expect("the folder moves");
+                        symlink(&moved, &files).expect("a link takes its place");
+                    }
+                    ImportControl::Continue
+                },
+            )
+            .expect("the import runs");
+
+        assert!(matches!(summary.ending, ImportEnding::Interrupted(_)));
+        let asset = fixture.library.asset(id).expect("read").expect("asset");
+        assert!(asset.trashed_at_unix_ms.is_some());
+        assert!(fixture.library.can_undo());
     }
 
     #[test]

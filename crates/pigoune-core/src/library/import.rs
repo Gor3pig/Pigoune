@@ -59,7 +59,7 @@ impl Library {
         let mut batch = ImportBatch::begin(&self.connection)?;
         match self.store_prepared(&prepared, |_| Ok(target), &mut batch) {
             Ok(outcome) => {
-                batch.commit(&self.connection)?;
+                self.commit_batch(batch)?;
                 Ok(outcome)
             }
             Err(error) => {
@@ -92,7 +92,7 @@ impl Library {
         batch: &mut ImportBatch,
     ) -> Result<ImportOutcome, ImportError> {
         if let Some(existing) = self.find_by_content_hash(&prepared.digest.hash)? {
-            return self.reuse_existing(existing, place);
+            return self.reuse_existing(existing, place, batch);
         }
         let id = AssetId::generate();
         self.store_new(prepared, id, place, batch)?;
@@ -133,6 +133,7 @@ impl Library {
         &mut self,
         existing: AssetId,
         place: impl FnOnce(&Connection) -> Result<Option<CollectionId>, LibraryError>,
+        batch: &mut ImportBatch,
     ) -> Result<ImportOutcome, ImportError> {
         let savepoint = self.connection.savepoint()?;
         let restored = restore_from_trash(&savepoint, existing)?;
@@ -146,7 +147,7 @@ impl Library {
         };
         savepoint.commit()?;
         if restored {
-            self.history.forget_trashing_of(existing);
+            batch.note_restored(existing);
         }
 
         Ok(if restored {
