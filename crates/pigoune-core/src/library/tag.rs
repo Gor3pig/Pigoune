@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use unicode_normalization::UnicodeNormalization;
 
@@ -43,6 +45,26 @@ impl Library {
             .query_map([asset], from_row)?
             .collect::<Result<_, _>>()?;
         Ok(tags)
+    }
+
+    pub fn tags_held_by(
+        &self,
+        assets: &[AssetId],
+    ) -> Result<HashMap<AssetId, Vec<Tag>>, LibraryError> {
+        let mut statement = self.connection.prepare(&format!(
+            "SELECT {COLUMNS}, asset_tags.asset_id FROM tags
+             JOIN asset_tags ON asset_tags.tag_id = tags.id
+             WHERE asset_tags.asset_id IN (SELECT value FROM json_each(?1))
+             ORDER BY tags.normalized_name, tags.id"
+        ))?;
+        let mut held: HashMap<AssetId, Vec<Tag>> = HashMap::new();
+        for row in statement.query_map([ids_as_json(assets)], |row| {
+            Ok((row.get::<_, AssetId>(3)?, from_row(row)?))
+        })? {
+            let (asset, tag) = row?;
+            held.entry(asset).or_default().push(tag);
+        }
+        Ok(held)
     }
 
     pub fn all_have_tag(&self, assets: &[AssetId], tag: TagId) -> Result<bool, LibraryError> {

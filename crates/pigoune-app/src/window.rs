@@ -5716,12 +5716,13 @@ impl PigouneWindow {
             return;
         }
         let read = imp.library.borrow().as_ref().map(|library| {
+            let held = library.tags_held_by(&selected)?;
             let mut carried: Vec<(Tag, usize)> = Vec::new();
             for asset in &selected {
-                for tag in library.tags_of(*asset)? {
+                for tag in held.get(asset).into_iter().flatten() {
                     match carried.iter_mut().find(|(known, _)| known.id == tag.id) {
                         Some((_, count)) => *count += 1,
-                        None => carried.push((tag, 1)),
+                        None => carried.push((tag.clone(), 1)),
                     }
                 }
             }
@@ -5778,9 +5779,10 @@ impl PigouneWindow {
         let Some(library) = library.as_ref() else {
             return vec![0; assets.len()];
         };
+        let held = library.tags_held_by(assets).unwrap_or_default();
         assets
             .iter()
-            .map(|asset| library.tags_of(*asset).map_or(0, |tags| tags.len()))
+            .map(|asset| held.get(asset).map_or(0, Vec::len))
             .collect()
     }
 
@@ -6083,9 +6085,10 @@ impl PigouneWindow {
             return None;
         }
         let read = imp.library.borrow().as_ref().map(|library| {
+            let by_asset = library.collections_held_by(&selected)?;
             let mut held: Vec<(CollectionId, usize)> = Vec::new();
             for asset in &selected {
-                for collection in library.collections_of(*asset)? {
+                for &collection in by_asset.get(asset).into_iter().flatten() {
                     match held.iter_mut().find(|(known, _)| *known == collection) {
                         Some((_, count)) => *count += 1,
                         None => held.push((collection, 1)),
@@ -6151,12 +6154,13 @@ impl PigouneWindow {
             let Some(library) = library.as_ref() else {
                 return;
             };
-            self.targeted_ids()
+            let targeted = self.targeted_ids();
+            let held = library.collections_held_by(&targeted).unwrap_or_default();
+            targeted
                 .into_iter()
                 .filter(|asset| {
-                    library
-                        .collections_of(*asset)
-                        .is_ok_and(|held| held.contains(&collection))
+                    held.get(asset)
+                        .is_some_and(|held| held.contains(&collection))
                 })
                 .collect()
         };
@@ -6192,11 +6196,10 @@ impl PigouneWindow {
         let Some(library) = library.as_ref() else {
             return false;
         };
-        selected.iter().any(|asset| {
-            library
-                .collections_of(asset.id())
-                .is_ok_and(|collections| collections.contains(&collection))
-        })
+        let ids: Vec<AssetId> = selected.iter().map(PigouneAssetObject::id).collect();
+        library
+            .collections_held_by(&ids)
+            .is_ok_and(|held| held.values().any(|held| held.contains(&collection)))
     }
 
     fn apply_collection_change(&self, command: &CollectionCommand, assets: &[AssetId]) -> bool {
@@ -6406,13 +6409,15 @@ impl PigouneWindow {
         let Some(library) = library.as_ref() else {
             return assets.to_vec();
         };
+        let Ok(held) = library.collections_held_by(assets) else {
+            return Vec::new();
+        };
         assets
             .iter()
             .copied()
             .filter(|asset| {
-                library
-                    .collections_of(*asset)
-                    .is_ok_and(|held| held.contains(&from) || !held.contains(&to))
+                held.get(asset)
+                    .is_none_or(|held| held.contains(&from) || !held.contains(&to))
             })
             .collect()
     }
@@ -6426,13 +6431,15 @@ impl PigouneWindow {
         let Some(library) = library.as_ref() else {
             return Vec::new();
         };
+        let Ok(held) = library.collections_held_by(assets) else {
+            return Vec::new();
+        };
         assets
             .iter()
             .copied()
             .filter(|asset| {
-                library
-                    .collections_of(*asset)
-                    .is_ok_and(|held| !held.contains(&collection))
+                held.get(asset)
+                    .is_none_or(|held| !held.contains(&collection))
             })
             .collect()
     }
@@ -6442,13 +6449,15 @@ impl PigouneWindow {
         let Some(library) = library.as_ref() else {
             return Vec::new();
         };
+        let Ok(held) = library.tags_held_by(assets) else {
+            return Vec::new();
+        };
         assets
             .iter()
             .copied()
             .filter(|asset| {
-                library
-                    .tags_of(*asset)
-                    .is_ok_and(|carried| carried.iter().all(|found| found.id != tag))
+                held.get(asset)
+                    .is_none_or(|carried| carried.iter().all(|found| found.id != tag))
             })
             .collect()
     }
@@ -6460,9 +6469,10 @@ impl PigouneWindow {
             .borrow()
             .as_ref()
             .map(|library| {
+                let mut found = library.assets_among(assets).unwrap_or_default();
                 assets
                     .iter()
-                    .filter_map(|id| library.asset(*id).ok().flatten())
+                    .filter_map(|id| found.remove(id))
                     .map(|asset| (asset.id, asset.is_favorite, asset.display_name))
                     .collect()
             })

@@ -110,7 +110,7 @@ impl Library {
         Ok(ids)
     }
 
-    pub(super) fn collections_held_by(
+    pub fn collections_held_by(
         &self,
         assets: &[AssetId],
     ) -> Result<HashMap<AssetId, Vec<CollectionId>>, LibraryError> {

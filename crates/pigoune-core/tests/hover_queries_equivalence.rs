@@ -302,8 +302,42 @@ fn reference_move(
     Some(CollectionCommand::Batch(commands))
 }
 
+fn check_grouped_reads(library: &Library, selection: &[AssetId], context: &str) {
+    let tags = library.tags_held_by(selection).expect("tags are read");
+    let collections = library
+        .collections_held_by(selection)
+        .expect("collections are read");
+    let found = library.assets_among(selection).expect("assets are read");
+    for asset in selection {
+        assert_eq!(
+            tags.get(asset).cloned().unwrap_or_default(),
+            library.tags_of(*asset).expect("tags are read"),
+            "tags differ ({context})"
+        );
+        assert_eq!(
+            collections.get(asset).cloned().unwrap_or_default(),
+            library
+                .collections_of(*asset)
+                .expect("collections are read"),
+            "collections differ ({context})"
+        );
+        assert_eq!(
+            found.get(asset).cloned(),
+            library.asset(*asset).expect("asset is read"),
+            "assets differ ({context})"
+        );
+    }
+    let asked = |asset: &AssetId| selection.contains(asset);
+    assert!(tags.keys().all(asked), "unrequested tags ({context})");
+    assert!(
+        collections.keys().all(asked),
+        "unrequested collections ({context})"
+    );
+}
+
 fn check_hover_queries(fixture: &Fixture, dice: &mut Dice, context: &str) {
     for selection in selections(fixture, dice) {
+        check_grouped_reads(&fixture.library, &selection, context);
         assert_eq!(
             fixture
                 .library

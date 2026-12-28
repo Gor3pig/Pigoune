@@ -70,7 +70,7 @@ impl Library {
         })
     }
 
-    pub(super) fn assets_among(
+    pub fn assets_among(
         &self,
         assets: &[AssetId],
     ) -> Result<HashMap<AssetId, Asset>, LibraryError> {
