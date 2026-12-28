@@ -63,6 +63,7 @@ use crate::error_messages;
 use crate::export_as_dialog::PigouneExportAsDialog;
 use crate::export_outcome::{self, Outcome as ExportOutcome};
 use crate::export_progress::ExportRun;
+use crate::file_deletions;
 use crate::flatpak_updates::FlatpakUpdates;
 use crate::grid_header::SearchScope;
 use crate::health_page::{Adopted, HealthActions, Refusal, Replaced, Trashed};
@@ -831,10 +832,7 @@ mod imp {
                 let window = self.obj().clone();
                 glib::spawn_future_local(async move {
                     if window.confirm_leaving().await {
-                        window.close_dialogs();
-                        window.imp().leave_confirmed.set(true);
-                        window.close();
-                        window.imp().leave_confirmed.set(false);
+                        window.close_without_asking();
                     }
                 });
                 return glib::Propagation::Stop;
@@ -4256,32 +4254,24 @@ impl PigouneWindow {
     fn delete_discarded_files(&self, discarded: DiscardedFiles) {
         let hold = GtkWindowExt::application(self).map(|application| application.hold());
         let generation = self.imp().library_generation.get();
+        let name = discarded.library_name();
         let window = self.downgrade();
         let work = gio::spawn_blocking(move || discarded.delete());
         glib::spawn_future_local(async move {
             let emptied = work.await;
             drop(hold);
             if let Ok(emptied) = emptied
+                && emptied.left_behind > 0
                 && let Some(window) = window.upgrade()
-                && window.is_library_generation(generation)
             {
-                window.warn_about_files_left_behind(emptied.left_behind);
+                let warning = files_left_behind(emptied.left_behind);
+                if window.is_library_generation(generation) {
+                    window.show_toast(&warning);
+                } else {
+                    window.show_toast(&format!("{name} - {warning}"));
+                }
             }
         });
-    }
-
-    fn warn_about_files_left_behind(&self, count: usize) {
-        if count == 0 {
-            return;
-        }
-        self.show_toast(
-            &ngettext(
-                "{count} file could not be deleted and was left in the library folder. Check the “Unregistered Files” section in the Health tab of the library information.",
-                "{count} files could not be deleted and were left in the library folder. Check the “Unregistered Files” section in the Health tab of the library information.",
-                u32::try_from(count).unwrap_or(u32::MAX),
-            )
-            .replace("{count}", &count.to_string()),
-        );
     }
 
     fn change_library<R>(&self, change: impl FnOnce(&mut Library) -> R) -> Option<R> {
@@ -7792,9 +7782,25 @@ impl PigouneWindow {
             if window.confirm_leaving().await
                 && let Some(application) = window.application()
             {
+                if pigoune_core::deletions_are_underway() {
+                    let _hold = application.hold();
+                    window.close_without_asking();
+                    drop(window);
+                    file_deletions::finished().await;
+                    if !application.windows().is_empty() {
+                        return;
+                    }
+                }
                 application.quit();
             }
         });
+    }
+
+    fn close_without_asking(&self) {
+        self.close_dialogs();
+        self.imp().leave_confirmed.set(true);
+        self.close();
+        self.imp().leave_confirmed.set(false);
     }
 
     fn stays_for_unsaved_texts(&self) -> bool {
@@ -9374,6 +9380,15 @@ impl PigouneWindow {
         settings::store_int(settings, settings::WINDOW_HEIGHT, height);
         settings::store_bool(settings, settings::WINDOW_MAXIMIZED, self.is_maximized());
     }
+}
+
+fn files_left_behind(count: usize) -> String {
+    ngettext(
+        "{count} file could not be deleted and was left in the library folder. Check the “Unregistered Files” section in the Health tab of the library information.",
+        "{count} files could not be deleted and were left in the library folder. Check the “Unregistered Files” section in the Health tab of the library information.",
+        u32::try_from(count).unwrap_or(u32::MAX),
+    )
+    .replace("{count}", &count.to_string())
 }
 
 fn readable_files(originals: Vec<(OriginalFile, PathBuf)>) -> Vec<(AssetId, PathBuf, PathBuf)> {

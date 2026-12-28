@@ -4,6 +4,7 @@ use adw::prelude::*;
 use gettextrs::gettext;
 use gtk::glib;
 
+use crate::file_deletions;
 use crate::flatpak_updates;
 use crate::launch_failure;
 use crate::window::PigouneWindow;
@@ -13,6 +14,7 @@ const REPLACE_OPTION: &str = "--gapplication-replace";
 pub fn relaunch(application: &adw::Application) {
     let application = application.clone();
     glib::spawn_future_local(async move {
+        file_deletions::finished().await;
         if let Some(window) = application.active_window().and_downcast::<PigouneWindow>()
             && !window.confirm_leaving().await
         {

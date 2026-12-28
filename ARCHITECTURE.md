@@ -35,7 +35,8 @@ renaming (`batch_rename.rs`) and backup and restoration (`backup.rs`, `backup_io
 
 - **Commands and undo.** Every change goes through a command (`AssetCommand`,
   `CollectionCommand`, `TagCommand`, `SmartCollectionCommand`). Applying a command returns its exact inverse, which the
-  history keeps to undo it later. This is what makes <kbd>Ctrl</kbd>+<kbd>Z</kbd> reliable.
+  history keeps to undo it later. This is what makes <kbd>Ctrl</kbd>+<kbd>Z</kbd> reliable. A
+  change that could not be undone because of the drive stays in the history, to be tried again.
 - **All or nothing.** Each command runs in a SQLite transaction, so a failure never leaves a
   library half changed.
 - **Explicit errors.** Errors are typed (`LibraryError`, `ImportError`, `CollectionError`, ...)
@@ -311,7 +312,11 @@ My logos.pigoune/
   again, which is slow through the document portal.
 - A library is locked while it is open, so that two windows cannot write to it at once.
 - The trash is a state in the database: files stay in place until the trash is emptied, which
-  makes restoring exact.
+  makes restoring exact. Emptying it removes the records at once, then deletes the files in the
+  background (`DiscardedFiles`). `deletion.rs` keeps count of the deletions under way: the program
+  only ends after them, and so does the health check, which would otherwise report the files still
+  to be deleted. A deletion shares the lock of its library, so another program waits for it, while
+  this one may open the library again.
 - Dates are stored as Unix timestamps in milliseconds.
 
 ## Importing

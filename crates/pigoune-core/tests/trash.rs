@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use pigoune_core::{
     AssetCommand, AssetError, AssetId, AssetView, CollectionCommand, CollectionId, ImportOutcome,
-    Library, TagCommand,
+    Library, LibraryError, TagCommand,
 };
 use tempfile::TempDir;
 
@@ -342,4 +342,71 @@ fn the_records_leave_the_trash_before_their_files_are_deleted() {
     assert!(!gone_file.exists());
     assert!(kept_file.exists());
     assert!(again_file.exists());
+}
+
+fn stored_files(root: &Path) -> usize {
+    fs::read_dir(root.join("files"))
+        .expect("the files")
+        .flatten()
+        .filter_map(|bucket| fs::read_dir(bucket.path()).ok())
+        .map(Iterator::count)
+        .sum()
+}
+
+fn is_locked_for_others(root: &Path) -> bool {
+    let other = fs::File::open(root).expect("the folder");
+    matches!(other.try_lock(), Err(fs::TryLockError::WouldBlock))
+}
+
+#[test]
+fn a_library_stays_reserved_until_its_trash_is_deleted_but_can_be_reopened_here() {
+    let mut fixture = Fixture::new();
+    let id = fixture.import("red-dot.png", None);
+    fixture.trash(&[id]);
+    let root = fixture.library.root().to_path_buf();
+    let discarded = fixture.library.take_trash_out().expect("taken out");
+    let Fixture {
+        _workspace: workspace,
+        library,
+    } = fixture;
+    drop(library);
+
+    assert!(is_locked_for_others(&root), "another program must wait");
+    let reopened = Library::open(&root).expect("this program may go on");
+    assert!(matches!(Library::open(&root), Err(LibraryError::InUse)));
+    assert_eq!(discarded.delete().left_behind, 0);
+    assert_eq!(stored_files(&root), 0);
+    assert!(is_locked_for_others(&root), "the library is still open");
+    drop(reopened);
+    assert!(!is_locked_for_others(&root));
+    drop(workspace);
+}
+
+#[test]
+fn the_files_of_another_library_put_in_the_same_place_are_never_deleted() {
+    let mut fixture = Fixture::new();
+    let id = fixture.import("red-dot.png", None);
+    fixture.trash(&[id]);
+    let root = fixture.library.root().to_path_buf();
+    let moved = root.with_file_name("Moved.pigoune");
+    let discarded = fixture.library.take_trash_out().expect("taken out");
+    fs::rename(&root, &moved).expect("moved");
+    copy_tree(&moved, &root);
+
+    let emptied = discarded.delete();
+
+    assert_eq!(emptied.left_behind, 1);
+    assert_eq!(stored_files(&root), 1);
+}
+
+fn copy_tree(from: &Path, to: &Path) {
+    fs::create_dir(to).expect("created");
+    for entry in fs::read_dir(from).expect("read").flatten() {
+        let target = to.join(entry.file_name());
+        if entry.path().is_dir() {
+            copy_tree(&entry.path(), &target);
+        } else {
+            fs::copy(entry.path(), target).expect("copied");
+        }
+    }
 }

@@ -5602,7 +5602,67 @@ fn the_files_of_an_emptied_trash_are_deleted_in_the_background() {
     pump_until(|| !file.exists());
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 173] = [
+fn quitting_while_files_are_deleted_closes_the_window_at_once() {
+    let folder = Folder::new("quit-deletion");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    pump(SHORT);
+    let root = open_root(window);
+    let gone = ids(window)[0];
+    window.set_trashed(&[gone], true);
+    let discarded = window
+        .change_library(Library::take_trash_out)
+        .expect("a library")
+        .expect("taken out");
+
+    window.confirm_then_quit();
+    pump_until(|| !window.is_visible());
+
+    assert!(pigoune_core::deletions_are_underway());
+    let reopened = Library::open(&root).expect("the library can be opened again");
+    drop(reopened);
+    assert_eq!(discarded.delete().left_behind, 0);
+}
+
+fn files_that_cannot_be_deleted_are_told_even_in_another_library() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let folder = Folder::new("left-behind");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let name = window
+        .imp()
+        .library
+        .borrow()
+        .as_ref()
+        .expect("a library")
+        .name();
+    let gone = ids(window)[0];
+    let kept = {
+        let library = window.imp().library.borrow();
+        let library = library.as_ref().expect("a library");
+        let asset = library.asset(gone).expect("read").expect("recorded");
+        let file = library.original_of(&asset).expect("safe").path().to_owned();
+        file.parent().expect("a folder").to_owned()
+    };
+    window.set_trashed(&[gone], true);
+    std::fs::set_permissions(&kept, std::fs::Permissions::from_mode(0o555)).expect("read only");
+    if std::fs::write(kept.join("probe"), "x").is_ok() {
+        return;
+    }
+
+    forget_toasts();
+    window.empty_trash();
+    window.close_library();
+    pump_until(|| !pigoune_core::deletions_are_underway());
+    pump(SHORT);
+
+    std::fs::set_permissions(&kept, std::fs::Permissions::from_mode(0o755)).expect("writable");
+    assert!(last_toast().starts_with(&name), "{}", last_toast());
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 175] = [
     (
         "what_is_copied_after_images_is_never_replaced_by_them",
         what_is_copied_after_images_is_never_replaced_by_them,
@@ -6290,6 +6350,14 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 173] = [
     (
         "a_question_about_the_trash_only_concerns_its_own_library",
         a_question_about_the_trash_only_concerns_its_own_library,
+    ),
+    (
+        "quitting_while_files_are_deleted_closes_the_window_at_once",
+        quitting_while_files_are_deleted_closes_the_window_at_once,
+    ),
+    (
+        "files_that_cannot_be_deleted_are_told_even_in_another_library",
+        files_that_cannot_be_deleted_are_told_even_in_another_library,
     ),
     (
         "the_files_of_an_emptied_trash_are_deleted_in_the_background",

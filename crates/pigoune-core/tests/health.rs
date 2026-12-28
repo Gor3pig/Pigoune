@@ -297,3 +297,26 @@ fn a_check_waiting_for_a_deletion_can_be_cancelled() {
 
     assert!(report.is_none());
 }
+
+#[test]
+fn a_check_waits_for_a_deletion_begun_under_another_name_of_the_library() {
+    let workspace = tempfile::tempdir().expect("temporary folder");
+    let mut library = Library::create(workspace.path(), "Named").expect("library is created");
+    let shortcut = workspace.path().join("Shortcut.pigoune");
+    std::os::unix::fs::symlink(library.root(), &shortcut).expect("linked");
+    let _discarded = library.take_trash_out().expect("taken out");
+    drop(library);
+    let library = Library::open(&shortcut).expect("reopened");
+    let mut asked = 0;
+
+    let report = library.health_plan().expect("planned").run(|_| {
+        asked += 1;
+        if asked < 4 {
+            ControlFlow::Continue(())
+        } else {
+            ControlFlow::Break(())
+        }
+    });
+
+    assert!(report.is_none());
+}

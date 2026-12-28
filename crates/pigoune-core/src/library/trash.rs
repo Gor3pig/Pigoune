@@ -22,7 +22,7 @@ pub struct TrashEmptied {
 pub struct DiscardedFiles {
     root: PathBuf,
     assets: Vec<AssetId>,
-    _deletion: Deletion,
+    deletion: Deletion,
 }
 
 impl DiscardedFiles {
@@ -32,13 +32,19 @@ impl DiscardedFiles {
     }
 
     #[must_use]
+    pub fn library_name(&self) -> String {
+        layout::library_display_name(&self.root)
+    }
+
+    #[must_use]
     pub fn delete(self) -> TrashEmptied {
         let renders = AnnotatedRenders::listed_in(&self.root);
         let left_behind = self
             .assets
             .iter()
             .filter(|asset| {
-                let is_gone = forget_files(&self.root, **asset, &renders);
+                let is_gone = self.deletion.still_concerns(&self.root)
+                    && forget_files(&self.root, **asset, &renders);
                 Deletion::advance();
                 !is_gone
             })
@@ -91,7 +97,7 @@ impl Library {
         &mut self,
         limit_unix_ms: i64,
     ) -> Result<DiscardedFiles, LibraryError> {
-        let deletion = Deletion::begin(&self.root);
+        let deletion = Deletion::begin(&self.root, self.exclusive_access.as_ref())?;
         let transaction = self.connection.transaction()?;
         let removed: Vec<AssetId> = {
             let mut statement = transaction.prepare(
@@ -120,7 +126,7 @@ impl Library {
         Ok(DiscardedFiles {
             root: self.root.clone(),
             assets: removed,
-            _deletion: deletion,
+            deletion,
         })
     }
 }

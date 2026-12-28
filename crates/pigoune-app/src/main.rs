@@ -75,6 +75,7 @@ mod export_progress;
 #[cfg(test)]
 mod export_progress_tests;
 mod export_size;
+mod file_deletions;
 mod filter_choices;
 mod filter_popover;
 mod finished_analyses;

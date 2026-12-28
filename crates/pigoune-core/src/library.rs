@@ -61,6 +61,7 @@ mod view;
 
 use std::fs::{self, File, TryLockError};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
@@ -86,7 +87,7 @@ pub use cache_guard::{
 };
 pub use collection::{Collection, CollectionLook, CollectionPath};
 pub use collection_command::{CollectionCommand, CollectionRemoval};
-pub use deletion::wait_for_deletions;
+pub use deletion::{deletions_are_underway, wait_for_deletions};
 pub use delivery::write_new_file;
 pub use drag_out::DragOutCheck;
 pub use duplicate_removal::{ConfirmedRemoval, MOST_CHOSEN_AT_ONCE, RemovalError};
@@ -154,7 +155,7 @@ pub struct Library {
     searches_image_text: bool,
     query_cache: query_cache::SharedQueryCache,
     known_backlog: known_backlog::KnownBacklog,
-    _exclusive_access: Option<File>,
+    exclusive_access: Option<Arc<File>>,
 }
 
 impl Library {
@@ -263,7 +264,7 @@ impl Library {
             searches_image_text: false,
             query_cache: query_cache::SharedQueryCache::default(),
             known_backlog: known_backlog::KnownBacklog::default(),
-            _exclusive_access: exclusive_access,
+            exclusive_access,
         };
         library.forget_stale_annotated_renders();
         Ok(library)
@@ -340,12 +341,17 @@ fn put_back_unfinished_import(root: &Path, id: AssetId, aside: &Path) {
     }
 }
 
-fn acquire_exclusive_access(root: &Path) -> Result<Option<File>, LibraryError> {
+fn acquire_exclusive_access(root: &Path) -> Result<Option<Arc<File>>, LibraryError> {
     let root_handle = File::open(root)?;
     for _ in 0..LOCK_RETRIES {
         match root_handle.try_lock() {
-            Ok(()) => return Ok(Some(root_handle)),
-            Err(TryLockError::WouldBlock) => thread::sleep(BETWEEN_LOCK_RETRIES),
+            Ok(()) => return Ok(Some(Arc::new(root_handle))),
+            Err(TryLockError::WouldBlock) => {
+                if let Some(access) = deletion::access_kept_by_a_deletion(&root_handle) {
+                    return Ok(Some(access));
+                }
+                thread::sleep(BETWEEN_LOCK_RETRIES);
+            }
             Err(TryLockError::Error(_)) => return Ok(None),
         }
     }
