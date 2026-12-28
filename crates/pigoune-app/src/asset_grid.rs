@@ -140,6 +140,7 @@ mod imp {
         pub drag_preparation: RefCell<Option<super::DragPreparation>>,
         pub waiting_source: glib::WeakRef<gtk::DragSource>,
         pub drag_given_up: RefCell<Option<crate::drag_files::Cleared>>,
+        pub dragged_too_early: RefCell<Option<Box<dyn Fn()>>>,
         pub drag_offer: glib::WeakRef<gtk::gdk::ContentProvider>,
         pub drag_caption: RefCell<Option<gtk::Label>>,
         pub selection_callback: RefCell<Option<super::SelectionCallback>>,
@@ -197,6 +198,7 @@ mod imp {
                 drag_preparation: RefCell::default(),
                 waiting_source: glib::WeakRef::new(),
                 drag_given_up: RefCell::default(),
+                dragged_too_early: RefCell::default(),
                 drag_offer: glib::WeakRef::new(),
                 drag_caption: RefCell::default(),
                 selection_callback: RefCell::default(),
@@ -1420,13 +1422,27 @@ impl PigouneAssetGrid {
         source.connect_end(glib::clone!(
             #[weak(rename_to = grid)]
             self,
-            move |_, _| grid.give_up_drag_files()
+            move |_, _| grid.release_the_drag()
         ));
         source.connect_cancel(glib::clone!(
             #[weak(rename_to = grid)]
             self,
             move |_, _| grid.give_up_drag_files()
         ));
+    }
+
+    pub(crate) fn release_the_drag(&self) {
+        if self.imp().drag_preparation.borrow().is_none() {
+            return;
+        }
+        self.give_up_drag_files();
+        if let Some(tell) = self.imp().dragged_too_early.borrow().as_ref() {
+            tell();
+        }
+    }
+
+    pub fn connect_dragged_too_early(&self, tell: impl Fn() + 'static) {
+        self.imp().dragged_too_early.replace(Some(Box::new(tell)));
     }
 
     pub(crate) fn give_up_drag_files(&self) {

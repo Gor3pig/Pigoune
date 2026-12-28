@@ -74,6 +74,12 @@ pub fn preparation_text() -> String {
     )
 }
 
+pub fn too_early_text() -> String {
+    gettext(
+        "The files were still being prepared. Hold them until they follow the pointer, then drop them",
+    )
+}
+
 pub fn volume_space(folder: &Path) -> Option<VolumeSpace> {
     let attributes = format!(
         "{},{}",

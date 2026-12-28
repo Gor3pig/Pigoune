@@ -1370,6 +1370,164 @@ fn many_dragged_files_are_prepared_without_holding_the_window() {
     crate::drag_files::HOLDS_NOTHING.set(false);
 }
 
+fn annotated_images(window: &PigouneWindow, folder: &Folder, count: u8) -> Vec<AssetId> {
+    let annotated = (0..count)
+        .map(|number| {
+            let file = folder.0.join(format!("annotated-{number}.png"));
+            let shade = [number, 90, 160, 255].repeat(32 * 32);
+            let picture = gtk::gdk::MemoryTexture::new(
+                32,
+                32,
+                gtk::gdk::MemoryFormat::R8g8b8a8,
+                &gtk::glib::Bytes::from_owned(shade),
+                32 * 4,
+            );
+            std::fs::write(&file, picture.save_to_png_bytes()).expect("written");
+            let mut library = window.imp().library.borrow_mut();
+            let library = library.as_mut().expect("open");
+            library
+                .import_with_annotations(&file, &blurred(8.0, 2))
+                .expect("imported")
+        })
+        .collect();
+    window.refresh_grid();
+    annotated
+}
+
+fn renderings_missing(window: &PigouneWindow, images: &[AssetId]) -> usize {
+    let library = window.imp().library.borrow();
+    library
+        .as_ref()
+        .expect("open")
+        .check_drag_out(images)
+        .not_ready
+}
+
+fn told() -> Vec<String> {
+    super::import_tests::TOASTS.with(|shown| shown.borrow().clone())
+}
+
+fn a_refused_drag_prepares_every_annotated_image_for_the_next_one() {
+    let folder = Folder::new("drag-annotated");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let images = annotated_images(window, &folder, 12);
+    assert_eq!(renderings_missing(window, &images), 12);
+    super::import_tests::TOASTS.with(|shown| shown.borrow_mut().clear());
+
+    let grid = &window.imp().asset_grid;
+    let refused = grid
+        .drag_content(images.clone())
+        .expect("still dragged inside Pigoune");
+    let formats = refused.formats().union_serialize_mime_types();
+    assert!(!formats.contain_mime_type("text/uri-list"));
+    assert!(told()[0].contains("still being prepared"), "{:?}", told());
+
+    pump_until(|| renderings_missing(window, &images) == 0);
+    assert_eq!(renderings_missing(window, &images), 0, "all are prepared");
+    let given = grid.drag_content(images).expect("dragged");
+    let formats = given.formats().union_serialize_mime_types();
+    assert!(formats.contain_mime_type("text/uri-list"));
+}
+
+fn a_drag_released_before_its_files_are_ready_is_explained() {
+    let folder = Folder::new("drag-early");
+    crate::drag_files::HOLDS_NOTHING.set(true);
+    let rig = rig();
+    let window = &rig.window;
+    window.show_library(library_of_many(&folder));
+    let grid = &window.imp().asset_grid;
+    super::import_tests::TOASTS.with(|shown| shown.borrow_mut().clear());
+
+    grid.release_the_drag();
+    assert!(told().is_empty(), "a plain click says nothing");
+
+    assert!(grid.drag_content(ids(window)).is_none(), "not ready yet");
+    grid.release_the_drag();
+    assert_eq!(told(), [crate::drag_export::too_early_text()]);
+    assert!(grid.imp().drag_preparation.borrow().is_none());
+    grid.release_the_drag();
+    assert_eq!(told().len(), 1, "said once");
+
+    assert!(grid.drag_content(ids(window)).is_none());
+    grid.escape();
+    grid.release_the_drag();
+    assert_eq!(told().len(), 1, "giving up on purpose needs no explanation");
+    crate::drag_files::HOLDS_NOTHING.set(false);
+}
+
+fn canceling_an_export_stops_the_preparation_of_the_annotated_images() {
+    let folder = Folder::new("export-canceled");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let images = annotated_images(window, &folder, 6);
+    let destination = folder.0.join("exported");
+    std::fs::create_dir_all(&destination).expect("a folder");
+    let slot = crate::annotated_files::hold_the_flattening_slot();
+    assert!(slot.is_some(), "nothing is being flattened");
+    let done = Rc::new(Cell::new(false));
+    gtk::glib::spawn_future_local({
+        let (window, images) = (window.clone(), images.clone());
+        let (destination, done) = (destination.clone(), Rc::clone(&done));
+        async move {
+            window.export_into(&images, &destination).await;
+            done.set(true);
+        }
+    });
+    pump(SHORT);
+    window
+        .visible_dialog()
+        .and_downcast::<crate::import_progress_dialog::PigouneImportProgressDialog>()
+        .expect("the export is shown")
+        .request_cancel();
+    drop(slot);
+    pump_until(|| done.get());
+
+    assert_eq!(renderings_missing(window, &images), 5, "one had begun");
+    assert_eq!(std::fs::read_dir(&destination).expect("read").count(), 0);
+}
+
+fn copying_the_same_images_again_leaves_the_copy_in_progress_alone() {
+    let folder = Folder::new("copy-twice");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let chosen = ids(window)[..2].to_vec();
+    window.imp().asset_grid.select_assets(&chosen);
+    let mut waker = std::task::Context::from_waker(std::task::Waker::noop());
+    let mut first = Box::pin(window.copy_selected());
+    assert!(std::future::Future::poll(first.as_mut(), &mut waker).is_pending());
+
+    let mut again = Box::pin(window.copy_selected());
+    assert!(
+        std::future::Future::poll(again.as_mut(), &mut waker).is_ready(),
+        "the same copy is already on its way"
+    );
+    let context = gtk::glib::MainContext::default();
+    context.block_on(first);
+    let files_copied = || {
+        let files = context
+            .block_on(window.clipboard().read_value_future(
+                gtk::gdk::FileList::static_type(),
+                gtk::glib::Priority::DEFAULT,
+            ))
+            .expect("read");
+        files.get::<gtk::gdk::FileList>().expect("files").files()
+    };
+    let before = files_copied();
+    assert_eq!(before.len(), 2);
+
+    context.block_on(window.copy_selected());
+    let after = files_copied();
+    assert_eq!(after.len(), 2);
+    assert_ne!(
+        before[0].path(),
+        after[0].path(),
+        "a later copy is a new one"
+    );
+}
+
 fn what_is_copied_after_images_is_never_replaced_by_them() {
     let folder = Folder::new("copied-after");
     let rig = opened(&folder);
@@ -5298,10 +5456,26 @@ fn a_question_about_the_trash_only_concerns_its_own_library() {
     question.force_close();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 165] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 169] = [
     (
         "what_is_copied_after_images_is_never_replaced_by_them",
         what_is_copied_after_images_is_never_replaced_by_them,
+    ),
+    (
+        "a_refused_drag_prepares_every_annotated_image_for_the_next_one",
+        a_refused_drag_prepares_every_annotated_image_for_the_next_one,
+    ),
+    (
+        "a_drag_released_before_its_files_are_ready_is_explained",
+        a_drag_released_before_its_files_are_ready_is_explained,
+    ),
+    (
+        "canceling_an_export_stops_the_preparation_of_the_annotated_images",
+        canceling_an_export_stops_the_preparation_of_the_annotated_images,
+    ),
+    (
+        "copying_the_same_images_again_leaves_the_copy_in_progress_alone",
+        copying_the_same_images_again_leaves_the_copy_in_progress_alone,
     ),
     (
         "many_dragged_files_are_prepared_without_holding_the_window",

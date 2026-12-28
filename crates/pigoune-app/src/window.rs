@@ -317,6 +317,8 @@ enum FollowSelection {
     No,
 }
 
+type Copying = (Vec<AssetId>, Option<gdk::ContentProvider>);
+
 mod imp {
     use std::cell::{Cell, OnceCell, RefCell};
 
@@ -435,6 +437,7 @@ mod imp {
         pub importing: Cell<bool>,
         pub capturing: Cell<bool>,
         pub copy_requests: Cell<u32>,
+        pub copying: RefCell<Option<super::Copying>>,
         pub draft_question: glib::WeakRef<adw::AlertDialog>,
         pub import_cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
         pub leave_confirmed: Cell<bool>,
@@ -1210,6 +1213,10 @@ impl PigouneWindow {
             .map(PigouneAssetObject::id)
             .take(WARMED_RENDERINGS)
             .collect();
+        self.prepare_renderings(ids);
+    }
+
+    fn prepare_renderings(&self, ids: Vec<AssetId>) {
         if let Some(previous) = self.imp().warming.take() {
             previous.abort();
         }
@@ -1224,6 +1231,10 @@ impl PigouneWindow {
     }
 
     async fn flat_files_for(&self, ids: &[AssetId]) -> FlatFiles {
+        self.flat_files_while(ids, || true).await
+    }
+
+    async fn flat_files_while(&self, ids: &[AssetId], is_wanted: impl Fn() -> bool) -> FlatFiles {
         let jobs: Vec<(AssetId, AnnotationRender, PathBuf)> = {
             let library = self.imp().library.borrow();
             let Some(library) = library.as_ref() else {
@@ -1239,6 +1250,9 @@ impl PigouneWindow {
         };
         let mut flats = FlatFiles::new();
         for (id, render, source) in jobs {
+            if !is_wanted() {
+                break;
+            }
             if let Some(file) = annotated_files::ensure(&render, &source, self).await {
                 flats.insert(id, file);
             }
@@ -1385,11 +1399,21 @@ impl PigouneWindow {
                 let plan = drag_export::plan(assets, check.hidden_mask_names, check.not_ready);
                 if let Some(refusal) = &plan.refusal {
                     window.show_toast(&drag_export::refusal_text(refusal));
+                    if *refusal == drag_export::Refusal::NotReady {
+                        window.prepare_renderings(assets.to_vec());
+                    }
                     return DragFiles::None;
                 }
                 window.files_to_drag(&plan.files, &flats)
             }
         ));
+        self.imp()
+            .asset_grid
+            .connect_dragged_too_early(glib::clone!(
+                #[weak(rename_to = window)]
+                self,
+                move || window.show_toast(&drag_export::too_early_text())
+            ));
     }
 
     fn files_to_drag(&self, assets: &[AssetId], flats: &FlatFiles) -> DragFiles {
@@ -4511,26 +4535,35 @@ impl PigouneWindow {
         if selected.is_empty() {
             return;
         }
+        let before = self.clipboard().content();
+        let copying = (selected, before);
+        if self.imp().copying.borrow().as_ref() == Some(&copying) {
+            return;
+        }
+        self.imp().copying.replace(Some(copying.clone()));
+        self.copy_assets(&copying.0, copying.1.as_ref()).await;
+        self.imp()
+            .copying
+            .replace_with(|latest| latest.take().filter(|latest| *latest != copying));
+    }
+
+    async fn copy_assets(&self, selected: &[AssetId], before: Option<&gdk::ContentProvider>) {
         let clipboard = self.clipboard();
-        let before = clipboard.content();
-        if !self.output_is_allowed(&selected, Operation::Copy).await {
+        if !self.output_is_allowed(selected, Operation::Copy).await {
             return;
         }
         let request = self.imp().copy_requests.get().wrapping_add(1);
         self.imp().copy_requests.set(request);
         let replaced =
-            || self.imp().copy_requests.get() != request || clipboard.content() != before;
+            || self.imp().copy_requests.get() != request || clipboard.content().as_ref() != before;
         loop {
-            let Some(flats) = self
-                .allowed_flat_files_for(&selected, Operation::Copy)
-                .await
-            else {
+            let Some(flats) = self.allowed_flat_files_for(selected, Operation::Copy).await else {
                 return;
             };
-            let given = self.annotations_of(&selected);
+            let given = self.annotations_of(selected);
             let planned = self.imp().library.borrow().as_ref().map(|library| {
                 let first_name = library.asset(selected[0])?.map(|asset| asset.display_name);
-                let plan = library.clipboard_plan(&selected, &flats)?;
+                let plan = library.clipboard_plan(selected, &flats)?;
                 Ok::<_, LibraryError>((plan, first_name, library.root().to_path_buf()))
             });
             let prepared = match planned {
@@ -4555,9 +4588,9 @@ impl PigouneWindow {
                         clipboard_install::forget(&root, &copies);
                         return;
                     }
-                    if self.annotated_since(&selected, given.as_ref()) {
+                    if self.annotated_since(selected, given.as_ref()) {
                         clipboard_install::forget(&root, &copies);
-                        if self.output_is_allowed(&selected, Operation::Copy).await {
+                        if self.output_is_allowed(selected, Operation::Copy).await {
                             continue;
                         }
                         return;
@@ -4891,6 +4924,11 @@ impl PigouneWindow {
         if !self.output_is_allowed(&selected, Operation::Export).await {
             return;
         }
+        self.export_into(&selected, &path).await;
+    }
+
+    async fn export_into(&self, selected: &[AssetId], path: &Path) {
+        let folder = gio::File::for_path(path);
         let title = ngettext(
             "Exporting {count} Asset…",
             "Exporting {count} Assets…",
@@ -4898,19 +4936,23 @@ impl PigouneWindow {
         )
         .replace("{count}", &selected.len().to_string());
         let run = ExportRun::start(self, &title);
-        let flats = self.flat_files_for(&selected).await;
+        let flats = self.flat_files_while(selected, || !run.is_canceled()).await;
+        if run.is_canceled() {
+            run.finish();
+            return;
+        }
         let plan = self
             .imp()
             .library
             .borrow()
             .as_ref()
-            .map(|library| library.selection_export_plan(&selected, &path, &flats));
+            .map(|library| library.selection_export_plan(selected, path, &flats));
         let exported = match plan {
-            Some(Ok(plan)) if !run.is_canceled() => {
+            Some(Ok(plan)) => {
                 let reporter = run.reporter();
                 gio::spawn_blocking(move || plan.run(reporter)).await.ok()
             }
-            Some(Ok(_)) | None => None,
+            None => None,
             Some(Err(error)) => Some(Err(error)),
         };
         run.finish();
@@ -5002,7 +5044,9 @@ impl PigouneWindow {
             .and_then(|library| library.annotated_ids().ok())
             .map(|ids| ids.into_iter().collect())
             .unwrap_or_default();
-        let flats = self.flat_files_for(&annotated).await;
+        let flats = self
+            .flat_files_while(&annotated, || !run.is_canceled())
+            .await;
         if run.is_canceled() {
             run.finish();
             return;
