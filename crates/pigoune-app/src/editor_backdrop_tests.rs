@@ -4,11 +4,12 @@ use gtk::{gdk, glib};
 use pigoune_core::AssetId;
 use pigoune_core::annotations::{
     AnnotationDocument, Background, CanvasFormat, CaptureFrame, CaptureLayout, Crop, Dressing,
-    Geometry, Options, Rect, Shape, definition,
+    DressingStyle, Geometry, Options, Rect, Shape, definition,
 };
 
 use super::{PictureUse, PigouneEditor};
 use crate::backdrop_panel::{BackdropChange, BackdropEvent, BackdropPanel, COLORS};
+use crate::backdrop_styles::StyleEvent;
 use crate::editor_tool::EditorTool;
 use crate::layers_panel::{BackdropState, LayerAction};
 use crate::zoom_view::PointerEvent;
@@ -96,6 +97,10 @@ pub fn every_backdrop_test() {
     a_click_on_a_tilted_annotation_selects_it_without_moving_it();
     the_image_family_asks_for_a_picture_then_offers_it_again();
     a_picture_leaves_with_its_image_and_is_handed_over_to_be_saved();
+    a_background_chosen_during_a_preparation_stays();
+    a_picture_that_arrives_during_a_slider_gesture_is_its_own_step();
+    no_picture_stays_in_memory_once_the_editor_is_closed();
+    a_copy_made_from_the_backdrop_tool_leaves_it();
 }
 
 fn panel_does<Outcome>(
@@ -397,6 +402,107 @@ fn a_slider_left_without_a_word_does_not_swallow_the_next_change() {
     assert_eq!(dressing(&editor), after_the_slider);
     assert!(editor.undo());
     assert_eq!(dressing(&editor).map(|dressing| dressing.shadow), Some(55));
+}
+
+fn a_background_chosen_during_a_preparation_stays() {
+    let context = glib::MainContext::default();
+    let choices = [
+        BackdropEvent::Changed(BackdropChange::Background(Background::Blur)),
+        BackdropEvent::SurpriseWanted,
+        BackdropEvent::Style(StyleEvent::Chosen(DressingStyle::Tutorial)),
+    ];
+    for choice in choices {
+        let editor = editor();
+        editor.choose_tool(EditorTool::Backdrop);
+        let slow = editor.expect_picture(PictureUse::Background);
+        editor.backdrop_event(choice);
+        let wanted = dressing(&editor);
+        assert!(context.block_on(editor.use_picture(&picture([200, 10, 10]), &slow)));
+        editor.picture_settled();
+        assert_eq!(dressing(&editor), wanted);
+    }
+
+    let editor = editor();
+    editor.choose_tool(EditorTool::Backdrop);
+    let background = editor.expect_picture(PictureUse::Background);
+    let second = editor.expect_picture(PictureUse::Second(CaptureLayout::Side));
+    editor.backdrop_event(BackdropEvent::Removed);
+    editor.choose_tool(EditorTool::Backdrop);
+    let wanted = dressing(&editor);
+    for late in [&background, &second] {
+        assert!(context.block_on(editor.use_picture(&picture([200, 10, 10]), late)));
+        editor.picture_settled();
+    }
+    assert_eq!(dressing(&editor), wanted);
+
+    let background = editor.expect_picture(PictureUse::Background);
+    editor.backdrop_event(BackdropEvent::Changed(BackdropChange::Margin(3)));
+    editor.backdrop_event(BackdropEvent::Changed(BackdropChange::Frame(
+        CaptureFrame::Phone,
+    )));
+    assert!(context.block_on(editor.use_picture(&picture([200, 10, 10]), &background)));
+    editor.picture_settled();
+    let shown = dressing(&editor).expect("a backdrop");
+    assert!(shown.background_companion().is_some(), "still expected");
+    assert_eq!((shown.margin, shown.frame), (3, CaptureFrame::Phone));
+}
+
+fn a_picture_that_arrives_during_a_slider_gesture_is_its_own_step() {
+    let editor = editor();
+    editor.choose_tool(EditorTool::Backdrop);
+    let expected = editor.expect_picture(PictureUse::Background);
+    editor.backdrop_event(BackdropEvent::SeriesBegin);
+    for margin in [12, 14] {
+        editor.backdrop_event(BackdropEvent::Changed(BackdropChange::Margin(margin)));
+    }
+    let context = glib::MainContext::default();
+    assert!(context.block_on(editor.use_picture(&picture([200, 10, 10]), &expected)));
+    editor.picture_settled();
+    let arrived = dressing(&editor);
+    for margin in [16, 18, 20] {
+        editor.backdrop_event(BackdropEvent::Changed(BackdropChange::Margin(margin)));
+    }
+    editor.backdrop_event(BackdropEvent::SeriesEnd);
+    assert!(editor.undo());
+    assert_eq!(dressing(&editor), arrived, "the rest of the gesture");
+    assert!(editor.undo());
+    let before = dressing(&editor).expect("a backdrop");
+    assert_eq!(before.margin, 14, "the picture alone");
+    assert_eq!(before.background_companion(), None);
+    assert!(editor.undo());
+    assert_eq!(dressing(&editor).map(|dressing| dressing.margin), Some(8));
+}
+
+fn no_picture_stays_in_memory_once_the_editor_is_closed() {
+    let editor = editor();
+    editor.choose_tool(EditorTool::Backdrop);
+    give_a_picture(&editor, [10, 20, 200]);
+    assert_eq!(panel_does(&editor, BackdropPanel::pictures).len(), 1);
+    editor.close();
+    assert_eq!(panel_does(&editor, BackdropPanel::pictures).len(), 0);
+}
+
+fn a_copy_made_from_the_backdrop_tool_leaves_it() {
+    let editor = editor();
+    let area = Rect {
+        x: 50.0,
+        y: 30.0,
+        width: 60.0,
+        height: 40.0,
+    };
+    let kind = definition("rectangle").expect("a tool");
+    let shape = Shape::new(
+        "rectangle",
+        Geometry::Box(area),
+        Options::defaults(kind.options),
+    );
+    editor.imp().drawing.borrow_mut().session.add(shape);
+    editor.after_edit();
+    let original = editor.imp().drawing.borrow().session.document().objects[0].id;
+    editor.choose_tool(EditorTool::Backdrop);
+    editor.layer_action(LayerAction::Duplicate(original));
+    assert_eq!(tool(&editor), EditorTool::Select);
+    assert!(editor.imp().drawing.borrow().session.selected().is_some());
 }
 
 fn nothing_is_selected_after_undoing_in_the_backdrop_tool() {

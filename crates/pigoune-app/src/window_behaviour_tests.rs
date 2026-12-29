@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use adw::subclass::prelude::*;
+use pigoune_core::annotations::CaptureLayout;
 use pigoune_core::{
     AssetFilter, AssetId, AssetView, Dimensions, Library, Tag, TagCommand, TextField,
 };
@@ -367,6 +368,16 @@ fn the_options_of_the_editor_get_their_share_of_the_panel() {
         options * 2 >= whole,
         "the options get about half of the panel: {options} of {whole}"
     );
+
+    let editor = rig.window.imp().editor.get();
+    let moved = options + 40;
+    editor.imp().sections_paned.set_position(moved);
+    pump(SHORT);
+    for key in [gtk::gdk::Key::r, gtk::gdk::Key::t] {
+        editor.handle_key(key, gtk::gdk::ModifierType::empty());
+        pump(SHORT);
+        assert_eq!(options_and_whole_heights(&editor).0, moved, "{key:?}");
+    }
     rig.window.leave_editor();
 }
 
@@ -5658,6 +5669,39 @@ fn a_picture_with_a_hidden_blur_is_used_only_after_a_question() {
     }
 }
 
+fn a_second_capture_is_saved_and_comes_back_with_its_image() {
+    let folder = Folder::new("second-capture");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let edited = ids(window)[0];
+    let open = || {
+        window.imp().asset_grid.select_asset(edited);
+        annotate_the_selected_image(window);
+        pump_until(|| window.is_editing());
+    };
+    open();
+    let editor = window.imp().editor.get();
+    editor.handle_key(gtk::gdk::Key::d, gtk::gdk::ModifierType::empty());
+    let expected = editor.expect_picture(PictureUse::Second(CaptureLayout::Fan));
+    assert!(gtk::glib::MainContext::default().block_on(editor.use_picture(&picture(), &expected)));
+    editor.picture_settled();
+    let dressing = || editor.imp().drawing.borrow().session.dressing().cloned();
+    let chosen = dressing();
+    {
+        let editor = editor.clone();
+        gtk::glib::spawn_future_local(async move { editor.request_save().await });
+    }
+    pump_until(|| !window.is_editing());
+    assert!(!window.is_editing(), "the image is saved");
+
+    open();
+    assert_eq!(dressing(), chosen);
+    let second = chosen.and_then(|dressing| dressing.second).expect("kept");
+    let companions = editor.imp().companions.borrow();
+    assert!(companions.texture_of(second).is_some(), "it is drawn again");
+}
+
 fn a_draft_comes_back_with_its_background_picture() {
     let folder = Folder::new("draft-picture");
     let rig = opened(&folder);
@@ -5682,6 +5726,32 @@ fn a_draft_comes_back_with_its_background_picture() {
     assert!(companions.texture_of(companion).is_some());
     let kept = companions.to_store(editor.imp().drawing.borrow().session.document());
     assert_eq!(kept.len(), 1, "it can still be saved in the library");
+}
+
+fn a_picture_that_cannot_be_kept_never_stops_the_draft() {
+    let folder = Folder::new("draft-full");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let editor = window.imp().editor.get();
+    let draft = crate::capture_draft::Draft::standard();
+    editor.open_texture(&stripes());
+    window.show_editor();
+    assert!(editor.flush_draft());
+    let obstacle = draft.folder().join("companion.unfinished");
+    std::fs::create_dir(&obstacle).expect("an obstacle");
+    editor.handle_key(gtk::gdk::Key::d, gtk::gdk::ModifierType::empty());
+    let expected = editor.expect_picture(PictureUse::Background);
+    assert!(gtk::glib::MainContext::default().block_on(editor.use_picture(&picture(), &expected)));
+    editor.picture_settled();
+
+    assert!(!editor.flush_draft(), "the picture is not kept");
+    let (_, document) = draft.load().expect("a draft");
+    assert_eq!(document.companions().len(), 1, "but the work is");
+
+    std::fs::remove_dir(&obstacle).expect("removed");
+    assert!(editor.flush_draft());
+    draft.clear();
 }
 
 fn another_image_chosen_meanwhile_is_not_annotated_in_its_place() {
@@ -6049,7 +6119,7 @@ fn files_that_cannot_be_deleted_are_told_even_in_another_library() {
     assert!(last_toast().starts_with(&name), "{}", last_toast());
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 182] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 184] = [
     (
         "a_background_from_the_library_outlives_the_image_it_came_from",
         a_background_from_the_library_outlives_the_image_it_came_from,
@@ -6059,8 +6129,16 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 182] = [
         a_picture_with_a_hidden_blur_is_used_only_after_a_question,
     ),
     (
+        "a_second_capture_is_saved_and_comes_back_with_its_image",
+        a_second_capture_is_saved_and_comes_back_with_its_image,
+    ),
+    (
         "a_draft_comes_back_with_its_background_picture",
         a_draft_comes_back_with_its_background_picture,
+    ),
+    (
+        "a_picture_that_cannot_be_kept_never_stops_the_draft",
+        a_picture_that_cannot_be_kept_never_stops_the_draft,
     ),
     (
         "what_is_copied_after_images_is_never_replaced_by_them",

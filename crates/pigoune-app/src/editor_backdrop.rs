@@ -125,7 +125,10 @@ impl PigouneEditor {
         if self.compact() && imp.active_tool.get() == EditorTool::Backdrop {
             imp.sections_stack.set_visible_child_name("properties");
         }
-        self.place_divider_later();
+        let is_open = imp.active_tool.get() == EditorTool::Backdrop;
+        if imp.had_room_for_backdrop.replace(is_open) || is_open {
+            self.place_divider_later();
+        }
         self.keep_canvas_above_the_sheet();
     }
 
@@ -348,6 +351,7 @@ impl PigouneEditor {
         if !event.belongs_to_a_series() {
             session_of(EditSession::end_option_series);
         }
+        self.stop_expecting_pictures_replaced_by(&event);
         match event {
             BackdropEvent::Changed(BackdropChange::Layout(layout))
                 if layout != CaptureLayout::One && !self.has_a_second_capture() =>
@@ -375,6 +379,37 @@ impl PigouneEditor {
                 self.choose_tool(EditorTool::Select);
             }
         }
+    }
+
+    fn stop_expecting_pictures_replaced_by(&self, event: &BackdropEvent) {
+        let replaced: &[PictureUse] = match event {
+            BackdropEvent::Changed(BackdropChange::Background(_))
+            | BackdropEvent::SurpriseWanted
+            | BackdropEvent::Style(StyleEvent::Chosen(_) | StyleEvent::OwnChosen(_)) => {
+                &[PictureUse::Background]
+            }
+            BackdropEvent::Removed => &[
+                PictureUse::Background,
+                PictureUse::Second(CaptureLayout::One),
+            ],
+            _ => &[],
+        };
+        for usage in replaced {
+            let last = self.last_request(*usage);
+            last.set(last.get().wrapping_add(1));
+        }
+    }
+
+    fn change_as_its_own_step(&self, change: BackdropChange) {
+        let settle = || {
+            let imp = self.imp();
+            if imp.active_tool.get() == EditorTool::Backdrop {
+                imp.drawing.borrow_mut().session.settle_open_gesture();
+            }
+        };
+        settle();
+        self.change_backdrop(change);
+        settle();
     }
 
     fn has_a_second_capture(&self) -> bool {
@@ -466,7 +501,7 @@ impl PigouneEditor {
                 .map_or(layout, |dressing| dressing.layout);
             let file = picture.companion;
             self.imp().companions.borrow_mut().hold(picture);
-            self.change_backdrop(BackdropChange::Second { file, layout });
+            self.change_as_its_own_step(BackdropChange::Second { file, layout });
         }
         true
     }
@@ -482,7 +517,7 @@ impl PigouneEditor {
             };
             self.imp().companions.borrow_mut().hold(picture);
             self.offer_picture(background);
-            self.change_backdrop(BackdropChange::Background(background));
+            self.change_as_its_own_step(BackdropChange::Background(background));
         }
         true
     }
@@ -509,6 +544,9 @@ impl PigouneEditor {
         imp.companions.take();
         imp.offered_pictures.take();
         imp.blurred_capture.take();
+        if let Some(panel) = imp.backdrop_panel.borrow().as_ref() {
+            panel.forget_pictures();
+        }
     }
 
     fn offered_pictures(&self) -> Vec<(Background, gdk::Texture)> {

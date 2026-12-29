@@ -15,6 +15,12 @@ const UNFINISHED_ORIGINAL_NAME: &str = "original.png.unfinished";
 const UNFINISHED_COMPANION_NAME: &str = "companion.unfinished";
 const OWNER_ONLY: u32 = 0o700;
 
+fn write_whole(file: &Path, content: &[u8]) -> io::Result<()> {
+    let mut file = fs::File::create(file)?;
+    file.write_all(content)?;
+    file.sync_all()
+}
+
 pub fn create_private_folder(folder: &Path) -> io::Result<()> {
     if let Some(parent) = folder.parent() {
         fs::create_dir_all(parent)?;
@@ -94,11 +100,12 @@ impl Draft {
             created => created?,
         }
         let partial = self.folder.join(unfinished);
-        let mut file = fs::File::create(&partial)?;
-        file.write_all(content)?;
-        file.sync_all()?;
-        drop(file);
-        fs::rename(&partial, self.folder.join(name))?;
+        let written = write_whole(&partial, content)
+            .and_then(|()| fs::rename(&partial, self.folder.join(name)));
+        if written.is_err() {
+            let _ = fs::remove_file(&partial);
+        }
+        written?;
         if let Ok(folder) = fs::File::open(&self.folder) {
             let _ = folder.sync_all();
         }
@@ -206,6 +213,19 @@ mod tests {
         assert_eq!(std::fs::read(file).expect("kept"), picture.content);
         draft.clear();
         assert!(!draft.has_content());
+    }
+
+    #[test]
+    fn a_failed_write_leaves_no_unfinished_file_behind() {
+        let draft = fresh();
+        draft.store_original(b"png").expect("stored");
+        let obstacle = draft.folder().join("document.json");
+        std::fs::create_dir(&obstacle).expect("an obstacle");
+        std::fs::write(obstacle.join("inside"), "full").expect("not empty");
+        draft.store_document(&document()).expect_err("refused");
+        let left = std::fs::read_dir(draft.folder()).expect("listed").count();
+        assert_eq!(left, 2, "the original and the obstacle");
+        draft.clear();
     }
 
     #[test]

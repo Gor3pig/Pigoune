@@ -41,12 +41,15 @@ pub fn new(
     let (bracketed, opened) = (notify.clone(), is_open.clone());
     bracket.connect_event(move |_, event| {
         match event.event_type() {
-            gdk::EventType::ButtonPress | gdk::EventType::KeyPress => {
+            gdk::EventType::ButtonPress | gdk::EventType::TouchBegin | gdk::EventType::KeyPress => {
                 if !opened.replace(true) {
                     bracketed(SliderEvent::Begin);
                 }
             }
-            gdk::EventType::ButtonRelease | gdk::EventType::KeyRelease => {
+            gdk::EventType::ButtonRelease
+            | gdk::EventType::TouchEnd
+            | gdk::EventType::TouchCancel
+            | gdk::EventType::KeyRelease => {
                 opened.set(false);
                 bracketed(SliderEvent::End);
             }

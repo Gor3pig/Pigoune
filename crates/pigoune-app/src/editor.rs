@@ -155,6 +155,7 @@ mod imp {
         pub canvas_menu: RefCell<Option<gtk::PopoverMenu>>,
         pub chosen_position: Cell<Option<i32>>,
         pub divider_dragged: Cell<bool>,
+        pub had_room_for_backdrop: Cell<bool>,
         pub layer_edit_buttons: RefCell<Vec<gtk::Button>>,
         #[template_child]
         pub bottom_sheet: TemplateChild<adw::BottomSheet>,
@@ -397,13 +398,12 @@ impl PigouneEditor {
         let document = drawing.session.document();
         let draft = capture_draft::Draft::standard();
         let is_current = draft.load().is_some_and(|(_, stored)| stored == *document);
-        let are_pictures_kept = imp
-            .companions
-            .borrow()
-            .to_store(document)
-            .iter()
-            .all(|picture| draft.store_companion(picture).is_ok());
-        are_pictures_kept && (is_current || draft.store_document(document).is_ok())
+        let mut are_pictures_kept = true;
+        for picture in imp.companions.borrow().to_store(document) {
+            are_pictures_kept &= draft.store_companion(&picture).is_ok();
+        }
+        let is_document_kept = is_current || draft.store_document(document).is_ok();
+        are_pictures_kept && is_document_kept
     }
 
     pub fn finish_draft(&self) -> bool {
@@ -952,6 +952,9 @@ impl PigouneEditor {
                 imp.drawing.borrow_mut().session.rename(id, name);
             }
             LayerAction::Duplicate(id) => {
+                if imp.active_tool.get() == EditorTool::Backdrop {
+                    self.choose_tool(EditorTool::Select);
+                }
                 imp.drawing
                     .borrow_mut()
                     .session

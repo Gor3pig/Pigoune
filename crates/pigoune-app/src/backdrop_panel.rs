@@ -548,6 +548,10 @@ impl BackdropPanel {
         &self.group
     }
 
+    pub fn forget_pictures(&self) {
+        self.pictures.show(&[], Background::Transparent);
+    }
+
     fn show_corners(&self, are_free: bool) {
         self.corners.scale.set_sensitive(are_free);
         self.corners.row.set_subtitle(&if are_free {
