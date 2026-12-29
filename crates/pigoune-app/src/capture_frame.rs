@@ -97,7 +97,7 @@ fn casting_shadow(frame: CaptureFrame, placement: &Placement) -> Vec<gsk::Rounde
         | CaptureFrame::TabbedBrowser => vec![card.rounded(placement.radius)],
         CaptureFrame::Laptop => vec![
             frame_devices::lid(placement).rounded(unit * 1.9),
-            frame_devices::keyboard(placement).rounded(unit * 1.5),
+            frame_devices::keyboard_outline(placement),
         ],
         CaptureFrame::Desktop => vec![
             frame_devices::display(placement).rounded(unit * 1.4),
@@ -108,11 +108,11 @@ fn casting_shadow(frame: CaptureFrame, placement: &Placement) -> Vec<gsk::Rounde
         CaptureFrame::TapedPaper => vec![frame_paper::sheet(placement).rounded(unit * 0.2)],
         CaptureFrame::Notebook => vec![frame_paper::page(placement).rounded(unit * 0.9)],
         CaptureFrame::Stamp => vec![card.enlarged(-unit).rounded(0.0)],
-        CaptureFrame::Terminal
-        | CaptureFrame::Retro
-        | CaptureFrame::InstantPhoto
-        | CaptureFrame::Painting
-        | CaptureFrame::Film => vec![card.rounded(unit * 0.4)],
+        CaptureFrame::Terminal => vec![card.rounded(unit * 1.2)],
+        CaptureFrame::InstantPhoto => vec![card.rounded(unit * 0.6)],
+        CaptureFrame::Retro | CaptureFrame::Painting | CaptureFrame::Film => {
+            vec![card.rounded(unit * 0.4)]
+        }
     }
 }
 

@@ -742,6 +742,7 @@ pub fn blurred(texture: &gdk::Texture) -> Option<gdk::Texture> {
     let image = pixels_of(texture).ok()?;
     let (width, height) = fitted_within(image.width(), image.height(), BLURRED_SIDE);
     let small = image.shrunk_to(width, height);
+    let (width, height) = (small.width(), small.height());
     let backing = small.average_color();
     let blurred = small
         .over_color(backing)

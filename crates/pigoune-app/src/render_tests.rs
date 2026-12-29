@@ -1228,6 +1228,152 @@ fn every_frame_leaves_the_capture_whole_and_stays_in_its_place(rig: &Rig) {
     }
 }
 
+fn every_frame_has_its_own_look(rig: &Rig) {
+    let rig = rig_with(rig, plain_texture(400, 260, |_, _| [90, 90, 90, 255]));
+    let drawn = CaptureFrame::ALL.map(|frame| {
+        let dressing =
+            Dressing::new(Background::Color { color: NAVY }, 10, 20, 0).with_frame(frame);
+        rig.export(&dressed(AnnotationDocument::default(), dressing))
+    });
+    for (n, first) in drawn.iter().enumerate() {
+        for (other, second) in drawn.iter().enumerate().skip(n + 1) {
+            assert!(
+                first.data != second.data,
+                "{:?} and {:?} look the same",
+                CaptureFrame::ALL[n],
+                CaptureFrame::ALL[other]
+            );
+        }
+    }
+    let light = |frame: CaptureFrame| {
+        let place = CaptureFrame::ALL
+            .iter()
+            .position(|other| *other == frame)
+            .expect("a known frame");
+        drawn[place]
+            .data
+            .iter()
+            .map(|value| u64::from(*value))
+            .sum::<u64>()
+    };
+    assert!(light(CaptureFrame::DarkWindow) < light(CaptureFrame::Window));
+    assert!(light(CaptureFrame::DarkBrowser) < light(CaptureFrame::Browser));
+}
+
+fn cards_never_stick_out_below_a_window_with_a_transparent_edge(rig: &Rig) {
+    let window = plain_texture(400, 300, |x, y| {
+        if (20..380).contains(&x) && (20..280).contains(&y) {
+            [90, 90, 90, 255]
+        } else {
+            [0, 0, 0, 0]
+        }
+    });
+    let rig = rig_with(rig, window);
+    let dressing =
+        Dressing::new(Background::Color { color: NAVY }, 10, 0, 0).with_frame(CaptureFrame::Stack);
+    let placed = dressing.frame(400, 300);
+    let result = rig.export(&dressed(AnnotationDocument::default(), dressing));
+    let top = i32::try_from(placed.top).expect("small");
+    let below = result.at(result.width / 2, top + 290);
+    assert_eq!(below, [NAVY.r, NAVY.g, NAVY.b, 255]);
+}
+
+fn a_dressing_only_ever_sees_the_annotated_image(rig: &Rig) {
+    let (rig, second) = rig_with_a_second_capture(rig, [200, 40, 60, 255]);
+    let blurred = Dressing::new(Background::Blur, 20, 0, 0);
+    let fan = Dressing::new(Background::Color { color: NAVY }, 10, 0, 0)
+        .with_second(Some(second))
+        .with_layout(CaptureLayout::Fan);
+    for kind in ["rectangle", "blur", "pixelate", "spotlight"] {
+        let masked = document(vec![boxed(kind, 40.0, 30.0, 120.0, 60.0, &[])]);
+        let flat = plain_copy(&rig.export(&masked));
+        let mut flattened = rig_with(&rig, flat);
+        flattened.companions = rig.companions.clone();
+        for dressing in [blurred.clone(), fan.clone()] {
+            let live = rig.export(&dressed(masked.clone(), dressing.clone()));
+            let expected =
+                flattened.export(&dressed(AnnotationDocument::default(), dressing.clone()));
+            assert_eq!((live.width, live.height), (expected.width, expected.height));
+            let furthest = live
+                .data
+                .iter()
+                .zip(&expected.data)
+                .map(|(one, other)| one.abs_diff(*other))
+                .max();
+            assert!(furthest <= Some(2), "{kind} {dressing:?}: {furthest:?}");
+        }
+    }
+}
+
+fn plain_copy(picture: &Picture) -> gdk::Texture {
+    plain_texture(picture.width, picture.height, |x, y| picture.at(x, y))
+}
+
+fn a_small_capture_is_blurred_too(rig: &Rig) {
+    let gray =
+        |width, height| rig_with(rig, plain_texture(width, height, |_, _| [90, 90, 90, 255]));
+    let blurred = Dressing::new(Background::Blur, 20, 0, 0);
+    for (width, height) in [(1, 1), (10, 10), (200, 120), (30, 255), (256, 256)] {
+        let result =
+            gray(width, height).export(&dressed(AnnotationDocument::default(), blurred.clone()));
+        assert_eq!(result.at(0, 0), [90, 90, 90, 255], "{width}x{height}");
+    }
+    let mut cropped = AnnotationDocument::default();
+    cropped.crop = Some(Crop {
+        x: 100,
+        y: 100,
+        width: 60,
+        height: 40,
+    });
+    let result = gray(2000, 1500).export(&dressed(cropped, blurred));
+    assert_eq!(result.at(0, 0), [90, 90, 90, 255]);
+}
+
+fn the_tabs_of_a_browser_follow_its_round_corners(rig: &Rig) {
+    let rig = rig_with(rig, plain_texture(2000, 1200, |_, _| [90, 90, 90, 255]));
+    let dressing = Dressing::new(Background::Color { color: NAVY }, 10, 60, 0)
+        .with_frame(CaptureFrame::TabbedBrowser);
+    let result = rig.export(&dressed(AnnotationDocument::default(), dressing));
+    assert_eq!(result.at(201, 290), [NAVY.r, NAVY.g, NAVY.b, 255]);
+}
+
+fn a_shadow_leaves_no_gap_around_the_corners_of_a_frame(rig: &Rig) {
+    let rig = rig_with(rig, plain_texture(2000, 1200, |_, _| [90, 90, 90, 255]));
+    let white = Background::Color {
+        color: Color {
+            r: 255,
+            g: 255,
+            b: 255,
+            a: 255,
+        },
+    };
+    let lit = |frame: CaptureFrame| {
+        let dressing = Dressing::new(white, 10, 0, 100).with_frame(frame);
+        let placed = dressing.frame(2000, 1200);
+        let result = rig.export(&dressed(AnnotationDocument::default(), dressing));
+        let whole = |length: u32| i32::try_from(length).expect("small");
+        let bottom = whole(placed.top)
+            + 1200
+            + i32::try_from(whole_length(placed.around.bottom)).expect("small");
+        let left =
+            whole(placed.left) - i32::try_from(whole_length(placed.around.left)).expect("small");
+        let mut count = 0;
+        for y in bottom - 40..bottom {
+            for x in left..left + 40 {
+                count += i32::from(result.at(x, y)[0] == 255);
+            }
+        }
+        count
+    };
+    for frame in [
+        CaptureFrame::Terminal,
+        CaptureFrame::InstantPhoto,
+        CaptureFrame::Laptop,
+    ] {
+        assert_eq!(lit(frame), 0, "{frame:?}");
+    }
+}
+
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -2327,6 +2473,12 @@ fn dressed_pictures(rig: &Rig) {
     a_format_adds_background_and_leaves_the_capture_alone(rig);
     a_frame_sits_above_the_capture_and_leaves_it_alone(rig);
     every_frame_leaves_the_capture_whole_and_stays_in_its_place(rig);
+    a_small_capture_is_blurred_too(rig);
+    every_frame_has_its_own_look(rig);
+    a_dressing_only_ever_sees_the_annotated_image(rig);
+    the_tabs_of_a_browser_follow_its_round_corners(rig);
+    a_shadow_leaves_no_gap_around_the_corners_of_a_frame(rig);
+    cards_never_stick_out_below_a_window_with_a_transparent_edge(rig);
     a_second_capture_stands_beside_the_first_without_touching_it(rig);
     a_fan_turns_both_captures_and_never_shows_what_is_masked(rig);
     a_missing_second_capture_leaves_an_empty_card(rig);

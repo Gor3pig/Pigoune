@@ -62,11 +62,15 @@ fn title_bar(pen: &Pen, placement: &Placement, tone: Tone) -> Block {
     let card = placement.card();
     let bottom = (card.y + placement.around.top).ceil();
     let bar = Block::new(card.x, card.y, card.width, bottom - card.y);
-    pen.snapshot
-        .push_rounded_clip(&card.rounded(placement.radius));
-    pen.fill(bar, 0.0, tone);
-    pen.snapshot.pop();
+    fill_inside_the_card(pen, placement, bar, tone);
     bar
+}
+
+fn fill_inside_the_card(pen: &Pen, placement: &Placement, area: Block, tone: Tone) {
+    pen.snapshot
+        .push_rounded_clip(&placement.card().rounded(placement.radius));
+    pen.fill(area, 0.0, tone);
+    pen.snapshot.pop();
 }
 
 pub fn window(pen: &Pen, placement: &Placement, look: &Look, has_an_address: bool) {
@@ -188,9 +192,10 @@ pub fn tabs(pen: &Pen, placement: &Placement) {
         unit * 0.35,
         TAB_OTHER,
     );
-    pen.fill(
+    fill_inside_the_card(
+        pen,
+        placement,
         Block::new(area.x, below, area.width, address),
-        0.0,
         Tone::WHITE,
     );
     let middle = below + address / 2.0;

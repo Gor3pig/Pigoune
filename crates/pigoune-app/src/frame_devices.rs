@@ -1,9 +1,11 @@
-use gtk::gsk;
 use gtk::prelude::*;
+use gtk::{graphene, gsk};
 
 use crate::capture_frame::Placement;
 use crate::frame_pen::{Block, Pen, Tone};
 
+const EDGE_OF_THE_BASE: f32 = 0.9;
+const CURVE_OF_THE_BASE: f32 = 4.0;
 const SCREEN: Tone = Tone::new(23, 24, 28);
 const LENS: Tone = Tone::new(75, 78, 87);
 const METAL: (Tone, Tone) = (Tone::new(236, 238, 241), Tone::new(169, 173, 181));
@@ -50,6 +52,16 @@ pub fn keyboard(placement: &Placement) -> Block {
     )
 }
 
+pub fn keyboard_outline(placement: &Placement) -> gsk::RoundedRect {
+    let base = keyboard(placement);
+    let flat = graphene::Size::zero();
+    let curved = graphene::Size::new(
+        placement.unit * CURVE_OF_THE_BASE,
+        base.height - placement.unit * EDGE_OF_THE_BASE,
+    );
+    gsk::RoundedRect::new(base.rect(), flat, flat, curved, curved)
+}
+
 pub fn laptop(pen: &Pen, placement: &Placement) {
     let unit = placement.unit;
     let lid = lid(placement);
@@ -57,7 +69,11 @@ pub fn laptop(pen: &Pen, placement: &Placement) {
     let middle = lid.x + lid.width / 2.0;
     pen.dot(middle, lid.y + unit * 0.95, unit * 0.28, LENS);
     let base = keyboard(placement);
-    pen.shade(&bowl(base, unit * 0.9, unit * 4.0), base, METAL);
+    pen.shade(
+        &bowl(base, unit * EDGE_OF_THE_BASE, unit * CURVE_OF_THE_BASE),
+        base,
+        METAL,
+    );
     let notch = Block::new(middle - unit * 7.0, base.y, unit * 14.0, unit * 1.1);
     pen.shape(&bowl(notch, 0.0, unit * 1.2), NOTCH);
 }
