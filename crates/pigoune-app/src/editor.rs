@@ -34,6 +34,7 @@ use crate::tool_flow;
 use crate::zoom_view::{PointerEvent, push_outline};
 
 type ClosedCallback = Box<dyn Fn()>;
+type PictureCallback = Box<dyn Fn(PictureUse)>;
 type NoticeCallback = Box<dyn Fn(&str)>;
 type SaveCallback = Box<dyn Fn(&EditedCapture) -> bool>;
 type LayerMaker = fn(u32) -> LayerAction;
@@ -67,8 +68,8 @@ type CopyToRemove = (TakenScreenshot, gio::Settings);
 
 mod imp {
     use super::{
-        AssetId, Cell, ClosedCallback, LayerMove, LayersPanel, NoticeCallback, OptionRow, Rc,
-        RefCell, SaveCallback, TextEdit,
+        AssetId, Cell, ClosedCallback, LayerMove, LayersPanel, NoticeCallback, OptionRow,
+        PictureCallback, Rc, RefCell, SaveCallback, TextEdit,
     };
     use adw::subclass::prelude::*;
     use gtk::prelude::*;
@@ -231,7 +232,7 @@ mod imp {
         pub offered_pictures: RefCell<Vec<Background>>,
         pub blurred_capture: RefCell<Option<(AnnotationDocument, gtk::gdk::Texture)>>,
         pub blur_pending: Cell<bool>,
-        pub on_picture_wanted: RefCell<Option<ClosedCallback>>,
+        pub on_picture_wanted: RefCell<Option<PictureCallback>>,
     }
 
     #[glib::object_subclass]
@@ -336,7 +337,7 @@ impl PigouneEditor {
         self.imp().on_save.replace(Some(Box::new(callback)));
     }
 
-    pub fn connect_picture_wanted(&self, callback: impl Fn() + 'static) {
+    pub fn connect_picture_wanted(&self, callback: impl Fn(PictureUse) + 'static) {
         self.imp()
             .on_picture_wanted
             .replace(Some(Box::new(callback)));
@@ -2792,6 +2793,7 @@ impl PigouneEditor {
         self.stop_picking();
         self.show_active_tool();
         self.update_panel();
+        imp.zoom_view.follow_framing(self.framing());
         self.make_room_for_backdrop();
         self.sync_layers();
         imp.zoom_view.queue_draw();
@@ -2911,6 +2913,7 @@ fn set_section_arrow(arrow: &gtk::Image, shown: bool) {
 
 #[path = "editor_backdrop.rs"]
 mod backdrop;
+pub use backdrop::PictureUse;
 
 #[cfg(test)]
 #[path = "editor_panel_tests.rs"]

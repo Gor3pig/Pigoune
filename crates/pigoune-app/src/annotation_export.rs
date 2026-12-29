@@ -5,7 +5,7 @@ use pigoune_core::annotations::{
 };
 
 use crate::annotation_render::{self, Backdrop};
-use crate::capture_frame::{append_bar, capture_outline, card_outline};
+use crate::capture_frame::{append_bar, append_filled, capture_outline, card_outline, turn};
 use crate::companion_pictures::CompanionPictures;
 use crate::image_conversion;
 use crate::tiled_render;
@@ -20,10 +20,11 @@ pub enum Paint {
     Picture(gdk::Texture),
 }
 
-struct Dressed {
-    paint: Paint,
-    style: CaptureFrame,
-    frame: DressedFrame,
+pub struct Dressed {
+    pub paint: Paint,
+    pub style: CaptureFrame,
+    pub frame: DressedFrame,
+    pub second: Option<gdk::Texture>,
 }
 
 struct Composition {
@@ -32,6 +33,7 @@ struct Composition {
     capture: (i32, i32),
     size: (i32, i32),
     dressed: Option<Dressed>,
+    flat: Option<gdk::Texture>,
 }
 
 fn pixels(value: i32) -> f32 {
@@ -82,6 +84,10 @@ pub fn paint_of(dressing: &Dressing, companions: &CompanionPictures) -> Paint {
     }
 }
 
+pub fn second_of(dressing: &Dressing, companions: &CompanionPictures) -> Option<gdk::Texture> {
+    companions.texture_of(dressing.second?).cloned()
+}
+
 fn composition(
     backdrop: &Backdrop<'_>,
     document: &AnnotationDocument,
@@ -102,6 +108,7 @@ fn composition(
         capture: (width, height),
         size: (width, height),
         dressed: None,
+        flat: None,
     };
     if let Some(dressing) = document.shown_dressing() {
         let frame = dressing.frame(u32::try_from(width).ok()?, u32::try_from(height).ok()?);
@@ -118,12 +125,19 @@ fn composition(
             paint,
             style: dressing.frame,
             frame,
+            second: second_of(dressing, backdrop.companions),
         });
     }
     Some(composition)
 }
 
 impl Composition {
+    fn is_tilted(&self) -> bool {
+        self.dressed
+            .as_ref()
+            .is_some_and(|dressed| dressed.frame.tilt != 0.0)
+    }
+
     fn paint(
         &self,
         snapshot: &gtk::Snapshot,
@@ -135,6 +149,15 @@ impl Composition {
         if let Some(dressed) = &self.dressed {
             self.paint_dressing(snapshot, scale, dressed);
         }
+        if let Some(flat) = &self.flat {
+            snapshot.append_scaled_texture(
+                flat,
+                gsk::ScalingFilter::Trilinear,
+                &self.capture_area(scale),
+            );
+            snapshot.pop();
+            return;
+        }
         if scale < 1.0 {
             snapshot.scale(scale, scale);
         }
@@ -145,51 +168,97 @@ impl Composition {
         }
     }
 
+    fn capture_area(&self, scale: f32) -> graphene::Rect {
+        let (width, height) = self.capture;
+        graphene::Rect::new(0.0, 0.0, pixels(width) * scale, pixels(height) * scale)
+    }
+
     fn paint_dressing(&self, snapshot: &gtk::Snapshot, scale: f32, dressed: &Dressed) {
-        let Dressed {
-            paint,
-            style,
-            frame,
-        } = dressed;
-        let whole = |(width, height): (i32, i32)| {
-            graphene::Rect::new(0.0, 0.0, pixels(width) * scale, pixels(height) * scale)
-        };
-        paint_background(snapshot, paint, &whole(self.size));
+        let frame = &dressed.frame;
+        let (width, height) = self.size;
         let edge = |side: u32| pixels(i32::try_from(side).unwrap_or(0)) * scale;
+        let capture = self.capture_area(scale);
         snapshot.translate(&graphene::Point::new(edge(frame.left), edge(frame.top)));
-        let capture = whole(self.capture);
-        paint_card(snapshot, (*style, frame), &capture, scale);
-        let radius = length(frame.radius) * scale;
-        push_outline(snapshot, &capture_outline(capture, edge(frame.bar), radius));
+        append_backdrop(
+            snapshot,
+            dressed,
+            &graphene::Rect::new(
+                -edge(frame.left),
+                -edge(frame.top),
+                pixels(width) * scale,
+                pixels(height) * scale,
+            ),
+            &capture,
+            scale,
+        );
+        let (bar, radius) = (edge(frame.bar), length(frame.radius) * scale);
+        turn(
+            snapshot,
+            card_outline(&capture, bar, radius).bounds(),
+            length(frame.tilt),
+        );
+        push_outline(snapshot, &capture_outline(capture, bar, radius));
     }
 }
 
 pub fn append_backdrop(
     snapshot: &gtk::Snapshot,
-    paint: &Paint,
-    framed: (CaptureFrame, &DressedFrame),
+    dressed: &Dressed,
     canvas: &graphene::Rect,
     capture: &graphene::Rect,
     scale: f32,
 ) {
-    paint_background(snapshot, paint, canvas);
+    let frame = &dressed.frame;
+    paint_background(snapshot, &dressed.paint, canvas);
     snapshot.push_clip(canvas);
-    paint_card(snapshot, framed, capture, scale);
+    if let Some(second) = frame.second {
+        let away = |to: u32, from: u32| length(f64::from(to) - f64::from(from)) * scale;
+        let area = graphene::Rect::new(
+            capture.x() + away(second.left, frame.left),
+            capture.y() + away(second.top, frame.top),
+            capture.width(),
+            capture.height(),
+        );
+        paint_second(snapshot, dressed, area, length(second.tilt), scale);
+    }
+    paint_card(snapshot, dressed, capture, length(frame.tilt), scale);
     snapshot.pop();
+}
+
+fn paint_second(
+    snapshot: &gtk::Snapshot,
+    dressed: &Dressed,
+    area: graphene::Rect,
+    tilt: f32,
+    scale: f32,
+) {
+    let bar = length(f64::from(dressed.frame.bar)) * scale;
+    let radius = length(dressed.frame.radius) * scale;
+    paint_card(snapshot, dressed, &area, tilt, scale);
+    snapshot.save();
+    turn(snapshot, card_outline(&area, bar, radius).bounds(), tilt);
+    push_outline(snapshot, &capture_outline(area, bar, radius));
+    append_filled(snapshot, &area, dressed.second.as_ref());
+    snapshot.pop();
+    snapshot.restore();
 }
 
 fn paint_card(
     snapshot: &gtk::Snapshot,
-    (style, frame): (CaptureFrame, &DressedFrame),
+    dressed: &Dressed,
     capture: &graphene::Rect,
+    tilt: f32,
     scale: f32,
 ) {
-    let bar = length(f64::from(frame.bar)) * scale;
-    let card = card_outline(capture, bar, length(frame.radius) * scale);
-    if let Some(shadow) = frame.shadow {
+    let bar = length(f64::from(dressed.frame.bar)) * scale;
+    let card = card_outline(capture, bar, length(dressed.frame.radius) * scale);
+    snapshot.save();
+    turn(snapshot, card.bounds(), tilt);
+    if let Some(shadow) = dressed.frame.shadow {
         paint_shadow(snapshot, &card, shadow, scale);
     }
-    append_bar(snapshot, style, &card, bar);
+    append_bar(snapshot, dressed.style, &card, bar);
+    snapshot.restore();
 }
 
 fn rgba(color: Color) -> gdk::RGBA {
@@ -233,7 +302,8 @@ fn paint_plain(snapshot: &gtk::Snapshot, background: Background, area: &graphene
         Background::Color { color } => snapshot.append_color(&rgba(color), area),
         Background::Gradient { start, end } => {
             let reach = (area.width() + area.height()) / 4.0;
-            let (middle_x, middle_y) = (area.width() / 2.0, area.height() / 2.0);
+            let middle = area.center();
+            let (middle_x, middle_y) = (middle.x(), middle.y());
             snapshot.append_linear_gradient(
                 area,
                 &graphene::Point::new(middle_x - reach, middle_y - reach),
@@ -259,17 +329,31 @@ fn paint_shadow(snapshot: &gtk::Snapshot, outline: &gsk::RoundedRect, shadow: Sh
     );
 }
 
-pub async fn final_texture_yielding(
+async fn drawn_yielding(
+    composition: &Composition,
     backdrop: &Backdrop<'_>,
     document: &AnnotationDocument,
     context: &pango::Context,
 ) -> Option<gdk::Texture> {
-    let composition = composition(backdrop, document, context)?;
     let (width, height) = composition.size;
     tiled_render::render_yielding(backdrop.renderer, width, height, &|snapshot| {
         composition.paint(snapshot, 1.0, backdrop, document, context);
     })
     .await
+}
+
+pub async fn final_texture_yielding(
+    backdrop: &Backdrop<'_>,
+    document: &AnnotationDocument,
+    context: &pango::Context,
+) -> Option<gdk::Texture> {
+    let mut whole = composition(backdrop, document, context)?;
+    if whole.is_tilted() {
+        let plain = document.undressed();
+        let flat = composition(backdrop, &plain, context)?;
+        whole.flat = Some(drawn_yielding(&flat, backdrop, &plain, context).await?);
+    }
+    drawn_yielding(&whole, backdrop, document, context).await
 }
 
 pub fn reduced_texture(
@@ -278,7 +362,11 @@ pub fn reduced_texture(
     context: &pango::Context,
     longest_side: i32,
 ) -> Option<gdk::Texture> {
-    let composition = composition(backdrop, document, context)?;
+    let mut composition = composition(backdrop, document, context)?;
+    if composition.is_tilted() {
+        let plain = document.undressed();
+        composition.flat = Some(reduced_texture(backdrop, &plain, context, longest_side)?);
+    }
     let (width, height) = composition.size;
     let longest = width.max(height);
     let target = longest_side.min(longest);
@@ -299,7 +387,10 @@ pub fn final_texture(
     document: &AnnotationDocument,
     context: &pango::Context,
 ) -> Option<gdk::Texture> {
-    let composition = composition(backdrop, document, context)?;
+    let mut composition = composition(backdrop, document, context)?;
+    if composition.is_tilted() {
+        composition.flat = Some(final_texture(backdrop, &document.undressed(), context)?);
+    }
     let (width, height) = composition.size;
     tiled_render::render(backdrop.renderer, width, height, &|snapshot| {
         composition.paint(snapshot, 1.0, backdrop, document, context);

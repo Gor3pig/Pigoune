@@ -5,7 +5,7 @@ use adw::subclass::prelude::*;
 use gtk::{gdk, glib, graphene, gsk};
 use pigoune_core::annotations::Edges;
 
-use crate::capture_frame::capture_outline;
+use crate::capture_frame::{capture_outline, card_outline, turn};
 use crate::compare_hold::{self, Region};
 use crate::zoom_math::{self, Point, Size};
 
@@ -48,6 +48,23 @@ pub struct Framing {
     pub shown: Area,
     pub bar: f64,
     pub radius: f64,
+    pub tilt: f64,
+}
+
+impl Framing {
+    fn straightened(&self, point: Point) -> Point {
+        let shown = self.shown;
+        let middle = Point {
+            x: shown.x + shown.width / 2.0,
+            y: shown.y + (shown.height - self.bar) / 2.0,
+        };
+        let (sine, cosine) = (-self.tilt).to_radians().sin_cos();
+        let (across, down) = (point.x - middle.x, point.y - middle.y);
+        Point {
+            x: middle.x + across * cosine - down * sine,
+            y: middle.y + across * sine + down * cosine,
+        }
+    }
 }
 
 mod imp {
@@ -218,9 +235,13 @@ impl PigouneZoomView {
         let bounds = self.image_bounds();
         let zoom = self.zoom();
         let origin = self.imp().crop_origin.get();
-        Point {
+        let point = Point {
             x: (x - f64::from(bounds.x())) / zoom + origin.x,
             y: (y - f64::from(bounds.y())) / zoom + origin.y,
+        };
+        match self.imp().framing.get() {
+            Some(framing) if framing.tilt != 0.0 => framing.straightened(point),
+            _ => point,
         }
     }
 
@@ -569,7 +590,8 @@ impl PigouneZoomView {
             full.width,
             f64::from(texture.width()),
             imp.is_vector.get(),
-        ) {
+        ) && !self.is_tilted()
+        {
             gsk::ScalingFilter::Nearest
         } else {
             gsk::ScalingFilter::Trilinear
@@ -579,6 +601,8 @@ impl PigouneZoomView {
         if let Some(underlay) = underlay {
             underlay(snapshot, &bounds, &shown, zoom);
         }
+        snapshot.save();
+        self.tilt_as_framed(snapshot, &shown, zoom);
         push_outline(snapshot, &shown);
         let layer = imp.comparison.borrow().clone();
         let progress = imp.comparison_progress.get();
@@ -613,6 +637,22 @@ impl PigouneZoomView {
         let overlay = imp.overlay.borrow().clone();
         if let Some(overlay) = overlay {
             overlay(snapshot, &shown, &whole, zoom);
+        }
+        snapshot.restore();
+    }
+
+    fn is_tilted(&self) -> bool {
+        self.imp()
+            .framing
+            .get()
+            .is_some_and(|framing| framing.tilt != 0.0)
+    }
+
+    fn tilt_as_framed(&self, snapshot: &gtk::Snapshot, shown: &gsk::RoundedRect, zoom: f64) {
+        if let Some(framing) = self.imp().framing.get() {
+            let bar = point_to_f32(framing.bar * zoom);
+            let card = card_outline(shown.bounds(), bar, 0.0);
+            turn(snapshot, card.bounds(), point_to_f32(framing.tilt));
         }
     }
 

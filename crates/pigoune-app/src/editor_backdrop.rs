@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -6,17 +7,18 @@ use adw::subclass::prelude::*;
 use gettextrs::gettext;
 use gtk::{gdk, gio, glib, graphene, gsk};
 use pigoune_core::annotations::{
-    Background, Color, Dressing, DressingMemory, EditSession, MATCHED_GRADIENTS, matched_gradients,
+    Background, CaptureLayout, Color, Dressing, DressingMemory, EditSession, MATCHED_GRADIENTS,
+    matched_gradients, two_captures_fit,
 };
 use pigoune_core::dominant_colors;
 
 use super::{PigouneEditor, image_point, point_to_f32, visible_area};
-use crate::annotation_export::{self, Paint};
+use crate::annotation_export::{self, Dressed, Paint};
 use crate::asset_colors;
-use crate::backdrop_panel::{BackdropChange, BackdropEvent, BackdropPanel};
+use crate::backdrop_panel::{BackdropChange, BackdropEvent, BackdropPanel, Offered};
 use crate::companion_pictures::{CompanionPictures, HeldPicture};
 use crate::editor_tool::EditorTool;
-use crate::layers_panel::BackdropState;
+use crate::layers_panel::{BackdropState, LayerAction};
 use crate::settings;
 use crate::zoom_view::{Area, Framing, PointerEvent};
 
@@ -33,6 +35,12 @@ const SAMPLE_SIDE: f32 = 96.0;
 const CHECK_SIDE: f32 = 8.0;
 const LIGHT_CHECK: gdk::RGBA = gdk::RGBA::new(1.0, 1.0, 1.0, 1.0);
 const DARK_CHECK: gdk::RGBA = gdk::RGBA::new(0.835, 0.835, 0.855, 1.0);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PictureUse {
+    Background,
+    Second(CaptureLayout),
+}
 
 type Gradients = [Background; MATCHED_GRADIENTS];
 
@@ -217,10 +225,25 @@ impl PigouneEditor {
             work(&mut self.imp().drawing.borrow_mut().session);
         };
         match event {
+            BackdropEvent::Changed(BackdropChange::Layout(layout))
+                if layout != CaptureLayout::One && !self.has_a_second_capture() =>
+            {
+                self.ask_for_a_picture(PictureUse::Second(layout));
+            }
             BackdropEvent::Changed(change) => self.change_backdrop(change),
             BackdropEvent::SeriesBegin => session_of(EditSession::begin_option_series),
             BackdropEvent::SeriesEnd => session_of(EditSession::end_option_series),
-            BackdropEvent::PictureWanted => self.ask_for_a_picture(),
+            BackdropEvent::PictureWanted => self.ask_for_a_picture(PictureUse::Background),
+            BackdropEvent::SecondWanted => {
+                let layout = self
+                    .imp()
+                    .drawing
+                    .borrow()
+                    .session
+                    .dressing()
+                    .map_or(CaptureLayout::One, |dressing| dressing.layout);
+                self.ask_for_a_picture(PictureUse::Second(layout));
+            }
             BackdropEvent::Removed => {
                 self.dress(None);
                 self.choose_tool(EditorTool::Select);
@@ -228,20 +251,49 @@ impl PigouneEditor {
         }
     }
 
-    fn ask_for_a_picture(&self) {
+    fn has_a_second_capture(&self) -> bool {
+        self.imp()
+            .drawing
+            .borrow()
+            .session
+            .dressing()
+            .is_some_and(|dressing| dressing.second.is_some())
+    }
+
+    fn ask_for_a_picture(&self, usage: PictureUse) {
         glib::idle_add_local_once(glib::clone!(
             #[weak(rename_to = editor)]
             self,
             move || {
                 editor.show_backdrop_settings();
                 if let Some(on_wanted) = editor.imp().on_picture_wanted.borrow().as_ref() {
-                    on_wanted();
+                    on_wanted(usage);
                 }
             }
         ));
     }
 
-    pub async fn use_as_background(&self, texture: &gdk::Texture) -> bool {
+    pub async fn use_picture(&self, texture: &gdk::Texture, usage: PictureUse) -> bool {
+        match usage {
+            PictureUse::Background => self.use_as_background(texture).await,
+            PictureUse::Second(layout) => self.use_as_second(texture, layout).await,
+        }
+    }
+
+    async fn use_as_second(&self, texture: &gdk::Texture, layout: CaptureLayout) -> bool {
+        let asked_for = self.shown_picture();
+        let Some(picture) = HeldPicture::second_from(texture).await else {
+            return false;
+        };
+        if self.shown_picture() == asked_for {
+            let file = picture.companion;
+            self.imp().companions.borrow_mut().hold(picture);
+            self.change_backdrop(BackdropChange::Second { file, layout });
+        }
+        true
+    }
+
+    async fn use_as_background(&self, texture: &gdk::Texture) -> bool {
         let asked_for = self.shown_picture();
         let Some((picture, tint)) = HeldPicture::background_from(texture).await else {
             return false;
@@ -358,15 +410,19 @@ impl PigouneEditor {
     pub(super) fn handle_backdrop_pointer(&self, event: PointerEvent) -> bool {
         match event {
             PointerEvent::Press(point) => {
-                let touched = !self
+                let touched = self
                     .imp()
                     .drawing
                     .borrow()
                     .session
-                    .objects_at(image_point(point), self.reach())
-                    .is_empty();
-                if touched {
+                    .objects_at(image_point(point), self.reach());
+                if let Some(topmost) = touched.first() {
+                    let was_tilted = self.framing().is_some_and(|framing| framing.tilt != 0.0);
                     self.choose_tool(EditorTool::Select);
+                    if was_tilted {
+                        self.layer_action(LayerAction::Select(*topmost));
+                        return true;
+                    }
                     return self.handle_object_pointer(event);
                 }
                 self.imp().bottom_sheet.set_open(false);
@@ -406,11 +462,16 @@ impl PigouneEditor {
         if !is_open {
             return;
         }
-        let (dressing, (width, height)) = {
+        let (dressing, capture, (width, height)) = {
             let drawing = imp.drawing.borrow();
+            let natural = imp.image_size.get();
             (
                 drawing.session.dressing().cloned(),
-                drawing.session.document().final_size(imp.image_size.get()),
+                drawing
+                    .session
+                    .crop()
+                    .map_or(natural, |crop| (crop.width, crop.height)),
+                drawing.session.document().final_size(natural),
             )
         };
         if let Some(dressing) = dressing {
@@ -419,10 +480,22 @@ impl PigouneEditor {
                 .replace("{height}", &height.to_string());
             panel.show(
                 &dressing,
-                &self.gradients(),
-                &self.offered_pictures(),
+                &Offered {
+                    gradients: &self.gradients(),
+                    pictures: &self.offered_pictures(),
+                    takes_two: two_captures_fit(capture.0, capture.1),
+                },
                 &size,
             );
+        }
+    }
+
+    fn while_working<'dressing>(&self, dressing: &'dressing Dressing) -> Cow<'dressing, Dressing> {
+        let is_flat = self.imp().active_tool.get() != EditorTool::Backdrop;
+        if is_flat && dressing.layout == CaptureLayout::Fan {
+            Cow::Owned(dressing.clone().with_layout(CaptureLayout::One))
+        } else {
+            Cow::Borrowed(dressing)
         }
     }
 
@@ -449,11 +522,13 @@ impl PigouneEditor {
             shown,
             bar: 0.0,
             radius: 0.0,
+            tilt: 0.0,
         };
         if let Some(dressing) = dressing {
             let (width, height) =
                 crop.map_or(imp.image_size.get(), |crop| (crop.width, crop.height));
-            let frame = dressing.frame(width, height);
+            let frame = self.while_working(dressing).frame(width, height);
+            framing.tilt = frame.tilt;
             framing.radius = frame.radius;
             framing.bar = f64::from(frame.bar);
             framing.canvas = Area {
@@ -496,10 +571,16 @@ impl PigouneEditor {
         } else {
             annotation_export::paint_of(dressing, &imp.companions.borrow())
         };
+        let shown_dressing = self.while_working(dressing);
+        let dressed = Dressed {
+            paint,
+            style: dressing.frame,
+            frame: shown_dressing.frame(width, height),
+            second: annotation_export::second_of(dressing, &imp.companions.borrow()),
+        };
         annotation_export::append_backdrop(
             snapshot,
-            &paint,
-            (dressing.frame, &dressing.frame(width, height)),
+            &dressed,
             canvas,
             shown.bounds(),
             point_to_f32(zoom),

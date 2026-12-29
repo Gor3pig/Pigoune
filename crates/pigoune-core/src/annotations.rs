@@ -25,8 +25,8 @@ pub use bubble::{bubble_hit, bubble_outline, bubble_parts, bubble_tail, bubble_t
 pub use companion::{Companion, CompanionFormat};
 pub use crop::{CropEditor, CropRatio, SMALLEST_SIDE};
 pub use dressing::{
-    Background, CanvasFormat, CaptureFrame, DressedFrame, Dressing, Edges, LARGEST_CORNERS,
-    LARGEST_MARGIN, STRONGEST_SHADOW, Shadow,
+    Background, CanvasFormat, CaptureFrame, CaptureLayout, DressedFrame, Dressing, Edges,
+    LARGEST_CORNERS, LARGEST_MARGIN, STRONGEST_SHADOW, SecondCapture, Shadow, two_captures_fit,
 };
 pub use dressing_memory::DressingMemory;
 pub use geometry::{
@@ -326,7 +326,7 @@ impl AnnotationDocument {
     pub fn companions(&self) -> Vec<Companion> {
         self.dressing
             .iter()
-            .filter_map(Dressing::background_companion)
+            .flat_map(Dressing::companions)
             .collect()
     }
 

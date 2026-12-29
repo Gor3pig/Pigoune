@@ -27,7 +27,8 @@ impl CompanionPictures {
             if cache_file(&file) != CacheFile::Plain {
                 continue;
             }
-            if let Some(image) = thumbnails::load_shown(&file, image_conversion::COPY_SIDE).await {
+            if let Some(image) = thumbnails::load_shown(&file, image_conversion::SECOND_SIDE).await
+            {
                 pictures.hold(HeldPicture {
                     companion,
                     texture: image.texture,
@@ -99,5 +100,15 @@ impl HeldPicture {
         let companion = Companion::of(&copy.jpeg, CompanionFormat::Jpeg);
         let picture = Self::decoded(companion, copy.jpeg)?;
         Some((picture, Color { r, g, b, a: 255 }))
+    }
+
+    pub async fn second_from(texture: &gdk::Texture) -> Option<Self> {
+        let (content, is_png) = image_conversion::exact_copy(texture).await.ok()?;
+        let format = if is_png {
+            CompanionFormat::Png
+        } else {
+            CompanionFormat::Jpeg
+        };
+        Self::decoded(Companion::of(&content, format), content)
     }
 }

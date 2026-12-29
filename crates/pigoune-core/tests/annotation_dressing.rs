@@ -1,7 +1,7 @@
 use pigoune_core::annotations::{
-    AnnotationDocument, Background, CanvasFormat, CaptureFrame, Color, Companion, CompanionFormat,
-    Crop, DressedFrame, Dressing, EditSession, LARGEST_CORNERS, LARGEST_MARGIN, STRONGEST_SHADOW,
-    Value,
+    AnnotationDocument, Background, CanvasFormat, CaptureFrame, CaptureLayout, Color, Companion,
+    CompanionFormat, Crop, DressedFrame, Dressing, EditSession, LARGEST_CORNERS, LARGEST_MARGIN,
+    STRONGEST_SHADOW, Value, two_captures_fit,
 };
 
 const NAVY: Color = Color {
@@ -201,6 +201,29 @@ fn the_share_of_the_margin_matches_the_frame() {
 }
 
 #[test]
+fn the_shares_are_the_same_for_a_small_drawing_of_the_same_image() {
+    for layout in CaptureLayout::ALL {
+        for format in CanvasFormat::ALL {
+            let dressing = two_captures(layout)
+                .with_format(format)
+                .with_frame(CaptureFrame::Window);
+            let (large, small) = (
+                dressing.edge_shares(2000.0, 1000.0),
+                dressing.edge_shares(64.0, 32.0),
+            );
+            for (one, other) in [
+                (large.left, small.left),
+                (large.top, small.top),
+                (large.right, small.right),
+                (large.bottom, small.bottom),
+            ] {
+                assert!((one - other).abs() < 0.001, "{large:?} {small:?}");
+            }
+        }
+    }
+}
+
+#[test]
 fn a_format_only_adds_room_around_the_capture_and_keeps_it_centered() {
     let sizes = |format, width, height| {
         let frame = Dressing::new(gradient(), 10, 0, 0)
@@ -277,6 +300,137 @@ fn the_frame_is_written_only_when_it_was_chosen() {
         let text = document.to_json().expect("written");
         assert_eq!(AnnotationDocument::from_json(&text), Ok(document));
     }
+}
+
+fn two_captures(layout: CaptureLayout) -> Dressing {
+    Dressing::new(gradient(), 10, 16, 55)
+        .with_second(Some(Companion::of(b"second", CompanionFormat::Png)))
+        .with_layout(layout)
+}
+
+#[test]
+fn a_second_capture_stands_beside_the_first_one() {
+    let placed = two_captures(CaptureLayout::Side).frame(1000, 800);
+    let second = placed.second.expect("a second capture");
+    assert_eq!((placed.width, placed.height), (2260, 1000));
+    assert_eq!((placed.left, placed.top), (100, 100));
+    assert_eq!((second.left, second.top), (1160, 100));
+    assert!(placed.tilt.abs() < f64::EPSILON && second.tilt.abs() < f64::EPSILON);
+    let edges = two_captures(CaptureLayout::Side).edge_shares(1000.0, 800.0);
+    assert!((edges.left - 100.0 / 2260.0).abs() < 1e-9);
+    assert!((edges.right - 1160.0 / 2260.0).abs() < 1e-9);
+}
+
+#[test]
+fn a_fan_keeps_both_tilted_captures_inside_their_margin() {
+    for (width, height) in [(1400, 868), (600, 2400), (3000, 200), (800, 800)] {
+        for frame in CaptureFrame::ALL {
+            let dressing = two_captures(CaptureLayout::Fan).with_frame(frame);
+            let margin = f64::from(
+                dressing
+                    .clone()
+                    .with_layout(CaptureLayout::One)
+                    .frame(width, height)
+                    .left,
+            );
+            let placed = dressing.frame(width, height);
+            let second = placed.second.expect("a second capture");
+            let card = (f64::from(width), f64::from(height + placed.bar));
+            let mut extent = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
+            for (left, top, tilt) in [
+                (placed.left, placed.top, placed.tilt),
+                (second.left, second.top, second.tilt),
+            ] {
+                assert!(tilt.abs() > 1.0);
+                let middle = (
+                    f64::from(left) + card.0 / 2.0,
+                    f64::from(top) - f64::from(placed.bar) + card.1 / 2.0,
+                );
+                let (sine, cosine) = tilt.to_radians().sin_cos();
+                for (x, y) in [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)] {
+                    let (x, y) = (x * card.0, y * card.1);
+                    let corner = (
+                        middle.0 + x * cosine - y * sine,
+                        middle.1 + x * sine + y * cosine,
+                    );
+                    extent = [
+                        extent[0].min(corner.0),
+                        extent[1].min(corner.1),
+                        extent[2].max(corner.0),
+                        extent[3].max(corner.1),
+                    ];
+                }
+            }
+            let around = [
+                extent[0],
+                extent[1],
+                f64::from(placed.width) - extent[2],
+                f64::from(placed.height) - extent[3],
+            ];
+            for side in around {
+                assert!(
+                    (side - margin).abs() < 2.5,
+                    "{width} × {height}, {frame:?}: {around:?} for a margin of {margin}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_layout_without_a_second_capture_or_too_large_shows_the_first_one_alone() {
+    let alone = Dressing::new(gradient(), 10, 16, 55);
+    for layout in CaptureLayout::ALL {
+        let missing = alone.clone().with_layout(layout);
+        assert_eq!(missing.frame(1000, 800), alone.frame(1000, 800));
+        assert_eq!(
+            two_captures(layout).frame(8000, 8000),
+            alone.frame(8000, 8000)
+        );
+        let _ = two_captures(layout).frame(0, 0);
+        let _ = two_captures(layout).frame(u32::MAX, u32::MAX);
+    }
+    assert!(two_captures_fit(3840, 2160) && two_captures_fit(5120, 2880));
+    assert!(!two_captures_fit(8000, 8000));
+}
+
+#[test]
+fn two_captures_never_ask_for_a_picture_too_large_to_be_drawn() {
+    for (width, height) in [
+        (5120, 2880),
+        (8000, 300),
+        (300, 8000),
+        (4000, 4000),
+        (7680, 4320),
+    ] {
+        for layout in [CaptureLayout::Side, CaptureLayout::Fan] {
+            for format in CanvasFormat::ALL {
+                let mut dressing = two_captures(layout).with_format(format);
+                dressing.margin = LARGEST_MARGIN;
+                if dressing.shown_layout(width, height) == CaptureLayout::One {
+                    continue;
+                }
+                let placed = dressing.frame(width, height);
+                let area = u64::from(placed.width) * u64::from(placed.height);
+                assert!(area <= 128_100_000, "{layout:?} {format:?}");
+                assert!(placed.width <= 30_010 && placed.height <= 30_010);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_second_capture_is_written_with_its_file_and_undone_with_the_rest() {
+    let file = Companion::of(b"second", CompanionFormat::Png);
+    for layout in CaptureLayout::ALL {
+        let document = dressed(two_captures(layout));
+        assert_eq!(document.companions(), [file]);
+        let text = document.to_json().expect("written");
+        assert_eq!(AnnotationDocument::from_json(&text), Ok(document));
+    }
+    let plain = dressed(Dressing::new(gradient(), 8, 16, 55));
+    let text = plain.to_json().expect("written");
+    assert!(!text.contains("layout") && !text.contains("second"));
 }
 
 #[test]

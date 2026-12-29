@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::{Background, Dressing};
+use super::{Background, CaptureLayout, Dressing};
 
 const DEFAULT_MARGIN: u32 = 8;
 const DEFAULT_CORNERS: u32 = 16;
@@ -30,7 +30,11 @@ impl Default for DressingMemory {
 impl DressingMemory {
     #[must_use]
     pub fn of(dressing: &Dressing, gradients: &[Background]) -> Self {
-        let remembered = dressing.clone().with_hidden(false);
+        let remembered = dressing
+            .clone()
+            .with_hidden(false)
+            .with_second(None)
+            .with_layout(CaptureLayout::One);
         if dressing.background_companion().is_some() {
             return Self {
                 dressing: remembered.with_background(Background::Transparent),
@@ -50,6 +54,8 @@ impl DressingMemory {
         let mut memory: Self = serde_json::from_str(text).ok()?;
         memory.dressing = memory.dressing.within_limits();
         memory.dressing.hidden = false;
+        memory.dressing.second = None;
+        memory.dressing.layout = CaptureLayout::One;
         Some(memory)
     }
 
@@ -71,7 +77,8 @@ mod tests {
     use super::DressingMemory;
     use crate::Rgb;
     use crate::annotations::{
-        Background, CanvasFormat, Color, Companion, CompanionFormat, Dressing, matched_gradients,
+        Background, CanvasFormat, CaptureLayout, Color, Companion, CompanionFormat, Dressing,
+        matched_gradients,
     };
 
     const WHITE: Background = Background::Color {
@@ -123,6 +130,19 @@ mod tests {
             memory.for_image(&gradients),
             Dressing::new(gradients[0], 5, 7, 9).with_format(CanvasFormat::Wide)
         );
+    }
+
+    #[test]
+    fn a_second_capture_belongs_to_its_image_alone() {
+        let gradients = matched_gradients(&[]);
+        let alone = Dressing::new(gradients[1], 5, 7, 9);
+        let dressing = alone
+            .clone()
+            .with_second(Some(Companion::of(b"pixels", CompanionFormat::Png)))
+            .with_layout(CaptureLayout::Fan);
+        let memory = DressingMemory::of(&dressing, &gradients);
+        assert!(!memory.to_text().contains("companion"));
+        assert_eq!(memory.for_image(&gradients), alone);
     }
 
     #[test]

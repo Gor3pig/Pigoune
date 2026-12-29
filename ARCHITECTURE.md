@@ -216,7 +216,9 @@ to change it.
     library check does not report it. The blurred background is drawn from the annotated image,
     never from the original, so what is masked cannot come back. A format (square, 16:9, banner)
     only adds background, up to a size that can be drawn. The frame of a window or of a browser
-    (`capture_frame.rs`) is a bar drawn above the image, which stays whole. A whole slider gesture
+    (`capture_frame.rs`) is a bar drawn above the image, which stays whole. A second capture is another companion,
+    shown beside the image or fanned out with it; the image is then flattened before it is turned,
+    and the editor lays it flat again whenever another tool is chosen. A whole slider gesture
     is one change of the history. The canvas (`PigouneZoomView`) takes a `Framing`: the area it
     shows, the part of it that is the image and the radius of its corners; the editor draws the
     background and the shadow under the image with the code of the final image. The final image draws the

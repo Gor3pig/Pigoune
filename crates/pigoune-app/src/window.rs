@@ -59,7 +59,7 @@ use crate::duplicates_page::{
     Attachments, DuplicateActions, DuplicateMember, IgnoringActions, PlannedSearch, RemovalFailure,
     Removed,
 };
-use crate::editor::EditedCapture;
+use crate::editor::{EditedCapture, PictureUse};
 use crate::error_messages;
 use crate::export_as_dialog::PigouneExportAsDialog;
 use crate::export_outcome::{self, Outcome as ExportOutcome};
@@ -7465,7 +7465,7 @@ impl PigouneWindow {
         self.imp().editor.connect_picture_wanted(glib::clone!(
             #[weak(rename_to = window)]
             self,
-            move || window.choose_background_picture()
+            move |usage| window.choose_backdrop_picture(usage)
         ));
     }
 
@@ -7485,7 +7485,7 @@ impl PigouneWindow {
             .collect()
     }
 
-    fn choose_background_picture(&self) {
+    fn choose_backdrop_picture(&self, usage: PictureUse) {
         if !self.is_editing() {
             return;
         }
@@ -7496,7 +7496,10 @@ impl PigouneWindow {
             move |text| window.still_images_found(text)
         ));
         let request = picture_picker::Request {
-            title: gettext("Choose a Background Image"),
+            title: match usage {
+                PictureUse::Background => gettext("Choose a Background Image"),
+                PictureUse::Second(_) => gettext("Choose the Second Capture"),
+            },
             search,
             thumbnails: self.imp().asset_grid.thumbnails(),
         };
@@ -7506,23 +7509,23 @@ impl PigouneWindow {
                 return;
             };
             glib::spawn_future_local(async move {
-                window.use_background_picture(&asset).await;
+                window.use_backdrop_picture(&asset, usage).await;
             });
         });
     }
 
-    async fn use_background_picture(&self, asset: &PigouneAssetObject) {
+    async fn use_backdrop_picture(&self, asset: &PigouneAssetObject, usage: PictureUse) {
         let editor = self.imp().editor.get();
         let asked_for = editor.shown_picture();
         let loaded = match asset.display_file(self).await {
-            Some(file) => thumbnails::load_shown(&file, image_conversion::COPY_SIDE).await,
+            Some(file) => thumbnails::load_shown(&file, image_conversion::SECOND_SIDE).await,
             None => None,
         };
         if !self.is_editing() || editor.shown_picture() != asked_for {
             return;
         }
         let is_used = match loaded {
-            Some(image) => editor.use_as_background(&image.texture).await,
+            Some(image) => editor.use_picture(&image.texture, usage).await,
             None => false,
         };
         if !is_used {

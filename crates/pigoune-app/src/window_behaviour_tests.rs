@@ -19,6 +19,7 @@ use crate::asset_details::playing_tests::is_playing;
 use crate::asset_preview::redraw_tests::{
     a_redraw_waiting_for_an_image_is_forgotten_with_it, title_of,
 };
+use crate::editor::PictureUse;
 use crate::editor::panel_tests::{draw_a_rectangle, options_and_whole_heights, undo_everything};
 use crate::new_picture::NewPicture;
 use crate::screenshot::{ScreenshotOutcome, Shot};
@@ -5509,7 +5510,7 @@ fn a_background_from_the_library_outlives_the_image_it_came_from() {
     let editor = window.imp().editor.get();
     pump_until(|| window.is_editing());
     editor.handle_key(gtk::gdk::Key::d, gtk::gdk::ModifierType::empty());
-    window.choose_background_picture();
+    window.choose_backdrop_picture(PictureUse::Background);
     pump(SHORT);
     let dialog = window.visible_dialog().expect("the library is offered");
     let name = {
@@ -5594,7 +5595,10 @@ fn a_draft_comes_back_with_its_background_picture() {
     editor.open_texture(&stripes());
     window.show_editor();
     editor.handle_key(gtk::gdk::Key::d, gtk::gdk::ModifierType::empty());
-    assert!(gtk::glib::MainContext::default().block_on(editor.use_as_background(&picture())));
+    assert!(
+        gtk::glib::MainContext::default()
+            .block_on(editor.use_picture(&picture(), PictureUse::Background))
+    );
     assert!(editor.finish_draft());
     let (original, document) = draft.load().expect("a draft");
     let companion = document.companions()[0];

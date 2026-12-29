@@ -13,6 +13,12 @@ const BAR_SHARE: f64 = 0.05;
 const SHADOW_DROP_SHARE: f64 = 0.018;
 const SHADOW_BLUR_SHARE: f64 = 0.055;
 const SHADOW_OPACITY_PER_UNIT: f64 = 0.007;
+const GAP_SHARE: f64 = 0.06;
+const FAN_ACROSS: f64 = 0.30;
+const FAN_DOWN: f64 = 0.14;
+const FAN_TILT: f64 = -5.0;
+const FAN_SECOND_TILT: f64 = 6.0;
+const PRECISE_SIDE: f64 = 1024.0;
 const LONGEST_CANVAS_SIDE: f64 = 30_000.0;
 const MOST_CANVAS_PIXELS: f64 = 128_000_000.0;
 
@@ -82,6 +88,19 @@ impl CaptureFrame {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CaptureLayout {
+    #[default]
+    One,
+    Side,
+    Fan,
+}
+
+impl CaptureLayout {
+    pub const ALL: [Self; 3] = [Self::One, Self::Side, Self::Fan];
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Dressing {
     pub background: Background,
@@ -92,6 +111,10 @@ pub struct Dressing {
     pub frame: CaptureFrame,
     #[serde(default, skip_serializing_if = "is_default")]
     pub format: CanvasFormat,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub layout: CaptureLayout,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub second: Option<Companion>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub hidden: bool,
     #[serde(flatten)]
@@ -114,6 +137,13 @@ pub struct Edges {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SecondCapture {
+    pub left: u32,
+    pub top: u32,
+    pub tilt: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DressedFrame {
     pub width: u32,
     pub height: u32,
@@ -122,6 +152,8 @@ pub struct DressedFrame {
     pub bar: u32,
     pub radius: f64,
     pub shadow: Option<Shadow>,
+    pub tilt: f64,
+    pub second: Option<SecondCapture>,
 }
 
 impl Dressing {
@@ -134,6 +166,8 @@ impl Dressing {
             shadow,
             frame: CaptureFrame::None,
             format: CanvasFormat::Auto,
+            layout: CaptureLayout::One,
+            second: None,
             hidden: false,
             extra: Map::new(),
         }
@@ -185,31 +219,70 @@ impl Dressing {
     }
 
     #[must_use]
+    pub fn with_layout(mut self, layout: CaptureLayout) -> Self {
+        self.layout = layout;
+        self
+    }
+
+    #[must_use]
+    pub fn with_second(mut self, second: Option<Companion>) -> Self {
+        self.second = second;
+        self
+    }
+
+    #[must_use]
+    pub fn companions(&self) -> Vec<Companion> {
+        self.background_companion()
+            .into_iter()
+            .chain(self.second)
+            .collect()
+    }
+
+    #[must_use]
+    pub fn shown_layout(&self, width: u32, height: u32) -> CaptureLayout {
+        if self.second.is_some() && two_captures_fit(width, height) {
+            self.layout
+        } else {
+            CaptureLayout::One
+        }
+    }
+
+    #[must_use]
     pub fn edge_shares(&self, width: f64, height: f64) -> Edges {
-        let margin = self.margin_around(width, height);
-        let bar = self.frame.bar(reference_side(width, height));
-        let card = height + bar;
-        let (canvas_width, canvas_height) = self
-            .format
-            .canvas_around(width + margin * 2.0, card + margin * 2.0);
-        let across = (canvas_width - width) / 2.0 / canvas_width.max(1.0);
-        let down = (canvas_height - card) / 2.0 / canvas_height.max(1.0);
+        let enlarged = (PRECISE_SIDE / width.max(height).max(1.0)).ceil();
+        let layout = self.shown_layout(whole(width), whole(height));
+        let (width, height) = (width * enlarged, height * enlarged);
+        let frame = self.arranged(layout, whole(width), whole(height));
+        let canvas = (
+            f64::from(frame.width.max(1)),
+            f64::from(frame.height.max(1)),
+        );
+        let left = f64::from(frame.left) / canvas.0;
+        let top = f64::from(frame.top) / canvas.1;
         Edges {
-            left: across,
-            top: down + bar / canvas_height.max(1.0),
-            right: across,
-            bottom: down,
+            left,
+            top,
+            right: (1.0 - left - width / canvas.0).max(0.0),
+            bottom: (1.0 - top - height / canvas.1).max(0.0),
         }
     }
 
     #[must_use]
     pub fn frame(&self, width: u32, height: u32) -> DressedFrame {
+        self.arranged(self.shown_layout(width, height), width, height)
+    }
+
+    fn arranged(&self, layout: CaptureLayout, width: u32, height: u32) -> DressedFrame {
         let (exact_width, exact_height) = (f64::from(width), f64::from(height));
         let reference = reference_side(exact_width, exact_height);
         let around = whole(self.margin_around(exact_width, exact_height)).saturating_mul(2);
         let bar = whole(self.frame.bar(reference));
         let card = height.saturating_add(bar);
-        let least = (width.saturating_add(around), card.saturating_add(around));
+        let cards = Cards::placed(layout, (width, card), reference);
+        let least = (
+            cards.size.0.saturating_add(around),
+            cards.size.1.saturating_add(around),
+        );
         let (canvas_width, canvas_height) = self
             .format
             .canvas_around(f64::from(least.0), f64::from(least.1));
@@ -217,14 +290,18 @@ impl Dressing {
             whole(canvas_width).max(least.0),
             whole(canvas_height).max(least.1),
         );
+        let (left, top) = (
+            (canvas.0 - cards.size.0) / 2,
+            (canvas.1 - cards.size.1) / 2 + bar,
+        );
         let wanted = reference * f64::from(self.corners.min(LARGEST_CORNERS)) / CORNER_UNITS;
         let radius = wanted.min(exact_width.min(f64::from(card)) / 2.0);
         let strength = self.shadow.min(STRONGEST_SHADOW);
         DressedFrame {
             width: canvas.0,
             height: canvas.1,
-            left: (canvas.0 - width) / 2,
-            top: (canvas.1 - card) / 2 + bar,
+            left: left + cards.first.0,
+            top: top + cards.first.1,
             bar,
             radius: if bar == 0 {
                 radius
@@ -236,8 +313,95 @@ impl Dressing {
                 blur: reference * SHADOW_BLUR_SHARE,
                 opacity: f64::from(strength) * SHADOW_OPACITY_PER_UNIT,
             }),
+            tilt: cards.tilt,
+            second: cards.second.map(|second| SecondCapture {
+                left: left + second.left,
+                top: top + second.top,
+                tilt: second.tilt,
+            }),
         }
     }
+}
+
+struct Cards {
+    size: (u32, u32),
+    first: (u32, u32),
+    tilt: f64,
+    second: Option<SecondCapture>,
+}
+
+impl Cards {
+    fn placed(layout: CaptureLayout, (width, height): (u32, u32), reference: f64) -> Self {
+        match layout {
+            CaptureLayout::One => Self {
+                size: (width, height),
+                first: (0, 0),
+                tilt: 0.0,
+                second: None,
+            },
+            CaptureLayout::Side => {
+                let beside = width.saturating_add(whole(reference * GAP_SHARE));
+                Self {
+                    size: (beside.saturating_add(width), height),
+                    first: (0, 0),
+                    tilt: 0.0,
+                    second: Some(SecondCapture {
+                        left: beside,
+                        top: 0,
+                        tilt: 0.0,
+                    }),
+                }
+            }
+            CaptureLayout::Fan => Self::fanned_out(f64::from(width), f64::from(height), reference),
+        }
+    }
+
+    fn fanned_out(width: f64, height: f64, reference: f64) -> Self {
+        let step = width.min(reference);
+        let (across, down) = (step * FAN_ACROSS, step * FAN_DOWN);
+        let first = overhang(width, height, FAN_TILT);
+        let second = overhang(width, height, FAN_SECOND_TILT);
+        let left = first.0.max(second.0 - across);
+        let top = second.1.max(first.1 - down);
+        let right = (left + first.0).max(left + across + second.0);
+        let bottom = (top + down + first.1).max(top + second.1);
+        Self {
+            size: (whole_above(right + width), whole_above(bottom + height)),
+            first: (whole(left), whole(top + down)),
+            tilt: FAN_TILT,
+            second: Some(SecondCapture {
+                left: whole(left + across),
+                top: whole(top),
+                tilt: FAN_SECOND_TILT,
+            }),
+        }
+    }
+}
+
+fn overhang(width: f64, height: f64, degrees: f64) -> (f64, f64) {
+    let (sine, cosine) = degrees.to_radians().abs().sin_cos();
+    (
+        (width * cosine + height * sine - width) / 2.0,
+        (width * sine + height * cosine - height) / 2.0,
+    )
+}
+
+#[must_use]
+pub fn two_captures_fit(width: u32, height: u32) -> bool {
+    let (exact_width, exact_height) = (f64::from(width), f64::from(height));
+    let reference = reference_side(exact_width, exact_height);
+    let around = reference * f64::from(LARGEST_MARGIN) / MARGIN_UNITS * 2.0;
+    let card = (width, whole(exact_height + reference * BAR_SHARE));
+    [CaptureLayout::Side, CaptureLayout::Fan]
+        .into_iter()
+        .all(|layout| {
+            let cards = Cards::placed(layout, card, reference);
+            let (wide, high) = (
+                f64::from(cards.size.0) + around,
+                f64::from(cards.size.1) + around,
+            );
+            wide.max(high) <= LONGEST_CANVAS_SIDE && wide * high <= MOST_CANVAS_PIXELS
+        })
 }
 
 #[must_use]
@@ -268,4 +432,8 @@ fn reference_side(width: f64, height: f64) -> f64 {
 )]
 fn whole(length: f64) -> u32 {
     length.round().max(0.0) as u32
+}
+
+fn whole_above(length: f64) -> u32 {
+    whole(length.ceil())
 }

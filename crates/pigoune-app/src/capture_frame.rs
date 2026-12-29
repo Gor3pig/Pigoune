@@ -90,3 +90,35 @@ pub fn append_bar(
         );
     }
 }
+
+pub fn turn(snapshot: &gtk::Snapshot, card: &graphene::Rect, degrees: f32) {
+    if degrees == 0.0 {
+        return;
+    }
+    let middle = card.center();
+    snapshot.translate(&middle);
+    snapshot.rotate(degrees);
+    snapshot.translate(&graphene::Point::new(-middle.x(), -middle.y()));
+}
+
+pub fn append_filled(
+    snapshot: &gtk::Snapshot,
+    area: &graphene::Rect,
+    texture: Option<&gdk::Texture>,
+) {
+    let Some(texture) = texture else {
+        snapshot.append_color(&BAR_COLOR, area);
+        return;
+    };
+    let (width, height) = (side(texture.width()), side(texture.height()));
+    let scale = (area.width() / width).max(area.height() / height);
+    snapshot.append_scaled_texture(
+        texture,
+        gsk::ScalingFilter::Trilinear,
+        &graphene::Rect::new(area.x(), area.y(), width * scale, height * scale),
+    );
+}
+
+fn side(length: i32) -> f32 {
+    f32::from(i16::try_from(length).unwrap_or(i16::MAX)).max(1.0)
+}

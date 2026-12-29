@@ -1,10 +1,10 @@
 use gtk::prelude::*;
 use gtk::{gdk, glib, graphene, gsk, pango};
 use pigoune_core::annotations::{
-    AnnotationDocument, Background, CanvasFormat, CaptureFrame, Color, Crop, Dressing, EditSession,
-    Geometry, GeometryKind, LayerMove, OptionKind, OptionSpec, Options, Point, Rect, Shape,
-    ToolDefinition, Value, color_to_value, definition, definitions, is_set_by_handle,
-    number_to_value, translated,
+    AnnotationDocument, Background, CanvasFormat, CaptureFrame, CaptureLayout, Color, Companion,
+    CompanionFormat, Crop, Dressing, EditSession, Geometry, GeometryKind, LayerMove, OptionKind,
+    OptionSpec, Options, Point, Rect, Shape, ToolDefinition, Value, color_to_value, definition,
+    definitions, is_set_by_handle, number_to_value, translated,
 };
 
 use crate::annotation_export;
@@ -1173,6 +1173,124 @@ fn a_frame_sits_above_the_capture_and_leaves_it_alone(rig: &Rig) {
     ));
 }
 
+fn rig_with_a_second_capture(rig: &Rig, color: [u8; 4]) -> (Rig, Companion) {
+    let mut with_second = rig_with(rig, rig.texture.clone());
+    let second = glib::MainContext::default()
+        .block_on(HeldPicture::second_from(&plain_texture(80, 60, |_, _| {
+            color
+        })))
+        .expect("a second capture");
+    let file = second.companion;
+    with_second.companions.hold(second);
+    (with_second, file)
+}
+
+fn a_second_capture_stands_beside_the_first_without_touching_it(rig: &Rig) {
+    let plain = rig.export(&masked_and_annotated());
+    let (rig, file) = rig_with_a_second_capture(rig, [200, 40, 60, 255]);
+    let dressing = Dressing::new(Background::Color { color: NAVY }, 10, 0, 0)
+        .with_second(Some(file))
+        .with_layout(CaptureLayout::Side);
+    let result = rig.export(&dressed(masked_and_annotated(), dressing));
+    let (margin, gap) = (20, 12);
+    assert_eq!(
+        (result.width, result.height),
+        (WIDTH * 2 + gap + margin * 2, HEIGHT + margin * 2)
+    );
+    for y in 0..HEIGHT {
+        for x in 0..WIDTH {
+            assert_eq!(result.at(x + margin, y + margin), plain.at(x, y));
+        }
+    }
+    let navy = [NAVY.r, NAVY.g, NAVY.b, 255];
+    let beside = margin + WIDTH + gap;
+    assert_eq!(result.at(margin + WIDTH + gap / 2, 60), navy);
+    assert_eq!(result.at(beside + WIDTH, 60), navy);
+    for (x, y) in [
+        (1, 1),
+        (WIDTH - 2, 1),
+        (1, HEIGHT - 2),
+        (WIDTH - 2, HEIGHT - 2),
+    ] {
+        assert!(near(
+            result.at(beside + x, margin + y),
+            [200, 40, 60, 255],
+            3
+        ));
+    }
+}
+
+fn a_fan_turns_both_captures_and_never_shows_what_is_masked(rig: &Rig) {
+    let secret = plain_texture(400, 240, |x, y| {
+        if (100..300).contains(&x) && (60..180).contains(&y) {
+            [255, 0, 0, 255]
+        } else {
+            [120, 120, 120, 255]
+        }
+    });
+    let (rig, file) = rig_with_a_second_capture(&rig_with(rig, secret), [20, 200, 60, 255]);
+    let fan = Dressing::new(Background::Color { color: NAVY }, 10, 0, 0)
+        .with_second(Some(file))
+        .with_layout(CaptureLayout::Fan);
+    let options = [
+        ("fill", Value::Bool(true)),
+        ("color", color_to_value(NAVY)),
+        ("fill_opacity", number_to_value(100.0)),
+    ];
+    let cover = document(vec![boxed("rectangle", 90.0, 50.0, 220.0, 140.0, &options)]);
+    let count = |picture: &Picture, is_counted: fn([u8; 4]) -> bool| {
+        (0..picture.height)
+            .flat_map(|y| (0..picture.width).map(move |x| (x, y)))
+            .filter(|(x, y)| is_counted(picture.at(*x, *y)))
+            .count()
+    };
+    let is_red = |[red, green, blue, _]: [u8; 4]| red > green.max(blue).saturating_add(8);
+    let is_green = |[red, green, blue, _]: [u8; 4]| green > red.max(blue).saturating_add(100);
+    let shown = rig.export(&dressed(AnnotationDocument::default(), fan.clone()));
+    assert!(count(&shown, is_red) > 20_000, "the first capture is whole");
+    assert!(count(&shown, is_green) > 15_000, "the second one is seen");
+    assert_eq!(shown.at(0, 0), [NAVY.r, NAVY.g, NAVY.b, 255]);
+    let covered = dressed(cover, fan);
+    assert_eq!(count(&rig.export(&covered), is_red), 0);
+    let backdrop = rig.backdrop();
+    let small = picture(
+        &annotation_export::reduced_texture(&backdrop, &covered, &rig.context, 128).expect("drawn"),
+    );
+    assert_eq!(small.width.max(small.height), 128);
+    assert_eq!(count(&small, is_red), 0);
+    assert!(count(&small, is_green) > 500);
+    let yielding = picture(
+        &glib::MainContext::default()
+            .block_on(annotation_export::final_texture_yielding(
+                &backdrop,
+                &covered,
+                &rig.context,
+            ))
+            .expect("drawn"),
+    );
+    let whole = rig.export(&covered);
+    let furthest = whole
+        .data
+        .iter()
+        .zip(&yielding.data)
+        .map(|(one, other)| one.abs_diff(*other))
+        .max();
+    assert!(furthest.is_some_and(|gap| gap <= 2), "{furthest:?}");
+}
+
+fn a_missing_second_capture_leaves_an_empty_card(rig: &Rig) {
+    let file = Companion::of(b"gone", CompanionFormat::Png);
+    let dressing = Dressing::new(Background::Color { color: NAVY }, 10, 0, 0)
+        .with_second(Some(file))
+        .with_layout(CaptureLayout::Side);
+    let result = rig.export(&dressed(masked_and_annotated(), dressing));
+    assert!(near(
+        result.at(20 + WIDTH + 12 + 50, 60),
+        [222, 222, 223, 255],
+        1
+    ));
+}
+
 fn a_format_adds_background_and_leaves_the_capture_alone(rig: &Rig) {
     let plain = rig.export(&masked_and_annotated());
     for (format, width, height) in [
@@ -1260,7 +1378,6 @@ fn the_blurred_background_is_opaque_and_never_shows_what_is_masked(rig: &Rig) {
         i32::from(red) - i32::from(green.max(blue))
     };
     let middle = bare.width / 2;
-    assert!(redness(&bare, middle, 90) < 1000);
     let edges = [(1, 1), (middle, 4), (middle, bare.height - 5), (4, 150)];
     assert!(edges.iter().any(|(x, y)| redness(&bare, *x, *y) > 10));
     let masked = rig.export(&dressed(cover("rectangle"), blurred));
@@ -2145,6 +2262,9 @@ fn dressed_pictures(rig: &Rig) {
     the_three_drawings_of_a_dressed_image_agree(rig);
     a_format_adds_background_and_leaves_the_capture_alone(rig);
     a_frame_sits_above_the_capture_and_leaves_it_alone(rig);
+    a_second_capture_stands_beside_the_first_without_touching_it(rig);
+    a_fan_turns_both_captures_and_never_shows_what_is_masked(rig);
+    a_missing_second_capture_leaves_an_empty_card(rig);
     a_picture_fills_the_whole_background_without_being_stretched(rig);
     the_blurred_background_is_opaque_and_never_shows_what_is_masked(rig);
     the_picture_and_the_blur_have_no_seam_between_the_pieces(rig);

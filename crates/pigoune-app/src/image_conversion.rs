@@ -23,7 +23,9 @@ const BLUR_REDUCTION: u32 = 8;
 const BLURRED_SIDE: u32 = 256;
 const BLURRED_PARTS: u32 = 20;
 pub const COPY_SIDE: u32 = 2560;
+pub const SECOND_SIDE: u32 = 3840;
 const COPY_QUALITY: u8 = 90;
+const LARGEST_EXACT_COPY: usize = 4 * 1024 * 1024;
 const LARGEST_TILE_SCREENS: u64 = 4;
 const LARGEST_WALLPAPER_SOURCE: f64 = 8192.0;
 const LONGEST_TILE: f64 = 1_000_000.0;
@@ -701,6 +703,39 @@ pub async fn reduced_copy(texture: &gdk::Texture) -> Result<ReducedCopy, Convers
         jpeg: encode(small, settings).await?,
         average,
     })
+}
+
+pub async fn exact_copy(texture: &gdk::Texture) -> Result<(Vec<u8>, bool), ConversionError> {
+    let texture = texture.clone();
+    let (small, is_opaque) = aside(move || {
+        let image = pixels_of(&texture)?;
+        let (width, height) = fitted_within(image.width(), image.height(), SECOND_SIDE);
+        let small = if (width, height) == (image.width(), image.height()) {
+            image
+        } else {
+            image.shrunk_to(width, height)
+        };
+        let is_opaque = small
+            .pixels()
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|pixel| pixel[3] == u8::MAX);
+        Ok((small, is_opaque))
+    })
+    .await??;
+    let settings = |format| ConversionSettings {
+        format,
+        quality: COPY_QUALITY,
+        keep_transparency: format == TargetFormat::Png,
+        background: WHITE,
+        ..ConversionSettings::default()
+    };
+    let png = encode(small.clone(), settings(TargetFormat::Png)).await?;
+    if png.len() <= LARGEST_EXACT_COPY || !is_opaque {
+        return Ok((png, true));
+    }
+    Ok((encode(small, settings(TargetFormat::Jpeg)).await?, false))
 }
 
 pub fn blurred(texture: &gdk::Texture) -> Option<gdk::Texture> {

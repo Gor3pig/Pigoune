@@ -5,8 +5,8 @@ use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
 use gtk::gdk;
 use pigoune_core::annotations::{
-    Background, CanvasFormat, CaptureFrame, Color, Dressing, LARGEST_CORNERS, LARGEST_MARGIN,
-    MATCHED_GRADIENTS, STRONGEST_SHADOW,
+    Background, CanvasFormat, CaptureFrame, CaptureLayout, Color, Companion, Dressing,
+    LARGEST_CORNERS, LARGEST_MARGIN, MATCHED_GRADIENTS, STRONGEST_SHADOW,
 };
 
 use crate::backdrop_swatches::{BackdropSwatches, PictureSwatches};
@@ -41,6 +41,11 @@ pub enum BackdropChange {
     Corners(u32),
     Shadow(u32),
     Frame(CaptureFrame),
+    Layout(CaptureLayout),
+    Second {
+        file: Companion,
+        layout: CaptureLayout,
+    },
     Format(CanvasFormat),
 }
 
@@ -54,6 +59,11 @@ impl BackdropChange {
             Self::Corners(corners) => changed.corners = corners,
             Self::Shadow(shadow) => changed.shadow = shadow,
             Self::Frame(frame) => changed.frame = frame,
+            Self::Layout(layout) => changed.layout = layout,
+            Self::Second { file, layout } => {
+                changed.second = Some(file);
+                changed.layout = layout;
+            }
             Self::Format(format) => changed.format = format,
         }
         changed
@@ -66,10 +76,23 @@ pub enum BackdropEvent {
     SeriesBegin,
     SeriesEnd,
     PictureWanted,
+    SecondWanted,
     Removed,
 }
 
 pub type Notify = Rc<dyn Fn(BackdropEvent)>;
+
+pub struct Offered<'offered> {
+    pub gradients: &'offered [Background],
+    pub pictures: &'offered [(Background, gdk::Texture)],
+    pub takes_two: bool,
+}
+
+struct Captures {
+    layouts: adw::ToggleGroup,
+    another: gtk::Button,
+    refusal: gtk::Label,
+}
 
 pub struct BackdropPanel {
     group: adw::PreferencesGroup,
@@ -79,6 +102,7 @@ pub struct BackdropPanel {
     pictures: Rc<PictureSwatches>,
     colors: Rc<BackdropSwatches>,
     frames: adw::ToggleGroup,
+    captures: Captures,
     formats: adw::ToggleGroup,
     margin: GestureSlider,
     corners: GestureSlider,
@@ -131,6 +155,22 @@ fn label_of_frame(frame: CaptureFrame) -> String {
         CaptureFrame::None => gettext("None"),
         CaptureFrame::Window => gettext("Window"),
         CaptureFrame::Browser => gettext("Browser"),
+    }
+}
+
+fn name_of_layout(layout: CaptureLayout) -> &'static str {
+    match layout {
+        CaptureLayout::One => "one",
+        CaptureLayout::Side => "side",
+        CaptureLayout::Fan => "fan",
+    }
+}
+
+fn label_of_layout(layout: CaptureLayout) -> String {
+    match layout {
+        CaptureLayout::One => pgettext("number of screenshots", "Single"),
+        CaptureLayout::Side => gettext("Side by Side"),
+        CaptureLayout::Fan => pgettext("arrangement of two screenshots", "Fan"),
     }
 }
 
@@ -200,6 +240,15 @@ fn titled_box(title: &str, parts: &[&gtk::Widget]) -> gtk::Box {
     content
 }
 
+fn explanation(text: &str) -> gtk::Label {
+    let label = gtk::Label::new(Some(text));
+    label.set_wrap(true);
+    label.set_xalign(0.0);
+    label.add_css_class("dim-label");
+    label.add_css_class("caption");
+    label
+}
+
 fn plain_row(child: &impl IsA<gtk::Widget>) -> gtk::ListBoxRow {
     let row = gtk::ListBoxRow::new();
     row.set_activatable(false);
@@ -232,6 +281,50 @@ fn slider(
 )]
 fn whole(value: f64) -> u32 {
     value.round().max(0.0) as u32
+}
+
+impl Captures {
+    fn new(notify: &Notify) -> Self {
+        let another = gtk::Button::with_label(&gettext("Change the Second Capture…"));
+        let wanted = notify.clone();
+        another.connect_clicked(move |_| wanted(BackdropEvent::SecondWanted));
+        Self {
+            layouts: choice(
+                &gettext("Captures"),
+                CaptureLayout::ALL
+                    .map(|layout| (layout, name_of_layout(layout), label_of_layout(layout))),
+                notify,
+                BackdropChange::Layout,
+            ),
+            another,
+            refusal: explanation(&gettext(
+                "This image is too large to be shown with a second capture.",
+            )),
+        }
+    }
+
+    fn content(&self) -> gtk::Box {
+        titled_box(
+            &gettext("Captures"),
+            &[
+                self.layouts.upcast_ref(),
+                self.another.upcast_ref(),
+                self.refusal.upcast_ref(),
+            ],
+        )
+    }
+
+    fn show(&self, dressing: &Dressing, takes_two: bool) {
+        let layout = if takes_two && dressing.second.is_some() {
+            dressing.layout
+        } else {
+            CaptureLayout::One
+        };
+        self.layouts.set_active_name(Some(name_of_layout(layout)));
+        self.layouts.set_sensitive(takes_two);
+        self.another.set_visible(layout != CaptureLayout::One);
+        self.refusal.set_visible(!takes_two);
+    }
 }
 
 impl BackdropPanel {
@@ -305,6 +398,8 @@ impl BackdropPanel {
             &pgettext("around a screenshot", "Frame"),
             &[frames.upcast_ref()],
         )));
+        let captures = Captures::new(&guarded);
+        group.add(&plain_row(&captures.content()));
         let formats = Self::formats_offered(&guarded);
         group.add(&plain_row(&titled_box(
             &gettext("Format"),
@@ -326,6 +421,7 @@ impl BackdropPanel {
             pictures,
             colors,
             frames,
+            captures,
             formats,
             margin,
             corners,
@@ -364,14 +460,9 @@ impl BackdropPanel {
     }
 
     fn blur_page() -> gtk::Label {
-        let label = gtk::Label::new(Some(&gettext(
+        explanation(&gettext(
             "Your image, enlarged and blurred. What you masked stays masked.",
-        )));
-        label.set_wrap(true);
-        label.set_xalign(0.0);
-        label.add_css_class("dim-label");
-        label.add_css_class("caption");
-        label
+        ))
     }
 
     fn follow_families(
@@ -403,18 +494,13 @@ impl BackdropPanel {
         &self.group
     }
 
-    pub fn show(
-        &self,
-        dressing: &Dressing,
-        gradients: &[Background],
-        pictures: &[(Background, gdk::Texture)],
-        size: &str,
-    ) {
+    pub fn show(&self, dressing: &Dressing, offered: &Offered, size: &str) {
         self.showing.set(true);
-        self.gradients.offer(gradients);
+        self.gradients.offer(offered.gradients);
         self.gradients.show(dressing.background);
         self.colors.show(dressing.background);
-        self.pictures.show(pictures, dressing.background);
+        self.pictures.show(offered.pictures, dressing.background);
+        self.captures.show(dressing, offered.takes_two);
         self.frames
             .set_active_name(Some(name_of_frame(dressing.frame)));
         self.formats.set_active_name(Some(name_of(dressing.format)));
@@ -440,6 +526,16 @@ impl BackdropPanel {
     #[cfg(test)]
     pub fn frames(&self) -> &adw::ToggleGroup {
         &self.frames
+    }
+
+    #[cfg(test)]
+    pub fn layouts(&self) -> &adw::ToggleGroup {
+        &self.captures.layouts
+    }
+
+    #[cfg(test)]
+    pub fn change_second(&self) -> &gtk::Button {
+        &self.captures.another
     }
 
     #[cfg(test)]

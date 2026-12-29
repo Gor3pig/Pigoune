@@ -3,11 +3,11 @@ use gtk::subclass::prelude::*;
 use gtk::{gdk, glib};
 use pigoune_core::AssetId;
 use pigoune_core::annotations::{
-    AnnotationDocument, Background, CanvasFormat, CaptureFrame, Crop, Dressing, Geometry, Options,
-    Rect, Shape, definition,
+    AnnotationDocument, Background, CanvasFormat, CaptureFrame, CaptureLayout, Crop, Dressing,
+    Geometry, Options, Rect, Shape, definition,
 };
 
-use super::PigouneEditor;
+use super::{PictureUse, PigouneEditor};
 use crate::backdrop_panel::{BackdropEvent, BackdropPanel, COLORS};
 use crate::editor_tool::EditorTool;
 use crate::layers_panel::{BackdropState, LayerAction};
@@ -83,6 +83,9 @@ pub fn every_backdrop_test() {
     removing_undoing_and_escaping_leave_the_tool();
     a_format_and_the_blur_are_chosen_in_the_panel();
     a_frame_chosen_in_the_panel_makes_room_for_its_bar();
+    a_layout_asks_for_a_second_capture_then_shows_it();
+    a_fan_lies_flat_while_annotating();
+    a_click_on_a_tilted_annotation_selects_it_without_moving_it();
     the_image_family_asks_for_a_picture_then_offers_it_again();
     a_picture_leaves_with_its_image_and_is_handed_over_to_be_saved();
 }
@@ -103,7 +106,8 @@ fn settle() {
 }
 
 fn give_a_picture(editor: &PigouneEditor, color: [u8; 3]) -> Background {
-    let given = glib::MainContext::default().block_on(editor.use_as_background(&picture(color)));
+    let given = glib::MainContext::default()
+        .block_on(editor.use_picture(&picture(color), PictureUse::Background));
     assert!(given, "the picture is readable");
     dressing(editor).expect("a backdrop").background
 }
@@ -150,11 +154,107 @@ fn a_frame_chosen_in_the_panel_makes_room_for_its_bar() {
     assert_eq!(editor.imp().zoom_view.framing(), Some(before));
 }
 
+fn give_a_second_capture(editor: &PigouneEditor, layout: CaptureLayout) {
+    let given = glib::MainContext::default()
+        .block_on(editor.use_picture(&picture([200, 30, 30]), PictureUse::Second(layout)));
+    assert!(given, "the second capture is readable");
+}
+
+fn a_layout_asks_for_a_second_capture_then_shows_it() {
+    let editor = editor();
+    let asked = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let heard = asked.clone();
+    editor.connect_picture_wanted(move |usage| heard.borrow_mut().push(usage));
+    editor.choose_tool(EditorTool::Backdrop);
+    let layouts = panel_does(&editor, |panel| panel.layouts().clone());
+    let change = panel_does(&editor, |panel| panel.change_second().clone());
+    assert!(!change.get_visible());
+    layouts.set_active_name(Some("side"));
+    settle();
+    let side = PictureUse::Second(CaptureLayout::Side);
+    assert_eq!(*asked.borrow(), [side]);
+    assert_eq!(layouts.active_name().as_deref(), Some("one"));
+    give_a_second_capture(&editor, CaptureLayout::Side);
+    assert_eq!(layouts.active_name().as_deref(), Some("side"));
+    assert!(change.get_visible());
+    assert!(panel_does(&editor, BackdropPanel::final_size).contains("444 × 152"));
+    change.emit_clicked();
+    settle();
+    assert_eq!(*asked.borrow(), [side, side]);
+    layouts.set_active_name(Some("one"));
+    assert!(panel_does(&editor, BackdropPanel::final_size).contains("232 × 152"));
+    layouts.set_active_name(Some("fan"));
+    settle();
+    assert_eq!(asked.borrow().len(), 2, "the second capture is still known");
+    let stored = {
+        let imp = editor.imp();
+        let drawing = imp.drawing.borrow();
+        imp.companions
+            .borrow()
+            .to_store(drawing.session.document())
+            .len()
+    };
+    assert_eq!(stored, 1, "the copy is handed over to be saved");
+    assert!(editor.undo() && editor.undo() && editor.undo());
+    assert_eq!(dressing(&editor).and_then(|dressing| dressing.second), None);
+}
+
+fn a_fan_lies_flat_while_annotating() {
+    let editor = editor();
+    editor.choose_tool(EditorTool::Backdrop);
+    let alone = editor.imp().zoom_view.framing();
+    give_a_second_capture(&editor, CaptureLayout::Fan);
+    let fanned = editor.imp().zoom_view.framing().expect("a frame");
+    assert!(fanned.tilt < -1.0);
+    editor.choose_tool(EditorTool::Arrow);
+    assert_eq!(editor.imp().zoom_view.framing(), alone, "flat to annotate");
+    editor.choose_tool(EditorTool::Backdrop);
+    assert_eq!(editor.imp().zoom_view.framing(), Some(fanned));
+    give_a_second_capture(&editor, CaptureLayout::Side);
+    let beside = editor.imp().zoom_view.framing();
+    editor.choose_tool(EditorTool::Arrow);
+    assert_eq!(
+        editor.imp().zoom_view.framing(),
+        beside,
+        "nothing to flatten"
+    );
+}
+
+fn a_click_on_a_tilted_annotation_selects_it_without_moving_it() {
+    let editor = editor();
+    let area = Rect {
+        x: 150.0,
+        y: 80.0,
+        width: 40.0,
+        height: 30.0,
+    };
+    let kind = definition("spotlight").expect("a tool");
+    let shape = Shape::new(
+        "spotlight",
+        Geometry::Box(area),
+        Options::defaults(kind.options),
+    );
+    let id = editor.imp().drawing.borrow_mut().session.add(shape);
+    editor.after_edit();
+    editor.choose_tool(EditorTool::Backdrop);
+    give_a_second_capture(&editor, CaptureLayout::Fan);
+    let before = editor.imp().drawing.borrow().session.document().clone();
+    let inside = crate::zoom_math::Point { x: 170.0, y: 95.0 };
+    let away = crate::zoom_math::Point { x: 60.0, y: 40.0 };
+    assert!(editor.handle_pointer(PointerEvent::Press(inside)));
+    editor.handle_pointer(PointerEvent::Drag(away));
+    editor.handle_pointer(PointerEvent::Release(away));
+    assert_eq!(tool(&editor), EditorTool::Select);
+    let drawing = editor.imp().drawing.borrow();
+    assert_eq!(drawing.session.selected(), Some(id));
+    assert_eq!(*drawing.session.document(), before, "nothing has moved");
+}
+
 fn the_image_family_asks_for_a_picture_then_offers_it_again() {
     let editor = editor();
     let asked = std::rc::Rc::new(std::cell::Cell::new(0));
     let counted = asked.clone();
-    editor.connect_picture_wanted(move || counted.set(counted.get() + 1));
+    editor.connect_picture_wanted(move |_| counted.set(counted.get() + 1));
     editor.choose_tool(EditorTool::Backdrop);
     let before = dressing(&editor);
     choose_family(&editor, "picture");
