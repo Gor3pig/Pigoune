@@ -37,7 +37,7 @@ Pigoune keeps all your graphic assets (icons, logos, illustrations) in one tidy 
 
 You can create as many libraries as you like, for example one per project or per client.
 
-1. On the welcome screen, choose **New Library…**.
+1. On the welcome page, choose **New Library…**.
 2. Give the library a name.
 3. Pick where to save it.
 
@@ -54,9 +54,9 @@ While a library is open, the main menu lets you:
 
 #### Recent libraries
 
-**Recent Libraries** in the main menu lists the last libraries you opened, five by default. The welcome page shows them too, so you can reopen one in a click. A library whose folder is away, on an unplugged drive for example, stays in the list.
+**Recent Libraries** in the main menu lists the last libraries you opened, five by default. The welcome page shows them too, so you can reopen one in a click. A library whose folder is not available, for example on an unplugged drive, stays in the list.
 
-To clean the list, remove a library with its cross on the welcome page, or choose **Clear the List** there or in the menu. Only the list changes: the libraries themselves are kept.
+To clean up the list, click the cross next to a library on the welcome page, or choose **Clear the List** there or in the menu. Only the list changes: the libraries themselves are kept.
 
 ### Import assets
 
@@ -65,14 +65,14 @@ There are five ways to bring assets in.
 | Way | How |
 |---|---|
 | **Import menu** | Click **+** at the top of the sidebar, then choose **Import Files…** or **Import Folder…**. <kbd>Ctrl</kbd>+<kbd>I</kbd> opens **Import Files…** directly. |
-| **Drag and drop** | Drag files or folders from Files onto the window, or onto **All**, **Unclassified** or a collection in the sidebar. |
+| **Drag and drop** | Drag files or folders from Files, the GNOME file manager, onto the window, or onto **All**, **Unclassified** or a collection in the sidebar. |
 | **Copy and paste** | Copy files in Files, or an image (a screenshot, an image from a web page), then press <kbd>Ctrl</kbd>+<kbd>V</kbd>. |
-| **From a web page** | Drag an image from a web page onto the window, or onto a collection of the sidebar. |
+| **From a web page** | Drag an image from a web page onto the window, or onto a collection in the sidebar. |
 | **Open With** | In Files, right-click one or more images, then choose **Open With Pigoune**. They join the library, outside any collection, in **Unclassified**. |
 
 A pasted image is named **Pasted image** followed by the date and time; you can rename it afterwards.
 
-With **Open With**, Pigoune opens if needed and shows the usual import report. If no library is open yet, the images wait until you open or create one. Pigoune only appears in **Open With** for the kinds of files it imports, except PDF (drag PDF files in instead, so that Pigoune is never offered as a PDF reader), and never becomes the default application unless you choose it.
+With **Open With**, Pigoune opens if needed and shows the usual import report. If no library is open yet, the images wait until you open or create one. Pigoune appears in **Open With** for the kinds of files it imports, except PDF, so that it is never offered as a PDF reader: drag PDF files in instead. It never becomes the default application unless you choose it.
 
 <details>
 <summary>What the browser hands over</summary>
@@ -92,19 +92,21 @@ Pigoune keeps what the browser gives it: the original file with Chrome or Brave,
 
 HEIC photos are shown when the system can decode them. The Flatpak package and the AppImage always can.
 
-Photoshop files (PSD) are shown from the merged image that Photoshop saves in them: the layers are not shown, and the file itself is kept untouched. Pigoune reads the usual kinds, in RGB, gray, CMYK or indexed colors, with 8 or 16 bits per color. CMYK colors are converted in a simple way, so they can look a little different from Photoshop. Krita (KRA) and OpenRaster (ORA) files are shown from the merged image they carry, or from their small preview when they have none: the layers are not shown and the file stays untouched. A copy, an export or a wallpaper uses that image, and dragging the file out gives the file itself.
+For Photoshop files (PSD), Pigoune shows the merged image that Photoshop saves in them. The layers are not shown, transparent areas stay transparent, and the file itself is kept untouched. Pigoune reads the usual kinds, in RGB, grayscale, CMYK or indexed colors, with 8 or 16 bits per channel. CMYK colors are converted in a simple way, so they can look a little different from Photoshop. A PSD that Pigoune cannot draw, such as a 32-bit one, or one saved without **Maximize Compatibility** in Photoshop (it then holds no merged image), is still imported: it shows a placeholder, a generic picture, and the preview says why. A damaged PSD is refused.
 
-A macOS icon (ICNS) is shown from its largest image, and the sizes it holds are listed; an old one that only holds the images of old systems (RGB with a mask, up to 128 pixels) is drawn from the largest of them, and a file with none of the known kinds is kept and shows the usual placeholder. A compressed SVG (SVGZ) is drawn as a vector like an SVG.
+For Krita (KRA) and OpenRaster (ORA) files, Pigoune shows the merged image they contain, or their small preview when they have none. The layers are not shown and the file stays untouched.
 
-Texture and render files (TGA, DDS, QOI, EXR and HDR) are drawn by the system. A TGA file has no reliable signature, so Pigoune only accepts it when its header is plausible and its name ends in `.tga`. A DDS file must use the common compressed kinds (DXT). EXR and HDR images can be brighter than a screen: their highlights are clipped. A file the system cannot draw is refused like any image that cannot be shown.
+For these three formats, a copy, an export or a wallpaper uses the merged image, and dragging the file out gives the file itself.
+
+For a macOS icon (ICNS), Pigoune shows the largest image in the file and lists the sizes it contains. Old icons, limited to 128 pixels, are supported too. A file that contains no known kind of image is still imported, with the same placeholder. A compressed SVG (SVGZ) stays sharp at any size, like an SVG.
+
+Texture and render files (TGA, DDS, QOI, EXR and HDR) are drawn by the system. TGA files are hard to recognize for certain, so Pigoune only accepts one when it looks valid and its name ends in `.tga`. A DDS file must use one of the common compressed formats (DXT). EXR and HDR images can be brighter than a screen can show: their brightest areas may lose detail. A file the system cannot draw is refused like any image that cannot be shown.
 
 GIMP files (XCF) hold no merged image, so Pigoune draws them itself from their layers, groups and masks, with the blend modes GIMP uses (Multiply, Screen, Overlay and the others). A few rare features are not reproduced, such as the Color Erase and Dissolve modes and the non-destructive filters of GIMP 3: the preview then tells you it is approximate. The file stays untouched, and a copy, an export or a wallpaper uses the drawn image.
 
-PDF, EPS and Adobe Illustrator (AI) files are drawn by Ghostscript, a separate program that only reads the file it draws and cannot change any of your files. It is included in the Flatpak and the AppImage; the DEB and RPM packages normally install it along with Pigoune. If it is missing, these files cannot be shown. Only the first page is shown (the number of pages is in the details). It is redrawn as you zoom, like an SVG, so it stays sharp until a very strong zoom: a PDF page has a white background, an EPS or AI drawing a transparent one. A PDF protected by a password is imported but cannot be shown, and the preview says so. A damaged file is refused.
+PDF, EPS and Adobe Illustrator (AI) files are drawn by Ghostscript, a separate program that only reads the file it draws and cannot change any of your files. It is included in the Flatpak and the AppImage; the DEB and RPM packages normally install it along with Pigoune. If it is missing, these files cannot be shown. Only the first page is shown (the number of pages is in the details). It is redrawn as you zoom, like an SVG, so it stays sharp until a very strong zoom: a PDF page has a white background, an EPS or AI drawing a transparent one. A password-protected PDF is imported but cannot be shown, and the preview says so. A damaged file is refused.
 
-Transparent areas of a PSD stay transparent. A PSD that Pigoune cannot draw, such as a 32-bit one, or one saved without **Maximize Compatibility** in Photoshop (it then holds no merged image), is still imported: it shows the usual placeholder and the preview says why. A damaged one is refused. A copy, an export or a wallpaper uses the merged image, and dragging the file out gives the PSD itself.
-
-When you import a file that is already there into a collection, the existing asset is added to that collection and stays in the others. If it was in the trash, it is restored and then belongs to that collection only.
+When you import into a collection a file that is already in the library, the existing asset is added to that collection and stays in the others. If it was in the trash, it is restored and then belongs to that collection only.
 
 > [!TIP]
 > Your original files are never modified or moved. You can delete them once they are imported.
@@ -177,7 +179,7 @@ A space or a comma ends the tag you are typing, so you can enter several at once
 | **From the menu** | Choose **Add a Tag…** in the right-click menu. |
 | **By dragging** | Drag assets onto a tag in the sidebar. |
 
-Keep dragged assets over a tag that has sub-tags for a second: its sub-tags open, so you can drop the assets on one. The sidebar goes back to where it was afterwards.
+While dragging, hold the assets for a second over a tag that has sub-tags: its sub-tags open, so you can drop the assets on one of them. The sidebar goes back to where it was afterwards.
 
 #### Browse tags in the sidebar
 
@@ -209,7 +211,7 @@ The Tags section of the sidebar always mirrors what the grid shows.
 | Gesture | Result |
 |---|---|
 | Click the name of a pill | The grid shows that tag with the assets of its sub-tags, and its sub-tags open in the sidebar. |
-| Click the path above the pills | You climb back up. **Tags** returns to the first level and shows the whole library again. |
+| Click the path above the pills | You go back up to that level. **Tags** returns to the first level and shows the whole library again. |
 | Choose anything else in the sidebar | The Tags section goes back to the first level. |
 
 The search label and the messages name a tag with its full path, for example *subject › animals*. If some of the assets you had selected are not in the new view, a short message says how many.
@@ -228,7 +230,7 @@ Pigoune shows its parent instead, and undoing brings you back to the tag.
 </details>
 
 > [!NOTE]
-> Your existing tags become first-level tags and nothing is lost.
+> If you used a version of Pigoune older than 2.5, your existing tags became first-level tags and nothing was lost.
 
 ### Favorites
 
@@ -249,7 +251,7 @@ In the details panel:
 | **File** | Shows when the asset was added, the name of the original file and, when known, the dates the file was created and last modified. |
 | **Quick actions** | Under the name, **Open With…**, **Copy** and **Export…** act on the asset directly. |
 
-Each group folds and unfolds with a click on its title. The title also shows a short summary. Pigoune remembers which ones are open.
+Click the title of a section to fold or unfold it. The title also shows a short summary. Pigoune remembers which sections are open.
 
 ### Several assets at once
 
@@ -267,7 +269,7 @@ Press <kbd>F2</kbd>, or right-click and choose **Rename N Assets…**, to rename
 |---|---|
 | **Replace** | Replaces a piece of text in every name. Choose the **Text to Find**, the **Replace With** text and whether to **Match Case**. |
 | **Add** | Adds a **Text to Add** before or after each name (**Position**). |
-| **Number** | Gives every asset the same **Base Name** followed by a number, placed before or after the name (**Position**). Choose the **Separator**, the number to **Start At** and how many **Digits** to fill with zeros. Turn on **Keep the Current Names** to only add the number to each name, without changing the name. |
+| **Number** | Gives every asset the same **Base Name** followed by a number, placed before or after the name (**Position**). Choose the **Separator**, the number to **Start At** and how many **Digits** to use (zeros fill the gap, such as *001*). Turn on **Keep the Current Names** to keep each name and only add the number to it. |
 
 The **Preview** lists each name before and after the change, and says how many assets will be renamed. **Rename** is turned off if a name would become empty. Two assets may end up with the same name.
 
@@ -296,30 +298,30 @@ Pigoune can also search the text inside your images.
 
 To do so, turn on **Preferences › Behavior › Search the Text in Images** and, under **Languages to Read**, choose the languages of that text. Pigoune then reads your images quietly in the background, more slowly while you are using it, and only on your computer: nothing is sent anywhere.
 
-The progress is shown by the small bar above **Trash**, in the sidebar, and in **Manage Library**, under **Overview**. A search in progress completes itself as images are read. To read every image again, use **Read Again…** under **Storage**.
+The progress is shown by the small bar above **Trash**, in the sidebar, and in **Manage Library**, under **Overview**. New results appear in the current search as images are read. To read every image again, use **Read Again…** under **Storage**.
 
 When you select an image, the **Text in Image** section of the details shows what was read, so you can see why it was found, select the text and copy it.
 
 Annotated images are read as you see them, with their annotations and their crop. The text you type in an annotation is found too, and Pigoune reads the image again each time you save its annotations. Text that you blurred, pixelated, covered or cropped out is no longer found.
 
 - Words of four letters or more are also found inside longer words. Shorter ones are only found at the start of a word, so that `art` does not find *party*.
-- Printed text is read well, even small, slightly tilted, slightly blurred, in a shadow or light on a dark background. Handwriting, decorative letters and very blurred or strongly distorted text are often missed. When Pigoune is not sure of a word, it leaves it out rather than show a wrong one.
+- Printed text is read well, even when it is small, slightly tilted, slightly blurred, in shadow, or light-colored on a dark background. Handwriting, decorative letters and very blurred or strongly distorted text are often missed. When Pigoune is not sure of a word, it leaves it out rather than show a wrong one.
 - An image that only holds one or two letters or digits, such as `A4` or `42`, counts as having no text: lone letters are too often seen by mistake in photos.
 - Choose only the languages you need: each one makes the reading slower. The language of the interface is trusted first when it is one of them. Changing the choice reads every image again.
-- Turning the option off erases the text already read in the open library after about ten seconds, once you stop using Pigoune for a moment. The text read in your other libraries is erased the next time you open them. Your images, annotations and tags are not touched. If you turn the option on again later, every image is read again.
+- When you turn the option off, the text already read in the open library is erased after about ten seconds, as soon as you stop using Pigoune for a moment. The text read in your other libraries is erased the next time you open them. Your images, annotations and tags are not touched. If you turn the option on again later, every image is read again.
 - The feature is off by default. The Flatpak and the AppImage contain everything it needs. The DEB and RPM packages normally install Tesseract and its languages along with Pigoune; if the setting is grayed out, install them from your distribution. These packages use lighter language files than the Flatpak and the AppImage, so they misread a little more often.
 - Until you turn it on, the first search without results offers to do it on the spot. After that, a short line reminds you where the option is.
 - Only the first page of a PDF, EPS or Illustrator file is read.
 - The reading pauses while the computer is saving power, and resumes by itself afterwards.
 - A backup does not contain the text that was read: a restored library reads its images again.
-- An image whose file cannot be reached, or that takes too long to read, is left aside and tried again later.
+- An image whose file cannot be reached, or that takes too long to read, is skipped and tried again later.
 
 #### Where it looks
 
 A small label at the start of the search field says where Pigoune looks: **Everywhere**, or the name of the entry selected in the sidebar. Click it to choose **In the Whole Library** or **In** followed by the name of the entry.
 
 - When you choose an entry in the sidebar while a search is looking everywhere, the grid shows that entry with your search applied inside it. Typing again widens the search as before.
-- In **All**, the trash and smart collections, the label stays without a menu, because the search always looks there.
+- In **All**, the trash and smart collections, the label stays without a menu, because the search never looks anywhere else.
 
 In a narrow window, the field gives way to a magnifier button at the top right. Click it, press <kbd>Ctrl</kbd>+<kbd>F</kbd> or start typing: a full-width search bar opens under the title bar, with the same label and the **Filters** button. <kbd>Esc</kbd> closes it and clears the search.
 
@@ -331,23 +333,23 @@ In a narrow window, the field gives way to a magnifier button at the top right. 
 | `logo, goat` | Assets containing *logo* **or** *goat* |
 | `red logo, goat` | Assets containing both *red* and *logo*, or else *goat* |
 
-A **space** means *and*, a **comma** means *or*. Commas cut the search into groups: an asset is found as soon as it contains all the words of one group, wherever those words are. For example, *logo* can be in the name and *goat* in a tag.
+A **space** means *and*, a **comma** means *or*. Commas split the search into groups: an asset is found as soon as it contains all the words of one group, wherever those words are. For example, *logo* can be in the name and *goat* in a tag.
 
 #### Word pills
 
 With two words or more, the words appear as pills under the search field, joined by **and** or **or**.
 
 - Click an **or** to join the two neighboring groups.
-- Click an **and** to cut the group in two at that place.
+- Click an **and** to split the group in two at that point.
 - Click the cross of a pill to remove its word.
 
 In `red logo, goat`, clicking the **or** gives `red logo goat` (all three words are required). Clicking the **and** gives `red, logo, goat` (any one is enough).
 
-The same pills appear under **Words to Find** in the smart collection window. A search uses at most 8 words: the next ones are ignored, and the pills say so.
+The same pills appear under **Words to Find** in the smart collection window. A search uses at most 8 words: any further words are ignored, and the pills say so.
 
 ### Filters
 
-The **Filters** button narrows the grid by type, favorites, color and orientation. Filters add up with your search and with each other.
+The **Filters** button narrows the grid by type, favorites, color and orientation. Filters combine with your search and with each other.
 
 <img src="../../data/screenshots/02.png" alt="The Filters menu open over the grid, with the types, the orientations and a row of colors" width="720">
 
@@ -357,18 +359,18 @@ Tick one or several formats to keep only those, for example SVG. **Favorites Onl
 
 #### Colors
 
-Pigoune notes the main colors of each asset, up to three that each cover at least 15% of the visible image, transparent areas left aside. **Filters** offers thirteen colors: pick red and blue to see the assets that are mainly red or blue.
+Pigoune notes the main colors of each asset, up to three that each cover at least 15% of the visible image, not counting transparent areas. **Filters** offers thirteen colors: pick red and blue to see the assets that are mainly red or blue.
 
 The last, rainbow swatch opens the GNOME color chooser to pick any color, for example the exact color of a brand. Pigoune then keeps the assets with a main color close to it. Click the swatch again to remove it.
 
-Colors add up with types and favorites: red and SVG show the red SVG files.
+Colors combine with types and favorites: red and SVG together show only the red SVG files.
 
 > [!NOTE]
 > When an older library is opened for the first time, its assets are analyzed in the background while you keep working. An asset not analyzed yet matches no color.
 
 #### Orientation and screen size
 
-**Orientation** keeps the assets in **Landscape**, **Portrait** or **Square** format. Pick two orientations to see both. An image counts as square when its sides differ by 5% at most.
+**Orientation** keeps only the **Landscape**, **Portrait** or **Square** assets. Pick two orientations to see both. An image counts as square when its sides differ by 5% at most.
 
 **Fits My Screen** keeps the images at least as large as the screen Pigoune is shown on, in real pixels, in width and in height, for example 1920 × 1080 or larger. They fill the screen without being enlarged, so without blur. Vector files (SVG, SVGZ, PDF, EPS and AI) are never included.
 
@@ -377,7 +379,7 @@ Colors add up with types and favorites: red and SVG show the red SVG files.
 
 ### Search from GNOME
 
-Type in the GNOME search, the overview opened with the <kbd>Super</kbd> key, and Pigoune offers the matching assets with a small preview of each. It searches the same things as the search field in Pigoune.
+Press the <kbd>Super</kbd> key (the Windows key on most keyboards) to open the GNOME overview, then type: Pigoune offers the matching assets, with a small preview of each. It searches the same things as the search field in Pigoune.
 
 With the Flatpak, Pigoune is not in the GNOME search at first: open **Settings**, then **Search**, and turn on **Pigoune**. With the DEB and RPM packages, it is there right away. The AppImage does not appear in it.
 
@@ -388,7 +390,7 @@ Pigoune does not need to be open. It searches the library it opens at startup, t
 
 ### Find where an asset is stored
 
-Look at **Collections** in the **Organization** group of the details panel. Clicking a collection there opens it in the sidebar and highlights the asset. Clicking a tag works the same way.
+Look at **Collections** in the **Organization** section of the details panel. Clicking a collection there opens it in the sidebar and highlights the asset. Clicking a tag works the same way.
 
 **Detected Colors** shows the main colors Pigoune found in the asset. To keep only the assets of a color, use the **Filters** button.
 
@@ -396,7 +398,7 @@ Look at **Collections** in the **Organization** group of the details panel. Clic
 
 A smart collection is a saved search that keeps itself up to date: it always shows the assets that match its criteria, including the ones you import later. For example, *all my favorite SVG files* or *every landscape image that fits my screen*.
 
-It always searches the whole library, the trash left aside. Assets cannot be dropped onto a smart collection, since its content follows its criteria.
+It always searches the whole library, except the trash. Assets cannot be dropped onto a smart collection, since its content follows its criteria.
 
 <img src="../../data/screenshots/07.png" alt="The window to create a smart collection, with a name, the words to find as pills and the filters" width="720">
 
@@ -406,7 +408,7 @@ It always searches the whole library, the trash left aside. Assets cannot be dro
 2. Give it a name.
 3. Choose at least one criterion: words to find, types, orientations, colors, **Fits My Screen** or **Favorites Only**.
 
-**Words to Find** works like the search field: spaces and commas, and pills whose **and** and **or** cut or join the groups. **Fits My Screen** follows the screen Pigoune is shown on when you open the smart collection.
+**Words to Find** works like the search field: spaces and commas, and pills whose **and** and **or** split or join the groups. **Fits My Screen** follows the screen Pigoune is shown on when you open the smart collection.
 
 #### Use and manage
 
@@ -448,10 +450,10 @@ The list shows one asset per row, with its thumbnail and its details in columns.
 
 - **Columns**: Thumbnail, Name, Type, Dimensions, Size, Date Added and Favorite are shown at first. Right-click a column title to show or hide columns, including **Tags**, **Collections**, **Created** and **Modified**, or to reset them. Drag the edge of a title to resize a column. The width and the choice of columns are remembered.
 - **Tags**: they appear as small pills. As many as fit are shown, followed by a count such as **+2**; hover over it to see them all.
-- **Dates**: **Created** and **Modified** are the dates of the original file when it was imported, shown as a day. They show a dash for assets imported before Pigoune 4.0, and when the file system does not know the creation date.
+- **Dates**: **Created** and **Modified** are the dates of the original file when it was imported, shown without the time. They show a dash for assets imported before Pigoune 4.0, and when the file system does not know the creation date.
 - **Sort**: click the title of any column but the thumbnail to sort by it, and click again to reverse the order. The sort button does the same. Assets without tags, collections or a date always come last, and sorting by favorite puts the favorites first.
 - **Thumbnail size and row height**: **Thumbnail Size** and **Row Density** are set in [Preferences](#display). <kbd>Ctrl</kbd>+<kbd>+</kbd> and <kbd>Ctrl</kbd>+<kbd>-</kbd> step through the thumbnail sizes.
-- **Rows behave like thumbnails**: select with <kbd>Ctrl</kbd>+click, <kbd>Shift</kbd>+click or <kbd>Ctrl</kbd>+<kbd>A</kbd>, open the preview with <kbd>Space</kbd> or a double-click, rename with <kbd>F2</kbd>, use the same right-click menu, and drag rows out of Pigoune or onto a collection of the sidebar. Animated images play when you hover over a row.
+- **Rows behave like thumbnails**: select with <kbd>Ctrl</kbd>+click, <kbd>Shift</kbd>+click or <kbd>Ctrl</kbd>+<kbd>A</kbd>, open the preview with <kbd>Space</kbd> or a double-click, rename with <kbd>F2</kbd>, use the same right-click menu, and drag rows out of Pigoune or onto a collection in the sidebar. Animated images play when you hover over a row.
 - **Footer**: a line under the list gives the number and the total size of the assets shown, and of those selected. Turn it off with **Show the List Footer** in **Preferences**.
 - **Keyboard**: <kbd>Shift</kbd>+<kbd>Tab</kbd> goes from the rows to the column titles. The arrow keys move between titles, <kbd>Enter</kbd> sorts, <kbd>Menu</kbd> or <kbd>Shift</kbd>+<kbd>F10</kbd> opens the columns menu and <kbd>Tab</kbd> goes back to the rows.
 
@@ -483,14 +485,14 @@ Press <kbd>Space</kbd> or double-click an asset to open the detailed preview. A 
 - The **Open With…**, **Copy** and **Export To…** buttons of the top bar act on the asset shown.
 - **Show Details** opens the details panel next to the asset, to tag it, file it or add a note without leaving the preview. Pigoune remembers whether it is open.
 - The star next to the back button adds the asset to your favorites.
-- <kbd>Delete</kbd> moves the asset to the trash, and the preview goes on with the next one.
+- <kbd>Delete</kbd> moves the asset to the trash, and the preview moves on to the next one.
 
 A right-click on the image offers **Open With…**, **Show in Files**, **Copy**, **Export To…**, **Convert and Export…**, **Frame and Set as Wallpaper…**, **Add to Favorites** and **Move to Trash**.
 
 #### Check icons and pixels
 
 - A dashed outline shows the real edges of the image, transparent margins included. Turn it off with **Show Image Bounds** in the zoom menu.
-- From 800% on, a light grid separates the pixels of images, which helps to check icons and pixel art. Turn it off with **Show Pixel Grid** in the zoom menu.
+- At a zoom of 800% or more, a light grid separates the pixels of images, which helps to check icons and pixel art. Turn it off with **Show Pixel Grid** in the zoom menu.
 - For an ICO file holding several sizes, buttons below the image show each size as it was drawn (16, 32, 48, 256…).
 
 #### Animations
@@ -532,7 +534,7 @@ To copy assets instead, press <kbd>Ctrl</kbd>+<kbd>C</kbd> and paste them elsewh
 <details>
 <summary>If a move pointer appears</summary>
 
-Some applications, such as Files, may show a move pointer. It is the copy handed over that moves, never the asset in your library.
+Some applications, such as Files, may show a move pointer. Only the copy that Pigoune hands over is moved, never the asset in your library.
 
 </details>
 
@@ -569,7 +571,7 @@ The other formats keep transparency, unless you turn off **Keep Transparency** t
 | **Width and height** | In pixels or as a percentage. 100% keeps the original size. |
 | **Keep Proportions** (the padlock) | When the padlock is closed, proportions are kept: changing one side updates the other. Open it to stretch an image freely. |
 | **Size of My Screen** | Fits several images to your screen at once: each image takes exactly the size of the screen Pigoune is shown on, for example 1920 × 1080. |
-| **Fill the Screen** | Centers the image, covers the whole screen and cuts what overflows. |
+| **Fill the Screen** | Centers the image, covers the whole screen and crops what does not fit. |
 | **Whole Image** | Keeps the whole image and fills the empty bands with the background color, or leaves them transparent when transparency is kept. |
 
 With the padlock closed, each image keeps its proportions. When you export several images with a size in pixels, they all get the same longest side, even when they do not all have the same shape. The size shown at first is that of the first image: to keep the size of each one, choose **%** and 100. As a percentage, each image is resized from its own size.
@@ -596,13 +598,13 @@ With the padlock closed, each image keeps its proportions. When you export sever
 Your library stays untouched: save your changes under a new name and import them if you want to keep them.
 
 > [!WARNING]
-> The file shown by **Show Original**, and by **Show in Files** for an image that is not annotated, is the real file. Do not move, rename or edit it from there: the check in the **Health** tab would point it out. The copy of an annotated image that **Show in Files** shows is only a copy: Pigoune does not use it.
+> The file shown by **Show Original**, and by **Show in Files** for an image that is not annotated, is the real file. Do not move, rename or edit it from there: the check in the **Health** tab would point it out. For an annotated image, **Show in Files** shows only a copy, which Pigoune does not use.
 
 ### Find similar assets
 
 Choose **Find Similar…** in the right-click menu of a single asset. A window lists the assets that look like it, closest first, even in another format or size.
 
-Each one is marked **Almost identical**, **Very close** or **Similar**. Within each mark, the assets whose colors are closest come first. Choosing one shows it in All.
+Each one is marked **Almost identical**, **Very close** or **Similar**. Within each of these levels, the assets whose colors are closest come first. Choosing one shows it in All.
 
 > [!NOTE]
 > If the asset has not been analyzed yet, or its image is too plain to compare (a single color, or nothing visible), the window says so.
@@ -636,10 +638,10 @@ Three buttons set the framing:
 | Option | Effect |
 |---|---|
 | **Mirror** | Flips the image from left to right, in the wallpaper only. |
-| **Rule of Thirds** | Shows the grid of thirds, to place the subject. |
-| **Snap** | On by default: the dragged image catches the center and the edges of the screen, a blue line showing where. |
+| **Rule of Thirds** | Shows lines that divide the screen into thirds, to help you place the subject. |
+| **Snap** | On by default: as you drag the image, it snaps to the center and the edges of the screen, and a blue line shows where. |
 
-What goes past the screen stays visible, faded. When the image is enlarged past 100%, a notice over the screen warns that it will look blurry.
+The parts of the image outside the screen stay visible, but faded. When the image is enlarged past 100%, a notice over the screen warns that it will look blurry.
 
 The full screen button, or <kbd>F11</kbd>, shows the virtual screen at its real size. A short notice reminds you that it is a simulation. Press <kbd>Esc</kbd> to come back.
 
@@ -663,7 +665,7 @@ Under **Empty Space**, choose what fills the screen around a smaller image.
 |---|---|
 | **Color** | Black by default. Pick one of the main colors of the image, or black or white. |
 | **Gradient** | Starts from the two main colors of the image, from top to bottom. |
-| **Blur** | The same image, enlarged and blurred behind it. |
+| **Blur** | A copy of the image, enlarged and blurred, behind the image itself. |
 | **Mosaic** | The image repeated over the whole screen, handy for patterns. |
 
 The rainbow swatch opens the GNOME color chooser.
@@ -697,13 +699,15 @@ The editor opens inside the window of an open library, so there is always a plac
 
 ### Start a capture
 
+An image to annotate (a screenshot, a pasted image or an image from your library) can be up to 8000 pixels on each side.
+
 #### Take a screenshot
 
 Choose **Take a Screenshot** in the import menu, press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>, or use the **Take a Screenshot** action of the Pigoune icon (right-click it in your launcher).
 
 Pigoune hides its window, and your desktop asks you to choose the area, a window or the whole screen.
 
-Your desktop also saves its own copy of the screenshot, usually in **Pictures** or in its **Screenshots** folder. To avoid the duplicate, turn on **Preferences › Behavior › Keep Screenshots Only in Pigoune**: that copy is deleted for good, without going through the trash, once Pigoune has the screenshot. This only concerns the screenshots you take with Pigoune: those you take with your desktop or with another application are never touched. With the Flatpak, Pigoune first asks you to choose the folder where your desktop saves its screenshots, because it is not allowed to delete anything there without your permission.
+Your desktop also saves its own copy of the screenshot, usually in **Pictures** or in its **Screenshots** folder. To avoid the duplicate, turn on **Preferences › Behavior › Keep Screenshots Only in Pigoune**: that copy is deleted for good, without going through the trash, once Pigoune has the screenshot. This only applies to the screenshots you take with Pigoune: those you take with your desktop or with another application are never touched. With the Flatpak, Pigoune first asks you to choose the folder where your desktop saves its screenshots, because it is not allowed to delete anything there without your permission.
 
 Pigoune only deletes the very file your desktop has just saved for it, after checking its location, its date and its content. If anything is in doubt, the copy stays where it is and Pigoune tells you. Screenshots you take without Pigoune, and all your other files, are never touched.
 
@@ -723,7 +727,7 @@ Copy an image anywhere, then choose **Paste and Annotate** in the import menu or
 
 #### Annotate an image of your library
 
-Select the image and choose **Annotate…** in the details panel or the context menu, or press <kbd>Ctrl</kbd>+<kbd>E</kbd>. Animated images cannot be annotated.
+Select the image and choose **Annotate…** in the details panel or the right-click menu, or press <kbd>Ctrl</kbd>+<kbd>E</kbd>. Animated images cannot be annotated.
 
 #### Start from a desktop shortcut
 
@@ -735,8 +739,6 @@ flatpak run io.github.gor3pig.Pigoune --capture
 
 If Pigoune is not running, it starts, reopens your last library and takes the screenshot.
 
-An image to annotate (a screenshot, a pasted image or an image from your library) can be up to 8000 pixels on a side.
-
 ### Annotate
 
 The tools are in the editor panel, on the right (in a narrow window, in the panel that rises from the bottom). Each tool has a letter that selects it, shown in its tooltip.
@@ -745,8 +747,8 @@ The tools are in the editor panel, on the right (in a narrow window, in the pane
 |---|---|---|
 | Select | <kbd>V</kbd> | Select, move and resize an annotation |
 | Crop | <kbd>C</kbd> | Keep only a part of the image |
-| Rectangle, Ellipse | <kbd>R</kbd>, <kbd>O</kbd> | Outlines, filled or not; a rectangle can have rounded corners |
-| Line, Arrow | <kbd>L</kbd>, <kbd>A</kbd> | A straight line, or an arrow that can be curved, with several heads |
+| Rectangle, Ellipse | <kbd>R</kbd>, <kbd>O</kbd> | Shapes, filled or outline only; a rectangle can have rounded corners |
+| Line, Arrow | <kbd>L</kbd>, <kbd>A</kbd> | A straight line, or an arrow that can be curved, with a choice of heads |
 | Text | <kbd>T</kbd> | Add text: click, type, then click elsewhere or press <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to finish |
 | Bubble | <kbd>U</kbd> | A comic speech or thought bubble with a movable tail and centered text |
 | Steps | <kbd>N</kbd> | Numbered (or lettered) badges that renumber themselves |
@@ -770,7 +772,7 @@ Every tool keeps the last settings you used, from one image to the next, until y
 
 - Drag to draw the bubble, then type: the text is centered and wraps by itself. Double-click a bubble to edit its text.
 - **Bubble Shape** chooses an oval, a rounded rectangle or a cloud for a thought, and **Cloud Bumps** sets the size of the cloud's bumps.
-- Drag the round handle at the tip of the tail to aim it anywhere. It stops one bubble size away from the edge.
+- Drag the round handle at the tip of the tail to aim it anywhere. The tip can go as far as one bubble width to the side, or one bubble height above or below the bubble.
 - **Bubble Lettering** chooses a comic font or the normal font, and **Bubble Fill** the color inside.
 - Turn on **Shadow** and pick a soft or a hard one with **Shadow Style**. A dashed **Line Type** makes a whisper.
 
@@ -782,7 +784,7 @@ Every tool keeps the last settings you used, from one image to the next, until y
 
 #### Select and edit
 
-A new annotation stays selected: you can move it, resize it by its handles and change its settings right away, with the **Select** tool, which comes back after each drawing. To draw several in a row, double-click the drawing tool or press its letter twice.
+A new annotation stays selected: you can move it, resize it by its handles and change its settings right away. Pigoune goes back to the **Select** tool after each drawing. To draw several in a row, double-click the drawing tool or press its letter twice.
 
 - A drawing tool always draws, even on top of another annotation. To select an annotation, use the **Select** tool, or hold <kbd>Ctrl</kbd> with a drawing tool.
 - An empty shape is selected by its outline. Once it is selected, you can also drag it by its inside.
@@ -795,9 +797,9 @@ A new annotation stays selected: you can move it, resize it by its handles and c
 #### Resize and turn
 
 - A selected **text** has handles like the other annotations: dragging one scales the letters, and the opposite corner stays where it is.
-- The round handle above the frame of a selected annotation **turns** it. Hold <kbd>Shift</kbd> to turn by steps of 15 degrees. A step badge or a spotlight does not turn.
+- The round handle above the frame of a selected annotation **turns** it. Hold <kbd>Shift</kbd> to turn in steps of 15 degrees. A step badge or a spotlight does not turn.
 - A rectangle, an ellipse, a bubble, a text, a blur and a pixelation also have a **Rotation** setting in the panel, from -180 to 180 degrees, for an exact angle.
-- A line, an arrow, a pen stroke or a highlighter turns around the center of its frame, and has no angle setting.
+- A line, an arrow, a pen stroke or a highlighter stroke turns around the center of its frame, and has no angle setting.
 - The frame and the handles turn with the annotation, and a click selects it where you see it.
 
 ### Layers
@@ -811,16 +813,16 @@ Every annotation is a layer. The **Layers** panel lists them from front to back.
 | **Change the order** | Use the buttons above the list, or drag a row by its grip or its name. |
 | **Hide or show** | Click the eye of a row. |
 | **Lock** | Click the padlock, so it cannot be moved by mistake. |
-| **Rename** | Double-click the name, click it again after a pause on the selected layer, or right-click the row. |
+| **Rename** | Double-click the name, click the name of a layer that is already selected, or right-click the row. |
 | **Duplicate, delete** | Use the buttons above the list, or right-click a row. |
 
-<kbd>Ctrl</kbd>+<kbd>]</kbd> and <kbd>Ctrl</kbd>+<kbd>[</kbd> change the order too, with <kbd>Shift</kbd> for the extremes.
+<kbd>Ctrl</kbd>+<kbd>]</kbd> and <kbd>Ctrl</kbd>+<kbd>[</kbd> change the order too. Add <kbd>Shift</kbd> to send the layer all the way to the front or to the back.
 
 A hidden layer disappears from the editor and from the result, but it is not deleted: you can show it again at any time.
 
 ### Your workspace
 
-**Tools**, **Properties** and **Layers** share the panel on the right, one under the other. In a narrow window, this panel opens from the bottom, and Properties and Layers become two tabs. The tools are a small grid of icons: hover one to see its name and its shortcut. Drag the handle between Properties and Layers to give one more height.
+**Tools**, **Properties** and **Layers** share the panel on the right, one under the other. In a narrow window, this panel opens from the bottom, and **Properties** and **Layers** become two tabs. The tools are a small grid of icons: hover over one to see its name and its shortcut. Drag the handle between **Properties** and **Layers** to make one of them taller.
 
 The button next to **Redo** in the header, or <kbd>F9</kbd>, hides the whole editor panel to give the image more room. **Save** and the copy, export and capture buttons then move to the header.
 
@@ -831,11 +833,11 @@ Pigoune remembers whether the panel is hidden. None of this changes your annotat
 A **Blur** or a **Pixelate** annotation hides what is under it, annotations included. Like every annotation, it never destroys anything: the original file stays as it was imported. It is saved with the other annotations and stays editable: you can move it, resize it or hide it later. Its starting strength follows the size of the image, so that it hides as much on a large photo as on a small one; increase it if you can still guess what is under it.
 
 > [!WARNING]
-> The original image stays in your library, with what you hid. A pixelation with large blocks removes the details it covers, but a light blur does not make the image anonymous: what it covers may be partly recoverable. For anything sensitive, prefer a pixelation or a strong blur, and do not share the original file.
+> The original image stays in your library, including what you hid. A pixelation with large blocks removes the details it covers, but a light blur does not make the image anonymous: what it covers may be partly recoverable. For anything sensitive, prefer a pixelation or a strong blur, and do not share the original file.
 
 Pigoune takes this into account:
 
-- If a blur or a pixelation is hidden (with the eye of its layer), some information may be visible again in the result. Pigoune warns you before you **copy**, **export**, **open with another application** or set as **wallpaper** an image that has one, and offers to show it first when you are in the editor.
+- If a blur or a pixelation is hidden (with the eye of its layer), some information may be visible again in the result. Pigoune warns you before you **copy** or **export** such an image, **open it with another application** or set it as your **wallpaper**. When you are in the editor, it also offers to show the hidden effect first.
 - Dragging such an image out of Pigoune is refused until you show the hidden effects again, with no option to continue anyway.
 - Exporting the whole library gives every original **and** a copy of each annotated image, so the originals may contain things that are no longer visible on the annotated copies. Pigoune reminds you of this and asks you to confirm before it exports: the originals cannot be left out.
 - **Show in Files** does not ask this question: it reveals a copy of the annotated image in your file manager, where it can then be opened or copied. Check the hidden effects first if that matters.
@@ -849,9 +851,9 @@ Pigoune takes this into account:
 
 #### Reopen the annotations later
 
-Select an annotated asset and choose **Annotate…** (in the details panel or the context menu). Saving updates the same asset. **Show Original** opens your file manager on the untouched image stored in the library.
+Select an annotated asset and choose **Annotate…** (in the details panel or the right-click menu). Saving updates the same asset. **Show Original** opens your file manager on the untouched image stored in the library.
 
-The grid, the preview and the **Duplicates** tab show the annotated image, but the search for duplicates compares the originals. Copying or exporting it gives a flattened PNG. The original stays next to it: it follows the annotated image to the trash and back, and counts in the storage of your library.
+The grid, the preview and the **Duplicates** tab show the annotated image, but the search for duplicates compares the originals. Copying or exporting it gives a flattened PNG. The original stays next to it: it follows the annotated image to the trash and back, and counts toward the space your library takes up.
 
 ### Compare with the original
 
@@ -886,7 +888,7 @@ You can redo a change that was undone until you make another change.
 
 #### What can be undone
 
-- Trashing, moving, tags, favorites, renaming, notes and credits.
+- Changes to assets: moving them to the trash or to a collection, renaming them, and changing their tags, favorites, notes and credits.
 - Creating, renaming, customizing, moving or deleting a collection.
 - Creating, editing, reordering or deleting a smart collection.
 
@@ -894,8 +896,8 @@ You can redo a change that was undone until you make another change.
 
 - Imports cannot be undone. Emptying the trash, or removing a missing asset from the library in the **Health** tab, clears the undo history.
 - The history keeps the last 100 changes, until the library is closed.
-- If an import takes an asset out of the trash, the earlier "Move to Trash" of that asset is no longer in the undo history.
-- Creating a collection is only undone while it is still empty. Once assets are imported into it, use **Delete…** instead.
+- If an import takes an asset out of the trash, you can no longer undo the earlier **Move to Trash** of that asset.
+- Creating a collection can only be undone while the collection is still empty. Once assets are imported into it, use **Delete…** instead.
 - When an undo is no longer possible, Pigoune says so and leaves that change as it is. The next <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes the change before it. If the undo only failed for a passing reason, such as a full disk, the change stays in the history and you can try again.
 - A message that follows an action counts only what really changed: assets that were already in the collection or already had the tag are not counted.
 
@@ -941,7 +943,7 @@ Pigoune does not quit while a backup or a restoration is running: wait for it to
 2. Click **Restore**. Pigoune checks the archive as it copies it, and creates no library if the archive is damaged.
 3. **Open the Library** opens the restored library.
 
-A restoration always creates a **new** library next to your others, named like the original (with `(2)` added if that name is taken). It never replaces an existing library. Pigoune refuses a file that is not a backup, a damaged archive, and a backup made by a newer version than yours.
+Restoring always creates a **new** library next to your others, named like the original (with `(2)` added if that name is taken). It never replaces an existing library. Pigoune refuses a file that is not a backup, a damaged archive, and a backup made by a newer version than yours.
 
 ### Manage Library
 
@@ -950,7 +952,7 @@ Choose **Manage Library** in the main menu to see what the open library holds an
 | Tab | What it is for |
 |---|---|
 | **Overview** | See the numbers and records of the library |
-| **Content** | See how formats and colors are shared |
+| **Content** | See the share of each format and color |
 | **Storage** | See how much space the library takes up on your disk |
 | **Health** | Check the files against the database |
 | **Duplicates** | Find assets that look alike |
@@ -964,7 +966,7 @@ The name and location of the library, the number of assets, collections, tags an
 
 #### Content
 
-A ring chart shows how the space is shared between formats, by size or by number of assets. The tab also shows the number of animated images, SVG images and assets in the trash, and the detected colors with the number of assets where each one is a main color.
+A ring chart shows how the space is divided between formats, by size or by number of assets. The tab also shows the number of animated images, SVG images and assets in the trash, and the detected colors with the number of assets where each one is a main color.
 
 #### Storage
 
@@ -988,12 +990,12 @@ The **Health** tab compares the files on the disk with the library's database.
 - the **damaged** files, whose content no longer matches what was imported;
 - the **unregistered** files, which are in the library folder but unknown to the database.
 
-The check runs in the background and can be canceled. It never changes or deletes anything by itself. Assets that are in the trash are not reported: their files leave with the trash, and if you restore one, the next check looks at it again.
+The check runs in the background and can be canceled. It never changes or deletes anything by itself. Assets that are in the trash are not reported: their files are deleted when the trash is emptied, and if you restore an asset, the next check looks at it again.
 
 #### Fix a problem
 
 - **Add** (or **Add All**) puts an unregistered file back in the library, in Unclassified, without moving the file. **Add** explains why when a file cannot be added, for example when it is not an image; **Add All** only gives the number of these files.
-- **Replace…** lets you choose a sound copy of a missing or damaged file. Pigoune accepts it only if its content is identical to what was imported, then puts it into the library and keeps the asset's name, tags and collections.
+- **Replace…** lets you choose an intact copy of a missing or damaged file. Pigoune accepts it only if its content is identical to what was imported, then puts it into the library and keeps the asset's name, tags and collections.
 - **Remove…**, then **Remove from the Library**, removes a missing asset when no copy is left, after a confirmation that says it cannot be undone. A damaged file, which still exists, never offers it.
 - **Move to Trash** is offered for a damaged file instead. You can undo it from the message that appears.
 
@@ -1001,11 +1003,11 @@ The check runs in the background and can be canceled. It never changes or delete
 
 The **Duplicates** tab groups the assets that look alike, such as the same logo as a PNG and an SVG, or in two sizes.
 
-Pigoune analyzes the image of every asset quietly in the background. It works more slowly while you are using it, so that everything stays smooth, and very large images wait until you stop for a moment. When you close Pigoune, it keeps what it has already found and goes on from there the next time. A small progress bar above the Trash, in the sidebar, and the Overview tab show how far it has got, and the Duplicates tab says how many assets are still waiting.
+Pigoune analyzes the image of every asset quietly in the background. It works more slowly while you are using it, so that everything stays smooth, and very large images wait until you stop for a moment. When you close Pigoune, it keeps what it has already found and goes on from there the next time. A small progress bar above **Trash**, in the sidebar, and the **Overview** tab show its progress. The **Duplicates** tab says how many assets are still waiting.
 
 #### Run the search
 
-Click **Search**. Pigoune first analyzes in detail, once, the assets that could be duplicates, then compares them, with a progress bar and a **Cancel** button. It lists the groups; in each one, the largest image comes first.
+Click **Search**. Pigoune first analyzes the assets that could be duplicates in detail (only once), then compares them. A progress bar shows how far it is, and **Cancel** stops the search. It lists the groups; in each one, the largest image comes first.
 
 - A group shows its first six assets. **Show N More** adds twenty at a time, and the thumbnails load as you scroll.
 - Pigoune shows the first twenty groups. If there are more, deal with those, then search again.
@@ -1015,7 +1017,7 @@ Click **Search**. Pigoune first analyzes in detail, once, the assets that could 
 #### Clean up a group
 
 1. Pick the asset to keep with its round button. The largest image is picked first, and this choice deletes nothing.
-2. Tick the box (“Move to Trash”) on each asset you want to remove. Nothing is ticked for you.
+2. Tick the **Move to Trash** box on each asset you want to remove. Nothing is ticked for you.
 3. Click **Move N Assets to the Trash…**, which appears once something is ticked. A summary shows what is kept and what goes to the trash, with the collections, tags and notes that go with it: the asset you keep does not get them.
 4. Confirm. Only the assets you ticked are moved, and **Cancel** changes nothing.
 
@@ -1027,7 +1029,7 @@ Choosing a row shows that asset in All.
 
 #### Ignore look-alikes that are not duplicates
 
-- **Ignore Group** in the “⋯” menu of a group, or **Not a Duplicate** in the “⋯” menu of one row, stops Pigoune from offering those assets as duplicates of each other. The message lets you undo it.
+- **Ignore Group** in the **⋯** menu of a group, or **Not a Duplicate** in the **⋯** menu of one row, stops Pigoune from offering those assets as duplicates of each other. The message lets you undo it.
 - **Ignored (N)**, at the top of the tab, lists what you ignored. Each entry is either a group or a single asset with the assets it is kept apart from.
 - **Stop Ignoring** undoes exactly one entry, and **Show All Again…** all of them.
 
@@ -1036,7 +1038,7 @@ The **Ignored** button stays there when you reopen **Manage Library**, and **Und
 <details>
 <summary>How ignoring works</summary>
 
-Ignoring a group only concerns the assets of that group. They are no longer offered with each other, nor with the other assets that look like them, and those other assets are still offered in their own groups. A new image that looks like one of them is still offered with that one.
+Ignoring a group only affects the assets of that group. They are no longer offered with each other or with the other assets that look like them. Those other assets are still offered in their own groups. A new image that looks like one of them is still offered with that one.
 
 </details>
 
@@ -1046,13 +1048,13 @@ Ignoring a group only concerns the assets of that group. They are no longer offe
 - The **Left Out** button of the Duplicates tab lists the collections left out, with where each one sits and how many sub-collections go with it. **Include** puts a collection back, and **Undo** works too.
 - **Include in Duplicate Search** in the right-click menu does the same from the sidebar. For a sub-collection left out through its parent, the menu names that parent.
 - An asset is left out only when **every** collection it belongs to is left out. An asset in no collection, or in another one, is still compared.
-- The Duplicates tab also says how many collections are left out. Similar assets and the duplicates spotted at import do not change.
+- The **Duplicates** tab also says how many collections are left out. This does not affect **Find Similar…** or the duplicates detected during an import.
 
 ### Export the whole library
 
 The **Export** tab copies every asset into a folder you choose.
 
-- Pigoune creates a folder named after the library, with one sub-folder for each collection and sub-collection, and puts the original files inside. The tab shows an example made from your own library.
+- Pigoune creates a folder named after the library, with one subfolder for each collection and sub-collection, and puts the original files inside. The tab shows an example made from your own library.
 - Assets that belong to no collection go into an **Unclassified** folder. An asset that belongs to several collections is copied into each of them. Assets in the trash are left out.
 - An annotated image is exported as its original **and** a copy of the annotated image. See [Hide what is private](#hide-what-is-private).
 - Nothing is ever overwritten: if a folder with that name already exists, the export is created as `Name (2)`. The button is disabled when the library is empty.
@@ -1071,11 +1073,11 @@ Open **Preferences** from the main menu, or press <kbd>Ctrl</kbd>+<kbd>,</kbd>. 
 
 | Setting | What it does |
 |---|---|
-| **Interface Language** | Follows your system, or choose another language. It applies at the next start; **Restart** does it at once. A few windows provided by GNOME, such as the one to choose a folder, may stay in the language of the system. |
+| **Interface Language** | Pigoune follows the language of your system unless you choose another one. The change applies at the next start; **Restart** applies it at once. A few windows provided by GNOME, such as the one to choose a folder, may stay in the language of the system. |
 | **Reopen the Last Library** | At startup, opens the library you left open. Turn it off to start from the welcome page. |
 | **Recent Libraries** | How many recent libraries the main menu and the welcome page offer, from 0 to 8. Choose 0 to turn the list off. |
-| **Reopen the Last Entry** | A library opens on the entry you used last instead of **All**. |
-| **Show What’s New After an Update** | A short window lists the main news the first time a new version starts. The About window keeps the news of the current version. |
+| **Reopen the Last Entry** | A library opens on the sidebar entry you used last (a collection or a tag, for example) instead of **All**. |
+| **Show What’s New After an Update** | A small window lists the main changes the first time a new version starts. The **About** window keeps those of the current version. |
 | **Confirm Before Emptying the Trash** | Asks you to confirm before the trash is emptied. |
 | **Empty the Trash Automatically** | Assets are deleted for good after 30 days in the trash. Off by default. |
 
@@ -1134,14 +1136,15 @@ Tags with no matching asset are dimmed while you search or filter.
 | **Keep Screenshots Only in Pigoune** | Deletes the copy your desktop saves of a screenshot taken with Pigoune. See [Take a screenshot](#take-a-screenshot). Off by default. |
 | **Your Desktop’s Screenshots Folder** | The folder where your desktop saves its screenshots. Shown in the Flatpak when the setting above is on. |
 
-**Search the Whole Library** is on at the first start, and the label in the search field changes it at any time.
+**Search the Whole Library** is on by default, and the label in the search field changes it at any time.
 
 ### Shortcuts
 
 Most of the shortcuts listed in [Keyboard shortcuts](#keyboard-shortcuts) can be changed here. Select an action, then press the new key combination.
 
 - Pigoune refuses a combination already used by another action, and tells you which one.
-- It also refuses a single letter, because typing in the grid starts a search (use <kbd>Ctrl</kbd> or <kbd>Alt</kbd> with a key, or a function key), and the keys it keeps for itself, such as <kbd>F2</kbd>, <kbd>F10</kbd> and <kbd>F11</kbd>.
+- It also refuses a single letter, because typing in the grid starts a search. Use <kbd>Ctrl</kbd> or <kbd>Alt</kbd> with a key, or a function key.
+- It refuses the keys it keeps for itself, such as <kbd>F2</kbd>, <kbd>F10</kbd> and <kbd>F11</kbd>.
 - A button next to a changed shortcut brings back its default, and **Restore All Shortcuts** brings back all of them.
 - The standard shortcuts (copy, paste, select all, undo, redo and quit) are shown with a lock and cannot be changed.
 - Some actions, such as importing a folder, exporting or restoring assets, have no shortcut until you give them one.
@@ -1241,7 +1244,7 @@ No. Pigoune works fully offline, with no account and no telemetry. Checking for 
 
 The Software app takes care of it: it offers each new version, and installs it by itself when automatic updates are turned on. `flatpak update` installs it too.
 
-If Pigoune stays open, a banner at the top of the window also says so within half an hour. Click **Update**, wait for the installation, then click **Restart**.
+If Pigoune stays open, a banner at the top of the window also tells you about the new version within half an hour. Click **Update**, wait for the installation, then click **Restart**.
 
 This describes the Flatpak version, the recommended one. If you installed the RPM or DEB package from the Pigoune repository, your system updates it with the rest: `sudo dnf upgrade` (or `sudo zypper update`) and `sudo apt upgrade`. If you installed one of these packages from a downloaded file, download the next one and install it the same way. The AppImage can be updated with an AppImage manager such as AppImageUpdate or AppManager. The installation commands are in the [README](https://github.com/Gor3pig/Pigoune#installation).
 

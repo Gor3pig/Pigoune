@@ -65,7 +65,7 @@ Il y a cinq façons de faire entrer des éléments.
 | Façon | Comment |
 |---|---|
 | **Menu d’importation** | Cliquez sur **+** en haut de la barre latérale, puis choisissez **Importer des fichiers…** ou **Importer un dossier…**. <kbd>Ctrl</kbd>+<kbd>I</kbd> ouvre directement **Importer des fichiers…**. |
-| **Glisser-déposer** | Glissez des fichiers ou des dossiers depuis Fichiers sur la fenêtre, ou sur **Tout**, **Non classés** ou une collection de la barre latérale. |
+| **Glisser-déposer** | Glissez des fichiers ou des dossiers depuis Fichiers, le gestionnaire de fichiers de GNOME, sur la fenêtre, ou sur **Tout**, **Non classés** ou une collection de la barre latérale. |
 | **Copier-coller** | Copiez des fichiers dans Fichiers, ou une image (une capture d’écran, une image d’une page web), puis appuyez sur <kbd>Ctrl</kbd>+<kbd>V</kbd>. |
 | **Depuis une page web** | Glissez une image d’une page web sur la fenêtre, ou sur une collection de la barre latérale. |
 | **Ouvrir avec** | Dans Fichiers, faites un clic droit sur une ou plusieurs images, puis choisissez **Ouvrir avec Pigoune**. Elles entrent dans la bibliothèque, hors de toute collection, dans **Non classés**. |
@@ -92,17 +92,19 @@ Pigoune garde ce que le navigateur lui fournit : le fichier d’origine avec Ch
 
 Les photos HEIC s’affichent si le système sait les décoder. C’est toujours le cas avec le paquet Flatpak et l’AppImage.
 
-Les fichiers Photoshop (PSD) s’affichent à partir de l’image fusionnée que Photoshop y enregistre : les calques ne sont pas montrés et le fichier lui-même reste intact. Pigoune lit les cas courants, en RVB, niveaux de gris, CMJN ou couleurs indexées, avec 8 ou 16 bits par couleur. Le CMJN est converti de façon simple, donc les couleurs peuvent différer un peu de celles de Photoshop. Les fichiers Krita (KRA) et OpenRaster (ORA) s’affichent à partir de l’image fusionnée qu’ils contiennent, ou de leur petit aperçu quand ils n’en ont pas : les calques ne sont pas montrés et le fichier reste intact. Une copie, un export ou un fond d’écran utilise cette image, et glisser le fichier vers une autre application donne le fichier lui-même.
+Les fichiers Photoshop (PSD) s’affichent à partir de l’image fusionnée que Photoshop y enregistre : les calques ne sont pas montrés, les zones transparentes restent transparentes et le fichier lui-même reste intact. Pigoune lit les cas courants, en RVB, niveaux de gris, CMJN ou couleurs indexées, avec 8 ou 16 bits par couleur. Le CMJN est converti de façon simple, donc les couleurs peuvent différer un peu de celles de Photoshop. Un PSD que Pigoune ne sait pas dessiner, par exemple en 32 bits, ou enregistré sans **Maximiser la compatibilité** dans Photoshop (il ne contient alors aucune image fusionnée), est quand même importé : il montre une image de remplacement et l’aperçu en donne la raison. Un PSD endommagé est refusé.
 
-Une icône macOS (ICNS) s’affiche à partir de sa plus grande image, et les tailles qu’elle contient sont listées. Les anciennes icônes, limitées à 128 pixels, sont prises en charge aussi. Un fichier qui ne contient aucun type d’image connu est importé quand même, avec l’image de remplacement habituelle. Un SVG compressé (SVGZ) reste net à toutes les tailles, comme un SVG.
+Les fichiers Krita (KRA) et OpenRaster (ORA) s’affichent à partir de l’image fusionnée qu’ils contiennent, ou de leur petit aperçu quand ils n’en ont pas : les calques ne sont pas montrés et le fichier reste intact.
+
+Pour ces trois formats, une copie, un export ou un fond d’écran utilise l’image fusionnée, et glisser le fichier vers une autre application donne le fichier lui-même.
+
+Une icône macOS (ICNS) s’affiche à partir de sa plus grande image, et les tailles qu’elle contient sont listées. Les anciennes icônes, limitées à 128 pixels, sont prises en charge aussi. Un fichier qui ne contient aucun type d’image connu est importé quand même, avec la même image de remplacement. Un SVG compressé (SVGZ) reste net à toutes les tailles, comme un SVG.
 
 Les fichiers de textures et de rendus (TGA, DDS, QOI, EXR et HDR) sont dessinés par le système. Un fichier TGA n’a pas de signature fiable : Pigoune ne l’accepte que si son en-tête est plausible et si son nom se termine par `.tga`. Un fichier DDS doit être d’un des types compressés courants (DXT). Les images EXR et HDR peuvent être plus lumineuses qu’un écran : leurs zones les plus claires peuvent alors perdre des détails. Un fichier que le système ne sait pas dessiner est refusé comme toute image qui ne peut pas être affichée.
 
 Les fichiers GIMP (XCF) ne contiennent aucune image fusionnée : Pigoune les dessine lui-même à partir de leurs calques, groupes et masques, avec les modes de fusion de GIMP (Multiplier, Écran, Superposer et les autres). Quelques fonctions rares ne sont pas reproduites, comme les modes Effacer la couleur et Dissoudre ou les filtres non destructifs de GIMP 3 : l’aperçu indique alors qu’il est approché. Le fichier reste intact, et une copie, un export ou un fond d’écran utilise l’image dessinée.
 
 Les fichiers PDF, EPS et Adobe Illustrator (AI) sont dessinés par Ghostscript, un programme à part, qui ne lit que le fichier à dessiner et ne peut modifier aucun de vos fichiers. Il est inclus dans le Flatpak et l’AppImage ; les paquets DEB et RPM l’installent normalement avec Pigoune. S’il manque, ces fichiers ne peuvent pas être affichés. Seule la première page est montrée (le nombre de pages figure dans les détails). Elle est redessinée quand vous zoomez, comme un SVG, et reste donc nette jusqu’à un très fort zoom : une page de PDF a un fond blanc, un dessin EPS ou AI un fond transparent. Un PDF protégé par un mot de passe est importé mais ne peut pas être affiché, et l’aperçu le dit. Un fichier endommagé est refusé.
-
-Les zones transparentes d’un PSD restent transparentes. Un PSD que Pigoune ne sait pas dessiner, par exemple en 32 bits, ou enregistré sans **Maximiser la compatibilité** dans Photoshop (il ne contient alors aucune image fusionnée), est quand même importé : il montre l’image de remplacement habituelle et l’aperçu en donne la raison. Un PSD endommagé est refusé. Une copie, un export ou un fond d’écran utilise l’image fusionnée, et glisser le fichier vers une autre application donne le PSD lui-même.
 
 Si vous importez dans une collection un fichier déjà présent, l’élément existant est ajouté à cette collection et reste dans les autres. S’il était à la corbeille, il est restauré et n’appartient alors qu’à cette collection.
 
@@ -228,7 +230,7 @@ Pigoune affiche son parent, et l’annulation vous ramène sur le tag.
 </details>
 
 > [!NOTE]
-> Vos tags actuels deviennent des tags de premier niveau, sans rien perdre.
+> Si vous avez utilisé une version de Pigoune antérieure à la 2.5, vos tags sont devenus des tags de premier niveau : rien n’a été perdu.
 
 ### Les favoris
 
@@ -377,7 +379,7 @@ Les couleurs s’ajoutent aux types et aux favoris : rouge et SVG montrent les 
 
 ### Chercher depuis GNOME
 
-Tapez dans la recherche de GNOME, la vue d’ensemble ouverte avec la touche <kbd>Super</kbd>, et Pigoune propose les éléments qui correspondent, avec un petit aperçu de chacun. Il cherche les mêmes choses que le champ de recherche de Pigoune.
+Appuyez sur la touche <kbd>Super</kbd> (la touche Windows sur la plupart des claviers) pour ouvrir la vue d’ensemble de GNOME, puis tapez : Pigoune propose les éléments qui correspondent, avec un petit aperçu de chacun. Il cherche les mêmes choses que le champ de recherche de Pigoune.
 
 Avec le Flatpak, Pigoune n’est pas au départ dans la recherche de GNOME : ouvrez **Paramètres**, puis **Recherche**, et activez **Pigoune**. Avec les paquets DEB et RPM, il y est tout de suite. L’AppImage n’y apparaît pas.
 
@@ -636,7 +638,7 @@ Trois boutons règlent le cadrage :
 | Option | Effet |
 |---|---|
 | **Miroir** | Retourne l’image de gauche à droite, dans le fond d’écran seulement. |
-| **Règle des tiers** | Affiche la grille des tiers, pour placer le sujet. |
+| **Règle des tiers** | Affiche des lignes qui divisent l’écran en tiers, pour vous aider à placer le sujet. |
 | **Magnétisme** | Actif au départ : l’image que vous déplacez s’accroche au centre et aux bords de l’écran, et une ligne bleue montre où. |
 
 Ce qui dépasse de l’écran reste visible, estompé. Quand l’image est agrandie au-delà de 100 %, un message sur l’écran virtuel prévient qu’elle sera floue.
@@ -697,6 +699,8 @@ L’éditeur s’ouvre dans la fenêtre d’une bibliothèque ouverte : il y a 
 
 ### Commencer une capture
 
+Une image à annoter (capture, image collée ou image de la bibliothèque) peut mesurer jusqu’à 8000 pixels de côté.
+
 #### Faire une capture d’écran
 
 Choisissez **Faire une capture d’écran** dans le menu d’importation, appuyez sur <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>S</kbd>, ou utilisez l’action **Faire une capture d’écran** de l’icône de Pigoune (clic droit dessus dans votre lanceur).
@@ -734,8 +738,6 @@ flatpak run io.github.gor3pig.Pigoune --capture
 ```
 
 Si Pigoune n’est pas lancé, il démarre, rouvre votre dernière bibliothèque et fait la capture.
-
-Une image à annoter (capture, image collée ou image de la bibliothèque) peut mesurer jusqu’à 8000 pixels de côté.
 
 ### Annoter
 
@@ -1046,7 +1048,7 @@ Ignorer un groupe ne concerne que les éléments de ce groupe. Ils ne sont plus 
 - Le bouton **Exclues** de l’onglet **Doublons** liste les collections exclues, avec leur emplacement et le nombre de sous-collections qui les suivent. **Inclure** remet une collection, et **Annuler** fonctionne aussi.
 - **Inclure dans la recherche de doublons** dans le menu du clic droit fait la même chose depuis la barre latérale. Pour une sous-collection exclue par son parent, le menu nomme ce parent.
 - Un élément n’est exclu que si **toutes** les collections auxquelles il appartient le sont. Un élément sans collection, ou dans une autre, est toujours comparé.
-- L’onglet **Doublons** indique aussi combien de collections sont exclues. Les éléments similaires et les doublons repérés à l’import ne changent pas.
+- L’onglet **Doublons** indique aussi combien de collections sont exclues. Cela ne change ni **Trouver des éléments similaires…**, ni les doublons repérés à l’import.
 
 ### Exporter toute la bibliothèque
 
@@ -1074,7 +1076,7 @@ Ouvrez les **Préférences** depuis le menu principal, ou appuyez sur <kbd>Ctrl<
 | **Langue de l’interface** | La langue de Pigoune : celle de votre système ou une autre. Le changement s’applique au prochain démarrage ; **Redémarrer** l’applique tout de suite. Quelques fenêtres fournies par GNOME, comme celle qui permet de choisir un dossier, peuvent rester dans la langue du système. |
 | **Rouvrir la dernière bibliothèque** | Au lancement, ouvre la bibliothèque laissée ouverte. Désactivez-le pour partir de la page d’accueil. |
 | **Bibliothèques récentes** | Combien de bibliothèques récentes le menu principal et la page d’accueil proposent, de 0 à 8. Choisissez 0 pour désactiver la liste. |
-| **Rouvrir la dernière entrée** | Une bibliothèque s’ouvre sur l’entrée utilisée la dernière fois plutôt que sur **Tout**. |
+| **Rouvrir la dernière entrée** | Une bibliothèque s’ouvre sur l’entrée de la barre latérale utilisée la dernière fois (une collection ou un tag, par exemple) plutôt que sur **Tout**. |
 | **Afficher les nouveautés après une mise à jour** | Une courte fenêtre présente les principales nouveautés au premier démarrage d’une nouvelle version. La fenêtre **À propos** garde les nouveautés de la version en cours. |
 | **Confirmer avant de vider la corbeille** | Demande confirmation avant que la corbeille soit vidée. |
 | **Vider automatiquement la corbeille** | Les éléments sont supprimés définitivement après 30 jours dans la corbeille. Désactivé au départ. |
@@ -1141,7 +1143,8 @@ Les tags qui n’ont aucun élément correspondant sont estompés pendant une re
 La plupart des raccourcis listés dans [Raccourcis clavier](#raccourcis-clavier) peuvent être modifiés ici. Sélectionnez une action, puis appuyez sur la nouvelle combinaison de touches.
 
 - Pigoune refuse une combinaison déjà utilisée par une autre action, en vous disant laquelle.
-- Il refuse aussi une lettre seule, car taper dans la grille lance une recherche (utilisez <kbd>Ctrl</kbd> ou <kbd>Alt</kbd> avec une touche, ou une touche de fonction), et les touches qu’il garde pour lui, comme <kbd>F2</kbd>, <kbd>F10</kbd> et <kbd>F11</kbd>.
+- Il refuse aussi une lettre seule, car taper dans la grille lance une recherche. Utilisez <kbd>Ctrl</kbd> ou <kbd>Alt</kbd> avec une touche, ou une touche de fonction.
+- Il refuse les touches qu’il garde pour lui, comme <kbd>F2</kbd>, <kbd>F10</kbd> et <kbd>F11</kbd>.
 - Un bouton à côté d’un raccourci modifié rétablit sa valeur par défaut, et **Rétablir tous les raccourcis** les rétablit tous.
 - Les raccourcis standards (copier, coller, tout sélectionner, annuler, rétablir et quitter) sont affichés avec un cadenas et ne peuvent pas être modifiés.
 - Quelques actions, comme importer un dossier, exporter ou restaurer des éléments, n’ont aucun raccourci tant que vous ne leur en donnez pas un.
