@@ -2405,6 +2405,7 @@ fn a_masked_capture_never_shows_its_original_in_the_grid() {
         item: None,
         source_png: stripes().save_to_png_bytes().to_vec(),
         document: blurred_everywhere(),
+        pictures: Vec::new(),
     }));
     let id = ids(window)
         .into_iter()
@@ -4089,7 +4090,7 @@ fn a_closed_preview_no_longer_remembers_the_thumbnails_it_was_loading() {
     preview.open(assets.clone(), 0, Rc::clone(&cache));
     pump(LONG);
     let strip = preview.imp().strip.get();
-    let loading = strip.imp().loading.borrow().len();
+    let loading = strip.imp().loading.count();
     assert!(loading > 0, "the strip is loading its thumbnails");
 
     preview.close();
@@ -4939,6 +4940,7 @@ fn saving_annotations_without_a_library_is_never_silent() {
         item,
         source_png: picture().save_to_png_bytes().to_vec(),
         document: blurred_everywhere(),
+        pictures: Vec::new(),
     };
     let library = window.imp().library.take();
 
@@ -5468,8 +5470,8 @@ fn a_dressed_image_is_shown_larger_and_compared_inside_its_margin() {
     pump_until(|| view.comparison_inset().is_some());
 
     let inset = view.comparison_inset().expect("the original can be seen");
-    assert!((inset.across - 10.0 / 120.0).abs() < 0.001, "{inset:?}");
-    assert!((inset.down - 10.0 / 70.0).abs() < 0.001, "{inset:?}");
+    assert!((inset.left - 10.0 / 120.0).abs() < 0.001, "{inset:?}");
+    assert!((inset.top - 10.0 / 70.0).abs() < 0.001, "{inset:?}");
     assert_eq!(
         view.comparison_region(),
         Some(crate::compare_hold::WHOLE),
@@ -5489,6 +5491,121 @@ fn a_dressed_image_is_shown_larger_and_compared_inside_its_margin() {
         crate::annotated_files::png_size(&render.file),
         Some(document.final_size((2048, 1024)))
     );
+}
+
+fn annotate_the_selected_image(window: &PigouneWindow) {
+    let window = window.clone();
+    gtk::glib::spawn_future_local(async move { window.annotate_selected().await });
+}
+
+fn a_background_from_the_library_outlives_the_image_it_came_from() {
+    let folder = Folder::new("picture-background");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let (edited, chosen) = (ids(window)[0], ids(window)[1]);
+    window.imp().asset_grid.select_asset(edited);
+    annotate_the_selected_image(window);
+    let editor = window.imp().editor.get();
+    pump_until(|| window.is_editing());
+    editor.handle_key(gtk::gdk::Key::d, gtk::gdk::ModifierType::empty());
+    window.choose_background_picture();
+    pump(SHORT);
+    let dialog = window.visible_dialog().expect("the library is offered");
+    let name = {
+        let library = window.imp().library.borrow();
+        let library = library.as_ref().expect("open");
+        library
+            .asset(chosen)
+            .expect("read")
+            .expect("asset")
+            .display_name
+    };
+    let search = first_of::<gtk::SearchEntry>(&dialog).expect("a search");
+    search.set_text(&name);
+    search.emit_activate();
+    let has_picture = || {
+        let drawing = editor.imp().drawing.borrow();
+        !drawing.session.document().companions().is_empty()
+    };
+    pump_until(has_picture);
+    assert!(has_picture(), "the picture is used");
+    {
+        let editor = editor.clone();
+        gtk::glib::spawn_future_local(async move { editor.request_save().await });
+    }
+    pump_until(|| !window.is_editing());
+    assert!(!window.is_editing(), "the image is saved");
+
+    let kept = {
+        let library = window.imp().library.borrow();
+        let library = library.as_ref().expect("open");
+        let document = library
+            .annotation_document(edited)
+            .expect("read")
+            .expect("annotated");
+        let render = library
+            .annotation_render(edited)
+            .expect("read")
+            .expect("a rendering");
+        pigoune_core::companion_path(&render.folder, document.companions()[0])
+    };
+    assert!(kept.is_file(), "a reduced copy stays with the image");
+    window.imp().asset_grid.select_asset(chosen);
+    window.trash_selected();
+    window
+        .imp()
+        .library
+        .borrow_mut()
+        .as_mut()
+        .expect("open")
+        .empty_trash()
+        .expect("emptied");
+    assert!(kept.is_file());
+    window.refresh_grid();
+    window.imp().asset_grid.select_asset(edited);
+    annotate_the_selected_image(window);
+    pump_until(|| window.is_editing());
+    let companion = editor
+        .imp()
+        .drawing
+        .borrow()
+        .session
+        .document()
+        .companions()[0];
+    assert!(
+        editor
+            .imp()
+            .companions
+            .borrow()
+            .texture_of(companion)
+            .is_some(),
+        "the background is drawn again"
+    );
+}
+
+fn a_draft_comes_back_with_its_background_picture() {
+    let folder = Folder::new("draft-picture");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let editor = window.imp().editor.get();
+    let draft = crate::capture_draft::Draft::standard();
+    editor.open_texture(&stripes());
+    window.show_editor();
+    editor.handle_key(gtk::gdk::Key::d, gtk::gdk::ModifierType::empty());
+    assert!(gtk::glib::MainContext::default().block_on(editor.use_as_background(&picture())));
+    assert!(editor.finish_draft());
+    let (original, document) = draft.load().expect("a draft");
+    let companion = document.companions()[0];
+
+    editor.close();
+    editor.resume(&original, document).expect("resumed");
+
+    let companions = editor.imp().companions.borrow();
+    assert!(companions.texture_of(companion).is_some());
+    let kept = companions.to_store(editor.imp().drawing.borrow().session.document());
+    assert_eq!(kept.len(), 1, "it can still be saved in the library");
 }
 
 fn another_image_chosen_meanwhile_is_not_annotated_in_its_place() {
@@ -5856,7 +5973,15 @@ fn files_that_cannot_be_deleted_are_told_even_in_another_library() {
     assert!(last_toast().starts_with(&name), "{}", last_toast());
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 179] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 181] = [
+    (
+        "a_background_from_the_library_outlives_the_image_it_came_from",
+        a_background_from_the_library_outlives_the_image_it_came_from,
+    ),
+    (
+        "a_draft_comes_back_with_its_background_picture",
+        a_draft_comes_back_with_its_background_picture,
+    ),
     (
         "what_is_copied_after_images_is_never_replaced_by_them",
         what_is_copied_after_images_is_never_replaced_by_them,

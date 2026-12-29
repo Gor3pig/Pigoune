@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::{Color, Crop};
+use super::{Color, Companion, Crop};
 
 pub const LARGEST_MARGIN: u32 = 20;
 pub const LARGEST_CORNERS: u32 = 60;
@@ -12,6 +12,8 @@ const CORNER_UNITS: f64 = 1000.0;
 const SHADOW_DROP_SHARE: f64 = 0.018;
 const SHADOW_BLUR_SHARE: f64 = 0.055;
 const SHADOW_OPACITY_PER_UNIT: f64 = 0.007;
+const LONGEST_CANVAS_SIDE: f64 = 30_000.0;
+const MOST_CANVAS_PIXELS: f64 = 128_000_000.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
@@ -19,6 +21,44 @@ pub enum Background {
     Gradient { start: Color, end: Color },
     Color { color: Color },
     Transparent,
+    Picture { file: Companion, tint: Color },
+    Blur,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CanvasFormat {
+    #[default]
+    Auto,
+    Square,
+    Wide,
+    Banner,
+}
+
+impl CanvasFormat {
+    pub const ALL: [Self; 4] = [Self::Auto, Self::Square, Self::Wide, Self::Banner];
+
+    fn proportions(self) -> Option<f64> {
+        match self {
+            Self::Auto => None,
+            Self::Square => Some(1.0),
+            Self::Wide => Some(16.0 / 9.0),
+            Self::Banner => Some(2.5),
+        }
+    }
+
+    fn canvas_around(self, width: f64, height: f64) -> (f64, f64) {
+        let Some(wanted) = self.proportions() else {
+            return (width, height);
+        };
+        let widest = (MOST_CANVAS_PIXELS / height.max(1.0)).min(LONGEST_CANVAS_SIDE);
+        let tallest = (MOST_CANVAS_PIXELS / width.max(1.0)).min(LONGEST_CANVAS_SIDE);
+        if width < height * wanted {
+            ((height * wanted).min(widest).max(width), height)
+        } else {
+            (width, (width / wanted).min(tallest).max(height))
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -27,6 +67,8 @@ pub struct Dressing {
     pub margin: u32,
     pub corners: u32,
     pub shadow: u32,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub format: CanvasFormat,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub hidden: bool,
     #[serde(flatten)]
@@ -40,11 +82,20 @@ pub struct Shadow {
     pub opacity: f64,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Edges {
+    pub left: f64,
+    pub top: f64,
+    pub right: f64,
+    pub bottom: f64,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DressedFrame {
     pub width: u32,
     pub height: u32,
-    pub margin: u32,
+    pub left: u32,
+    pub top: u32,
     pub radius: f64,
     pub shadow: Option<Shadow>,
 }
@@ -57,6 +108,7 @@ impl Dressing {
             margin,
             corners,
             shadow,
+            format: CanvasFormat::Auto,
             hidden: false,
             extra: Map::new(),
         }
@@ -84,29 +136,59 @@ impl Dressing {
     }
 
     #[must_use]
-    pub fn margin_around(&self, width: f64, height: f64) -> f64 {
+    pub fn with_format(mut self, format: CanvasFormat) -> Self {
+        self.format = format;
+        self
+    }
+
+    #[must_use]
+    pub fn background_companion(&self) -> Option<Companion> {
+        match self.background {
+            Background::Picture { file, .. } => Some(file),
+            _ => None,
+        }
+    }
+
+    fn margin_around(&self, width: f64, height: f64) -> f64 {
         reference_side(width, height) * f64::from(self.margin.min(LARGEST_MARGIN)) / MARGIN_UNITS
     }
 
     #[must_use]
-    pub fn margin_shares(&self, width: f64, height: f64) -> (f64, f64) {
+    pub fn edge_shares(&self, width: f64, height: f64) -> Edges {
         let margin = self.margin_around(width, height);
-        let share = |side: f64| margin / (side + margin * 2.0).max(1.0);
-        (share(width), share(height))
+        let (canvas_width, canvas_height) = self
+            .format
+            .canvas_around(width + margin * 2.0, height + margin * 2.0);
+        let across = (canvas_width - width) / 2.0 / canvas_width.max(1.0);
+        let down = (canvas_height - height) / 2.0 / canvas_height.max(1.0);
+        Edges {
+            left: across,
+            top: down,
+            right: across,
+            bottom: down,
+        }
     }
 
     #[must_use]
     pub fn frame(&self, width: u32, height: u32) -> DressedFrame {
         let (exact_width, exact_height) = (f64::from(width), f64::from(height));
         let reference = reference_side(exact_width, exact_height);
-        let margin = whole(self.margin_around(exact_width, exact_height));
-        let around = margin.saturating_mul(2);
+        let around = whole(self.margin_around(exact_width, exact_height)).saturating_mul(2);
+        let least = (width.saturating_add(around), height.saturating_add(around));
+        let (canvas_width, canvas_height) = self
+            .format
+            .canvas_around(f64::from(least.0), f64::from(least.1));
+        let canvas = (
+            whole(canvas_width).max(least.0),
+            whole(canvas_height).max(least.1),
+        );
         let radius = reference * f64::from(self.corners.min(LARGEST_CORNERS)) / CORNER_UNITS;
         let strength = self.shadow.min(STRONGEST_SHADOW);
         DressedFrame {
-            width: width.saturating_add(around),
-            height: height.saturating_add(around),
-            margin,
+            width: canvas.0,
+            height: canvas.1,
+            left: (canvas.0 - width) / 2,
+            top: (canvas.1 - height) / 2,
             radius: radius.min(exact_width.min(exact_height) / 2.0),
             shadow: (strength > 0).then(|| Shadow {
                 drop: reference * SHADOW_DROP_SHARE,
@@ -128,6 +210,10 @@ pub fn final_size(
         let frame = dressing.frame(width, height);
         (frame.width, frame.height)
     })
+}
+
+fn is_default<Setting: Default + PartialEq>(setting: &Setting) -> bool {
+    *setting == Setting::default()
 }
 
 fn reference_side(width: f64, height: f64) -> f64 {

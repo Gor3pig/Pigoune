@@ -12,6 +12,7 @@ mod cache_guard;
 mod clock;
 mod collection;
 mod collection_command;
+mod companions;
 mod content;
 mod deletion;
 mod delivery;
@@ -87,6 +88,7 @@ pub use cache_guard::{
 };
 pub use collection::{Collection, CollectionLook, CollectionPath};
 pub use collection_command::{CollectionCommand, CollectionRemoval};
+pub use companions::{CompanionPicture, companion_path};
 pub use deletion::{deletions_are_underway, wait_for_deletions};
 pub use delivery::write_new_file;
 pub use drag_out::DragOutCheck;

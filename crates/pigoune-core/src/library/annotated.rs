@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use super::collection::{id_batches, ids_as_json};
+use super::companions::{self, CompanionPicture};
 use super::import_batch::ImportBatch;
 use super::trash::forget_thumbnails;
 use super::{
@@ -20,6 +21,7 @@ pub struct AnnotationRender {
     pub key: String,
     pub document: String,
     pub file: PathBuf,
+    pub folder: PathBuf,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,8 +89,18 @@ impl Library {
         id: AssetId,
         document: &AnnotationDocument,
     ) -> Result<(), AnnotatedError> {
+        self.save_annotations_with(id, document, &[])
+    }
+
+    pub fn save_annotations_with(
+        &mut self,
+        id: AssetId,
+        document: &AnnotationDocument,
+        pictures: &[CompanionPicture],
+    ) -> Result<(), AnnotatedError> {
         let stored_document = document.to_json()?;
-        self.asset(id)?.ok_or(AnnotatedError::AssetNotFound(id))?;
+        let asset = self.asset(id)?.ok_or(AnnotatedError::AssetNotFound(id))?;
+        companions::keep_beside_the_original(&self.root, id, document, pictures)?;
         let transaction = self.connection.transaction()?;
         if document.is_blank() {
             transaction.execute("DELETE FROM asset_annotations WHERE asset_id = ?1", [id])?;
@@ -96,6 +108,7 @@ impl Library {
             write_document(&transaction, id, &stored_document)?;
         }
         transaction.commit()?;
+        companions::forget_unused(&self.root, id, &asset.stored_path, &stored_document);
         details_store::forget(&mut self.connection, &[id]);
         forget_thumbnails(&self.root, id);
         Ok(())
@@ -105,6 +118,15 @@ impl Library {
         &mut self,
         source: &Path,
         document: &AnnotationDocument,
+    ) -> Result<AssetId, AnnotatedError> {
+        self.import_with_annotations_and(source, document, &[])
+    }
+
+    pub fn import_with_annotations_and(
+        &mut self,
+        source: &Path,
+        document: &AnnotationDocument,
+        pictures: &[CompanionPicture],
     ) -> Result<AssetId, AnnotatedError> {
         let stored_document = document.to_json()?;
         let prepared = import::prepare(source)?;
@@ -117,6 +139,9 @@ impl Library {
                     && !document.is_blank()
                 {
                     write_document(&self.connection, id, &stored_document)?;
+                    if let Some(staging) = batch.last_staged() {
+                        companions::keep_in_staging(staging, document, pictures)?;
+                    }
                 }
                 Ok(outcome)
             });
@@ -173,6 +198,7 @@ impl Library {
         let key = render_key(content_hash, &document, RENDER_VERSION);
         AnnotationRender {
             file: layout::annotated_render_path(&self.root, id, &key),
+            folder: layout::asset_dir(&self.root, id),
             key,
             document,
         }

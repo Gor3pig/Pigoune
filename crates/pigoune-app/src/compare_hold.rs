@@ -1,3 +1,5 @@
+use pigoune_core::annotations::Edges;
+
 pub const LARGE_ORIGINAL_PIXELS: u64 = 50_000_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,15 +33,11 @@ pub const WHOLE: Region = Region {
     height: 1.0,
 };
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Inset {
-    pub across: f64,
-    pub down: f64,
-}
-
-pub const NO_INSET: Inset = Inset {
-    across: 0.0,
-    down: 0.0,
+pub const NO_INSET: Edges = Edges {
+    left: 0.0,
+    top: 0.0,
+    right: 0.0,
+    bottom: 0.0,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -160,15 +158,15 @@ pub fn region_of(crop: Option<(f64, f64, f64, f64)>, size: Option<(u32, u32)>) -
     reason = "screen coordinates fit easily in f32"
 )]
 #[must_use]
-pub fn inside(bounds: (f32, f32, f32, f32), inset: Inset) -> (f32, f32, f32, f32) {
+pub fn inside(bounds: (f32, f32, f32, f32), inset: Edges) -> (f32, f32, f32, f32) {
     let (x, y, width, height) = bounds;
-    let across = (f64::from(width) * inset.across) as f32;
-    let down = (f64::from(height) * inset.down) as f32;
+    let part = |side: f32, share: f64| (f64::from(side) * share) as f32;
+    let (left, top) = (part(width, inset.left), part(height, inset.top));
     (
-        x + across,
-        y + down,
-        width - across * 2.0,
-        height - down * 2.0,
+        x + left,
+        y + top,
+        width - left - part(width, inset.right),
+        height - top - part(height, inset.bottom),
     )
 }
 
@@ -347,9 +345,11 @@ mod tests {
     fn the_original_of_a_dressed_image_stays_where_the_capture_is() {
         let bounds = (10.0, 20.0, 200.0, 100.0);
         assert_eq!(inside(bounds, NO_INSET), bounds);
-        let inset = Inset {
-            across: 0.1,
-            down: 0.2,
+        let inset = Edges {
+            left: 0.1,
+            top: 0.2,
+            right: 0.1,
+            bottom: 0.2,
         };
         assert_eq!(inside(bounds, inset), (30.0, 40.0, 160.0, 60.0));
     }

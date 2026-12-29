@@ -1,6 +1,6 @@
 use pigoune_core::annotations::{
-    AnnotationDocument, Background, Color, Crop, Dressing, EditSession, LARGEST_CORNERS,
-    LARGEST_MARGIN, STRONGEST_SHADOW, Value,
+    AnnotationDocument, Background, CanvasFormat, Color, Companion, CompanionFormat, Crop,
+    DressedFrame, Dressing, EditSession, LARGEST_CORNERS, LARGEST_MARGIN, STRONGEST_SHADOW, Value,
 };
 
 const NAVY: Color = Color {
@@ -149,9 +149,10 @@ fn the_margin_follows_the_size_of_the_capture_without_swallowing_long_ones() {
     let dressing = Dressing::new(gradient(), 8, 16, 55);
     let size = |width, height| {
         let frame = dressing.frame(width, height);
-        assert_eq!(frame.width, width + frame.margin * 2);
-        assert_eq!(frame.height, height + frame.margin * 2);
-        frame.margin
+        assert_eq!(frame.width, width + frame.left * 2);
+        assert_eq!(frame.height, height + frame.top * 2);
+        assert_eq!(frame.left, frame.top);
+        frame.left
     };
     assert_eq!(size(1400, 868), 112);
     assert_eq!(size(868, 1400), 112);
@@ -191,9 +192,91 @@ fn the_final_size_counts_the_crop_then_the_margin() {
 #[test]
 fn the_share_of_the_margin_matches_the_frame() {
     let dressing = Dressing::new(gradient(), 10, 0, 0);
-    let (across, down) = dressing.margin_shares(1000.0, 800.0);
-    assert!((across - 100.0 / 1200.0).abs() < 1e-9);
-    assert!((down - 0.1).abs() < 1e-9);
+    let edges = dressing.edge_shares(1000.0, 800.0);
+    assert!((edges.left - 100.0 / 1200.0).abs() < 1e-9);
+    assert!((edges.right - 100.0 / 1200.0).abs() < 1e-9);
+    assert!((edges.top - 0.1).abs() < 1e-9);
+    assert!((edges.bottom - 0.1).abs() < 1e-9);
+}
+
+#[test]
+fn a_format_only_adds_room_around_the_capture_and_keeps_it_centered() {
+    let sizes = |format, width, height| {
+        let frame = Dressing::new(gradient(), 10, 0, 0)
+            .with_format(format)
+            .frame(width, height);
+        assert!(frame.left * 2 + width <= frame.width);
+        assert!(frame.top * 2 + height <= frame.height);
+        assert!(frame.width - frame.left * 2 - width <= 1);
+        assert!(frame.height - frame.top * 2 - height <= 1);
+        (frame.width, frame.height)
+    };
+    assert_eq!(sizes(CanvasFormat::Auto, 1000, 800), (1200, 1000));
+    assert_eq!(sizes(CanvasFormat::Square, 1000, 800), (1200, 1200));
+    assert_eq!(sizes(CanvasFormat::Square, 800, 1000), (1200, 1200));
+    assert_eq!(sizes(CanvasFormat::Wide, 1000, 800), (1778, 1000));
+    assert_eq!(sizes(CanvasFormat::Banner, 1000, 800), (2500, 1000));
+    assert_eq!(sizes(CanvasFormat::Banner, 5000, 300), (5120, 2048));
+}
+
+#[test]
+fn a_format_never_asks_for_a_picture_too_large_to_be_drawn() {
+    for format in CanvasFormat::ALL {
+        for (width, height) in [(8000, 8000), (300, 8000), (8000, 300), (4000, 8000)] {
+            let dressing = Dressing::new(gradient(), LARGEST_MARGIN, 0, 0);
+            let alone = dressing.frame(width, height);
+            let frame = dressing.with_format(format).frame(width, height);
+            let area = |frame: DressedFrame| u64::from(frame.width) * u64::from(frame.height);
+            assert!(area(frame) <= area(alone).max(128_100_000), "{format:?}");
+            assert!(frame.width <= 30_000 && frame.height <= 30_000);
+        }
+        let _ = Dressing::new(gradient(), 5, 5, 5)
+            .with_format(format)
+            .frame(0, 0);
+        let _ = Dressing::new(gradient(), 5, 5, 5)
+            .with_format(format)
+            .frame(u32::MAX, u32::MAX);
+    }
+}
+
+#[test]
+fn the_format_is_written_only_when_it_was_chosen() {
+    let document = dressed(Dressing::new(gradient(), 8, 16, 55));
+    assert!(!document.to_json().expect("written").contains("format"));
+    for format in CanvasFormat::ALL {
+        let document = dressed(Dressing::new(gradient(), 8, 16, 55).with_format(format));
+        let text = document.to_json().expect("written");
+        assert_eq!(AnnotationDocument::from_json(&text), Ok(document));
+    }
+}
+
+#[test]
+fn a_picture_background_names_its_reduced_copy_even_when_hidden() {
+    let file = Companion::of(b"pixels", CompanionFormat::Jpeg);
+    let tint = Color {
+        r: 10,
+        g: 20,
+        b: 30,
+        a: 255,
+    };
+    let dressing = Dressing::new(Background::Picture { file, tint }, 8, 16, 55);
+    let document = dressed(dressing.with_hidden(true));
+    assert_eq!(document.companions(), [file]);
+    let text = document.to_json().expect("written");
+    assert!(text.contains(&file.file_name()));
+    assert_eq!(AnnotationDocument::from_json(&text), Ok(document));
+    let blurred = dressed(Dressing::new(Background::Blur, 8, 16, 55));
+    assert!(blurred.companions().is_empty());
+    let text = blurred.to_json().expect("written");
+    assert_eq!(AnnotationDocument::from_json(&text), Ok(blurred));
+}
+
+#[test]
+fn a_background_that_points_outside_the_folder_of_the_image_is_never_followed() {
+    let text = r#"{"dressing":{"background":{"kind":"picture","file":"../../library.db","tint":{"r":0,"g":0,"b":0,"a":255}},"margin":8,"corners":16,"shadow":55},"objects":[],"version":1}"#;
+    let document = AnnotationDocument::from_json(text).expect("read");
+    assert_eq!(document.dressing, None);
+    assert!(document.companions().is_empty());
 }
 
 #[test]

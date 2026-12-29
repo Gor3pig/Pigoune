@@ -16,6 +16,7 @@ use pigoune_core::annotations::{
     sketched_curve, step_label, text_visual_bounds,
 };
 
+use crate::companion_pictures::CompanionPictures;
 use crate::fonts::CARTOON_FAMILY;
 use crate::tiled_render;
 
@@ -98,6 +99,7 @@ pub struct Backdrop<'a> {
     pub texture: &'a gdk::Texture,
     pub renderer: &'a gsk::Renderer,
     pub cache: &'a PixelCache,
+    pub companions: &'a CompanionPictures,
 }
 
 pub struct Scene<'a> {

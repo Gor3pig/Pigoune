@@ -501,6 +501,7 @@ mod tests {
                 key: key.to_owned(),
                 document: "{}".to_owned(),
                 file: PathBuf::from(format!("/library/cache/annotated/{key}.png")),
+                folder: PathBuf::from("/library"),
             }),
         })
     }

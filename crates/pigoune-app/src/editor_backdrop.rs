@@ -1,23 +1,33 @@
 use std::rc::Rc;
+use std::time::Duration;
 
 use adw::prelude::*;
 use adw::subclass::prelude::*;
 use gettextrs::gettext;
 use gtk::{gdk, gio, glib, graphene, gsk};
 use pigoune_core::annotations::{
-    Background, Dressing, DressingMemory, EditSession, MATCHED_GRADIENTS, matched_gradients,
+    Background, Color, Dressing, DressingMemory, EditSession, MATCHED_GRADIENTS, matched_gradients,
 };
 use pigoune_core::dominant_colors;
 
 use super::{PigouneEditor, image_point, point_to_f32, visible_area};
-use crate::annotation_export;
+use crate::annotation_export::{self, Paint};
 use crate::asset_colors;
 use crate::backdrop_panel::{BackdropChange, BackdropEvent, BackdropPanel};
+use crate::companion_pictures::{CompanionPictures, HeldPicture};
 use crate::editor_tool::EditorTool;
 use crate::layers_panel::BackdropState;
 use crate::settings;
 use crate::zoom_view::{Area, Framing, PointerEvent};
 
+const BLUR_DELAY: Duration = Duration::from_millis(120);
+const MOST_OFFERED_PICTURES: usize = 5;
+const PENDING_BLUR: Color = Color {
+    r: 128,
+    g: 128,
+    b: 128,
+    a: 255,
+};
 const SMALLEST_CANVAS: i32 = 80;
 const SAMPLE_SIDE: f32 = 96.0;
 const CHECK_SIDE: f32 = 8.0;
@@ -210,11 +220,139 @@ impl PigouneEditor {
             BackdropEvent::Changed(change) => self.change_backdrop(change),
             BackdropEvent::SeriesBegin => session_of(EditSession::begin_option_series),
             BackdropEvent::SeriesEnd => session_of(EditSession::end_option_series),
+            BackdropEvent::PictureWanted => self.ask_for_a_picture(),
             BackdropEvent::Removed => {
                 self.dress(None);
                 self.choose_tool(EditorTool::Select);
             }
         }
+    }
+
+    fn ask_for_a_picture(&self) {
+        glib::idle_add_local_once(glib::clone!(
+            #[weak(rename_to = editor)]
+            self,
+            move || {
+                editor.show_backdrop_settings();
+                if let Some(on_wanted) = editor.imp().on_picture_wanted.borrow().as_ref() {
+                    on_wanted();
+                }
+            }
+        ));
+    }
+
+    pub async fn use_as_background(&self, texture: &gdk::Texture) -> bool {
+        let asked_for = self.shown_picture();
+        let Some((picture, tint)) = HeldPicture::background_from(texture).await else {
+            return false;
+        };
+        if self.shown_picture() != asked_for {
+            return true;
+        }
+        let background = Background::Picture {
+            file: picture.companion,
+            tint,
+        };
+        self.imp().companions.borrow_mut().hold(picture);
+        self.offer_picture(background);
+        self.change_backdrop(BackdropChange::Background(background));
+        true
+    }
+
+    fn offer_picture(&self, background: Background) {
+        let mut offered = self.imp().offered_pictures.borrow_mut();
+        offered.retain(|other| *other != background);
+        offered.insert(0, background);
+        offered.truncate(MOST_OFFERED_PICTURES);
+    }
+
+    pub(super) fn hold_companions(&self, companions: CompanionPictures) {
+        let imp = self.imp();
+        self.forget_companions();
+        imp.companions.replace(companions);
+        let current = imp.drawing.borrow().session.dressing().cloned();
+        if let Some(dressing) = current.filter(|current| current.background_companion().is_some()) {
+            self.offer_picture(dressing.background);
+        }
+    }
+
+    pub(super) fn forget_companions(&self) {
+        let imp = self.imp();
+        imp.companions.take();
+        imp.offered_pictures.take();
+        imp.blurred_capture.take();
+    }
+
+    fn offered_pictures(&self) -> Vec<(Background, gdk::Texture)> {
+        let companions = self.imp().companions.borrow();
+        self.imp()
+            .offered_pictures
+            .borrow()
+            .iter()
+            .filter_map(|background| match background {
+                Background::Picture { file, .. } => {
+                    Some((*background, companions.texture_of(*file)?.clone()))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn blurred_background(&self) -> Option<gdk::Texture> {
+        let imp = self.imp();
+        let known = {
+            let drawing = imp.drawing.borrow();
+            imp.blurred_capture
+                .borrow()
+                .as_ref()
+                .map(|(document, texture)| {
+                    let is_current = document.same_capture_as(drawing.session.document());
+                    (texture.clone(), is_current)
+                })
+        };
+        match known {
+            Some((texture, is_current)) => {
+                if !is_current {
+                    self.renew_blur_later();
+                }
+                Some(texture)
+            }
+            None => self.renew_blur(),
+        }
+    }
+
+    fn renew_blur(&self) -> Option<gdk::Texture> {
+        let imp = self.imp();
+        let document = imp.drawing.borrow().session.document().undressed();
+        let context = self.pango_context();
+        let texture = self
+            .with_backdrop(|backdrop| {
+                annotation_export::blurred_capture(backdrop, &document, &context)
+            })
+            .flatten()?;
+        imp.blurred_capture
+            .replace(Some((document, texture.clone())));
+        Some(texture)
+    }
+
+    fn renew_blur_later(&self) {
+        if self.imp().blur_pending.replace(true) {
+            return;
+        }
+        glib::timeout_add_local_once(
+            BLUR_DELAY,
+            glib::clone!(
+                #[weak(rename_to = editor)]
+                self,
+                move || {
+                    editor.imp().blur_pending.set(false);
+                    if editor.imp().zoom_view.texture().is_some() {
+                        editor.renew_blur();
+                        editor.imp().zoom_view.queue_draw();
+                    }
+                }
+            ),
+        );
     }
 
     pub(super) fn handle_backdrop_pointer(&self, event: PointerEvent) -> bool {
@@ -279,7 +417,12 @@ impl PigouneEditor {
             let size = gettext("{width} × {height} px")
                 .replace("{width}", &width.to_string())
                 .replace("{height}", &height.to_string());
-            panel.show(&dressing, &self.gradients(), &size);
+            panel.show(
+                &dressing,
+                &self.gradients(),
+                &self.offered_pictures(),
+                &size,
+            );
         }
     }
 
@@ -301,22 +444,24 @@ impl PigouneEditor {
             width: f64::from(shown.width),
             height: f64::from(shown.height),
         };
-        let (margin, radius) = dressing.map_or((0.0, 0.0), |dressing| {
+        let mut framing = Framing {
+            canvas: shown,
+            shown,
+            radius: 0.0,
+        };
+        if let Some(dressing) = dressing {
             let (width, height) =
                 crop.map_or(imp.image_size.get(), |crop| (crop.width, crop.height));
             let frame = dressing.frame(width, height);
-            (f64::from(frame.margin), frame.radius)
-        });
-        Some(Framing {
-            canvas: Area {
-                x: shown.x - margin,
-                y: shown.y - margin,
-                width: shown.width + margin * 2.0,
-                height: shown.height + margin * 2.0,
-            },
-            shown,
-            radius,
-        })
+            framing.radius = frame.radius;
+            framing.canvas = Area {
+                x: shown.x - f64::from(frame.left),
+                y: shown.y - f64::from(frame.top),
+                width: f64::from(frame.width),
+                height: f64::from(frame.height),
+            };
+        }
+        Some(framing)
     }
 
     fn draw_backdrop(
@@ -339,9 +484,19 @@ impl PigouneEditor {
         if dressing.background == Background::Transparent {
             append_checks(snapshot, canvas);
         }
+        let paint = if dressing.background == Background::Blur {
+            self.blurred_background().map_or(
+                Paint::Plain(Background::Color {
+                    color: PENDING_BLUR,
+                }),
+                Paint::Picture,
+            )
+        } else {
+            annotation_export::paint_of(dressing, &imp.companions.borrow())
+        };
         annotation_export::append_backdrop(
             snapshot,
-            dressing.background,
+            &paint,
             dressing.frame(width, height).shadow,
             canvas,
             shown,

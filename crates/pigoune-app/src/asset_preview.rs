@@ -6,14 +6,14 @@ use adw::subclass::prelude::*;
 use gettextrs::gettext;
 use gtk::{gdk, gio, glib, graphene};
 
-use pigoune_core::annotations::AnnotationDocument;
+use pigoune_core::annotations::{AnnotationDocument, Edges};
 use pigoune_core::{Asset, Dimensions, PsdError, XcfError};
 
 use crate::animation_player::{AnimationPlayer, PlaybackState};
 use crate::annotated_files::VECTOR_PIXELS;
 use crate::asset_facts;
 use crate::asset_object::PigouneAssetObject;
-use crate::compare_hold::{Comparison, Inset, NO_INSET, Original, PressOutcome, Region, region_of};
+use crate::compare_hold::{Comparison, NO_INSET, Original, PressOutcome, Region, region_of};
 use crate::page_renderer::PageProblem;
 use crate::shortcuts;
 use crate::swipe_steps;
@@ -1613,7 +1613,7 @@ fn neighbour(current: u32, offset: i32, count: u32) -> Option<u32> {
         .filter(|position| *position < count)
 }
 
-fn shown_region(document: &AnnotationDocument, original: &gdk::Texture) -> Option<(Region, Inset)> {
+fn shown_region(document: &AnnotationDocument, original: &gdk::Texture) -> Option<(Region, Edges)> {
     let crop = document.crop.map(|crop| {
         (
             f64::from(crop.x),
@@ -1631,8 +1631,7 @@ fn shown_region(document: &AnnotationDocument, original: &gdk::Texture) -> Optio
             || (f64::from(original.width()), f64::from(original.height())),
             |(_, _, width, height)| (width, height),
         );
-        let (across, down) = dressing.margin_shares(width, height);
-        Inset { across, down }
+        dressing.edge_shares(width, height)
     });
     Some((region, inset))
 }

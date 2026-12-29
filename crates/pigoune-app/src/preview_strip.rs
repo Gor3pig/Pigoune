@@ -3,7 +3,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use adw::subclass::prelude::*;
 use gettextrs::gettext;
-use gtk::{gdk, gio, glib};
+use gtk::{gio, glib};
 
 use crate::asset_object::PigouneAssetObject;
 use crate::thumbnails::ThumbnailCache;
@@ -14,13 +14,13 @@ type ChosenCallback = Box<dyn Fn(u32)>;
 
 mod imp {
     use std::cell::{OnceCell, RefCell};
-    use std::collections::HashMap;
     use std::rc::Rc;
 
     use adw::subclass::prelude::*;
     use gtk::glib;
 
     use super::ChosenCallback;
+    use crate::item_thumbnails::ItemThumbnails;
     use crate::thumbnails::ThumbnailCache;
 
     #[derive(Default)]
@@ -29,7 +29,7 @@ mod imp {
         pub selection: OnceCell<gtk::SingleSelection>,
         pub thumbnails: RefCell<Option<Rc<ThumbnailCache>>>,
         pub on_chosen: RefCell<Option<ChosenCallback>>,
-        pub loading: RefCell<HashMap<gtk::ListItem, glib::JoinHandle<()>>>,
+        pub loading: ItemThumbnails,
     }
 
     #[glib::object_subclass]
@@ -146,10 +146,8 @@ impl PigounePreviewStrip {
             #[weak(rename_to = strip)]
             self,
             move |_, item| {
-                if let Some(item) = item.downcast_ref::<gtk::ListItem>()
-                    && let Some(loading) = strip.imp().loading.borrow_mut().remove(item)
-                {
-                    loading.abort();
+                if let Some(item) = item.downcast_ref::<gtk::ListItem>() {
+                    strip.imp().loading.abandon(item);
                 }
             }
         ));
@@ -188,9 +186,6 @@ impl PigounePreviewStrip {
         let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
             return;
         };
-        let Some(asset) = item.item().and_downcast::<PigouneAssetObject>() else {
-            return;
-        };
         let Some(picture) = item
             .child()
             .and_then(|frame| frame.first_child())
@@ -198,39 +193,8 @@ impl PigounePreviewStrip {
         else {
             return;
         };
-        let cache = self.imp().thumbnails.borrow().clone();
-        let Some(cache) = cache else {
-            return;
-        };
-        item.set_accessible_label(&asset.display_name());
-        if let Some(texture) = cache.remembered(asset.id()) {
-            picture.set_paintable(Some(&texture));
-            return;
-        }
-        picture.set_paintable(None::<&gdk::Paintable>);
-        let item = item.clone();
-        let loading_item = item.clone();
-        let loading = glib::spawn_future_local(async move {
-            let texture = asset.thumbnail(&picture).await;
-            let Some(texture) = texture else {
-                return;
-            };
-            cache.remember(asset.id(), texture.clone());
-            let still_shown = item
-                .item()
-                .and_downcast::<PigouneAssetObject>()
-                .is_some_and(|shown| shown.id() == asset.id());
-            if still_shown {
-                picture.set_paintable(Some(&texture));
-            }
-        });
-        if let Some(previous) = self
-            .imp()
-            .loading
-            .borrow_mut()
-            .insert(loading_item, loading)
-        {
-            previous.abort();
+        if let Some(cache) = self.imp().thumbnails.borrow().clone() {
+            self.imp().loading.show(item, &picture, cache);
         }
     }
 }

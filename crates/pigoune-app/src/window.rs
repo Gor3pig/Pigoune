@@ -44,6 +44,7 @@ use crate::collection_name_dialog::PigouneCollectionNameDialog;
 use crate::collection_places::SharedCollection;
 use crate::collection_skipping::{self, LeftOutEntry};
 use crate::collection_sort::{CollectionCriterion, CollectionOrder, CollectionTree};
+use crate::companion_pictures::CompanionPictures;
 use crate::conversion_memory;
 use crate::conversion_report;
 use crate::conversion_turns::ConversionTurns;
@@ -79,6 +80,7 @@ use crate::new_library_dialog::PigouneNewLibraryDialog;
 use crate::new_picture::NewPicture;
 use crate::pasted_content::{self, Pasted};
 use crate::patience;
+use crate::picture_picker;
 use crate::preferences_dialog;
 use crate::preview_flight::Flight;
 use crate::recent_libraries;
@@ -4069,6 +4071,10 @@ impl PigouneWindow {
             return;
         };
         let loaded = annotated_files::load_source(&source).await;
+        let companions = match source.parent() {
+            Some(folder) => CompanionPictures::load(folder, &document).await,
+            None => CompanionPictures::default(),
+        };
         let is_still_wanted = self
             .annotation_target()
             .is_some_and(|target| target.id() == id);
@@ -4084,7 +4090,9 @@ impl PigouneWindow {
             return;
         }
         self.imp().asset_preview.close();
-        self.imp().editor.open_item(id, &image, document);
+        self.imp()
+            .editor
+            .open_item_with(id, &image, document, companions);
         self.show_editor();
     }
 
@@ -7454,15 +7462,81 @@ impl PigouneWindow {
             self,
             move |text| window.show_toast(text)
         ));
+        self.imp().editor.connect_picture_wanted(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move || window.choose_background_picture()
+        ));
+    }
+
+    fn still_images_found(&self, text: &str) -> Vec<PigouneAssetObject> {
+        let filter = AssetFilter {
+            text: text.to_owned(),
+            ..AssetFilter::default()
+        };
+        self.imp()
+            .library
+            .borrow()
+            .as_ref()
+            .and_then(|library| asset_objects(library, AssetView::All, &filter).ok())
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|asset| !asset.asset().is_animated)
+            .collect()
+    }
+
+    fn choose_background_picture(&self) {
+        if !self.is_editing() {
+            return;
+        }
+        let search: picture_picker::Search = Rc::new(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            #[upgrade_or_default]
+            move |text| window.still_images_found(text)
+        ));
+        let request = picture_picker::Request {
+            title: gettext("Choose a Background Image"),
+            search,
+            thumbnails: self.imp().asset_grid.thumbnails(),
+        };
+        let window = self.downgrade();
+        picture_picker::present(self, request, move |asset| {
+            let Some(window) = window.upgrade() else {
+                return;
+            };
+            glib::spawn_future_local(async move {
+                window.use_background_picture(&asset).await;
+            });
+        });
+    }
+
+    async fn use_background_picture(&self, asset: &PigouneAssetObject) {
+        let editor = self.imp().editor.get();
+        let asked_for = editor.shown_picture();
+        let loaded = match asset.display_file(self).await {
+            Some(file) => thumbnails::load_shown(&file, image_conversion::COPY_SIDE).await,
+            None => None,
+        };
+        if !self.is_editing() || editor.shown_picture() != asked_for {
+            return;
+        }
+        let is_used = match loaded {
+            Some(image) => editor.use_as_background(&image.texture).await,
+            None => false,
+        };
+        if !is_used {
+            self.show_toast(
+                &gettext("“{name}” could not be read").replace("{name}", &asset.display_name()),
+            );
+        }
     }
 
     pub(crate) fn save_item_annotations(&self, id: AssetId, capture: &EditedCapture) -> bool {
-        let stored = self
-            .imp()
-            .library
-            .borrow_mut()
-            .as_mut()
-            .map(|library| library.save_annotations(id, &capture.document));
+        let stored =
+            self.imp().library.borrow_mut().as_mut().map(|library| {
+                library.save_annotations_with(id, &capture.document, &capture.pictures)
+            });
         match stored {
             Some(Ok(())) => {
                 self.imp().asset_grid.forget_thumbnails();
@@ -7517,12 +7591,9 @@ impl PigouneWindow {
             .and_then(|()| capture_draft::create_private_folder(&folder))
             .and_then(|()| fs::write(&image, &capture.source_png));
         let stored = match written {
-            Ok(()) => self
-                .imp()
-                .library
-                .borrow_mut()
-                .as_mut()
-                .map(|library| library.import_with_annotations(&image, &capture.document)),
+            Ok(()) => self.imp().library.borrow_mut().as_mut().map(|library| {
+                library.import_with_annotations_and(&image, &capture.document, &capture.pictures)
+            }),
             Err(_) => Some(Err(AnnotatedError::Unreadable(image.clone()))),
         };
         let _ = fs::remove_dir_all(&folder);

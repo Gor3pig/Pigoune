@@ -872,6 +872,11 @@ button.annotation-swatch:checked {
   box-shadow: 0 0 0 2px @window_bg_color, 0 0 0 4px @accent_bg_color;
 }
 
+toggle-group.backdrop-segments > toggle {
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
 button.backdrop-swatch {
   min-width: 0;
   min-height: 0;

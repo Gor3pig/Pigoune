@@ -1,14 +1,15 @@
 use gtk::prelude::*;
 use gtk::{gdk, glib, graphene, gsk, pango};
 use pigoune_core::annotations::{
-    AnnotationDocument, Background, Color, Crop, Dressing, EditSession, Geometry, GeometryKind,
-    LayerMove, OptionKind, OptionSpec, Options, Point, Rect, Shape, ToolDefinition, Value,
-    color_to_value, definition, definitions, is_set_by_handle, number_to_value, translated,
+    AnnotationDocument, Background, CanvasFormat, Color, Crop, Dressing, EditSession, Geometry,
+    GeometryKind, LayerMove, OptionKind, OptionSpec, Options, Point, Rect, Shape, ToolDefinition,
+    Value, color_to_value, definition, definitions, is_set_by_handle, number_to_value, translated,
 };
 
 use crate::annotation_export;
 use crate::annotation_render::{self, Backdrop, PixelCache};
 use crate::color_sampler;
+use crate::companion_pictures::{CompanionPictures, HeldPicture};
 
 const WIDTH: i32 = 200;
 const HEIGHT: i32 = 120;
@@ -37,6 +38,7 @@ struct Rig {
     context: pango::Context,
     texture: gdk::Texture,
     cache: PixelCache,
+    companions: CompanionPictures,
 }
 
 fn source(x: i32, y: i32) -> [u8; 4] {
@@ -84,6 +86,7 @@ fn rig() -> Option<Rig> {
         context: gtk::Label::new(None).pango_context(),
         texture: source_texture(),
         cache: PixelCache::default(),
+        companions: CompanionPictures::default(),
     })
 }
 
@@ -109,6 +112,7 @@ impl Rig {
             texture: &self.texture,
             renderer: &self.renderer,
             cache: &self.cache,
+            companions: &self.companions,
         }
     }
 
@@ -303,6 +307,7 @@ fn uniform_rig(rig: &Rig, level: u8) -> Rig {
         )
         .upcast(),
         cache: PixelCache::default(),
+        companions: CompanionPictures::default(),
     }
 }
 
@@ -1038,6 +1043,7 @@ fn the_three_drawings_of_a_dressed_image_agree(rig: &Rig) {
         texture: &texture,
         renderer: &rig.renderer,
         cache: &cache,
+        companions: &rig.companions,
     };
     let start = Color {
         r: 240,
@@ -1093,6 +1099,168 @@ fn the_three_drawings_of_a_dressed_image_agree(rig: &Rig) {
             whole.at(middle(x), middle(y))
         );
     }
+}
+
+fn plain_texture(width: i32, height: i32, color: impl Fn(i32, i32) -> [u8; 4]) -> gdk::Texture {
+    let mut bytes = Vec::new();
+    for y in 0..height {
+        for x in 0..width {
+            bytes.extend_from_slice(&color(x, y));
+        }
+    }
+    gdk::MemoryTexture::new(
+        width,
+        height,
+        gdk::MemoryFormat::R8g8b8a8,
+        &glib::Bytes::from_owned(bytes),
+        usize::try_from(width * 4).expect("stride"),
+    )
+    .upcast()
+}
+
+fn rig_with(rig: &Rig, texture: gdk::Texture) -> Rig {
+    Rig {
+        renderer: rig.renderer.clone(),
+        context: rig.context.clone(),
+        texture,
+        cache: PixelCache::default(),
+        companions: CompanionPictures::default(),
+    }
+}
+
+fn a_format_adds_background_and_leaves_the_capture_alone(rig: &Rig) {
+    let plain = rig.export(&masked_and_annotated());
+    for (format, width, height) in [
+        (CanvasFormat::Square, 240, 240),
+        (CanvasFormat::Wide, 284, 160),
+        (CanvasFormat::Banner, 400, 160),
+    ] {
+        let navy = Dressing::new(Background::Color { color: NAVY }, 10, 0, 0);
+        let result = rig.export(&dressed(masked_and_annotated(), navy.with_format(format)));
+        assert_eq!((result.width, result.height), (width, height));
+        let (left, top) = ((width - WIDTH) / 2, (height - HEIGHT) / 2);
+        for y in (0..HEIGHT).step_by(3) {
+            for x in (0..WIDTH).step_by(3) {
+                assert_eq!(result.at(x + left, y + top), plain.at(x, y), "{format:?}");
+            }
+        }
+        for (x, y) in [(0, 0), (left - 1, top), (width - 1, height - 1)] {
+            assert_eq!(result.at(x, y), [NAVY.r, NAVY.g, NAVY.b, 255]);
+        }
+    }
+}
+
+fn a_picture_fills_the_whole_background_without_being_stretched(rig: &Rig) {
+    let halves = plain_texture(400, 100, |x, _| {
+        if x < 200 {
+            [250, 10, 10, 255]
+        } else {
+            [10, 250, 10, 255]
+        }
+    });
+    let (held, tint) = glib::MainContext::default()
+        .block_on(HeldPicture::background_from(&halves))
+        .expect("a reduced copy");
+    assert!((100..=160).contains(&tint.r) && (100..=160).contains(&tint.g));
+    let background = Background::Picture {
+        file: held.companion,
+        tint,
+    };
+    let document = dressed(
+        AnnotationDocument::default(),
+        Dressing::new(background, 10, 0, 0),
+    );
+    let mut with_picture = rig_with(rig, rig.texture.clone());
+    let missing = with_picture.export(&document);
+    assert_eq!(missing.at(3, 3), [tint.r, tint.g, tint.b, 255]);
+    with_picture.companions.hold(held);
+    let result = with_picture.export(&document);
+    for y in [2, 80, 157] {
+        assert!(near(result.at(2, y), [250, 10, 10, 255], 12));
+        assert!(near(result.at(237, y), [10, 250, 10, 255], 12));
+    }
+    assert!(near(result.at(112, 4), [250, 10, 10, 255], 20));
+    assert!(near(result.at(127, 4), [10, 250, 10, 255], 20));
+    assert_eq!(result.at(120, 80), source(100, 60));
+}
+
+fn the_blurred_background_is_opaque_and_never_shows_what_is_masked(rig: &Rig) {
+    let secret = plain_texture(400, 240, |x, y| {
+        if (100..300).contains(&x) && (60..180).contains(&y) {
+            [255, 0, 0, 255]
+        } else if x < 40 {
+            [0, 0, 0, 0]
+        } else {
+            [120, 120, 120, 255]
+        }
+    });
+    let rig = rig_with(rig, secret);
+    let cover = |kind: &str| {
+        let options: &[(&str, Value)] = if kind == "rectangle" {
+            &[
+                ("fill", Value::Bool(true)),
+                ("color", color_to_value(NAVY)),
+                ("fill_opacity", number_to_value(100.0)),
+            ]
+        } else {
+            &[]
+        };
+        document(vec![boxed(kind, 90.0, 50.0, 220.0, 140.0, options)])
+    };
+    let blurred = Dressing::new(Background::Blur, 20, 0, 0);
+    let bare = rig.export(&dressed(AnnotationDocument::default(), blurred.clone()));
+    let redness = |picture: &Picture, x, y| {
+        let [red, green, blue, alpha] = picture.at(x, y);
+        assert_eq!(alpha, 255, "{x} {y}");
+        i32::from(red) - i32::from(green.max(blue))
+    };
+    let middle = bare.width / 2;
+    assert!(redness(&bare, middle, 90) < 1000);
+    let edges = [(1, 1), (middle, 4), (middle, bare.height - 5), (4, 150)];
+    assert!(edges.iter().any(|(x, y)| redness(&bare, *x, *y) > 10));
+    let masked = rig.export(&dressed(cover("rectangle"), blurred));
+    for (x, y) in edges {
+        assert!(
+            redness(&masked, x, y) <= 2,
+            "{x} {y}: {:?}",
+            masked.at(x, y)
+        );
+    }
+}
+
+fn the_picture_and_the_blur_have_no_seam_between_the_pieces(rig: &Rig) {
+    let rig = rig_with(rig, large_texture(2300, 1300));
+    let document = dressed(
+        AnnotationDocument::default(),
+        Dressing::new(Background::Blur, 8, 20, 70).with_format(CanvasFormat::Wide),
+    );
+    let whole = rig.export(&document);
+    let yielding = picture(
+        &glib::MainContext::default()
+            .block_on(annotation_export::final_texture_yielding(
+                &rig.backdrop(),
+                &document,
+                &rig.context,
+            ))
+            .expect("drawn"),
+    );
+    let furthest = whole
+        .data
+        .iter()
+        .zip(&yielding.data)
+        .map(|(one, other)| one.abs_diff(*other))
+        .max();
+    assert!(furthest.is_some_and(|gap| gap <= 1), "{furthest:?}");
+    let jump = (1..whole.width)
+        .flat_map(|x| [(x, 20), (x, whole.height - 20)])
+        .map(|(x, y)| {
+            let (here, before) = (whole.at(x, y), whole.at(x - 1, y));
+            (0..3)
+                .map(|channel| here[channel].abs_diff(before[channel]))
+                .max()
+        })
+        .max();
+    assert!(jump.flatten().is_some_and(|jump| jump <= 6), "{jump:?}");
 }
 
 fn blur_covers_only_its_region_and_follows_it(rig: &Rig) {
@@ -1743,6 +1911,7 @@ fn ink_where(rig: &Rig, is_ink: impl Fn(i32, i32) -> bool) -> Rig {
         )
         .upcast(),
         cache: PixelCache::default(),
+        companions: CompanionPictures::default(),
     }
 }
 
@@ -1848,6 +2017,7 @@ fn a_blur_being_moved_keeps_no_trace_of_its_former_places(rig: &Rig) {
         context: rig.context.clone(),
         texture: rig.texture.clone(),
         cache: PixelCache::default(),
+        companions: CompanionPictures::default(),
     };
     for left in 0_u8..30 {
         rig.cache.start_a_frame();
@@ -1928,6 +2098,10 @@ fn dressed_pictures(rig: &Rig) {
     the_gradient_runs_from_the_first_colour_to_the_second(rig);
     nothing_masked_comes_back_with_a_dressing(rig);
     the_three_drawings_of_a_dressed_image_agree(rig);
+    a_format_adds_background_and_leaves_the_capture_alone(rig);
+    a_picture_fills_the_whole_background_without_being_stretched(rig);
+    the_blurred_background_is_opaque_and_never_shows_what_is_masked(rig);
+    the_picture_and_the_blur_have_no_seam_between_the_pieces(rig);
 }
 
 #[test]

@@ -1,7 +1,9 @@
 use gtk::prelude::*;
 use gtk::{gdk, glib, graphene, gsk};
 
-use crate::compare_hold::{Inset, NO_INSET, Region, WHOLE};
+use pigoune_core::annotations::Edges;
+
+use crate::compare_hold::{NO_INSET, Region, WHOLE};
 use crate::zoom_view::PigouneZoomView;
 
 const SIDE: i32 = 20;
@@ -131,9 +133,11 @@ pub fn the_original_fades_in_inside_the_frame_of_the_annotated_image(renderer: &
             "a cropped original shows only the cropped region, in the same frame"
         );
     }
-    let quarter = Inset {
-        across: 0.25,
-        down: 0.25,
+    let quarter = Edges {
+        left: 0.25,
+        top: 0.25,
+        right: 0.25,
+        bottom: 0.25,
     };
     view.set_comparison(Some((texture(blue, blue), WHOLE, quarter)));
     view.set_comparison_progress(1.0);

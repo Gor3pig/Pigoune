@@ -1,4 +1,5 @@
 mod bubble;
+mod companion;
 mod crop;
 mod dressing;
 mod dressing_memory;
@@ -21,9 +22,11 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Map;
 
 pub use bubble::{bubble_hit, bubble_outline, bubble_parts, bubble_tail, bubble_text_box};
+pub use companion::{Companion, CompanionFormat};
 pub use crop::{CropEditor, CropRatio, SMALLEST_SIDE};
 pub use dressing::{
-    Background, DressedFrame, Dressing, LARGEST_CORNERS, LARGEST_MARGIN, STRONGEST_SHADOW, Shadow,
+    Background, CanvasFormat, DressedFrame, Dressing, Edges, LARGEST_CORNERS, LARGEST_MARGIN,
+    STRONGEST_SHADOW, Shadow,
 };
 pub use dressing_memory::DressingMemory;
 pub use geometry::{
@@ -305,6 +308,26 @@ impl AnnotationDocument {
     #[must_use]
     pub fn shown_dressing(&self) -> Option<&Dressing> {
         self.dressing.as_ref().filter(|dressing| !dressing.hidden)
+    }
+
+    #[must_use]
+    pub fn same_capture_as(&self, other: &Self) -> bool {
+        self.crop == other.crop && self.objects == other.objects && self.extra == other.extra
+    }
+
+    #[must_use]
+    pub fn undressed(&self) -> Self {
+        let mut document = self.clone();
+        document.dressing = None;
+        document
+    }
+
+    #[must_use]
+    pub fn companions(&self) -> Vec<Companion> {
+        self.dressing
+            .iter()
+            .filter_map(Dressing::background_companion)
+            .collect()
     }
 
     #[must_use]

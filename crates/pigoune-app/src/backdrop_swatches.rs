@@ -1,8 +1,9 @@
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use gtk::cairo;
+use gettextrs::gettext;
 use gtk::prelude::*;
+use gtk::{cairo, gdk};
 use pigoune_core::annotations::{Background, Color};
 
 const SWATCH_HEIGHT: i32 = 34;
@@ -33,7 +34,9 @@ fn share(channel: u8) -> f64 {
 fn paint(context: &cairo::Context, background: Background, width: i32, height: i32) {
     let (exact_width, exact_height) = (f64::from(width), f64::from(height));
     match background {
-        Background::Transparent => paint_checks(context, width, height),
+        Background::Transparent | Background::Picture { .. } | Background::Blur => {
+            paint_checks(context, width, height);
+        }
         Background::Color { color } => {
             context.set_source_rgba(
                 share(color.r),
@@ -90,6 +93,118 @@ fn paint_checks(context: &cairo::Context, width: i32, height: i32) {
     }
 }
 
+pub struct PictureSwatches {
+    row: gtk::Box,
+    unlisted: gtk::ToggleButton,
+    buttons: RefCell<Vec<(Background, gtk::ToggleButton)>>,
+    picked: Picked,
+    showing: Rc<Cell<bool>>,
+}
+
+impl PictureSwatches {
+    pub fn new(picked: &Picked) -> Self {
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, SPACING);
+        row.set_homogeneous(true);
+        Self {
+            row,
+            unlisted: gtk::ToggleButton::new(),
+            buttons: RefCell::default(),
+            picked: picked.clone(),
+            showing: Rc::new(Cell::new(false)),
+        }
+    }
+
+    pub fn widget(&self) -> &gtk::Box {
+        &self.row
+    }
+
+    pub fn first(&self) -> Option<Background> {
+        self.buttons
+            .borrow()
+            .first()
+            .map(|(background, _)| *background)
+    }
+
+    pub fn show(&self, pictures: &[(Background, gdk::Texture)], current: Background) {
+        self.showing.set(true);
+        let is_offered = self
+            .buttons
+            .borrow()
+            .iter()
+            .map(|(background, _)| background)
+            .eq(pictures.iter().map(|(background, _)| background));
+        if !is_offered {
+            self.offer(pictures);
+        }
+        let buttons = self.buttons.borrow();
+        buttons
+            .iter()
+            .find(|(background, _)| *background == current)
+            .map_or(&self.unlisted, |(_, button)| button)
+            .set_active(true);
+        self.row.set_visible(!buttons.is_empty());
+        self.showing.set(false);
+    }
+
+    fn offer(&self, pictures: &[(Background, gdk::Texture)]) {
+        for (_, button) in self.buttons.take() {
+            self.row.remove(&button);
+        }
+        let buttons = pictures
+            .iter()
+            .enumerate()
+            .map(|(index, (background, texture))| {
+                let name =
+                    gettext("Picture {number}").replace("{number}", &(index + 1).to_string());
+                let button = self.button_of(*background, texture, &name);
+                self.row.append(&button);
+                (*background, button)
+            })
+            .collect();
+        self.buttons.replace(buttons);
+    }
+
+    fn button_of(
+        &self,
+        background: Background,
+        texture: &gdk::Texture,
+        name: &str,
+    ) -> gtk::ToggleButton {
+        let picture = gtk::Picture::for_paintable(texture);
+        picture.set_content_fit(gtk::ContentFit::Cover);
+        picture.set_can_shrink(true);
+        picture.set_height_request(SWATCH_HEIGHT);
+        let button = swatch_button(picture.upcast_ref(), name);
+        button.set_group(Some(&self.unlisted));
+        let (picked, showing) = (self.picked.clone(), self.showing.clone());
+        button.connect_toggled(move |button| {
+            if button.is_active() && !showing.get() {
+                picked(background);
+            }
+        });
+        button
+    }
+
+    #[cfg(test)]
+    pub fn buttons(&self) -> Vec<gtk::ToggleButton> {
+        self.buttons
+            .borrow()
+            .iter()
+            .map(|(_, button)| button.clone())
+            .collect()
+    }
+}
+
+fn swatch_button(content: &gtk::Widget, name: &str) -> gtk::ToggleButton {
+    let button = gtk::ToggleButton::new();
+    button.set_child(Some(content));
+    button.set_overflow(gtk::Overflow::Hidden);
+    button.add_css_class("backdrop-swatch");
+    button.set_tooltip_text(Some(name));
+    button.update_property(&[gtk::accessible::Property::Label(name)]);
+    button
+}
+
 impl Swatch {
     fn new(name: &str) -> Self {
         let background = Rc::new(Cell::new(Background::Transparent));
@@ -99,12 +214,7 @@ impl Swatch {
         area.set_draw_func(move |_, context, width, height| {
             paint(context, painted.get(), width, height);
         });
-        let button = gtk::ToggleButton::new();
-        button.set_child(Some(&area));
-        button.set_overflow(gtk::Overflow::Hidden);
-        button.add_css_class("backdrop-swatch");
-        button.set_tooltip_text(Some(name));
-        button.update_property(&[gtk::accessible::Property::Label(name)]);
+        let button = swatch_button(area.upcast_ref(), name);
         Self {
             button,
             area,

@@ -11,13 +11,14 @@ use pigoune_core::annotations::{
     LayerMove, Options, Point, Rect, Shape, Snapping, Tool, ToolDefinition, Value, bubble_text_box,
     layer_entries,
 };
-use pigoune_core::{AssetId, write_new_file};
+use pigoune_core::{AssetId, CompanionPicture, write_new_file};
 
 use crate::annotation_export;
 use crate::annotation_render::{self, HANDLE_REACH_PIXELS};
 use crate::asset_preview::zoom_text;
 use crate::capture_draft;
 use crate::color_sampler;
+use crate::companion_pictures::CompanionPictures;
 use crate::editor_options::{self, Notify, OptionEvent, OptionRow};
 use crate::editor_tool::EditorTool;
 use crate::held_modifiers::held;
@@ -41,6 +42,7 @@ pub struct EditedCapture {
     pub item: Option<AssetId>,
     pub source_png: Vec<u8>,
     pub document: AnnotationDocument,
+    pub pictures: Vec<CompanionPicture>,
 }
 
 const TOOLS_PER_ROW: usize = 6;
@@ -78,6 +80,7 @@ mod imp {
     };
 
     use crate::backdrop_panel::BackdropPanel;
+    use crate::companion_pictures::CompanionPictures;
     use crate::editor_tool::EditorTool;
     use crate::zoom_view::PigouneZoomView;
 
@@ -224,6 +227,11 @@ mod imp {
         pub backdrop_memory: RefCell<DressingMemory>,
         pub backdrop_settings: RefCell<Option<gio::Settings>>,
         pub matched_gradients: RefCell<Option<[Background; MATCHED_GRADIENTS]>>,
+        pub companions: RefCell<CompanionPictures>,
+        pub offered_pictures: RefCell<Vec<Background>>,
+        pub blurred_capture: RefCell<Option<(AnnotationDocument, gtk::gdk::Texture)>>,
+        pub blur_pending: Cell<bool>,
+        pub on_picture_wanted: RefCell<Option<ClosedCallback>>,
     }
 
     #[glib::object_subclass]
@@ -328,6 +336,12 @@ impl PigouneEditor {
         self.imp().on_save.replace(Some(Box::new(callback)));
     }
 
+    pub fn connect_picture_wanted(&self, callback: impl Fn() + 'static) {
+        self.imp()
+            .on_picture_wanted
+            .replace(Some(Box::new(callback)));
+    }
+
     pub fn connect_notice(&self, callback: impl Fn(&str) + 'static) {
         self.imp().on_notice.replace(Some(Box::new(callback)));
     }
@@ -339,7 +353,13 @@ impl PigouneEditor {
         let imp = self.imp();
         imp.draft_generation.set(imp.draft_generation.get() + 1);
         imp.original_in_draft.set(true);
+        let pictures = image
+            .parent()
+            .map_or_else(CompanionPictures::default, |folder| {
+                CompanionPictures::of_a_draft(folder, &document)
+            });
         self.show_texture(&texture, Some(EditSession::restored(document)), None);
+        self.hold_companions(pictures);
         if new_picture::is_a_png(&kept) {
             imp.original_png.replace(Some(kept));
         } else {
@@ -348,8 +368,20 @@ impl PigouneEditor {
         Ok(())
     }
 
+    #[cfg(test)]
     pub fn open_item(&self, asset: AssetId, texture: &gdk::Texture, document: AnnotationDocument) {
+        self.open_item_with(asset, texture, document, CompanionPictures::default());
+    }
+
+    pub fn open_item_with(
+        &self,
+        asset: AssetId,
+        texture: &gdk::Texture,
+        document: AnnotationDocument,
+        companions: CompanionPictures,
+    ) {
         self.show_texture(texture, Some(EditSession::new(document)), Some(asset));
+        self.hold_companions(companions);
     }
 
     pub fn flush_draft(&self) -> bool {
@@ -361,7 +393,13 @@ impl PigouneEditor {
         let document = drawing.session.document();
         let draft = capture_draft::Draft::standard();
         let is_current = draft.load().is_some_and(|(_, stored)| stored == *document);
-        is_current || draft.store_document(document).is_ok()
+        let are_pictures_kept = imp
+            .companions
+            .borrow()
+            .to_store(document)
+            .iter()
+            .all(|picture| draft.store_companion(picture).is_ok());
+        are_pictures_kept && (is_current || draft.store_document(document).is_ok())
     }
 
     pub fn finish_draft(&self) -> bool {
@@ -543,6 +581,7 @@ impl PigouneEditor {
             self.choose_tool(EditorTool::Select);
         }
         imp.matched_gradients.replace(None);
+        self.forget_companions();
         imp.pixel_cache.clear();
         self.forget_original();
         imp.tool_memory
@@ -575,6 +614,7 @@ impl PigouneEditor {
         imp.drawing.borrow_mut().crop_editor = None;
         imp.zoom_view.show_image(None, 1, 1, false);
         imp.pixel_cache.clear();
+        self.forget_companions();
         self.forget_original();
     }
 
@@ -1313,6 +1353,7 @@ impl PigouneEditor {
         let context = self.pango_context();
         let texture = imp.zoom_view.texture();
         let renderer = self.native().and_then(|native| native.renderer());
+        let companions = imp.companions.borrow();
         let backdrop = texture
             .as_ref()
             .zip(renderer.as_ref())
@@ -1320,6 +1361,7 @@ impl PigouneEditor {
                 texture,
                 renderer,
                 cache: &imp.pixel_cache,
+                companions: &companions,
             });
         annotation_render::append_document(
             snapshot,
@@ -2064,10 +2106,12 @@ impl PigouneEditor {
         let imp = self.imp();
         let texture = imp.zoom_view.texture()?;
         let renderer = self.native()?.renderer()?;
+        let companions = imp.companions.borrow();
         let backdrop = annotation_render::Backdrop {
             texture: &texture,
             renderer: &renderer,
             cache: &imp.pixel_cache,
+            companions: &companions,
         };
         Some(work(&backdrop))
     }
@@ -2258,11 +2302,13 @@ impl PigouneEditor {
         }
         self.commit_what_is_shown();
         let document = imp.drawing.borrow().session.document().clone();
+        let pictures = imp.companions.borrow().to_store(&document);
         imp.on_save.borrow().as_ref().is_some_and(|on_save| {
             on_save(&EditedCapture {
                 item,
                 source_png,
                 document,
+                pictures,
             })
         })
     }

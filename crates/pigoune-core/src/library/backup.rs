@@ -83,7 +83,7 @@ pub struct BackupPlan {
     folder_name: String,
     snapshot: Snapshot,
     include_trash: bool,
-    assets: Vec<AssetId>,
+    assets: Vec<(AssetId, PathBuf)>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -157,15 +157,20 @@ impl Library {
         })
     }
 
-    fn backed_up_assets(&self, include_trash: bool) -> Result<Vec<AssetId>, LibraryError> {
+    fn backed_up_assets(
+        &self,
+        include_trash: bool,
+    ) -> Result<Vec<(AssetId, PathBuf)>, LibraryError> {
         let query = if include_trash {
-            "SELECT id FROM assets"
+            "SELECT id, stored_path FROM assets"
         } else {
-            "SELECT id FROM assets WHERE trashed_at_unix_ms IS NULL"
+            "SELECT id, stored_path FROM assets WHERE trashed_at_unix_ms IS NULL"
         };
         let mut statement = self.connection.prepare(query)?;
         Ok(statement
-            .query_map([], |row| row.get(0))?
+            .query_map([], |row| {
+                Ok((row.get(0)?, PathBuf::from(row.get::<_, String>(1)?)))
+            })?
             .collect::<Result<_, _>>()?)
     }
 }
@@ -271,10 +276,8 @@ impl BackupPlan {
             size: database_size,
         }];
         let mut unavailable = 0;
-        for asset in &self.assets {
-            let before = entries.len();
-            self.list_asset_files(*asset, &mut entries);
-            if entries.len() == before {
+        for (asset, stored_path) in &self.assets {
+            if !self.list_asset_files(*asset, stored_path, &mut entries) {
                 unavailable += 1;
             }
         }
@@ -284,14 +287,20 @@ impl BackupPlan {
         })
     }
 
-    fn list_asset_files(&self, asset: AssetId, entries: &mut Vec<Entry>) {
+    fn list_asset_files(
+        &self,
+        asset: AssetId,
+        stored_path: &Path,
+        entries: &mut Vec<Entry>,
+    ) -> bool {
         let folder = layout::asset_dir(&self.root, asset);
         if fs::symlink_metadata(&folder).is_ok_and(|metadata| metadata.is_symlink()) {
-            return;
+            return false;
         }
         let Ok(listing) = fs::read_dir(&folder) else {
-            return;
+            return false;
         };
+        let mut has_original = false;
         let mut found: Vec<_> = listing.filter_map(Result::ok).collect();
         found.sort_by_key(fs::DirEntry::file_name);
         for item in found {
@@ -304,6 +313,8 @@ impl BackupPlan {
             if !metadata.is_file() {
                 continue;
             }
+            has_original |=
+                !layout::is_companion_name(&file_name) || stored_path.ends_with(&file_name);
             entries.push(Entry {
                 kind: EntryKind::AssetFile,
                 name: format!(
@@ -318,6 +329,7 @@ impl BackupPlan {
                 size: metadata.len(),
             });
         }
+        has_original
     }
 
     fn write_archive<F: FnMut(BackupProgress) -> ControlFlow<()>>(

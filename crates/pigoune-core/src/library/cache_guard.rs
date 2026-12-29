@@ -259,6 +259,30 @@ fn write_cache_file(
         .and_then(OsStr::to_str)
         .ok_or_else(invalid_destination)?;
     create_cache_folder(folder)?;
+    write_in(folder, name, destination, content, style)
+}
+
+pub(super) fn write_beside_original(
+    destination: &Path,
+    content: &[u8],
+) -> Result<(), LibraryError> {
+    let folder = destination.parent().ok_or_else(invalid_destination)?;
+    let name = destination
+        .file_name()
+        .and_then(OsStr::to_str)
+        .ok_or_else(invalid_destination)?;
+    write_in(folder, name, destination, content, Temporary::Visible)?;
+    fs::File::open(folder)?.sync_all()?;
+    Ok(())
+}
+
+fn write_in(
+    folder: &Path,
+    name: &str,
+    destination: &Path,
+    content: &[u8],
+    style: Temporary,
+) -> Result<(), LibraryError> {
     clear_old_temporaries(folder, name, style)?;
     let (mut file, temporary) = create_temporary(folder, name, style)?;
     let written = file.write_all(content).and_then(|()| match style {

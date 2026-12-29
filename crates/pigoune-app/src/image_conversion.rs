@@ -20,6 +20,10 @@ const QUICK_COMPRESSION: u8 = 20;
 const WHITE: [u8; 3] = [255, 255, 255];
 const BLACK: [u8; 3] = [0, 0, 0];
 const BLUR_REDUCTION: u32 = 8;
+const BLURRED_SIDE: u32 = 256;
+const BLURRED_PARTS: u32 = 20;
+pub const COPY_SIDE: u32 = 2560;
+const COPY_QUALITY: u8 = 90;
 const LARGEST_TILE_SCREENS: u64 = 4;
 const LARGEST_WALLPAPER_SOURCE: f64 = 8192.0;
 const LONGEST_TILE: f64 = 1_000_000.0;
@@ -669,6 +673,45 @@ async fn encode_frame(
 pub async fn png_bytes(texture: &gdk::Texture) -> Result<Vec<u8>, ConversionError> {
     let texture = texture.clone();
     aside(move || compact_png(&texture)).await
+}
+
+pub struct ReducedCopy {
+    pub jpeg: Vec<u8>,
+    pub average: [u8; 3],
+}
+
+pub async fn reduced_copy(texture: &gdk::Texture) -> Result<ReducedCopy, ConversionError> {
+    let texture = texture.clone();
+    let (small, average) = aside(move || {
+        let image = pixels_of(&texture)?;
+        let (width, height) = fitted_within(image.width(), image.height(), COPY_SIDE);
+        let small = image.shrunk_to(width, height).over_color(WHITE);
+        let average = small.average_color();
+        Ok((small, average))
+    })
+    .await??;
+    let settings = ConversionSettings {
+        format: TargetFormat::Jpeg,
+        quality: COPY_QUALITY,
+        keep_transparency: false,
+        background: WHITE,
+        ..ConversionSettings::default()
+    };
+    Ok(ReducedCopy {
+        jpeg: encode(small, settings).await?,
+        average,
+    })
+}
+
+pub fn blurred(texture: &gdk::Texture) -> Option<gdk::Texture> {
+    let image = pixels_of(texture).ok()?;
+    let (width, height) = fitted_within(image.width(), image.height(), BLURRED_SIDE);
+    let small = image.shrunk_to(width, height);
+    let backing = small.average_color();
+    let blurred = small
+        .over_color(backing)
+        .blurred((width.max(height) / BLURRED_PARTS).max(1));
+    texture_of(width, height, PixelLayout::RGBA, blurred.into_pixels()).ok()
 }
 
 pub async fn quick_png_bytes(texture: &gdk::Texture) -> Result<Vec<u8>, ConversionError> {

@@ -370,6 +370,7 @@ fn annotate(
             item: Some(id),
             source_png: Vec::new(),
             document: AnnotationDocument::new(crop, objects),
+            pictures: Vec::new(),
         },
     ));
 }

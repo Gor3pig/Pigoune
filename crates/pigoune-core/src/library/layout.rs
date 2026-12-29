@@ -1,6 +1,7 @@
 use std::path::{Component, Path, PathBuf};
 
 use super::{AssetId, LibraryError};
+use crate::annotations::Companion;
 
 pub const LIBRARY_EXTENSION: &str = "pigoune";
 pub const DATABASE_FILE_NAME: &str = "library.db";
@@ -212,6 +213,27 @@ pub fn is_unfinished_replacement_in(folder: &Path, entry_name: &str) -> bool {
         .file_name()
         .and_then(|name| AssetId::parse(&name.to_string_lossy()))
         .is_some_and(|id| unfinished_replacement_name(id) == entry_name)
+}
+
+pub fn is_companion_name(entry_name: &str) -> bool {
+    if Companion::parse(entry_name).is_some() {
+        return true;
+    }
+    let Some((stem, random)) = entry_name
+        .strip_suffix(UNFINISHED_IMPORT_SUFFIX)
+        .and_then(|rest| rest.split_once('.'))
+    else {
+        return false;
+    };
+    random.len() == RANDOM_TEXT_LENGTH
+        && random.bytes().all(|byte| byte.is_ascii_hexdigit())
+        && Companion::parse(&format!("{stem}.png")).is_some()
+}
+
+pub fn asset_of_companion(path: &Path) -> Option<AssetId> {
+    let name = path.file_name()?.to_str()?;
+    let id = AssetId::parse(path.parent()?.file_name()?.to_str()?)?;
+    (is_companion_name(name) && is_stored_path_of(id, path)).then_some(id)
 }
 
 pub fn is_unfinished_import(entry_name: &str) -> bool {

@@ -7,6 +7,7 @@ use pigoune_core::annotations::AnnotationDocument;
 
 use crate::annotation_export;
 use crate::annotation_render::{Backdrop, PixelCache};
+use crate::companion_pictures::CompanionPictures;
 use crate::image_conversion;
 use crate::load_slots::LoadSlots;
 use crate::thumbnails::{self, until_its_end};
@@ -59,7 +60,8 @@ async fn flattened(
     }
     let document = AnnotationDocument::from_json(&render.document).ok()?;
     let texture = load_source(source).await?;
-    let flat = render_flat_yielding(&texture, &document, widget).await?;
+    let companions = CompanionPictures::load(&render.folder, &document).await;
+    let flat = render_flat_yielding(&texture, &document, &companions, widget).await?;
     let png = image_conversion::quick_png_bytes(&flat).await.ok()?;
     pigoune_core::write_render_file(&render.file, &png).ok()?;
     Some(render.file.clone())
@@ -80,6 +82,7 @@ pub fn png_size(file: &Path) -> Option<(u32, u32)> {
 pub async fn render_flat_yielding(
     texture: &gdk::Texture,
     document: &AnnotationDocument,
+    companions: &CompanionPictures,
     widget: &impl IsA<gtk::Widget>,
 ) -> Option<gdk::Texture> {
     let renderer = widget.native()?.renderer()?;
@@ -88,6 +91,7 @@ pub async fn render_flat_yielding(
         texture,
         renderer: &renderer,
         cache: &cache,
+        companions,
     };
     annotation_export::final_texture_yielding(&backdrop, document, &widget.pango_context()).await
 }
@@ -100,12 +104,14 @@ pub async fn reduced(
 ) -> Option<gdk::Texture> {
     let document = AnnotationDocument::from_json(&render.document).ok()?;
     let texture = load_source(source).await?;
+    let companions = CompanionPictures::load(&render.folder, &document).await;
     let renderer = widget.native()?.renderer()?;
     let cache = PixelCache::default();
     let backdrop = Backdrop {
         texture: &texture,
         renderer: &renderer,
         cache: &cache,
+        companions: &companions,
     };
     annotation_export::reduced_texture(&backdrop, &document, &widget.pango_context(), longest_side)
 }

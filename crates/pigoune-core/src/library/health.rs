@@ -152,7 +152,11 @@ impl HealthPlan {
             .collect();
         let mut found = Vec::new();
         collect_files(&self.root, &layout::files_dir(&self.root), &mut found);
-        found.retain(|file| !recorded.contains(file.as_path()));
+        let known: HashSet<AssetId> = self.targets.iter().map(|target| target.id).collect();
+        found.retain(|file| {
+            !recorded.contains(file.as_path())
+                && !layout::asset_of_companion(file).is_some_and(|id| known.contains(&id))
+        });
         found.sort();
         found
     }

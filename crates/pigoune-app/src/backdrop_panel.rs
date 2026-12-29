@@ -3,16 +3,19 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use gettextrs::gettext;
+use gtk::gdk;
 use pigoune_core::annotations::{
-    Background, Color, Dressing, LARGEST_CORNERS, LARGEST_MARGIN, MATCHED_GRADIENTS,
+    Background, CanvasFormat, Color, Dressing, LARGEST_CORNERS, LARGEST_MARGIN, MATCHED_GRADIENTS,
     STRONGEST_SHADOW,
 };
 
-use crate::backdrop_swatches::BackdropSwatches;
+use crate::backdrop_swatches::{BackdropSwatches, PictureSwatches};
 use crate::gesture_slider::{self, GestureSlider, SliderEvent};
 
 const MATCHED: &str = "matched";
+const PICTURE: &str = "picture";
 const COLOR: &str = "color";
+const BLUR: &str = "blur";
 const INSET: i32 = 12;
 const SPACING: i32 = 8;
 
@@ -37,6 +40,7 @@ pub enum BackdropChange {
     Margin(u32),
     Corners(u32),
     Shadow(u32),
+    Format(CanvasFormat),
 }
 
 impl BackdropChange {
@@ -48,6 +52,7 @@ impl BackdropChange {
             Self::Margin(margin) => changed.margin = margin,
             Self::Corners(corners) => changed.corners = corners,
             Self::Shadow(shadow) => changed.shadow = shadow,
+            Self::Format(format) => changed.format = format,
         }
         changed
     }
@@ -58,6 +63,7 @@ pub enum BackdropEvent {
     Changed(BackdropChange),
     SeriesBegin,
     SeriesEnd,
+    PictureWanted,
     Removed,
 }
 
@@ -68,7 +74,9 @@ pub struct BackdropPanel {
     families: adw::ToggleGroup,
     stack: gtk::Stack,
     gradients: Rc<BackdropSwatches>,
+    pictures: Rc<PictureSwatches>,
     colors: Rc<BackdropSwatches>,
+    formats: adw::ToggleGroup,
     margin: GestureSlider,
     corners: GestureSlider,
     shadow: GestureSlider,
@@ -102,7 +110,54 @@ fn family_of(background: Background) -> &'static str {
     match background {
         Background::Gradient { .. } => MATCHED,
         Background::Color { .. } | Background::Transparent => COLOR,
+        Background::Picture { .. } => PICTURE,
+        Background::Blur => BLUR,
     }
+}
+
+fn name_of(format: CanvasFormat) -> &'static str {
+    match format {
+        CanvasFormat::Auto => "auto",
+        CanvasFormat::Square => "square",
+        CanvasFormat::Wide => "wide",
+        CanvasFormat::Banner => "banner",
+    }
+}
+
+fn label_of(format: CanvasFormat) -> String {
+    match format {
+        CanvasFormat::Auto => gettext("Auto"),
+        CanvasFormat::Square => gettext("Square"),
+        CanvasFormat::Wide => "16:9".to_owned(),
+        CanvasFormat::Banner => gettext("Banner"),
+    }
+}
+
+fn segments(title: &str, choices: &[(&'static str, String)]) -> adw::ToggleGroup {
+    let group = adw::ToggleGroup::new();
+    group.add_css_class("backdrop-segments");
+    for (name, label) in choices {
+        group.add(adw::Toggle::builder().name(*name).label(label).build());
+    }
+    group
+        .upcast_ref::<gtk::Widget>()
+        .update_property(&[gtk::accessible::Property::Label(title)]);
+    group
+}
+
+fn titled_box(title: &str, parts: &[&gtk::Widget]) -> gtk::Box {
+    let content = gtk::Box::new(gtk::Orientation::Vertical, SPACING);
+    content.set_margin_top(INSET);
+    content.set_margin_bottom(INSET);
+    content.set_margin_start(INSET);
+    content.set_margin_end(INSET);
+    let label = gtk::Label::new(Some(title));
+    label.set_xalign(0.0);
+    content.append(&label);
+    for part in parts {
+        content.append(*part);
+    }
+    content
 }
 
 fn plain_row(child: &impl IsA<gtk::Widget>) -> gtk::ListBoxRow {
@@ -161,22 +216,29 @@ impl BackdropPanel {
         let gradients = Rc::new(BackdropSwatches::new(&gradient_names(), &picked));
         let colors = Rc::new(BackdropSwatches::new(&color_names(), &picked));
         colors.offer(&COLORS);
-        let families = adw::ToggleGroup::new();
-        families.set_homogeneous(true);
-        for (name, label) in [(MATCHED, gettext("Matched")), (COLOR, gettext("Color"))] {
-            families.add(adw::Toggle::builder().name(name).label(label).build());
-        }
-        families
-            .upcast_ref::<gtk::Widget>()
-            .update_property(&[gtk::accessible::Property::Label(&gettext("Background"))]);
+        let pictures = Rc::new(PictureSwatches::new(&picked));
+        let families = segments(
+            &gettext("Background"),
+            &[
+                (MATCHED, gettext("Matched")),
+                (PICTURE, gettext("Image")),
+                (COLOR, gettext("Color")),
+                (BLUR, gettext("Blur")),
+            ],
+        );
         let stack = gtk::Stack::new();
         stack.set_vhomogeneous(false);
         stack.add_named(gradients.widget(), Some(MATCHED));
+        stack.add_named(&Self::picture_page(&pictures, &guarded), Some(PICTURE));
         stack.add_named(colors.widget(), Some(COLOR));
-        Self::follow_families(&families, &gradients, &colors, &picked);
+        stack.add_named(&Self::blur_page(), Some(BLUR));
+        Self::follow_families(&families, (&gradients, &pictures, &colors), &guarded);
         let group = adw::PreferencesGroup::new();
         group.set_title(&gettext("Backdrop"));
-        group.add(&plain_row(&Self::background_box(&families, &stack)));
+        group.add(&plain_row(&titled_box(
+            &gettext("Background"),
+            &[families.upcast_ref(), stack.upcast_ref()],
+        )));
         let margin = slider(
             &gettext("Margin"),
             LARGEST_MARGIN,
@@ -198,6 +260,11 @@ impl BackdropPanel {
         for slider in [&margin, &corners, &shadow] {
             group.add(&slider.row);
         }
+        let formats = Self::formats_offered(&guarded);
+        group.add(&plain_row(&titled_box(
+            &gettext("Format"),
+            &[formats.upcast_ref()],
+        )));
         let size = adw::ActionRow::new();
         size.set_title(&gettext("Final Size"));
         size.add_css_class("property");
@@ -211,7 +278,9 @@ impl BackdropPanel {
             families,
             stack,
             gradients,
+            pictures,
             colors,
+            formats,
             margin,
             corners,
             shadow,
@@ -220,36 +289,67 @@ impl BackdropPanel {
         }
     }
 
-    fn background_box(families: &adw::ToggleGroup, stack: &gtk::Stack) -> gtk::Box {
-        let content = gtk::Box::new(gtk::Orientation::Vertical, SPACING);
-        content.set_margin_top(INSET);
-        content.set_margin_bottom(INSET);
-        content.set_margin_start(INSET);
-        content.set_margin_end(INSET);
-        let title = gtk::Label::new(Some(&gettext("Background")));
-        title.set_xalign(0.0);
-        content.append(&title);
-        content.append(families);
-        content.append(stack);
-        content
+    fn formats_offered(notify: &Notify) -> adw::ToggleGroup {
+        let formats = segments(
+            &gettext("Format"),
+            &CanvasFormat::ALL.map(|format| (name_of(format), label_of(format))),
+        );
+        let notify = notify.clone();
+        formats.connect_active_name_notify(move |formats| {
+            let active = formats.active_name();
+            let format = CanvasFormat::ALL
+                .into_iter()
+                .find(|format| active.as_deref() == Some(name_of(*format)));
+            if let Some(format) = format {
+                notify(BackdropEvent::Changed(BackdropChange::Format(format)));
+            }
+        });
+        formats
+    }
+
+    fn picture_page(pictures: &PictureSwatches, notify: &Notify) -> gtk::Box {
+        let choose = gtk::Button::with_label(&gettext("Choose from the Library…"));
+        let notify = notify.clone();
+        choose.connect_clicked(move |_| notify(BackdropEvent::PictureWanted));
+        let page = gtk::Box::new(gtk::Orientation::Vertical, SPACING);
+        page.append(pictures.widget());
+        page.append(&choose);
+        page
+    }
+
+    fn blur_page() -> gtk::Label {
+        let label = gtk::Label::new(Some(&gettext(
+            "Your image, enlarged and blurred. What you masked stays masked.",
+        )));
+        label.set_wrap(true);
+        label.set_xalign(0.0);
+        label.add_css_class("dim-label");
+        label.add_css_class("caption");
+        label
     }
 
     fn follow_families(
         families: &adw::ToggleGroup,
-        gradients: &Rc<BackdropSwatches>,
-        colors: &Rc<BackdropSwatches>,
-        picked: &Rc<dyn Fn(Background)>,
+        (gradients, pictures, colors): (
+            &Rc<BackdropSwatches>,
+            &Rc<PictureSwatches>,
+            &Rc<BackdropSwatches>,
+        ),
+        notify: &Notify,
     ) {
-        let (gradients, colors, picked) = (gradients.clone(), colors.clone(), picked.clone());
+        let (gradients, pictures, colors) = (gradients.clone(), pictures.clone(), colors.clone());
+        let notify = notify.clone();
         families.connect_active_name_notify(move |families| {
-            let swatches = match families.active_name().as_deref() {
-                Some(MATCHED) => &gradients,
-                Some(COLOR) => &colors,
+            let wanted = match families.active_name().as_deref() {
+                Some(MATCHED) => gradients.first(),
+                Some(PICTURE) => pictures.first(),
+                Some(COLOR) => colors.first(),
+                Some(BLUR) => Some(Background::Blur),
                 _ => return,
             };
-            if let Some(first) = swatches.first() {
-                picked(first);
-            }
+            notify(wanted.map_or(BackdropEvent::PictureWanted, |background| {
+                BackdropEvent::Changed(BackdropChange::Background(background))
+            }));
         });
     }
 
@@ -257,11 +357,19 @@ impl BackdropPanel {
         &self.group
     }
 
-    pub fn show(&self, dressing: &Dressing, gradients: &[Background], size: &str) {
+    pub fn show(
+        &self,
+        dressing: &Dressing,
+        gradients: &[Background],
+        pictures: &[(Background, gdk::Texture)],
+        size: &str,
+    ) {
         self.showing.set(true);
         self.gradients.offer(gradients);
         self.gradients.show(dressing.background);
         self.colors.show(dressing.background);
+        self.pictures.show(pictures, dressing.background);
+        self.formats.set_active_name(Some(name_of(dressing.format)));
         let family = family_of(dressing.background);
         self.families.set_active_name(Some(family));
         self.stack.set_visible_child_name(family);
@@ -282,6 +390,25 @@ impl BackdropPanel {
     }
 
     #[cfg(test)]
+    pub fn formats(&self) -> &adw::ToggleGroup {
+        &self.formats
+    }
+
+    #[cfg(test)]
+    pub fn pictures(&self) -> Vec<gtk::ToggleButton> {
+        self.pictures.buttons()
+    }
+
+    #[cfg(test)]
+    pub fn choose_picture(&self) -> gtk::Button {
+        self.stack
+            .child_by_name(PICTURE)
+            .and_then(|page| page.last_child())
+            .and_downcast()
+            .expect("the button that opens the library")
+    }
+
+    #[cfg(test)]
     pub fn families(&self) -> &adw::ToggleGroup {
         &self.families
     }
@@ -299,7 +426,7 @@ impl BackdropPanel {
 
 #[cfg(test)]
 mod tests {
-    use pigoune_core::annotations::{Background, Dressing};
+    use pigoune_core::annotations::{Background, CanvasFormat, Dressing};
 
     use super::{BackdropChange, COLORS};
 
@@ -321,6 +448,10 @@ mod tests {
                 Dressing::new(COLORS[0], 4, 9, 6),
             ),
             (BackdropChange::Shadow(9), Dressing::new(COLORS[0], 4, 5, 9)),
+            (
+                BackdropChange::Format(CanvasFormat::Wide),
+                Dressing::new(COLORS[0], 4, 5, 6).with_format(CanvasFormat::Wide),
+            ),
             (
                 BackdropChange::Background(COLORS[2]),
                 Dressing::new(COLORS[2], 4, 5, 6),

@@ -29,6 +29,10 @@ impl ImportBatch {
         self.staged.push((staging, destination));
     }
 
+    pub(super) fn last_staged(&self) -> Option<&Path> {
+        self.staged.last().map(|(staging, _)| staging.path())
+    }
+
     pub(super) fn note_restored(&mut self, asset: AssetId) {
         self.restored.push(asset);
     }

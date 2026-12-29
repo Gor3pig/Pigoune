@@ -246,6 +246,35 @@ impl RgbaImage {
     }
 
     #[must_use]
+    pub fn average_color(&self) -> [u8; 3] {
+        let mut sums = [0_u64; CHANNELS];
+        for pixel in self.pixels.as_chunks::<CHANNELS>().0 {
+            let alpha = u64::from(pixel[ALPHA]);
+            for channel in 0..ALPHA {
+                sums[channel] += u64::from(pixel[channel]) * alpha;
+            }
+            sums[ALPHA] += alpha;
+        }
+        let share = |sum: u64| {
+            sum.checked_div(sums[ALPHA])
+                .and_then(|average| u8::try_from(average).ok())
+                .unwrap_or(u8::MAX)
+        };
+        [share(sums[0]), share(sums[1]), share(sums[2])]
+    }
+
+    #[must_use]
+    pub fn over_color(&self, color: [u8; 3]) -> Self {
+        let mut image = self.clone();
+        for pixel in image.pixels.as_chunks_mut::<CHANNELS>().0 {
+            let mut below = [color[0], color[1], color[2], u8::MAX];
+            blend_over(&mut below, pixel);
+            *pixel = below;
+        }
+        image
+    }
+
+    #[must_use]
     pub fn blurred(&self, radius: u32) -> Self {
         let mut values: Vec<f64> = premultiply(&self.pixels);
         for _ in 0..BLUR_PASSES {
@@ -905,6 +934,28 @@ mod tests {
         assert!(at(2, 2) < 255);
         assert!(at(1, 2) > 0);
         assert!(at(2, 2) >= at(0, 0));
+    }
+
+    #[test]
+    fn the_average_color_leaves_out_what_is_transparent() {
+        let pixels = vec![200, 100, 0, 255, 0, 0, 0, 0, 100, 100, 100, 255];
+        let image = RgbaImage::new(3, 1, pixels).expect("an image");
+        assert_eq!(image.average_color(), [150, 100, 50]);
+        assert_eq!(
+            uniform(2, 2, [9, 9, 9, 0]).average_color(),
+            [255, 255, 255],
+            "nothing to see is white"
+        );
+    }
+
+    #[test]
+    fn a_picture_over_a_color_has_no_transparency_left() {
+        let pixels = vec![200, 100, 0, 255, 7, 7, 7, 0];
+        let image = RgbaImage::new(2, 1, pixels).expect("an image");
+        assert_eq!(
+            image.over_color([1, 2, 3]).pixels(),
+            [200, 100, 0, 255, 1, 2, 3, 255]
+        );
     }
 
     #[test]

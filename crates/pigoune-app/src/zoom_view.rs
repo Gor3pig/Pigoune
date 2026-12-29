@@ -3,8 +3,9 @@ use std::rc::Rc;
 use adw::prelude::*;
 use adw::subclass::prelude::*;
 use gtk::{gdk, glib, graphene, gsk};
+use pigoune_core::annotations::Edges;
 
-use crate::compare_hold::{self, Inset, Region};
+use crate::compare_hold::{self, Region};
 use crate::zoom_math::{self, Point, Size};
 
 const WHEEL_ZOOM_FACTOR: f64 = 1.25;
@@ -55,7 +56,7 @@ mod imp {
     use gtk::{gdk, glib};
 
     use super::{
-        Framing, Inset, OverlayCallback, PointerCallback, Region, UnderlayCallback,
+        Edges, Framing, OverlayCallback, PointerCallback, Region, UnderlayCallback,
         ZoomChangedCallback,
     };
     use crate::zoom_math::{Point, Size};
@@ -86,7 +87,7 @@ mod imp {
         pub ctrl_held: Cell<bool>,
         pub drag_origin: Cell<Point>,
         pub cursor_override: RefCell<Option<String>>,
-        pub comparison: RefCell<Option<(gdk::Texture, Region, Inset)>>,
+        pub comparison: RefCell<Option<(gdk::Texture, Region, Edges)>>,
         pub comparison_progress: Cell<f64>,
     }
 
@@ -320,7 +321,7 @@ impl PigouneZoomView {
         }
     }
 
-    pub fn set_comparison(&self, layer: Option<(gdk::Texture, Region, Inset)>) {
+    pub fn set_comparison(&self, layer: Option<(gdk::Texture, Region, Edges)>) {
         let imp = self.imp();
         imp.comparison.replace(layer);
         imp.comparison_progress.set(0.0);
@@ -334,7 +335,7 @@ impl PigouneZoomView {
     }
 
     #[cfg(test)]
-    pub fn comparison_inset(&self) -> Option<Inset> {
+    pub fn comparison_inset(&self) -> Option<Edges> {
         let layer = self.imp().comparison.borrow();
         layer.as_ref().map(|(_, _, inset)| *inset)
     }

@@ -4,6 +4,7 @@ use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 use gtk::glib;
+use pigoune_core::CompanionPicture;
 use pigoune_core::annotations::AnnotationDocument;
 
 const FOLDER_NAME: &str = "capture-draft";
@@ -11,6 +12,7 @@ const ORIGINAL_NAME: &str = "original.png";
 const DOCUMENT_NAME: &str = "document.json";
 const UNFINISHED_NAME: &str = "document.json.unfinished";
 const UNFINISHED_ORIGINAL_NAME: &str = "original.png.unfinished";
+const UNFINISHED_COMPANION_NAME: &str = "companion.unfinished";
 const OWNER_ONLY: u32 = 0o700;
 
 pub fn create_private_folder(folder: &Path) -> io::Result<()> {
@@ -74,6 +76,14 @@ impl Draft {
     pub fn store_document(&self, document: &AnnotationDocument) -> io::Result<()> {
         let json = document.to_json().map_err(io::Error::other)?;
         self.write_atomically(UNFINISHED_NAME, DOCUMENT_NAME, json.as_bytes())
+    }
+
+    pub fn store_companion(&self, picture: &CompanionPicture) -> io::Result<()> {
+        let name = picture.companion.file_name();
+        if self.folder.join(&name).is_file() {
+            return Ok(());
+        }
+        self.write_atomically(UNFINISHED_COMPANION_NAME, &name, &picture.content)
     }
 
     fn write_atomically(&self, unfinished: &str, name: &str, content: &[u8]) -> io::Result<()> {
@@ -180,6 +190,22 @@ mod tests {
         std::fs::write(draft.folder().join("document.json"), "not json").expect("damaged");
         assert!(draft.original_alone().is_some(), "the picture is not lost");
         draft.clear();
+    }
+
+    #[test]
+    fn the_picture_of_a_background_is_kept_with_the_draft() {
+        use pigoune_core::CompanionPicture;
+        use pigoune_core::annotations::{Companion, CompanionFormat};
+        let draft = fresh();
+        let content = b"a reduced copy".to_vec();
+        let companion = Companion::of(&content, CompanionFormat::Jpeg);
+        let picture = CompanionPicture { companion, content };
+        draft.store_companion(&picture).expect("stored");
+        draft.store_companion(&picture).expect("already there");
+        let file = pigoune_core::companion_path(draft.folder(), companion);
+        assert_eq!(std::fs::read(file).expect("kept"), picture.content);
+        draft.clear();
+        assert!(!draft.has_content());
     }
 
     #[test]

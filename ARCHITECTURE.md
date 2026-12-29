@@ -207,7 +207,15 @@ to change it.
     `backdrop_panel.rs` its settings, and `annotations/matched_gradients.rs` makes six gradients
     from the dominant colors of the image. The last settings are kept as JSON in the
     `editor-backdrop` setting (`annotations/dressing_memory.rs`), a matched gradient being
-    remembered by its place so that it follows the colors of the next image. A whole slider gesture
+    remembered by its place so that it follows the colors of the next image. A picture of the
+    library used as a background is chosen in `picture_picker.rs`, and a reduced JPEG copy of it is
+    kept as a companion file in the folder of the asset (`library/companions.rs`), named after its
+    content (`annotations/companion.rs`: any other name is refused, so a document can never point
+    outside that folder). The copy is written before the document and removed with the next save
+    that no longer names it; it follows the asset in the backups, the trash and the drafts, and the
+    library check does not report it. The blurred background is drawn from the annotated image,
+    never from the original, so what is masked cannot come back. A format (square, 16:9, banner)
+    only adds background, up to a size that can be drawn. A whole slider gesture
     is one change of the history. The canvas (`PigouneZoomView`) takes a `Framing`: the area it
     shows, the part of it that is the image and the radius of its corners; the editor draws the
     background and the shadow under the image with the code of the final image. The final image draws the

@@ -30,11 +30,18 @@ impl Default for DressingMemory {
 impl DressingMemory {
     #[must_use]
     pub fn of(dressing: &Dressing, gradients: &[Background]) -> Self {
+        let remembered = dressing.clone().with_hidden(false);
+        if dressing.background_companion().is_some() {
+            return Self {
+                dressing: remembered.with_background(Background::Transparent),
+                matched: Some(0),
+            };
+        }
         Self {
             matched: gradients
                 .iter()
                 .position(|gradient| *gradient == dressing.background),
-            dressing: dressing.clone().with_hidden(false),
+            dressing: remembered,
         }
     }
 
@@ -63,7 +70,9 @@ impl DressingMemory {
 mod tests {
     use super::DressingMemory;
     use crate::Rgb;
-    use crate::annotations::{Background, Color, Dressing, matched_gradients};
+    use crate::annotations::{
+        Background, CanvasFormat, Color, Companion, CompanionFormat, Dressing, matched_gradients,
+    };
 
     const WHITE: Background = Background::Color {
         color: Color {
@@ -92,6 +101,27 @@ mod tests {
         assert_eq!(
             memory.for_image(&matched_gradients(&[Rgb::new(224, 27, 36)])),
             Dressing::new(WHITE, 5, 0, 0)
+        );
+    }
+
+    #[test]
+    fn a_picture_belongs_to_its_image_and_the_next_one_gets_a_gradient() {
+        let gradients = matched_gradients(&[]);
+        let picture = Background::Picture {
+            file: Companion::of(b"pixels", CompanionFormat::Jpeg),
+            tint: Color {
+                r: 1,
+                g: 2,
+                b: 3,
+                a: 255,
+            },
+        };
+        let dressing = Dressing::new(picture, 5, 7, 9).with_format(CanvasFormat::Wide);
+        let memory = DressingMemory::of(&dressing, &gradients);
+        assert!(!memory.to_text().contains("companion"));
+        assert_eq!(
+            memory.for_image(&gradients),
+            Dressing::new(gradients[0], 5, 7, 9).with_format(CanvasFormat::Wide)
         );
     }
 

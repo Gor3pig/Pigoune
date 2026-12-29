@@ -3,11 +3,12 @@ use gtk::subclass::prelude::*;
 use gtk::{gdk, glib};
 use pigoune_core::AssetId;
 use pigoune_core::annotations::{
-    AnnotationDocument, Background, Crop, Dressing, Geometry, Options, Rect, Shape, definition,
+    AnnotationDocument, Background, CanvasFormat, Crop, Dressing, Geometry, Options, Rect, Shape,
+    definition,
 };
 
 use super::PigouneEditor;
-use crate::backdrop_panel::{BackdropEvent, COLORS};
+use crate::backdrop_panel::{BackdropEvent, BackdropPanel, COLORS};
 use crate::editor_tool::EditorTool;
 use crate::layers_panel::{BackdropState, LayerAction};
 use crate::zoom_view::PointerEvent;
@@ -80,6 +81,122 @@ pub fn every_backdrop_test() {
     a_point_of_the_view_stays_on_the_same_pixel();
     a_click_on_an_annotation_leaves_the_backdrop_settings();
     removing_undoing_and_escaping_leave_the_tool();
+    a_format_and_the_blur_are_chosen_in_the_panel();
+    the_image_family_asks_for_a_picture_then_offers_it_again();
+    a_picture_leaves_with_its_image_and_is_handed_over_to_be_saved();
+}
+
+fn panel_does<Outcome>(
+    editor: &PigouneEditor,
+    work: impl FnOnce(&BackdropPanel) -> Outcome,
+) -> Outcome {
+    let panel = editor.imp().backdrop_panel.borrow();
+    work(panel.as_ref().expect("a panel"))
+}
+
+fn settle() {
+    let context = glib::MainContext::default();
+    while context.pending() {
+        context.iteration(false);
+    }
+}
+
+fn give_a_picture(editor: &PigouneEditor, color: [u8; 3]) -> Background {
+    let given = glib::MainContext::default().block_on(editor.use_as_background(&picture(color)));
+    assert!(given, "the picture is readable");
+    dressing(editor).expect("a backdrop").background
+}
+
+fn a_format_and_the_blur_are_chosen_in_the_panel() {
+    let editor = editor();
+    editor.choose_tool(EditorTool::Backdrop);
+    let formats = panel_does(&editor, |panel| panel.formats().clone());
+    formats.set_active_name(Some("square"));
+    assert_eq!(
+        dressing(&editor).map(|dressing| dressing.format),
+        Some(CanvasFormat::Square)
+    );
+    assert!(panel_does(&editor, BackdropPanel::final_size).contains("232 × 232"));
+    let framing = editor.imp().zoom_view.framing().expect("a frame");
+    assert!((framing.canvas.y + 56.0).abs() < 0.01, "{framing:?}");
+    choose_family(&editor, "blur");
+    assert_eq!(
+        dressing(&editor).map(|dressing| dressing.background),
+        Some(Background::Blur)
+    );
+    assert!(editor.undo());
+    assert!(editor.undo());
+    assert_eq!(formats.active_name().as_deref(), Some("auto"));
+}
+
+fn the_image_family_asks_for_a_picture_then_offers_it_again() {
+    let editor = editor();
+    let asked = std::rc::Rc::new(std::cell::Cell::new(0));
+    let counted = asked.clone();
+    editor.connect_picture_wanted(move || counted.set(counted.get() + 1));
+    editor.choose_tool(EditorTool::Backdrop);
+    let before = dressing(&editor);
+    choose_family(&editor, "picture");
+    settle();
+    assert_eq!(asked.get(), 1);
+    assert_eq!(
+        dressing(&editor),
+        before,
+        "nothing changes without a picture"
+    );
+    let families = panel_does(&editor, |panel| panel.families().clone());
+    assert_eq!(families.active_name().as_deref(), Some("matched"));
+
+    let first = give_a_picture(&editor, [200, 30, 30]);
+    assert_eq!(families.active_name().as_deref(), Some("picture"));
+    let second = give_a_picture(&editor, [30, 30, 200]);
+    assert_ne!(first, second);
+    let offered = panel_does(&editor, BackdropPanel::pictures);
+    assert_eq!(offered.len(), 2);
+    assert!(offered[0].is_active(), "the last one comes first");
+    offered[1].set_active(true);
+    assert_eq!(dressing(&editor).map(|now| now.background), Some(first));
+    choose_family(&editor, "color");
+    choose_family(&editor, "picture");
+    settle();
+    assert_eq!(asked.get(), 1, "a known picture is used at once");
+    assert!(matches!(
+        dressing(&editor).expect("a backdrop").background,
+        Background::Picture { .. }
+    ));
+    panel_does(&editor, BackdropPanel::choose_picture).emit_clicked();
+    settle();
+    assert_eq!(asked.get(), 2);
+}
+
+fn a_picture_leaves_with_its_image_and_is_handed_over_to_be_saved() {
+    let editor = editor();
+    let settings = crate::settings::load_in_memory();
+    editor.bind_settings(&settings);
+    editor.choose_tool(EditorTool::Backdrop);
+    let unused = give_a_picture(&editor, [200, 30, 30]);
+    let used = give_a_picture(&editor, [30, 30, 200]);
+    let to_store = {
+        let imp = editor.imp();
+        let drawing = imp.drawing.borrow();
+        imp.companions.borrow().to_store(drawing.session.document())
+    };
+    assert_eq!(to_store.len(), 1, "only the picture in use is kept");
+    assert!(to_store[0].companion.describes(&to_store[0].content));
+    assert!(matches!(used, Background::Picture { file, .. } if file == to_store[0].companion));
+    assert!(matches!(unused, Background::Picture { file, .. } if file != to_store[0].companion));
+
+    editor.open_item(
+        asset(),
+        &picture([224, 27, 36]),
+        AnnotationDocument::default(),
+    );
+    editor.choose_tool(EditorTool::Backdrop);
+    assert!(matches!(
+        dressing(&editor).expect("a backdrop").background,
+        Background::Gradient { .. }
+    ));
+    assert!(panel_does(&editor, BackdropPanel::pictures).is_empty());
 }
 
 fn an_image_opens_without_a_backdrop_and_the_tool_adds_one() {
