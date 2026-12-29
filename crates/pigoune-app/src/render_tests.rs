@@ -1,9 +1,10 @@
 use gtk::prelude::*;
 use gtk::{gdk, glib, graphene, gsk, pango};
 use pigoune_core::annotations::{
-    AnnotationDocument, Background, CanvasFormat, Color, Crop, Dressing, EditSession, Geometry,
-    GeometryKind, LayerMove, OptionKind, OptionSpec, Options, Point, Rect, Shape, ToolDefinition,
-    Value, color_to_value, definition, definitions, is_set_by_handle, number_to_value, translated,
+    AnnotationDocument, Background, CanvasFormat, CaptureFrame, Color, Crop, Dressing, EditSession,
+    Geometry, GeometryKind, LayerMove, OptionKind, OptionSpec, Options, Point, Rect, Shape,
+    ToolDefinition, Value, color_to_value, definition, definitions, is_set_by_handle,
+    number_to_value, translated,
 };
 
 use crate::annotation_export;
@@ -1128,6 +1129,50 @@ fn rig_with(rig: &Rig, texture: gdk::Texture) -> Rig {
     }
 }
 
+fn a_frame_sits_above_the_capture_and_leaves_it_alone(rig: &Rig) {
+    let plain = rig.export(&masked_and_annotated());
+    let navy = Dressing::new(Background::Color { color: NAVY }, 10, 0, 0);
+    let (margin, bar) = (20, 10);
+    let framed = |frame| {
+        rig.export(&dressed(
+            masked_and_annotated(),
+            navy.clone().with_frame(frame),
+        ))
+    };
+    let window = framed(CaptureFrame::Window);
+    let browser = framed(CaptureFrame::Browser);
+    for result in [&window, &browser] {
+        assert_eq!(
+            (result.width, result.height),
+            (WIDTH + margin * 2, HEIGHT + margin * 2 + bar)
+        );
+        for y in 0..HEIGHT {
+            for x in 0..WIDTH {
+                assert_eq!(result.at(x + margin, y + margin + bar), plain.at(x, y));
+            }
+        }
+        for y in [margin, margin + bar - 1] {
+            assert!(near(result.at(margin + 100, y), [222, 222, 223, 255], 1));
+        }
+        assert_eq!(
+            result.at(margin + 100, margin - 1),
+            [NAVY.r, NAVY.g, NAVY.b, 255]
+        );
+        assert!(near(
+            result.at(margin + 5, margin + 5),
+            [154, 154, 162, 255],
+            4
+        ));
+    }
+    let middle = (margin + 100, margin + 5);
+    assert!(near(window.at(middle.0, middle.1), [222, 222, 223, 255], 1));
+    assert!(near(
+        browser.at(middle.0, middle.1),
+        [255, 255, 255, 255],
+        1
+    ));
+}
+
 fn a_format_adds_background_and_leaves_the_capture_alone(rig: &Rig) {
     let plain = rig.export(&masked_and_annotated());
     for (format, width, height) in [
@@ -2099,6 +2144,7 @@ fn dressed_pictures(rig: &Rig) {
     nothing_masked_comes_back_with_a_dressing(rig);
     the_three_drawings_of_a_dressed_image_agree(rig);
     a_format_adds_background_and_leaves_the_capture_alone(rig);
+    a_frame_sits_above_the_capture_and_leaves_it_alone(rig);
     a_picture_fills_the_whole_background_without_being_stretched(rig);
     the_blurred_background_is_opaque_and_never_shows_what_is_masked(rig);
     the_picture_and_the_blur_have_no_seam_between_the_pieces(rig);

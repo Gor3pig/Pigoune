@@ -775,6 +775,7 @@ Une image s’ouvre toujours sans habillage. Choisissez **Habillage**, ou clique
 
 - **Fond** : **Assorti** propose six dégradés tirés des couleurs de votre image, **Image** utilise une image de votre bibliothèque, **Couleur** propose des couleurs unies ou un fond transparent, et **Flou** reprend votre image, agrandie et floutée. Ce que vous y avez masqué reste masqué.
 - **Marge**, **Coins arrondis** et **Ombre** suivent la taille de l’image : une petite et une grande capture ont ainsi la même allure.
+- **Cadre** dessine au-dessus de l’image la barre de titre d’une fenêtre, ou celle d’un navigateur avec une adresse vide. Rien n’est recouvert sur l’image.
 - **Format** ajoute du fond autour de l’image pour la rendre carrée, en 16:9 ou en bannière. L’image elle-même n’est jamais coupée.
 - **Taille finale** donne la taille de l’image enregistrée, marge comprise.
 - L’œil de la ligne **Habillage** masque l’habillage sans perdre ses réglages, et **Retirer l’habillage** l’enlève. Les deux peuvent être annulés.

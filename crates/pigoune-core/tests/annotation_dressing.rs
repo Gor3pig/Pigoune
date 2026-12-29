@@ -1,6 +1,7 @@
 use pigoune_core::annotations::{
-    AnnotationDocument, Background, CanvasFormat, Color, Companion, CompanionFormat, Crop,
-    DressedFrame, Dressing, EditSession, LARGEST_CORNERS, LARGEST_MARGIN, STRONGEST_SHADOW, Value,
+    AnnotationDocument, Background, CanvasFormat, CaptureFrame, Color, Companion, CompanionFormat,
+    Crop, DressedFrame, Dressing, EditSession, LARGEST_CORNERS, LARGEST_MARGIN, STRONGEST_SHADOW,
+    Value,
 };
 
 const NAVY: Color = Color {
@@ -98,7 +99,7 @@ fn a_dressing_chosen_here_replaces_one_from_a_later_version() {
 
 #[test]
 fn unknown_details_of_a_dressing_are_kept() {
-    let text = r#"{"dressing":{"background":{"kind":"transparent"},"corners":16,"frame":"window","margin":8,"shadow":55},"objects":[],"version":1}"#;
+    let text = r#"{"dressing":{"background":{"kind":"transparent"},"corners":16,"margin":8,"mirror":"below","shadow":55},"objects":[],"version":1}"#;
     let document = AnnotationDocument::from_json(text).expect("read");
     assert!(document.dressing.is_some());
     assert_eq!(json(&document), text.parse::<Value>().expect("json"));
@@ -236,6 +237,45 @@ fn a_format_never_asks_for_a_picture_too_large_to_be_drawn() {
         let _ = Dressing::new(gradient(), 5, 5, 5)
             .with_format(format)
             .frame(u32::MAX, u32::MAX);
+    }
+}
+
+#[test]
+fn a_frame_adds_its_bar_above_the_capture_and_both_stay_centered() {
+    for frame in [CaptureFrame::Window, CaptureFrame::Browser] {
+        let framed = Dressing::new(gradient(), 10, 16, 0).with_frame(frame);
+        let placed = framed.frame(1000, 800);
+        assert_eq!((placed.width, placed.height), (1200, 1050));
+        assert_eq!((placed.left, placed.top, placed.bar), (100, 150, 50));
+        let edges = framed.edge_shares(1000.0, 800.0);
+        assert!((edges.top - 150.0 / 1050.0).abs() < 1e-9);
+        assert!((edges.bottom - 100.0 / 1050.0).abs() < 1e-9);
+        let square = framed.with_format(CanvasFormat::Square).frame(1000, 800);
+        assert_eq!((square.width, square.height, square.top), (1200, 1200, 225));
+    }
+    let alone = Dressing::new(gradient(), 10, 16, 0).frame(1000, 800);
+    assert_eq!((alone.top, alone.bar), (100, 0));
+}
+
+#[test]
+fn the_corners_of_a_frame_never_reach_the_capture() {
+    for (width, height) in [(1000, 800), (300, 8000), (8000, 300), (3, 3)] {
+        let placed = Dressing::new(gradient(), 8, LARGEST_CORNERS, 0)
+            .with_frame(CaptureFrame::Window)
+            .frame(width, height);
+        assert!(placed.radius <= f64::from(placed.bar.max(1)) || placed.bar == 0);
+        assert!(placed.radius <= f64::from(width) / 2.0);
+    }
+}
+
+#[test]
+fn the_frame_is_written_only_when_it_was_chosen() {
+    let document = dressed(Dressing::new(gradient(), 8, 16, 55));
+    assert!(!document.to_json().expect("written").contains("frame"));
+    for frame in CaptureFrame::ALL {
+        let document = dressed(Dressing::new(gradient(), 8, 16, 55).with_frame(frame));
+        let text = document.to_json().expect("written");
+        assert_eq!(AnnotationDocument::from_json(&text), Ok(document));
     }
 }
 

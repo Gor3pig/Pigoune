@@ -3,8 +3,8 @@ use gtk::subclass::prelude::*;
 use gtk::{gdk, glib};
 use pigoune_core::AssetId;
 use pigoune_core::annotations::{
-    AnnotationDocument, Background, CanvasFormat, Crop, Dressing, Geometry, Options, Rect, Shape,
-    definition,
+    AnnotationDocument, Background, CanvasFormat, CaptureFrame, Crop, Dressing, Geometry, Options,
+    Rect, Shape, definition,
 };
 
 use super::PigouneEditor;
@@ -82,6 +82,7 @@ pub fn every_backdrop_test() {
     a_click_on_an_annotation_leaves_the_backdrop_settings();
     removing_undoing_and_escaping_leave_the_tool();
     a_format_and_the_blur_are_chosen_in_the_panel();
+    a_frame_chosen_in_the_panel_makes_room_for_its_bar();
     the_image_family_asks_for_a_picture_then_offers_it_again();
     a_picture_leaves_with_its_image_and_is_handed_over_to_be_saved();
 }
@@ -127,6 +128,26 @@ fn a_format_and_the_blur_are_chosen_in_the_panel() {
     assert!(editor.undo());
     assert!(editor.undo());
     assert_eq!(formats.active_name().as_deref(), Some("auto"));
+}
+
+fn a_frame_chosen_in_the_panel_makes_room_for_its_bar() {
+    let editor = editor();
+    editor.choose_tool(EditorTool::Backdrop);
+    let before = editor.imp().zoom_view.framing().expect("a frame");
+    let frames = panel_does(&editor, |panel| panel.frames().clone());
+    frames.set_active_name(Some("browser"));
+    assert_eq!(
+        dressing(&editor).map(|dressing| dressing.frame),
+        Some(CaptureFrame::Browser)
+    );
+    let after = editor.imp().zoom_view.framing().expect("a frame");
+    assert!(after.bar > 1.0, "{after:?}");
+    assert_eq!(after.shown, before.shown, "the capture itself stays put");
+    assert!((after.canvas.height - before.canvas.height - after.bar).abs() < 0.01);
+    assert!((before.canvas.y - after.canvas.y - after.bar).abs() < 0.01);
+    assert!(editor.undo());
+    assert_eq!(frames.active_name().as_deref(), Some("none"));
+    assert_eq!(editor.imp().zoom_view.framing(), Some(before));
 }
 
 fn the_image_family_asks_for_a_picture_then_offers_it_again() {

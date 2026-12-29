@@ -9,6 +9,7 @@ pub const STRONGEST_SHADOW: u32 = 100;
 
 const MARGIN_UNITS: f64 = 100.0;
 const CORNER_UNITS: f64 = 1000.0;
+const BAR_SHARE: f64 = 0.05;
 const SHADOW_DROP_SHARE: f64 = 0.018;
 const SHADOW_BLUR_SHARE: f64 = 0.055;
 const SHADOW_OPACITY_PER_UNIT: f64 = 0.007;
@@ -61,12 +62,34 @@ impl CanvasFormat {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CaptureFrame {
+    #[default]
+    None,
+    Window,
+    Browser,
+}
+
+impl CaptureFrame {
+    pub const ALL: [Self; 3] = [Self::None, Self::Window, Self::Browser];
+
+    fn bar(self, reference: f64) -> f64 {
+        match self {
+            Self::None => 0.0,
+            Self::Window | Self::Browser => reference * BAR_SHARE,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Dressing {
     pub background: Background,
     pub margin: u32,
     pub corners: u32,
     pub shadow: u32,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub frame: CaptureFrame,
     #[serde(default, skip_serializing_if = "is_default")]
     pub format: CanvasFormat,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -96,6 +119,7 @@ pub struct DressedFrame {
     pub height: u32,
     pub left: u32,
     pub top: u32,
+    pub bar: u32,
     pub radius: f64,
     pub shadow: Option<Shadow>,
 }
@@ -108,6 +132,7 @@ impl Dressing {
             margin,
             corners,
             shadow,
+            frame: CaptureFrame::None,
             format: CanvasFormat::Auto,
             hidden: false,
             extra: Map::new(),
@@ -142,6 +167,12 @@ impl Dressing {
     }
 
     #[must_use]
+    pub fn with_frame(mut self, frame: CaptureFrame) -> Self {
+        self.frame = frame;
+        self
+    }
+
+    #[must_use]
     pub fn background_companion(&self) -> Option<Companion> {
         match self.background {
             Background::Picture { file, .. } => Some(file),
@@ -156,14 +187,16 @@ impl Dressing {
     #[must_use]
     pub fn edge_shares(&self, width: f64, height: f64) -> Edges {
         let margin = self.margin_around(width, height);
+        let bar = self.frame.bar(reference_side(width, height));
+        let card = height + bar;
         let (canvas_width, canvas_height) = self
             .format
-            .canvas_around(width + margin * 2.0, height + margin * 2.0);
+            .canvas_around(width + margin * 2.0, card + margin * 2.0);
         let across = (canvas_width - width) / 2.0 / canvas_width.max(1.0);
-        let down = (canvas_height - height) / 2.0 / canvas_height.max(1.0);
+        let down = (canvas_height - card) / 2.0 / canvas_height.max(1.0);
         Edges {
             left: across,
-            top: down,
+            top: down + bar / canvas_height.max(1.0),
             right: across,
             bottom: down,
         }
@@ -174,7 +207,9 @@ impl Dressing {
         let (exact_width, exact_height) = (f64::from(width), f64::from(height));
         let reference = reference_side(exact_width, exact_height);
         let around = whole(self.margin_around(exact_width, exact_height)).saturating_mul(2);
-        let least = (width.saturating_add(around), height.saturating_add(around));
+        let bar = whole(self.frame.bar(reference));
+        let card = height.saturating_add(bar);
+        let least = (width.saturating_add(around), card.saturating_add(around));
         let (canvas_width, canvas_height) = self
             .format
             .canvas_around(f64::from(least.0), f64::from(least.1));
@@ -182,14 +217,20 @@ impl Dressing {
             whole(canvas_width).max(least.0),
             whole(canvas_height).max(least.1),
         );
-        let radius = reference * f64::from(self.corners.min(LARGEST_CORNERS)) / CORNER_UNITS;
+        let wanted = reference * f64::from(self.corners.min(LARGEST_CORNERS)) / CORNER_UNITS;
+        let radius = wanted.min(exact_width.min(f64::from(card)) / 2.0);
         let strength = self.shadow.min(STRONGEST_SHADOW);
         DressedFrame {
             width: canvas.0,
             height: canvas.1,
             left: (canvas.0 - width) / 2,
-            top: (canvas.1 - height) / 2,
-            radius: radius.min(exact_width.min(exact_height) / 2.0),
+            top: (canvas.1 - card) / 2 + bar,
+            bar,
+            radius: if bar == 0 {
+                radius
+            } else {
+                radius.min(f64::from(bar))
+            },
             shadow: (strength > 0).then(|| Shadow {
                 drop: reference * SHADOW_DROP_SHARE,
                 blur: reference * SHADOW_BLUR_SHARE,

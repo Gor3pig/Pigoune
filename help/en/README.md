@@ -775,6 +775,7 @@ An image always opens without a backdrop. Choose **Backdrop**, or click its row 
 
 - **Background**: **Matched** offers six gradients made from the colors of your image, **Image** uses a picture of your library, **Color** offers plain colors or a transparent background, and **Blur** uses your own image, enlarged and blurred. What you masked in it stays masked.
 - **Margin**, **Rounded Corners** and **Shadow** follow the size of the image, so a small and a large screenshot get the same look.
+- **Frame** draws the title bar of a window, or the bar of a browser with an empty address, above the image. Nothing on the image is covered.
 - **Format** adds background around the image to make it square, 16:9 or a wide banner. The image itself is never cut.
 - **Final Size** gives the size of the saved image, margin included.
 - The eye of the **Backdrop** row hides the backdrop without losing its settings, and **Remove the Backdrop** takes it away. Both can be undone.

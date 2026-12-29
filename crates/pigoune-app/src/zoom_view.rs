@@ -5,6 +5,7 @@ use adw::subclass::prelude::*;
 use gtk::{gdk, glib, graphene, gsk};
 use pigoune_core::annotations::Edges;
 
+use crate::capture_frame::capture_outline;
 use crate::compare_hold::{self, Region};
 use crate::zoom_math::{self, Point, Size};
 
@@ -45,6 +46,7 @@ pub struct Area {
 pub struct Framing {
     pub canvas: Area,
     pub shown: Area,
+    pub bar: f64,
     pub radius: f64,
 }
 
@@ -307,13 +309,14 @@ impl PigouneZoomView {
         match imp.framing.get() {
             Some(framing) if framing.shown != framing.canvas || framing.radius > 0.0 => {
                 let shown = framing.shown;
-                gsk::RoundedRect::from_rect(
+                capture_outline(
                     graphene::Rect::new(
                         whole.x() + point_to_f32(shown.x * zoom),
                         whole.y() + point_to_f32(shown.y * zoom),
                         point_to_f32(shown.width * zoom),
                         point_to_f32(shown.height * zoom),
                     ),
+                    point_to_f32(framing.bar * zoom),
                     point_to_f32(framing.radius * zoom),
                 )
             }

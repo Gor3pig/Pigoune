@@ -1,10 +1,11 @@
 use gtk::prelude::*;
 use gtk::{gdk, graphene, gsk, pango};
 use pigoune_core::annotations::{
-    AnnotationDocument, Background, Color, DressedFrame, Dressing, Shadow,
+    AnnotationDocument, Background, CaptureFrame, Color, DressedFrame, Dressing, Shadow,
 };
 
 use crate::annotation_render::{self, Backdrop};
+use crate::capture_frame::{append_bar, capture_outline, card_outline};
 use crate::companion_pictures::CompanionPictures;
 use crate::image_conversion;
 use crate::tiled_render;
@@ -21,6 +22,7 @@ pub enum Paint {
 
 struct Dressed {
     paint: Paint,
+    style: CaptureFrame,
     frame: DressedFrame,
 }
 
@@ -112,7 +114,11 @@ fn composition(
         } else {
             paint_of(dressing, backdrop.companions)
         };
-        composition.dressed = Some(Dressed { paint, frame });
+        composition.dressed = Some(Dressed {
+            paint,
+            style: dressing.frame,
+            frame,
+        });
     }
     Some(composition)
 }
@@ -140,36 +146,50 @@ impl Composition {
     }
 
     fn paint_dressing(&self, snapshot: &gtk::Snapshot, scale: f32, dressed: &Dressed) {
-        let Dressed { paint, frame } = dressed;
+        let Dressed {
+            paint,
+            style,
+            frame,
+        } = dressed;
         let whole = |(width, height): (i32, i32)| {
             graphene::Rect::new(0.0, 0.0, pixels(width) * scale, pixels(height) * scale)
         };
         paint_background(snapshot, paint, &whole(self.size));
         let edge = |side: u32| pixels(i32::try_from(side).unwrap_or(0)) * scale;
         snapshot.translate(&graphene::Point::new(edge(frame.left), edge(frame.top)));
-        let outline =
-            gsk::RoundedRect::from_rect(whole(self.capture), length(frame.radius) * scale);
-        if let Some(shadow) = frame.shadow {
-            paint_shadow(snapshot, &outline, shadow, scale);
-        }
-        push_outline(snapshot, &outline);
+        let capture = whole(self.capture);
+        paint_card(snapshot, (*style, frame), &capture, scale);
+        let radius = length(frame.radius) * scale;
+        push_outline(snapshot, &capture_outline(capture, edge(frame.bar), radius));
     }
 }
 
 pub fn append_backdrop(
     snapshot: &gtk::Snapshot,
     paint: &Paint,
-    shadow: Option<Shadow>,
+    framed: (CaptureFrame, &DressedFrame),
     canvas: &graphene::Rect,
-    outline: &gsk::RoundedRect,
+    capture: &graphene::Rect,
     scale: f32,
 ) {
     paint_background(snapshot, paint, canvas);
-    if let Some(shadow) = shadow {
-        snapshot.push_clip(canvas);
-        paint_shadow(snapshot, outline, shadow, scale);
-        snapshot.pop();
+    snapshot.push_clip(canvas);
+    paint_card(snapshot, framed, capture, scale);
+    snapshot.pop();
+}
+
+fn paint_card(
+    snapshot: &gtk::Snapshot,
+    (style, frame): (CaptureFrame, &DressedFrame),
+    capture: &graphene::Rect,
+    scale: f32,
+) {
+    let bar = length(f64::from(frame.bar)) * scale;
+    let card = card_outline(capture, bar, length(frame.radius) * scale);
+    if let Some(shadow) = frame.shadow {
+        paint_shadow(snapshot, &card, shadow, scale);
     }
+    append_bar(snapshot, style, &card, bar);
 }
 
 fn rgba(color: Color) -> gdk::RGBA {

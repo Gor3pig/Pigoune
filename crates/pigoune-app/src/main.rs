@@ -26,6 +26,7 @@ mod batch_rename_dialog;
 #[cfg(test)]
 mod batch_rename_tests;
 mod capture_draft;
+mod capture_frame;
 mod chart_slices;
 mod clipboard_content;
 mod clipboard_install;

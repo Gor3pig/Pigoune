@@ -2,11 +2,11 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use adw::prelude::*;
-use gettextrs::gettext;
+use gettextrs::{gettext, pgettext};
 use gtk::gdk;
 use pigoune_core::annotations::{
-    Background, CanvasFormat, Color, Dressing, LARGEST_CORNERS, LARGEST_MARGIN, MATCHED_GRADIENTS,
-    STRONGEST_SHADOW,
+    Background, CanvasFormat, CaptureFrame, Color, Dressing, LARGEST_CORNERS, LARGEST_MARGIN,
+    MATCHED_GRADIENTS, STRONGEST_SHADOW,
 };
 
 use crate::backdrop_swatches::{BackdropSwatches, PictureSwatches};
@@ -40,6 +40,7 @@ pub enum BackdropChange {
     Margin(u32),
     Corners(u32),
     Shadow(u32),
+    Frame(CaptureFrame),
     Format(CanvasFormat),
 }
 
@@ -52,6 +53,7 @@ impl BackdropChange {
             Self::Margin(margin) => changed.margin = margin,
             Self::Corners(corners) => changed.corners = corners,
             Self::Shadow(shadow) => changed.shadow = shadow,
+            Self::Frame(frame) => changed.frame = frame,
             Self::Format(format) => changed.format = format,
         }
         changed
@@ -76,6 +78,7 @@ pub struct BackdropPanel {
     gradients: Rc<BackdropSwatches>,
     pictures: Rc<PictureSwatches>,
     colors: Rc<BackdropSwatches>,
+    frames: adw::ToggleGroup,
     formats: adw::ToggleGroup,
     margin: GestureSlider,
     corners: GestureSlider,
@@ -115,6 +118,22 @@ fn family_of(background: Background) -> &'static str {
     }
 }
 
+fn name_of_frame(frame: CaptureFrame) -> &'static str {
+    match frame {
+        CaptureFrame::None => "none",
+        CaptureFrame::Window => "window",
+        CaptureFrame::Browser => "browser",
+    }
+}
+
+fn label_of_frame(frame: CaptureFrame) -> String {
+    match frame {
+        CaptureFrame::None => gettext("None"),
+        CaptureFrame::Window => gettext("Window"),
+        CaptureFrame::Browser => gettext("Browser"),
+    }
+}
+
 fn name_of(format: CanvasFormat) -> &'static str {
     match format {
         CanvasFormat::Auto => "auto",
@@ -142,6 +161,27 @@ fn segments(title: &str, choices: &[(&'static str, String)]) -> adw::ToggleGroup
     group
         .upcast_ref::<gtk::Widget>()
         .update_property(&[gtk::accessible::Property::Label(title)]);
+    group
+}
+
+fn choice<Choice: Copy + 'static, const COUNT: usize>(
+    title: &str,
+    offered: [(Choice, &'static str, String); COUNT],
+    notify: &Notify,
+    change: fn(Choice) -> BackdropChange,
+) -> adw::ToggleGroup {
+    let known = offered.each_ref().map(|(choice, name, _)| (*choice, *name));
+    let group = segments(title, &offered.map(|(_, name, label)| (name, label)));
+    let notify = notify.clone();
+    group.connect_active_name_notify(move |group| {
+        let active = group.active_name();
+        let chosen = known
+            .iter()
+            .find(|(_, name)| active.as_deref() == Some(*name));
+        if let Some((chosen, _)) = chosen {
+            notify(BackdropEvent::Changed(change(*chosen)));
+        }
+    });
     group
 }
 
@@ -260,6 +300,11 @@ impl BackdropPanel {
         for slider in [&margin, &corners, &shadow] {
             group.add(&slider.row);
         }
+        let frames = Self::frames_offered(&guarded);
+        group.add(&plain_row(&titled_box(
+            &pgettext("around a screenshot", "Frame"),
+            &[frames.upcast_ref()],
+        )));
         let formats = Self::formats_offered(&guarded);
         group.add(&plain_row(&titled_box(
             &gettext("Format"),
@@ -280,6 +325,7 @@ impl BackdropPanel {
             gradients,
             pictures,
             colors,
+            frames,
             formats,
             margin,
             corners,
@@ -290,21 +336,21 @@ impl BackdropPanel {
     }
 
     fn formats_offered(notify: &Notify) -> adw::ToggleGroup {
-        let formats = segments(
+        choice(
             &gettext("Format"),
-            &CanvasFormat::ALL.map(|format| (name_of(format), label_of(format))),
-        );
-        let notify = notify.clone();
-        formats.connect_active_name_notify(move |formats| {
-            let active = formats.active_name();
-            let format = CanvasFormat::ALL
-                .into_iter()
-                .find(|format| active.as_deref() == Some(name_of(*format)));
-            if let Some(format) = format {
-                notify(BackdropEvent::Changed(BackdropChange::Format(format)));
-            }
-        });
-        formats
+            CanvasFormat::ALL.map(|format| (format, name_of(format), label_of(format))),
+            notify,
+            BackdropChange::Format,
+        )
+    }
+
+    fn frames_offered(notify: &Notify) -> adw::ToggleGroup {
+        choice(
+            &pgettext("around a screenshot", "Frame"),
+            CaptureFrame::ALL.map(|frame| (frame, name_of_frame(frame), label_of_frame(frame))),
+            notify,
+            BackdropChange::Frame,
+        )
     }
 
     fn picture_page(pictures: &PictureSwatches, notify: &Notify) -> gtk::Box {
@@ -369,6 +415,8 @@ impl BackdropPanel {
         self.gradients.show(dressing.background);
         self.colors.show(dressing.background);
         self.pictures.show(pictures, dressing.background);
+        self.frames
+            .set_active_name(Some(name_of_frame(dressing.frame)));
         self.formats.set_active_name(Some(name_of(dressing.format)));
         let family = family_of(dressing.background);
         self.families.set_active_name(Some(family));
@@ -387,6 +435,11 @@ impl BackdropPanel {
     #[cfg(test)]
     pub fn sliders(&self) -> [gtk::Scale; 3] {
         [&self.margin, &self.corners, &self.shadow].map(|slider| slider.scale.clone())
+    }
+
+    #[cfg(test)]
+    pub fn frames(&self) -> &adw::ToggleGroup {
+        &self.frames
     }
 
     #[cfg(test)]

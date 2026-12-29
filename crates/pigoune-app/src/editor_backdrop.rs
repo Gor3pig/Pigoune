@@ -447,6 +447,7 @@ impl PigouneEditor {
         let mut framing = Framing {
             canvas: shown,
             shown,
+            bar: 0.0,
             radius: 0.0,
         };
         if let Some(dressing) = dressing {
@@ -454,6 +455,7 @@ impl PigouneEditor {
                 crop.map_or(imp.image_size.get(), |crop| (crop.width, crop.height));
             let frame = dressing.frame(width, height);
             framing.radius = frame.radius;
+            framing.bar = f64::from(frame.bar);
             framing.canvas = Area {
                 x: shown.x - f64::from(frame.left),
                 y: shown.y - f64::from(frame.top),
@@ -497,9 +499,9 @@ impl PigouneEditor {
         annotation_export::append_backdrop(
             snapshot,
             &paint,
-            dressing.frame(width, height).shadow,
+            (dressing.frame, &dressing.frame(width, height)),
             canvas,
-            shown,
+            shown.bounds(),
             point_to_f32(zoom),
         );
     }

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 20:42+0100\n"
+"POT-Creation-Date: 2026-12-29 20:47+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2361,92 +2361,105 @@ msgstr ""
 msgid "translator-credits"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:89
+#: crates/pigoune-app/src/backdrop_panel.rs:92
 msgid "Dark Gradient"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:90
+#: crates/pigoune-app/src/backdrop_panel.rs:93
 msgid "Light Gradient"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:91
+#: crates/pigoune-app/src/backdrop_panel.rs:94
 msgid "First Two-Color Gradient"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:92
+#: crates/pigoune-app/src/backdrop_panel.rs:95
 msgid "Second Two-Color Gradient"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:93
+#: crates/pigoune-app/src/backdrop_panel.rs:96
 msgid "Contrasting Gradient"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:94
+#: crates/pigoune-app/src/backdrop_panel.rs:97
 msgid "Soft Gray Gradient"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:100
+#: crates/pigoune-app/src/backdrop_panel.rs:103
 #: crates/pigoune-app/src/editor_palette.rs:30
 #: crates/pigoune-app/ui/preferences-dialog.blp:97
 msgid "White"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:101
+#: crates/pigoune-app/src/backdrop_panel.rs:104
 msgid "Light Gray"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:102
+#: crates/pigoune-app/src/backdrop_panel.rs:105
 #: crates/pigoune-app/src/editor_palette.rs:27
 msgid "Blue"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:103
+#: crates/pigoune-app/src/backdrop_panel.rs:106
 msgid "Light Blue"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:104
+#: crates/pigoune-app/src/backdrop_panel.rs:107
 #: crates/pigoune-app/src/editor_palette.rs:29
 #: crates/pigoune-app/ui/preferences-dialog.blp:99
 msgid "Black"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:105
+#: crates/pigoune-app/src/backdrop_panel.rs:108
 msgid "Transparent"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:129
+#: crates/pigoune-app/src/backdrop_panel.rs:131
+#: crates/pigoune-app/src/shortcuts_page.rs:68
+msgid "None"
+msgstr ""
+
+#: crates/pigoune-app/src/backdrop_panel.rs:132
+msgid "Window"
+msgstr ""
+
+#: crates/pigoune-app/src/backdrop_panel.rs:133
+msgid "Browser"
+msgstr ""
+
+#: crates/pigoune-app/src/backdrop_panel.rs:148
 msgid "Auto"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:130
+#: crates/pigoune-app/src/backdrop_panel.rs:149
 #: crates/pigoune-app/src/asset_facts.rs:16
 #: crates/pigoune-app/ui/editor.blp:297
 msgid "Square"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:132
+#: crates/pigoune-app/src/backdrop_panel.rs:151
 msgid "Banner"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:221
-#: crates/pigoune-app/src/backdrop_panel.rs:239
+#: crates/pigoune-app/src/backdrop_panel.rs:261
+#: crates/pigoune-app/src/backdrop_panel.rs:279
 #: crates/pigoune-app/ui/asset-preview.blp:157
 #: crates/pigoune-app/ui/asset-preview.blp:160
 #: crates/pigoune-app/ui/export-as-dialog.blp:292
 msgid "Background"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:223
+#: crates/pigoune-app/src/backdrop_panel.rs:263
 msgid "Matched"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:224
+#: crates/pigoune-app/src/backdrop_panel.rs:264
 #: crates/pigoune-app/src/layers_panel.rs:253
 #: crates/pigoune-app/ui/wallpaper-dialog.blp:397
 msgid "Image"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:225
+#: crates/pigoune-app/src/backdrop_panel.rs:265
 #: crates/pigoune-app/src/editor_options.rs:44
 #: crates/pigoune-app/src/filter_choices.rs:269
 #: crates/pigoune-app/ui/collection-look-dialog.blp:90
@@ -2454,50 +2467,56 @@ msgstr ""
 msgid "Color"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:226
+#: crates/pigoune-app/src/backdrop_panel.rs:266
 #: crates/pigoune-app/src/editor_tool.rs:127
 #: crates/pigoune-app/ui/wallpaper-dialog.blp:277
 msgid "Blur"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:237
+#: crates/pigoune-app/src/backdrop_panel.rs:277
 #: crates/pigoune-app/src/editor_tool.rs:131
 #: crates/pigoune-app/src/layers_panel.rs:331
 msgid "Backdrop"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:243
+#: crates/pigoune-app/src/backdrop_panel.rs:283
 msgid "Margin"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:249
+#: crates/pigoune-app/src/backdrop_panel.rs:289
 msgid "Rounded Corners"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:255
+#: crates/pigoune-app/src/backdrop_panel.rs:295
 #: crates/pigoune-app/src/editor_options.rs:52
 msgid "Shadow"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:265
-#: crates/pigoune-app/src/backdrop_panel.rs:294
+#: crates/pigoune-app/src/backdrop_panel.rs:305
+#: crates/pigoune-app/src/backdrop_panel.rs:349
+msgctxt "around a screenshot"
+msgid "Frame"
+msgstr ""
+
+#: crates/pigoune-app/src/backdrop_panel.rs:310
+#: crates/pigoune-app/src/backdrop_panel.rs:340
 #: crates/pigoune-app/ui/export-as-dialog.blp:55
 msgid "Format"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:269
+#: crates/pigoune-app/src/backdrop_panel.rs:314
 msgid "Final Size"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:273
+#: crates/pigoune-app/src/backdrop_panel.rs:318
 msgid "Remove the Backdrop"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:311
+#: crates/pigoune-app/src/backdrop_panel.rs:357
 msgid "Choose from the Library…"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:322
+#: crates/pigoune-app/src/backdrop_panel.rs:368
 msgid "Your image, enlarged and blurred. What you masked stays masked."
 msgstr ""
 
@@ -10672,10 +10691,6 @@ msgstr ""
 
 #: crates/pigoune-app/src/shortcuts.rs:335
 msgid "Empty the Trash"
-msgstr ""
-
-#: crates/pigoune-app/src/shortcuts_page.rs:68
-msgid "None"
 msgstr ""
 
 #: crates/pigoune-app/src/shortcuts_page.rs:76
