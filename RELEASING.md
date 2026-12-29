@@ -70,6 +70,17 @@ Flatpak key; its public part is `website/pigoune-packages.asc`. The maintainer k
 of the private key and of its revocation certificate; if the key is ever lost or stolen, create a new
 one, publish its public part and ask users to import it again.
 
+## The signing keys
+
+Both signing keys are secrets of two GitHub environments, and not of the whole repository, so that a
+workflow started from another branch cannot read them:
+
+- `release`, limited to `v*` tags, for the jobs that sign the Flatpak and RPM packages;
+- `github-pages`, limited to `main` and to `v*` tags, for the package repositories.
+
+GitHub never shows a secret again: to replace a key, set it in both environments from the offline
+backup. A job that needs a key must name its environment.
+
 ## The Flatpak repository
 
 The repository only holds the latest release. `website/flatpak-repo.sh` imports the package
