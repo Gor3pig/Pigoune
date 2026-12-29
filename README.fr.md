@@ -52,12 +52,12 @@ rangée et agréable à parcourir. Vos fichiers d’origine ne sont jamais touch
 <tr>
 <td width="33%" valign="top">
 
-**Réutiliser**<br>Glisser, copier, exporter, ou en faire un fond d’écran.
+**Réutiliser**<br>Glisser, copier, exporter, convertir, ou en faire un fond d’écran.
 
 </td>
 <td width="33%" valign="top">
 
-**Annoter**<br>Flèches, texte, bulles de BD et flou ; l’original n’est jamais touché.
+**Annoter**<br>Faites une capture d’écran ou ouvrez une image, puis ajoutez flèches, texte, bulles de BD et flou ; l’original n’est jamais touché.
 
 </td>
 <td width="33%" valign="top">
@@ -112,7 +112,8 @@ Pigoune est mis à jour comme vos autres applications : l’application Logicie
 vous-même en suivant [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Pigoune fonctionne sous toute distribution Linux qui accepte Flatpak, sur un PC 64 bits Intel ou
-AMD. Il n’existe pas de version pour Windows, macOS ni pour les appareils ARM.
+AMD. Il n’existe pas de version pour Windows, macOS ni pour les appareils ARM. L’application est disponible
+en 8 langues.
 
 ### Autres formats
 
@@ -137,7 +138,8 @@ sudo dnf install pigoune
 
 Sous openSUSE Tumbleweed, lancez plutôt `sudo zypper addrepo https://gor3pig.github.io/Pigoune/rpm/pigoune.repo` puis
 `sudo zypper install pigoune`. Vous pouvez aussi télécharger le paquet de la publication et
-l’installer avec `sudo dnf install ./pigoune-*.rpm` (`zypper install` sous openSUSE) ; il ne se met alors
+l’installer avec `sudo dnf install ./pigoune-*.rpm`, ou sous openSUSE avec
+`sudo zypper install --allow-unsigned-rpm ./pigoune-*.rpm`, car ce fichier n’est pas signé ; il ne se met alors
 pas à jour tout seul.
 
 #### Paquet DEB
@@ -189,10 +191,10 @@ Dans l’application, il s’ouvre aussi depuis le menu principal ou avec <kbd>F
 ## Contribuer
 
 Pigoune est un logiciel libre, et toute aide est la bienvenue : signaler un bug, proposer une
-idée, traduire ou améliorer le code. Le guide [CONTRIBUTING.md](CONTRIBUTING.md) (en anglais)
-explique comment compiler Pigoune et proposer une modification,
+idée, traduire l’interface ou améliorer le code. Trois guides en anglais vous accompagnent :
+[CONTRIBUTING.md](CONTRIBUTING.md) explique comment compiler Pigoune et proposer une modification,
 [ARCHITECTURE.md](ARCHITECTURE.md) présente l’organisation du code et
-[po/README.md](po/README.md) explique comment le traduire.
+[po/README.md](po/README.md) explique comment traduire Pigoune.
 
 ## Licence
 

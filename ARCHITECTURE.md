@@ -9,7 +9,7 @@ which choices shape them. It describes the current state; the code is the final 
 |---|---|
 | Language | Rust (edition 2024), `unsafe` forbidden |
 | User interface | GTK 4 and libadwaita through `gtk4-rs` and `libadwaita-rs`, layouts written in Blueprint |
-| Image decoding | glycin, which decodes images in a sandbox (SVG, raster formats including AVIF, HEIC, JPEG XL and TIFF, animated GIF, ICO); PSD is read by Pigoune itself, from its merged image (`media/psd.rs`) |
+| Image decoding | glycin, which decodes images in a sandbox (SVG, raster formats including AVIF, HEIC, JPEG XL and TIFF, animated GIF, ICO); PSD (from its merged image) and GIMP files are read by Pigoune itself (`media/psd.rs`, `media/xcf.rs`), and PDF, EPS and Illustrator files are drawn by Ghostscript |
 | Data | SQLite through `rusqlite` (bundled), the single source of truth of a library |
 | File fingerprints | BLAKE3 |
 | Identifiers | UUID v7, ordered by creation time |

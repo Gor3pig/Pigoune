@@ -45,7 +45,7 @@ To open an existing library, choose **Open Library…**.
 
 ### Switch between libraries
 
-Pigoune reopens the last library you used every time it starts.
+Pigoune reopens the last library you used every time it starts, unless you turn off **Reopen the Last Library** in the preferences.
 
 While a library is open, the main menu lets you:
 
@@ -88,7 +88,7 @@ Pigoune keeps what the browser gives it: the original file with Chrome or Brave,
 | **Formats** | SVG, PNG, JPEG, WebP, AVIF, HEIC, JPEG XL, GIF, TIFF, BMP, ICO, PSD, Krita (KRA), OpenRaster (ORA), macOS icons (ICNS), compressed SVG (SVGZ), TGA, DDS, QOI, OpenEXR (EXR), Radiance (HDR), GIMP (XCF), PDF, EPS and Adobe Illustrator (AI). |
 | **Checks** | Every image is checked before it is imported. A damaged file, or one that cannot be shown, is listed and refused. |
 | **Duplicates** | A file already in the library is never copied twice. If it is in the trash, importing it takes it out of the trash. |
-| **Folders** | When you import a folder, it becomes a collection, and so do its subfolders that hold images. |
+| **Folders** | When you import a folder, it becomes a collection, and so do its subfolders that hold images. Hidden files, symbolic links and other Pigoune libraries found inside are left out. |
 
 HEIC photos are shown when the system can decode them. The Flatpak package and the AppImage always can.
 
@@ -133,7 +133,7 @@ Collections work like folders, and can contain other collections.
 
 Create a collection with the **+** button next to **Collections** in the sidebar.
 
-Then right-click it to create a sub-collection, rename it (<kbd>F2</kbd>), customize it, move it with **Move to…** (into another collection or to the top level) or delete it. The tags menu works the same way.
+Then right-click it to create a sub-collection, rename it (<kbd>F2</kbd>), customize it, move it with **Move to…** (into another collection or to the top level) or delete it. The right-click menu of a tag works the same way, without **Customize…**.
 
 | To… | Do this |
 |---|---|
@@ -149,7 +149,8 @@ Then right-click it to create a sub-collection, rename it (<kbd>F2</kbd>), custo
 |---|---|
 | **Move** assets into a collection | Drag them onto it from the grid, or, inside a collection, use **Move to a Collection…** in the right-click menu. |
 | **Add** them and keep them where they are | Hold <kbd>Ctrl</kbd> while dragging, or use **Add to a Collection…** in the right-click menu. |
-| **Remove** them from the collection you are looking at | Use **Remove from the Collection** in the right-click menu. |
+| **Remove** them from the collection you are looking at | Use **Remove from the Collection “…”** in the right-click menu, which shows the name of the collection. |
+| **Remove** them from every collection | Use **Remove from All Collections** in the right-click menu, or drag them onto **Unclassified**. |
 
 An asset can belong to several collections. Removing it from one keeps it in the library and in its other collections.
 
@@ -458,7 +459,8 @@ Press <kbd>Space</kbd> or double-click an asset to open the detailed preview. A 
 
 | To… | Do this |
 |---|---|
-| **Zoom** | Use the mouse wheel, or <kbd>+</kbd> and <kbd>-</kbd>. |
+| **Zoom** | Use the mouse wheel, a two-finger pinch, or <kbd>+</kbd> and <kbd>-</kbd>. |
+| **Switch between the actual size and the fitted view** | Double-click the image. |
 | **Fit the window** | Press <kbd>0</kbd>. |
 | **Show the actual size** | Press <kbd>1</kbd>. |
 | **Move a zoomed image** | Drag it to examine any part of it, or use <kbd>Shift</kbd> and the arrow keys. |
@@ -550,7 +552,7 @@ Change the format and the size while you export. Choose **Convert and Export…*
 |---|---|
 | **Quality** | JPEG and AVIF offer a quality setting. |
 | **Background** | A background color fills the transparent areas. JPEG always uses one, since it has no transparency. |
-| **Icon Sizes** | Tick the sizes to include (16, 32, 48 and 256 by default). They all go into a single icon file. |
+| **Icon Sizes** | Tick the sizes to include (16, 32, 48 and 256 by default). They all go into a single icon file. Sizes larger than a pixel image are skipped. |
 
 The other formats keep transparency, unless you turn off **Keep Transparency** to use a background color too.
 
@@ -572,7 +574,7 @@ With the padlock closed, each image keeps its proportions. When you export sever
 - SVG images stay sharp at any size; an enlarged pixel image becomes blurry.
 - A resized file carries its size in its name, such as `logo-512x384.png`.
 - From the preview, an animation paused on a frame exports that frame, named for instance `spinner-frame-3.png`.
-- Pigoune remembers your format, quality, background and unit for the next export, while the size always starts from the original.
+- Pigoune remembers your format, quality, transparency, background, icon sizes and unit for the next export, while the size always starts from the original.
 - The original stays untouched in the library, and existing files are never overwritten.
 
 </details>
@@ -672,7 +674,7 @@ A gradient has three more settings:
 
 **Set as Wallpaper** makes an image the size of the screen, so the desktop shows what you framed. A small window shows the preparation, then GNOME asks you to confirm.
 
-Tick **Also Add the Edited Version to the Library** to keep that image as a new asset.
+Tick **Also Add the Edited Version to the Library** to keep that image as a new asset. It is added once the wallpaper is applied: if you cancel when GNOME asks you to confirm, nothing is added.
 
 *See also: [Capturing and annotating](#capturing-and-annotating), [Your library](#your-library).* · [Back to contents](#contents)
 
@@ -746,7 +748,7 @@ The tools are in the editor panel, on the right (in a narrow window, in the pane
 | Blur, Pixelate | <kbd>B</kbd>, <kbd>X</kbd> | Hide private information: the effect applies to everything drawn below it |
 | Spotlight | <kbd>S</kbd> | Dims everything but a rectangle, a rounded rectangle or an oval |
 
-<kbd>Delete</kbd> removes the selected annotation. **Crop** works with free or fixed proportions.
+<kbd>Delete</kbd> removes the selected annotation. **Crop** works with free or fixed proportions: click **Apply** or press <kbd>Enter</kbd> to crop, **Cancel** or <kbd>Esc</kbd> to give up. **Reset** goes back to the whole image.
 
 #### Settings of a tool
 
@@ -804,7 +806,7 @@ Every annotation is a layer. The **Layers** panel lists them from front to back.
 | **Hide or show** | Click the eye of a row. |
 | **Lock** | Click the padlock, so it cannot be moved by mistake. |
 | **Rename** | Double-click the name, click it again after a pause on the selected layer, or right-click the row. |
-| **Duplicate, delete** | Right-click a row. |
+| **Duplicate, delete** | Use the buttons above the list, or right-click a row. |
 
 <kbd>Ctrl</kbd>+<kbd>]</kbd> and <kbd>Ctrl</kbd>+<kbd>[</kbd> change the order too, with <kbd>Shift</kbd> for the extremes.
 
@@ -812,7 +814,7 @@ A hidden layer disappears from the editor and from the result, but it is not del
 
 ### Your workspace
 
-**Tools**, **Properties** and **Layers** share the panel on the right and are always shown, one under the other. The tools are a small grid of icons: hover one to see its name and its shortcut. Drag the handle between Properties and Layers to give one more height.
+**Tools**, **Properties** and **Layers** share the panel on the right, one under the other. In a narrow window, this panel opens from the bottom, and Properties and Layers become two tabs. The tools are a small grid of icons: hover one to see its name and its shortcut. Drag the handle between Properties and Layers to give one more height.
 
 The button next to **Redo** in the header, or <kbd>F9</kbd>, hides the whole editor panel to give the image more room. **Save** and the copy, export and capture buttons then move to the header.
 
@@ -884,10 +886,11 @@ You can redo a change that was undone until you make another change.
 
 #### Good to know
 
-- Imports cannot be undone, and emptying the trash clears the undo history.
+- Imports cannot be undone. Emptying the trash, or removing a missing asset from the library in the **Health** tab, clears the undo history.
+- The history keeps the last 100 changes, until the library is closed.
 - If an import takes an asset out of the trash, the earlier "Move to Trash" of that asset is no longer in the undo history.
 - Creating a collection is only undone while it is still empty. Once assets are imported into it, use **Delete…** instead.
-- When an undo is no longer possible, Pigoune says so and leaves that change as it is. The next <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes the change before it.
+- When an undo is no longer possible, Pigoune says so and leaves that change as it is. The next <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes the change before it. If the undo only failed for a passing reason, such as a full disk, the change stays in the history and you can try again.
 - A message that follows an action counts only what really changed: assets that were already in the collection or already had the tag are not counted.
 
 *See also: [Organizing](#organizing), [Your library](#your-library).* · [Back to contents](#contents)
@@ -904,7 +907,7 @@ A library is a regular folder whose name ends with `.pigoune`. Everything Pigoun
 
 ### Move a library
 
-Because everything is inside this folder, a library is **portable**: copy it to an external drive or to another computer and open it there with Pigoune. You can also copy the whole folder while Pigoune is closed.
+Because everything is inside this folder, a library is **portable**: copy it to an external drive or to another computer and open it there with Pigoune. Close Pigoune before you copy the folder.
 
 A library can only be open in one Pigoune window at a time. If you keep a library in a synced folder (Nextcloud, Syncthing…), close Pigoune on one computer before opening it on another.
 
@@ -922,9 +925,9 @@ The archive holds the original images: what you hid with an annotation can be re
 1. Choose the folder to **Save In**. The archive is named after the library and the day, such as `Logos 2026-12-20.zip`, and never replaces an existing file.
 2. Turn **Include the Trash** on to keep the assets in the trash too (it is off at first).
 3. Leave **Verify the Archive After It Is Created** on to have Pigoune read the archive again and make sure it is intact. It takes a little longer.
-4. Click **Back Up**. A bar shows the progress, and you can cancel. The last page gives the number of files and the size, and **Show in Files** opens the folder.
+4. Click **Back Up**. A bar shows the progress, and you can cancel. The last page gives the number of files and the size, and **Show in Files** opens the folder. It also says how many assets have no readable file and are not in the archive, if there are any: see [Check the health of your library](#check-the-health-of-your-library).
 
-Pigoune does not quit while a backup is running: wait for it to finish or cancel it first.
+Pigoune does not quit while a backup or a restoration is running: wait for it to finish or cancel it first.
 
 **Restore**: choose **Restore a Backup…** in the main menu. It works even when no library is open.
 
@@ -983,7 +986,7 @@ The check runs in the background and can be canceled. It never changes or delete
 
 #### Fix a problem
 
-- **Add** (or **Add All**) puts an unregistered file back in the library, in Unclassified, without moving the file. Pigoune explains why when a file cannot be added, for example when it is not an image.
+- **Add** (or **Add All**) puts an unregistered file back in the library, in Unclassified, without moving the file. **Add** explains why when a file cannot be added, for example when it is not an image; **Add All** only gives the number of these files.
 - **Replace…** lets you choose a sound copy of a missing or damaged file. Pigoune accepts it only if its content is identical to what was imported, then puts it into the library and keeps the asset's name, tags and collections.
 - **Remove…**, then **Remove from the Library**, removes a missing asset when no copy is left, after a confirmation that says it cannot be undone. A damaged file, which still exists, never offers it.
 - **Move to Trash** is offered for a damaged file instead. You can undo it from the message that appears.
@@ -999,6 +1002,7 @@ Pigoune analyzes the image of every asset quietly in the background. It works mo
 Click **Search**. Pigoune first analyzes in detail, once, the assets that could be duplicates, then compares them, with a progress bar and a **Cancel** button. It lists the groups; in each one, the largest image comes first.
 
 - A group shows its first six assets. **Show N More** adds twenty at a time, and the thumbnails load as you scroll.
+- Pigoune shows the first twenty groups. If there are more, deal with those, then search again.
 - Each group is only a suggestion: the assets look alike, which does not make them identical.
 - Pigoune compares the images in two steps, then marks each asset **Identical** or **Probable** against the asset to keep. A group only holds assets that all look alike, and holds 40 assets at most.
 
@@ -1146,7 +1150,7 @@ The accent color is not set in Preferences: Pigoune follows the one you choose i
 
 ## Keyboard shortcuts
 
-Press <kbd>Ctrl</kbd>+<kbd>?</kbd> to see the shortcuts of Pigoune, except those of the annotation editor. Most of them can be changed in **Preferences**, on the **Shortcuts** page.
+Press <kbd>Ctrl</kbd>+<kbd>?</kbd> to see the shortcuts of Pigoune, except those of the annotation editor. Most of them can be changed in **Preferences**, on the **Shortcuts** page. The keys of the preview are also described in [The detailed preview](#the-detailed-preview).
 
 ### Libraries and import
 

@@ -30,7 +30,8 @@ software centers, the launcher and the settings descriptions. The other language
 `data/` empty: `./check.sh` refuses them for any language other than French.
 
 In French, write a non-breaking space inside « » and before `:`, `;`, `?` and `!`, so a line
-break never separates them from the word. `./check.sh` checks the guillemets.
+break never separates them from the word. `./check.sh` checks these spaces and the
+curly apostrophe (’).
 
 ## Glossary of the annotation editor
 
@@ -69,7 +70,10 @@ idea everywhere in your language.
 4. To let people search the text of images in that language, add its Tesseract model to the
    `tessdata-best` module of `build-aux/io.github.gor3pig.Pigoune.json`, its code to
    `tesseract_language` in `crates/pigoune-core/src/ocr.rs` and to `IMAGE_TEXT_LANGUAGES` in
-   `crates/pigoune-app/src/preferences_dialog.rs`.
+   `crates/pigoune-app/src/preferences_dialog.rs`. The other packages have their own lists:
+   `text_languages` in `packaging/build-appimage.sh`, and the recommended Tesseract packages in
+   `packaging/build-deb.sh` and `packaging/pigoune.spec`. If you are not sure about these, say so in
+   your pull request.
 
 The new language is then offered in **Preferences › General › Interface Language**, and
 Pigoune uses it on its own for people whose system is in that language. If the language list

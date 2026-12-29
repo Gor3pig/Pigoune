@@ -82,7 +82,7 @@
         </article>
         <article class="card">
           <h3>Annoter</h3>
-          <p>Dessinez sur une capture ou n’importe quelle image : flèches, texte, bulles de BD, flou. L’original n’est jamais modifié.</p>
+          <p>Faites une capture d’écran ou ouvrez n’importe quelle image, et dessinez dessus : flèches, texte, bulles de BD, flou. L’original n’est jamais modifié.</p>
         </article>
         <article class="card">
           <h3>Admirer</h3>
@@ -116,7 +116,7 @@
           <div class="text">
             <span class="step">2 · Cadrer</span>
             <h3>Cadrez-la à votre façon</h3>
-            <p>Faites-la glisser et zoomez sur un écran virtuel, et comblez le vide avec une couleur, un flou ou une mosaïque.</p>
+            <p>Sur un écran virtuel, déplacez l’image et zoomez, puis comblez le vide avec une couleur, un dégradé, un flou ou une mosaïque.</p>
           </div>
         </article>
         <article>
@@ -144,8 +144,8 @@
               <figcaption aria-hidden="true">Parcourez en mosaïque, avec les proportions de chaque image</figcaption>
             </figure>
             <figure class="slide" data-thumb="../images/thumb-15.webp">
-              <a class="zoom" href="../images/15.webp"><img src="../images/15.webp" alt="Lisez votre bibliothèque en liste, avec tags, dates et tailles" width="2900" height="1700" loading="lazy"></a>
-              <figcaption aria-hidden="true">Lisez votre bibliothèque en liste, avec tags, dates et tailles</figcaption>
+              <a class="zoom" href="../images/15.webp"><img src="../images/15.webp" alt="Lisez votre bibliothèque en liste, avec tags, dates et poids" width="2900" height="1700" loading="lazy"></a>
+              <figcaption aria-hidden="true">Lisez votre bibliothèque en liste, avec tags, dates et poids</figcaption>
             </figure>
             <figure class="slide" data-thumb="../images/thumb-16.webp">
               <a class="zoom" href="../images/16.webp"><img src="../images/16.webp" alt="Renommez plusieurs éléments d’un coup, avec aperçu en direct" width="2900" height="1700" loading="lazy"></a>
@@ -222,10 +222,10 @@
         <p>Chaque publication contient aussi un paquet RPM, un paquet DEB et une AppImage. Ce sont des choix secondaires pour celles et ceux qui ne peuvent pas utiliser Flatpak : seul le Flatpak se met à jour tout seul depuis Logiciels, mais les paquets RPM et DEB viennent avec un dépôt signé à ajouter une fois, et l’AppImage peut être mise à jour avec un gestionnaire d’AppImage. Flatpak reste le format recommandé et le mieux pris en charge.</p>
 
         <h3>Paquet RPM</h3>
-        <p>Chaque <a href="https://github.com/Gor3pig/Pigoune/releases">publication</a> contient aussi un paquet <code>.rpm</code> pour Fedora 44 et suivantes et pour openSUSE Tumbleweed, qui fournissent le GTK 4.22 et la libadwaita 1.9 dont Pigoune a besoin. Ajoutez le dépôt signé de Pigoune pour recevoir les mises à jour avec le reste du système :</p>
+        <p>Chaque <a href="https://github.com/Gor3pig/Pigoune/releases">publication</a> contient aussi un paquet <code>.rpm</code> pour Fedora 44 et suivantes et pour openSUSE Tumbleweed, qui fournissent le GTK 4.22 et la libadwaita 1.9 dont Pigoune a besoin. openSUSE Leap, RHEL, AlmaLinux et Rocky Linux sont trop anciennes. Ajoutez le dépôt signé de Pigoune pour recevoir les mises à jour avec le reste du système :</p>
         <pre><code>sudo curl -fsSL https://gor3pig.github.io/Pigoune/rpm/pigoune.repo -o /etc/yum.repos.d/pigoune.repo
 sudo dnf install pigoune</code></pre>
-        <p class="muted">Sous openSUSE Tumbleweed, lancez plutôt <code>sudo zypper addrepo https://gor3pig.github.io/Pigoune/rpm/pigoune.repo</code> puis <code>sudo zypper install pigoune</code>. Vous pouvez aussi installer le paquet téléchargé avec <code>sudo dnf install ./pigoune-*.rpm</code> ; il ne se met alors pas à jour tout seul.</p>
+        <p class="muted">Sous openSUSE Tumbleweed, lancez plutôt <code>sudo zypper addrepo https://gor3pig.github.io/Pigoune/rpm/pigoune.repo</code> puis <code>sudo zypper install pigoune</code>. Vous pouvez aussi installer le paquet téléchargé avec <code>sudo dnf install ./pigoune-*.rpm</code>, ou sous openSUSE avec <code>sudo zypper install --allow-unsigned-rpm ./pigoune-*.rpm</code>, car ce fichier n’est pas signé ; il ne se met alors pas à jour tout seul.</p>
 
         <h3>Paquet DEB</h3>
         <p>Chaque publication contient aussi un paquet <code>.deb</code> pour Ubuntu 26.04 LTS et suivantes et pour Debian testing (et la prochaine Debian stable), qui fournissent le GTK 4.22 et la libadwaita 1.9 dont Pigoune a besoin. Ubuntu 24.04 LTS et Debian 13 sont trop anciennes. Ajoutez le dépôt signé de Pigoune pour recevoir les mises à jour avec <code>apt upgrade</code> :</p>

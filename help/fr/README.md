@@ -45,7 +45,7 @@ Pour ouvrir une bibliothèque existante, choisissez **Ouvrir une bibliothèque�
 
 ### Passer d’une bibliothèque à l’autre
 
-Pigoune rouvre la dernière bibliothèque utilisée à chaque démarrage.
+Pigoune rouvre la dernière bibliothèque utilisée à chaque démarrage, sauf si vous désactivez **Rouvrir la dernière bibliothèque** dans les préférences.
 
 Quand une bibliothèque est ouverte, le menu principal permet de :
 
@@ -88,7 +88,7 @@ Pigoune garde ce que le navigateur lui fournit : le fichier d’origine avec Ch
 | **Formats** | SVG, PNG, JPEG, WebP, AVIF, HEIC, JPEG XL, GIF, TIFF, BMP, ICO, PSD, Krita (KRA), OpenRaster (ORA), icônes macOS (ICNS), SVG compressé (SVGZ), TGA, DDS, QOI, OpenEXR (EXR), Radiance (HDR), GIMP (XCF), PDF, EPS et Adobe Illustrator (AI). |
 | **Contrôles** | Chaque image est vérifiée avant d’être importée. Un fichier endommagé, ou qui ne peut pas être affiché, est signalé et refusé. |
 | **Doublons** | Un fichier déjà présent n’est jamais copié deux fois. S’il est à la corbeille, l’importer le sort de la corbeille. |
-| **Dossiers** | Quand vous importez un dossier, il devient une collection, comme ses sous-dossiers qui contiennent des images. |
+| **Dossiers** | Quand vous importez un dossier, il devient une collection, comme ses sous-dossiers qui contiennent des images. Les fichiers cachés, les liens symboliques et les autres bibliothèques Pigoune qui s’y trouvent sont laissés de côté. |
 
 Les photos HEIC s’affichent si le système sait les décoder. C’est toujours le cas avec le paquet Flatpak et l’AppImage.
 
@@ -98,7 +98,7 @@ Une icône macOS (ICNS) s’affiche à partir de sa plus grande image, et les ta
 
 Les fichiers de textures et de rendus (TGA, DDS, QOI, EXR et HDR) sont dessinés par le système. Un fichier TGA n’a pas de signature fiable : Pigoune ne l’accepte que si son en-tête est plausible et si son nom se termine par `.tga`. Un fichier DDS doit être d’un des types compressés courants (DXT). Les images EXR et HDR peuvent être plus lumineuses qu’un écran : leurs hautes lumières sont écrêtées. Un fichier que le système ne sait pas dessiner est refusé comme toute image qui ne peut pas être affichée.
 
-Les fichiers GIMP (XCF) ne contiennent aucune image fusionnée : Pigoune les dessine lui-même à partir de leurs calques, groupes et masques, avec les modes de fusion de GIMP (Multiplier, Écran, Superposition et les autres). Quelques fonctions rares ne sont pas reproduites, comme les modes Effacement de couleur et Dissolution ou les filtres non destructifs de GIMP 3 : l’aperçu indique alors qu’il est approché. Le fichier reste intact, et une copie, un export ou un fond d’écran utilise l’image dessinée.
+Les fichiers GIMP (XCF) ne contiennent aucune image fusionnée : Pigoune les dessine lui-même à partir de leurs calques, groupes et masques, avec les modes de fusion de GIMP (Multiplier, Écran, Superposer et les autres). Quelques fonctions rares ne sont pas reproduites, comme les modes Effacer la couleur et Dissoudre ou les filtres non destructifs de GIMP 3 : l’aperçu indique alors qu’il est approché. Le fichier reste intact, et une copie, un export ou un fond d’écran utilise l’image dessinée.
 
 Les fichiers PDF, EPS et Adobe Illustrator (AI) sont dessinés par Ghostscript, un programme à part, qui ne lit que le fichier à dessiner et ne peut modifier aucun de vos fichiers. Il est inclus dans le Flatpak et l’AppImage ; les paquets DEB et RPM l’installent normalement avec Pigoune. S’il manque, ces fichiers ne peuvent pas être affichés. Seule la première page est montrée (le nombre de pages figure dans les détails). Elle est redessinée quand vous zoomez, comme un SVG, et reste donc nette jusqu’à un très fort zoom : une page de PDF a un fond blanc, un dessin EPS ou AI un fond transparent. Un PDF protégé par un mot de passe est importé mais ne peut pas être affiché, et l’aperçu le dit. Un fichier abîmé est refusé.
 
@@ -133,7 +133,7 @@ Les collections fonctionnent comme des dossiers et peuvent contenir d’autres c
 
 Créez une collection avec le bouton **+** à côté de **Collections**, dans la barre latérale.
 
-Faites ensuite un clic droit dessus pour y créer une sous-collection, la renommer (<kbd>F2</kbd>), la personnaliser, la déplacer avec **Déplacer vers…** (dans une autre collection ou au premier niveau) ou la supprimer. Le menu des tags fonctionne de la même façon.
+Faites ensuite un clic droit dessus pour y créer une sous-collection, la renommer (<kbd>F2</kbd>), la personnaliser, la déplacer avec **Déplacer vers…** (dans une autre collection ou au premier niveau) ou la supprimer. Le menu du clic droit d’un tag fonctionne de la même façon, sans **Personnaliser…**.
 
 | Pour… | Faites ceci |
 |---|---|
@@ -149,7 +149,8 @@ Faites ensuite un clic droit dessus pour y créer une sous-collection, la renomm
 |---|---|
 | **Déplacer** des éléments dans une collection | Glissez-les dessus depuis la grille, ou, dans une collection, utilisez **Déplacer vers une collection…** dans le menu du clic droit. |
 | **Ajouter** des éléments sans les retirer de leur place | Maintenez <kbd>Ctrl</kbd> pendant le glisser, ou utilisez **Ajouter à une collection…** dans le menu du clic droit. |
-| **Retirer** des éléments de la collection affichée | Utilisez **Retirer de la collection** dans le menu du clic droit. |
+| **Retirer** des éléments de la collection affichée | Utilisez **Retirer de la collection « … »** dans le menu du clic droit, qui affiche le nom de la collection. |
+| **Retirer** des éléments de toutes les collections | Utilisez **Retirer de toutes les collections** dans le menu du clic droit, ou glissez-les sur **Non classés**. |
 
 Un élément peut appartenir à plusieurs collections. Le retirer de l’une le garde dans la bibliothèque et dans ses autres collections.
 
@@ -458,7 +459,8 @@ Appuyez sur <kbd>Espace</kbd> ou double-cliquez sur un élément pour ouvrir l�
 
 | Pour… | Faites ceci |
 |---|---|
-| **Zoomer** | Utilisez la molette, ou <kbd>+</kbd> et <kbd>-</kbd>. |
+| **Zoomer** | Utilisez la molette, un pincement à deux doigts, ou <kbd>+</kbd> et <kbd>-</kbd>. |
+| **Alterner entre la taille réelle et l’image ajustée** | Double-cliquez sur l’image. |
 | **Ajuster à la fenêtre** | Appuyez sur <kbd>0</kbd>. |
 | **Voir la taille réelle** | Appuyez sur <kbd>1</kbd>. |
 | **Déplacer une image zoomée** | Faites-la glisser pour en examiner n’importe quelle partie, ou utilisez <kbd>Maj</kbd> et les flèches. |
@@ -550,7 +552,7 @@ Changez le format et la taille pendant l’export. Choisissez **Convertir et exp
 |---|---|
 | **Qualité** | JPEG et AVIF proposent un réglage de qualité. |
 | **Fond** | Une couleur de fond remplit les zones transparentes. Le JPEG en utilise toujours une, car il n’a pas de transparence. |
-| **Tailles de l’icône** | Cochez les tailles à inclure (16, 32, 48 et 256 par défaut). Elles vont toutes dans un seul fichier d’icône. |
+| **Tailles de l’icône** | Cochez les tailles à inclure (16, 32, 48 et 256 par défaut). Elles vont toutes dans un seul fichier d’icône. Les tailles plus grandes qu’une image en pixels sont ignorées. |
 
 Les autres formats gardent la transparence, sauf si vous désactivez **Garder la transparence** pour utiliser aussi une couleur de fond.
 
@@ -572,7 +574,7 @@ Cadenas fermé, chaque image garde ses proportions. Quand vous exportez plusieur
 - Un SVG reste net à toutes les tailles ; une image en pixels agrandie devient floue.
 - Un fichier redimensionné porte sa taille dans son nom, par exemple `logo-512x384.png`.
 - Depuis l’aperçu, une animation en pause exporte l’image affichée, nommée par exemple `spinner-image-3.png`.
-- Pigoune retient votre format, votre qualité, votre fond et votre unité pour le prochain export, et la taille repart toujours de l’original.
+- Pigoune retient votre format, votre qualité, la transparence, votre fond, les tailles de l’icône et votre unité pour le prochain export, et la taille repart toujours de l’original.
 - L’original reste intact dans la bibliothèque, et les fichiers existants ne sont jamais écrasés.
 
 </details>
@@ -672,7 +674,7 @@ Un dégradé a trois réglages de plus :
 
 **Définir comme fond d’écran** crée une image à la taille de l’écran : le bureau montre ce que vous avez cadré. Une petite fenêtre montre la préparation, puis GNOME vous demande de confirmer.
 
-Cochez **Ajouter aussi à la bibliothèque la version modifiée** pour garder cette image comme nouvel élément.
+Cochez **Ajouter aussi à la bibliothèque la version modifiée** pour garder cette image comme nouvel élément. Elle est ajoutée une fois le fond d’écran appliqué : si vous annulez quand GNOME vous demande de confirmer, rien n’est ajouté.
 
 *Voir aussi : [Capturer et annoter](#capturer-et-annoter), [Votre bibliothèque](#votre-bibliothèque).* · [Retour au sommaire](#sommaire)
 
@@ -746,7 +748,7 @@ Les outils sont dans le panneau de l’éditeur, à droite (dans une fenêtre é
 | Flou, Pixelisation | <kbd>B</kbd>, <kbd>X</kbd> | Cacher une information privée : l’effet s’applique à tout ce qui est dessiné en dessous |
 | Projecteur | <kbd>S</kbd> | Assombrit tout sauf un rectangle, un rectangle arrondi ou un ovale |
 
-<kbd>Suppr</kbd> supprime l’annotation sélectionnée. **Rogner** fonctionne avec des proportions libres ou fixes.
+<kbd>Suppr</kbd> supprime l’annotation sélectionnée. **Rogner** fonctionne avec des proportions libres ou fixes : cliquez sur **Appliquer** ou appuyez sur <kbd>Entrée</kbd> pour rogner, sur **Annuler** ou <kbd>Échap</kbd> pour renoncer. **Réinitialiser** revient à l’image entière.
 
 #### Les réglages d’un outil
 
@@ -804,7 +806,7 @@ Chaque annotation est un calque. Le panneau **Calques** les liste de l’avant v
 | **Masquer ou afficher** | Cliquez sur l’œil d’une ligne. |
 | **Verrouiller** | Cliquez sur le cadenas, pour que l’annotation ne soit pas déplacée par erreur. |
 | **Renommer** | Double-cliquez sur le nom, cliquez-y de nouveau après une pause sur le calque sélectionné, ou faites un clic droit sur la ligne. |
-| **Dupliquer, supprimer** | Faites un clic droit sur une ligne. |
+| **Dupliquer, supprimer** | Utilisez les boutons au-dessus de la liste, ou faites un clic droit sur une ligne. |
 
 <kbd>Ctrl</kbd>+<kbd>]</kbd> et <kbd>Ctrl</kbd>+<kbd>[</kbd> changent aussi l’ordre, avec <kbd>Maj</kbd> pour les extrêmes.
 
@@ -812,11 +814,11 @@ Un calque masqué disparaît de l’éditeur et du résultat, mais n’est pas s
 
 ### Votre espace de travail
 
-**Outils**, **Propriétés** et **Calques** se partagent le panneau de droite et sont toujours affichés, l’un sous l’autre. Les outils forment une petite grille d’icônes : survolez-en une pour voir son nom et son raccourci. Glissez la poignée entre Propriétés et Calques pour donner plus de hauteur à l’un.
+**Outils**, **Propriétés** et **Calques** se partagent le panneau de droite, l’un sous l’autre. Dans une fenêtre étroite, ce panneau s’ouvre par le bas, et Propriétés et Calques deviennent deux onglets. Les outils forment une petite grille d’icônes : survolez-en une pour voir son nom et son raccourci. Glissez la poignée entre Propriétés et Calques pour donner plus de hauteur à l’un.
 
 Le bouton à côté de **Rétablir** dans l’en-tête, ou <kbd>F9</kbd>, masque tout le panneau de l’éditeur pour laisser plus de place à l’image. **Enregistrer** et les boutons de copie, d’export et de capture passent alors dans l’en-tête.
 
-Pigoune retient l’état du panneau. Rien de cela ne change vos annotations, l’outil choisi ou le zoom.
+Pigoune retient si le panneau est masqué ou affiché. Rien de cela ne change vos annotations, l’outil choisi ou le zoom.
 
 ### Cacher ce qui est privé
 
@@ -884,10 +886,11 @@ Vous pouvez rétablir un changement annulé tant que vous n’en faites pas un a
 
 #### Bon à savoir
 
-- Les imports ne s’annulent pas, et vider la corbeille efface l’historique des annulations.
+- Les imports ne s’annulent pas. Vider la corbeille, ou retirer de la bibliothèque un élément manquant dans l’onglet **Santé**, efface l’historique des annulations.
+- L’historique garde les 100 derniers changements, jusqu’à la fermeture de la bibliothèque.
 - Si un import sort un élément de la corbeille, sa mise à la corbeille précédente ne figure plus dans l’historique des annulations.
 - La création d’une collection ne s’annule que tant qu’elle est vide. Une fois des éléments importés dedans, utilisez plutôt **Supprimer…**.
-- Quand une annulation n’est plus possible, Pigoune le dit et laisse ce changement tel quel. Le <kbd>Ctrl</kbd>+<kbd>Z</kbd> suivant annule le changement d’avant.
+- Quand une annulation n’est plus possible, Pigoune le dit et laisse ce changement tel quel. Le <kbd>Ctrl</kbd>+<kbd>Z</kbd> suivant annule le changement d’avant. Si l’annulation a seulement échoué pour une raison passagère, comme un disque plein, le changement reste dans l’historique et vous pouvez réessayer.
 - Un message qui suit une action ne compte que ce qui a vraiment changé : les éléments déjà dans la collection ou déjà étiquetés ne sont pas comptés.
 
 *Voir aussi : [Organiser](#organiser), [Votre bibliothèque](#votre-bibliothèque).* · [Retour au sommaire](#sommaire)
@@ -904,7 +907,7 @@ Une bibliothèque est un simple dossier dont le nom se termine par `.pigoune`. T
 
 ### La déplacer
 
-Comme tout se trouve dans ce dossier, une bibliothèque est **portable** : copiez-la sur un disque externe ou sur un autre ordinateur et ouvrez-la là-bas avec Pigoune. Vous pouvez aussi copier le dossier entier pendant que Pigoune est fermé.
+Comme tout se trouve dans ce dossier, une bibliothèque est **portable** : copiez-la sur un disque externe ou sur un autre ordinateur et ouvrez-la là-bas avec Pigoune. Fermez Pigoune avant de copier le dossier.
 
 Une bibliothèque ne peut être ouverte que dans une seule fenêtre de Pigoune à la fois. Si vous la gardez dans un dossier synchronisé (Nextcloud, Syncthing…), fermez Pigoune sur un ordinateur avant de l’ouvrir sur un autre.
 
@@ -922,9 +925,9 @@ L’archive contient les images d’origine : ce que vous avez caché avec une a
 1. Choisissez le dossier **Enregistrer dans**. L’archive porte le nom de la bibliothèque et le jour, par exemple `Logos 2026-12-20.zip`, et ne remplace jamais un fichier existant.
 2. Activez **Inclure la corbeille** pour garder aussi les éléments de la corbeille (désactivé au départ).
 3. Laissez **Vérifier l’archive après sa création** activé pour que Pigoune relise l’archive et s’assure qu’elle est intacte. Cela prend un peu plus de temps.
-4. Cliquez sur **Sauvegarder**. Une barre montre la progression, et vous pouvez annuler. La dernière page donne le nombre de fichiers et le poids, et **Afficher dans Fichiers** ouvre le dossier.
+4. Cliquez sur **Sauvegarder**. Une barre montre la progression, et vous pouvez annuler. La dernière page donne le nombre de fichiers et le poids, et **Afficher dans Fichiers** ouvre le dossier. Elle indique aussi combien d’éléments n’ont pas de fichier lisible et ne sont pas dans l’archive, s’il y en a : voir [Vérifier la santé de la bibliothèque](#vérifier-la-santé-de-la-bibliothèque).
 
-Pigoune ne se ferme pas pendant une sauvegarde : attendez qu’elle se termine ou annulez-la d’abord.
+Pigoune ne se ferme pas pendant une sauvegarde ou une restauration : attendez qu’elle se termine ou annulez-la d’abord.
 
 **Restaurer** : choisissez **Restaurer une sauvegarde…** dans le menu principal. Cela fonctionne même sans bibliothèque ouverte.
 
@@ -983,7 +986,7 @@ La vérification se fait en arrière-plan et peut être annulée. Elle ne modifi
 
 #### Corriger un problème
 
-- **Ajouter** (ou **Tout ajouter**) remet un fichier non référencé dans la bibliothèque, dans Non classés, sans déplacer le fichier. Pigoune explique pourquoi quand un fichier ne peut pas être ajouté, par exemple s’il n’est pas une image.
+- **Ajouter** (ou **Tout ajouter**) remet un fichier non référencé dans la bibliothèque, dans Non classés, sans déplacer le fichier. **Ajouter** explique pourquoi quand un fichier ne peut pas être ajouté, par exemple quand ce n’est pas une image ; **Tout ajouter** donne seulement le nombre de ces fichiers.
 - **Remplacer…** permet de choisir une copie saine d’un fichier manquant ou endommagé. Pigoune ne l’accepte que si son contenu est identique à ce qui a été importé, puis la place dans la bibliothèque en conservant le nom, les tags et les collections de l’élément.
 - **Retirer…**, puis **Retirer de la bibliothèque**, enlève un élément manquant dont il ne reste aucune copie, après une confirmation qui précise que c’est définitif. Un fichier endommagé, qui existe encore, ne le propose jamais.
 - **Mettre à la corbeille** est proposé à la place pour un fichier endommagé. Vous pouvez l’annuler depuis le message qui apparaît.
@@ -999,6 +1002,7 @@ Pigoune analyse discrètement l’image de chaque élément en arrière-plan. Il
 Cliquez sur **Rechercher**. Pigoune commence par analyser en détail, une seule fois, les éléments qui pourraient être des doublons, puis les compare, avec une barre de progression et un bouton **Annuler**. Il liste les groupes ; dans chacun, la plus grande image vient en premier.
 
 - Un groupe montre ses six premiers éléments. **Afficher N de plus** en ajoute vingt à la fois, et les vignettes se chargent au fil du défilement.
+- Pigoune affiche les vingt premiers groupes. S’il y en a d’autres, occupez-vous de ceux-là, puis relancez la recherche.
 - Chaque groupe n’est qu’une suggestion : les éléments se ressemblent, ce qui ne les rend pas identiques.
 - Pigoune compare les images en deux temps, puis marque chaque élément **Identique** ou **Probable** par rapport à l’élément à garder. Un groupe ne réunit que des éléments qui se ressemblent tous entre eux, et compte 40 éléments au plus.
 
@@ -1146,7 +1150,7 @@ La couleur d’accentuation ne se règle pas dans les Préférences : Pigoune s
 
 ## Raccourcis clavier
 
-Appuyez sur <kbd>Ctrl</kbd>+<kbd>?</kbd> pour voir les raccourcis de Pigoune, sauf ceux de l’éditeur d’annotation. La plupart peuvent être modifiés dans les **Préférences**, sur la page **Raccourcis**.
+Appuyez sur <kbd>Ctrl</kbd>+<kbd>?</kbd> pour voir les raccourcis de Pigoune, sauf ceux de l’éditeur d’annotation. La plupart peuvent être modifiés dans les **Préférences**, sur la page **Raccourcis**. Les touches de l’aperçu sont aussi décrites dans [L’aperçu détaillé](#laperçu-détaillé).
 
 ### Bibliothèques et import
 

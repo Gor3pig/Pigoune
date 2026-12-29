@@ -27,7 +27,15 @@ body:
         - Search and filters
         - Detailed preview
         - Drag out, copy or export
+        - Convert and export
+        - Screenshots and annotations
+        - Text in images
+        - Wallpapers
+        - Duplicates
+        - Backup, restore and library health
+        - GNOME search
         - Trash and undo
+        - Installation and updates
         - Preferences
         - Translation
         - Keyboard or accessibility
@@ -73,6 +81,11 @@ body:
         - WebP
         - GIF
         - ICO
+        - AVIF, HEIC or JPEG XL
+        - TIFF or BMP
+        - PSD, GIMP, Krita or OpenRaster
+        - PDF, EPS or Illustrator
+        - Other
         - None in particular
 
   - type: textarea

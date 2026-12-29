@@ -27,7 +27,7 @@ Pigoune is written in Rust with GTK 4 and libadwaita. There are two ways to buil
 
 ### With Flatpak (closest to what users get)
 
-The GNOME 51 SDK and the Rust SDK extension provide every dependency, and
+The GNOME 51 SDK and the Rust SDK extension provide the build tools and most libraries, and
 `flatpak-builder` installs them from Flathub if they are missing.
 
 ```sh
@@ -60,6 +60,7 @@ You need:
 - gettext (`msgfmt`, `xgettext`, `msgmerge`) and GLib tools (`glib-compile-schemas`)
 - For `check.sh`: `desktop-file-validate` (desktop-file-utils) and `appstreamcli` (AppStream)
 - For the rendering tests of `check.sh`: `gtk4-broadwayd` (shipped with GTK 4), a font such as DejaVu Sans and the glycin loaders with bubblewrap
+- Optionally Ghostscript: without it, PDF, EPS and AI files are not drawn and their tests are skipped
 - Optionally Tesseract with its English and French models: without them, the tests of the real text reader are skipped (never on GitHub)
 - Optionally Meson 1.5 or later, which is what the Flatpak build uses
 

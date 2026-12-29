@@ -52,12 +52,12 @@ Your original files are never touched.
 <tr>
 <td width="33%" valign="top">
 
-**Reuse**<br>Drag, copy, export, or set as wallpaper.
+**Reuse**<br>Drag, copy, export, convert, or set as wallpaper.
 
 </td>
 <td width="33%" valign="top">
 
-**Annotate**<br>Arrows, text, speech bubbles and blur; the original is never touched.
+**Annotate**<br>Take a screenshot or open any image, then add arrows, text, speech bubbles and blur; the original is never touched.
 
 </td>
 <td width="33%" valign="top">
@@ -111,7 +111,7 @@ each version is also attached to its [release](https://github.com/Gor3pig/Pigoun
 you can build Pigoune yourself by following [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Pigoune runs on any Linux distribution that supports Flatpak, on a 64-bit Intel or AMD PC. There
-is no version for Windows, macOS or ARM devices.
+is no version for Windows, macOS or ARM devices. The application is available in 8 languages.
 
 ### Other formats
 
@@ -135,7 +135,8 @@ sudo dnf install pigoune
 
 On openSUSE Tumbleweed, run `sudo zypper addrepo https://gor3pig.github.io/Pigoune/rpm/pigoune.repo` and then
 `sudo zypper install pigoune` instead. You can also download the package from the release and
-install it with `sudo dnf install ./pigoune-*.rpm` (`zypper install` on openSUSE); it then does not
+install it with `sudo dnf install ./pigoune-*.rpm`, or on openSUSE with
+`sudo zypper install --allow-unsigned-rpm ./pigoune-*.rpm`, because this file is not signed; it then does not
 update itself.
 
 #### DEB package
@@ -188,7 +189,7 @@ also opens from the main menu or with <kbd>F1</kbd>.
 Pigoune is free software and help is welcome: bug reports, ideas, translations and code.
 [CONTRIBUTING.md](CONTRIBUTING.md) explains how to build Pigoune and submit a change,
 [ARCHITECTURE.md](ARCHITECTURE.md) gives an overview of the code and
-[po/README.md](po/README.md) explains how to translate it.
+[po/README.md](po/README.md) explains how to translate Pigoune.
 
 ## License
 

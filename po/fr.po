@@ -75,6 +75,14 @@ msgstr ""
 "depuis la recherche de GNOME"
 
 #: data/io.github.gor3pig.Pigoune.metainfo.xml.in:21
+msgid ""
+"Find images by the text they contain, read on your computer only (off by "
+"default)"
+msgstr ""
+"Retrouvez des images par le texte qu’elles contiennent, lu uniquement sur "
+"votre ordinateur (désactivé par défaut)"
+
+#: data/io.github.gor3pig.Pigoune.metainfo.xml.in:21
 msgid "Reuse assets with drag and drop or the clipboard"
 msgstr "Réutilisez vos éléments par glisser-déposer ou via le presse-papiers"
 
@@ -110,7 +118,7 @@ msgstr "Parcourez en mosaïque, avec les proportions de chaque image"
 
 #: data/io.github.gor3pig.Pigoune.metainfo.xml.in:40
 msgid "Read your library as a list with tags, dates and sizes"
-msgstr "Lisez votre bibliothèque en liste, avec tags, dates et tailles"
+msgstr "Lisez votre bibliothèque en liste, avec tags, dates et poids"
 
 #: data/io.github.gor3pig.Pigoune.metainfo.xml.in:44
 msgid "Rename many assets at once, with a live preview"

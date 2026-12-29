@@ -11,11 +11,12 @@ the tip of `dev`, so the two branches hold exactly the same commits and never dr
 
 ## Making a release
 
-1. Update the version in `meson.build` and `Cargo.toml`, run `cargo update -w`, and add the
-   release notes to `data/io.github.gor3pig.Pigoune.metainfo.xml.in`, with their French
-   translation. Rewrite the three to five points of the new version in `points_of` in
-   `whats_new.rs` and translate them in every language of the interface. A version without
-   points (a simple fix) opens no window.
+1. Update the version in `meson.build`, `Cargo.toml` and `packaging/pigoune.spec` (with a new
+   `%changelog` entry), run `cargo update -w`, and add the release notes to
+   `data/io.github.gor3pig.Pigoune.metainfo.xml.in`, with their French translation. Add the three
+   to five points of the new version to `points_of` in `whats_new.rs`, keeping those of the earlier
+   versions, and translate them in every language of the interface. A version without points (a
+   simple fix) opens no window.
 2. Point the screenshot URLs in the metainfo at the new tag, and run `cargo audit` to check
    the dependencies for known vulnerabilities. Dependabot does not watch the programs that the
    Flatpak manifest builds: compare Ghostscript, Leptonica and Tesseract with their latest

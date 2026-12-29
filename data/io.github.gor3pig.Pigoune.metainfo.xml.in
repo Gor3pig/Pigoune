@@ -18,6 +18,7 @@
       <li>Browse as a grid, a mosaic that keeps proportions or a list with sortable columns</li>
       <li>Rename a whole selection in one go, with a preview</li>
       <li>Find anything instantly with search and filters, also from the GNOME search</li>
+      <li>Find images by the text they contain, read on your computer only (off by default)</li>
       <li>Reuse assets with drag and drop or the clipboard</li>
       <li>Convert assets to PNG, JPEG, WebP, AVIF or ICO, at any size</li>
       <li>Take screenshots or paste images and annotate them in the app</li>
