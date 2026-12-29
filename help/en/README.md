@@ -301,7 +301,7 @@ Annotated images are read as you see them, with their annotations and their crop
 - An image that only holds one or two letters or digits, such as `A4` or `42`, counts as having no text: lone letters are too often seen by mistake in photos.
 - Choose only the languages you need: each one makes the reading slower. The language of the interface is trusted first when it is one of them. Changing the choice reads every image again.
 - Turning the option off erases the text already read in the open library after about ten seconds, once you stop using Pigoune for a moment. The text read in your other libraries is erased the next time you open them. Your images, annotations and tags are not touched. If you turn the option on again later, every image is read again.
-- The feature is off by default. The Flatpak and the AppImage contain everything it needs. The DEB and RPM packages normally install Tesseract and its languages along with Pigoune; if the setting is greyed out, install them from your distribution. They use lighter language files than the Flatpak and the AppImage, so they misread a little more often.
+- The feature is off by default. The Flatpak and the AppImage contain everything it needs. The DEB and RPM packages normally install Tesseract and its languages along with Pigoune; if the setting is grayed out, install them from your distribution. These packages use lighter language files than the Flatpak and the AppImage, so they misread a little more often.
 - Until you turn it on, the first search without results offers to do it on the spot. After that, a short line reminds you where the option is.
 - Only the first page of a PDF, EPS or Illustrator file is read.
 - The reading pauses while the computer is saving power, and resumes by itself afterwards.
@@ -561,7 +561,7 @@ The other formats keep transparency, unless you turn off **Keep Transparency** t
 | Option | Effect |
 |---|---|
 | **Width and height** | In pixels or as a percentage. 100% keeps the original size. |
-| **Keep Proportions** (the padlock) | Closed, proportions are kept: changing one side updates the other. Open it to stretch an image freely. |
+| **Keep Proportions** (the padlock) | When the padlock is closed, proportions are kept: changing one side updates the other. Open it to stretch an image freely. |
 | **Size of My Screen** | Fits several images to your screen at once: each image takes exactly the size of the screen Pigoune is shown on, for example 1920 × 1080. |
 | **Fill the Screen** | Centers the image, covers the whole screen and cuts what overflows. |
 | **Whole Image** | Keeps the whole image and fills the empty bands with the background color, or leaves them transparent when transparency is kept. |
@@ -635,7 +635,7 @@ Three buttons set the framing:
 
 What goes past the screen stays visible, faded. When the image is enlarged past 100%, a notice over the screen warns that it will look blurry.
 
-The full screen button, or <kbd>F11</kbd>, shows the virtual screen at its real size. A short notice reminds you that it is a simulation. <kbd>Esc</kbd> comes back.
+The full screen button, or <kbd>F11</kbd>, shows the virtual screen at its real size. A short notice reminds you that it is a simulation. Press <kbd>Esc</kbd> to come back.
 
 #### Image and screens
 
@@ -707,7 +707,7 @@ When the copy stays, Pigoune tells you why:
 - **The chosen folder is read-only for Pigoune**: choose it again in Preferences, without the read-only option of the folder chooser.
 - **Your system does not say where the copy is**: this happens with the Flatpak on an older system, such as Ubuntu 24.04. The copy always stays there.
 - **The disk does not allow a safe deletion**: some disks, often external ones, could not give the file back if a last check failed, so Pigoune does not touch it.
-- **The copy could not be identified for certain**: for example, it was changed since it was taken.
+- **The copy could not be identified for certain**: for example, it has been changed since it was taken.
 
 With this setting on, a screenshot you leave without saving it is not kept anywhere. If your computer stops at the very moment of the deletion, the copy may be found next to its usual place, in a folder named “Pigoune” followed by letters and digits.
 
@@ -755,7 +755,7 @@ The tools are in the editor panel, on the right (in a narrow window, in the pane
 Every tool keeps the last settings you used, from one image to the next, until you close Pigoune: color (with an eyedropper to take one from the image), opacity, thickness, shadow and more. A setting changed while an annotation is selected applies to that annotation, and the next one you draw with the same tool starts with it. The rotation, the curve of an arrow and the strength of a blur or a pixelation stay with their annotation, and a new image never starts with a weaker blur or pixelation than usual. The text tool also has font, size, bold, italic, background, bubble and outline.
 
 - **Line Type** chooses a solid, dashed or dotted stroke, for rectangles, ellipses, lines, bubbles, the pen and arrows with an even shaft.
-- **Hand-Drawn Look** (Precise, Sketchy or Very Sketchy) gives rectangles, ellipses, lines, arrows and speech bubbles the look of a drawing made by hand. Rectangles, ellipses, lines and bubbles are drawn like with a felt-tip pen: a stroke that swells and thins out, with a finer second one when the line is solid; an arrow only trembles slightly.
+- **Hand-Drawn Look** (Precise, Sketchy or Very Sketchy) gives rectangles, ellipses, lines, arrows and speech bubbles the look of a drawing made by hand. Rectangles, ellipses, lines and bubbles are drawn as if with a felt-tip pen: a stroke that swells and thins out, with a finer second one when the line is solid; an arrow only trembles slightly.
 - A shape keeps the same look every time you open it, and a copy looks exactly like the original.
 - Arrows can be even or tapered. An arrow with a head at both ends is always even.
 - A setting that would change nothing is not shown: for example, **Arrowhead Size** disappears when the arrow has no head.
@@ -825,7 +825,7 @@ Pigoune remembers whether the panel is hidden. None of this changes your annotat
 A **Blur** or a **Pixelate** annotation hides what is under it, annotations included. Like every annotation, it never destroys anything: the original file stays as it was imported. It is saved with the other annotations and stays editable: you can move it, resize it or hide it later. Its starting strength follows the size of the image, so that it hides as much on a large photo as on a small one; increase it if you can still guess what is under it.
 
 > [!WARNING]
-> The original image stays in your library, with what you hid. A pixelation with large blocks removes the details it covers, but a light blur is not an anonymization and may be partly recoverable. For anything sensitive, prefer a pixelation or a strong blur, and do not share the original file.
+> The original image stays in your library, with what you hid. A pixelation with large blocks removes the details it covers, but a light blur does not make the image anonymous: what it covers may be partly recoverable. For anything sensitive, prefer a pixelation or a strong blur, and do not share the original file.
 
 Pigoune takes this into account:
 
@@ -838,7 +838,7 @@ Pigoune takes this into account:
 
 - **Save** adds the annotated image to your library under a name based on the date, with the `capture` tag, and shows it selected. An image that is already in the library is refused, and the message names the existing asset.
 - The menu next to **Save** copies the annotated image to the clipboard or exports it as a PNG.
-- Going back without saving asks first, even when nothing was drawn on the capture.
+- If you go back without saving, Pigoune asks you to confirm first, even when nothing was drawn on the capture.
 - If Pigoune closes while you edit, the capture is kept as a draft, and Pigoune offers to resume it the next time a library opens.
 
 #### Reopen the annotations later
@@ -851,7 +851,7 @@ The grid, the preview and the **Duplicates** tab show the annotated image, but t
 
 In the detailed preview, an annotated image shows an eye button at the bottom right. **Hold** it down to see the original image, and release it: the annotated image comes back at once.
 
-It is a momentary view, not a switch, so nothing stays on screen by mistake: the annotated image also comes back if you change image, close the preview or leave the window.
+It is a momentary view, not a switch, so nothing stays on screen by mistake: the annotated image also comes back if you switch to another image, close the preview or leave the window.
 
 Nothing is changed or saved. The button is dimmed if the original file is not available.
 
@@ -945,7 +945,7 @@ Choose **Manage Library** in the main menu to see what the open library holds an
 |---|---|
 | **Overview** | See the numbers and records of the library |
 | **Content** | See how formats and colors are shared |
-| **Storage** | See what the library takes on your disk |
+| **Storage** | See how much space the library takes up on your disk |
 | **Health** | Check the files against the database |
 | **Duplicates** | Find assets that look alike |
 | **Export** | Copy every asset into folders |
@@ -962,7 +962,7 @@ A ring chart shows how the space is shared between formats, by size or by number
 
 #### Storage
 
-A single bar shows what the library takes on its disk, split between the assets, the thumbnails, the database and the trash, next to the other files and the free space.
+A single bar shows how much space the library takes up on its disk, split between the assets, the thumbnails, the database and the trash, next to the other files and the free space.
 
 Below are the location of the library (with buttons to copy it or open its folder), whether that disk is removable, the space taken by the thumbnails, when the library was created and which versions of Pigoune can open it.
 
@@ -1123,9 +1123,9 @@ Tags with no matching asset are dimmed while you search or filter.
 |---|---|
 | **Open Assets on Double-Click** | A double-click opens the asset in its default application instead of the preview. <kbd>Space</kbd> still opens the preview. |
 | **Search the Whole Library** | Searches and filters look everywhere, not only in the selected entry, except in the trash and in smart collections. |
-| **Search the Text in Images** | Finds images by the text they contain, see [Text in images](#text-in-images). Turning it off erases the text already read. |
+| **Search the Text in Images** | Finds images by the text they contain. See [Text in images](#text-in-images). Turning it off erases the text already read. |
 | **Languages to Read** | The languages of the text in your images. Shown when the setting above is on. |
-| **Keep Screenshots Only in Pigoune** | Deletes the copy your desktop saves of a screenshot taken with Pigoune, see [Take a screenshot](#take-a-screenshot). Off by default. |
+| **Keep Screenshots Only in Pigoune** | Deletes the copy your desktop saves of a screenshot taken with Pigoune. See [Take a screenshot](#take-a-screenshot). Off by default. |
 | **Your Desktop’s Screenshots Folder** | The folder where your desktop saves its screenshots. Shown in the Flatpak when the setting above is on. |
 
 **Search the Whole Library** is on at the first start, and the label in the search field changes it at any time.
