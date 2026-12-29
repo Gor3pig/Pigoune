@@ -100,7 +100,13 @@ impl Library {
     ) -> Result<(), AnnotatedError> {
         let stored_document = document.to_json()?;
         let asset = self.asset(id)?.ok_or(AnnotatedError::AssetNotFound(id))?;
-        companions::keep_beside_the_original(&self.root, id, document, pictures)?;
+        companions::keep_beside_the_original(
+            &self.root,
+            id,
+            &asset.stored_path,
+            document,
+            pictures,
+        )?;
         let transaction = self.connection.transaction()?;
         if document.is_blank() {
             transaction.execute("DELETE FROM asset_annotations WHERE asset_id = ?1", [id])?;

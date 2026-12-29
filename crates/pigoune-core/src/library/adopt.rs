@@ -1,7 +1,7 @@
 use std::path::{Component, Path};
 
 use super::import::{self, insert_asset};
-use super::{AdoptError, AssetId, Library, layout};
+use super::{AdoptError, AssetId, Library, companions, layout};
 
 impl Library {
     pub fn adopt_unrecorded(&mut self, file: &Path) -> Result<AssetId, AdoptError> {
@@ -36,7 +36,10 @@ impl Library {
         if *files != layout::FILES_DIR_NAME || Path::new(&expected) != file {
             return Err(not_adoptable());
         }
-        if !self.root.join(file).is_file() || self.asset(id)?.is_some() {
+        if !self.root.join(file).is_file()
+            || self.asset(id)?.is_some()
+            || companions::is_beside_an_original(&self.root, file)
+        {
             return Err(not_adoptable());
         }
         Ok(id)

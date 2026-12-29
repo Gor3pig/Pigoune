@@ -6,7 +6,7 @@ use std::thread;
 use std::time::Duration;
 
 use super::deletion::Deletion;
-use super::{AssetId, Library, LibraryError, OriginalFile, content, layout};
+use super::{AssetId, Library, LibraryError, OriginalFile, companions, content, layout};
 
 const DELETION_PATIENCE: Duration = Duration::from_millis(50);
 
@@ -156,6 +156,7 @@ impl HealthPlan {
         found.retain(|file| {
             !recorded.contains(file.as_path())
                 && !layout::asset_of_companion(file).is_some_and(|id| known.contains(&id))
+                && !companions::is_beside_an_original(&self.root, file)
         });
         found.sort();
         found

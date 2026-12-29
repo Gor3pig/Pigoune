@@ -1,3 +1,4 @@
+use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -25,19 +26,37 @@ fn wanted<'a>(
     })
 }
 
+pub(super) fn is_beside_an_original(root: &Path, file: &Path) -> bool {
+    let is_companion = |name: &OsStr| name.to_str().is_some_and(layout::is_companion_name);
+    let Some(folder) = root.join(file).parent().map(Path::to_path_buf) else {
+        return false;
+    };
+    file.file_name().is_some_and(is_companion)
+        && fs::read_dir(folder).is_ok_and(|entries| {
+            entries
+                .flatten()
+                .any(|entry| entry.path().is_file() && !is_companion(&entry.file_name()))
+        })
+}
+
 pub(super) fn keep_beside_the_original(
     root: &Path,
     id: AssetId,
+    stored_path: &Path,
     document: &AnnotationDocument,
     pictures: &[CompanionPicture],
 ) -> Result<(), LibraryError> {
     let folder = layout::asset_dir(root, id);
     for picture in wanted(document, pictures) {
+        let destination = companion_path(&folder, picture.companion);
+        if destination == root.join(stored_path) {
+            if fs::read(&destination).is_ok_and(|kept| kept == picture.content) {
+                continue;
+            }
+            return Err(LibraryError::AlreadyExists(destination));
+        }
         storage_guard::prepare_asset_folder(root, id)?;
-        cache_guard::write_beside_original(
-            &companion_path(&folder, picture.companion),
-            &picture.content,
-        )?;
+        cache_guard::write_beside_original(&destination, &picture.content)?;
     }
     Ok(())
 }

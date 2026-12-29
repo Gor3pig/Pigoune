@@ -286,3 +286,63 @@ fn forgetting_a_lost_image_leaves_no_picture_behind() {
     assert!(!kept.exists());
     assert_eq!(fixture.unrecorded(), Vec::<PathBuf>::new());
 }
+
+#[test]
+fn an_original_without_a_record_is_found_again_and_its_pictures_are_not_offered() {
+    let mut fixture = Fixture::new();
+    let id = fixture.import("photo.png");
+    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/blue-photo.jpg");
+    let chosen = picture(&fs::read(sample).expect("sample"));
+    fixture.save(id, &chosen);
+    let original = fixture.original(id);
+    let beside = fixture.kept(id, &chosen);
+    let database = fixture.library.root().join("library.db");
+    rusqlite::Connection::open(database)
+        .expect("database")
+        .execute("DELETE FROM assets WHERE id = ?1", [id.to_string()])
+        .expect("record removed");
+
+    let inside = |path: &Path| {
+        path.strip_prefix(fixture.library.root())
+            .expect("inside")
+            .to_path_buf()
+    };
+    let (original, beside) = (inside(&original), inside(&beside));
+    assert_eq!(fixture.unrecorded(), std::slice::from_ref(&original));
+    fixture
+        .library
+        .adopt_unrecorded(&beside)
+        .expect_err("a picture is not an original");
+    assert_eq!(
+        fixture
+            .library
+            .adopt_unrecorded(&original)
+            .expect("adopted"),
+        id
+    );
+    assert_eq!(inside_library(&fixture.library, id), original);
+}
+
+fn inside_library(library: &Library, id: AssetId) -> PathBuf {
+    library
+        .asset(id)
+        .expect("lookup")
+        .expect("asset")
+        .stored_path
+}
+
+#[test]
+fn a_picture_never_replaces_an_original_that_has_its_name() {
+    let mut fixture = Fixture::new();
+    let chosen = picture(b"a reduced copy");
+    let id = fixture.import(&chosen.companion.file_name());
+    let original = fixture.original(id);
+    let content = fs::read(&original).expect("original");
+    let saved = fixture.library.save_annotations_with(
+        id,
+        &dressed_with(&chosen),
+        std::slice::from_ref(&chosen),
+    );
+    assert_eq!(fs::read(&original).expect("still there"), content);
+    saved.expect_err("the picture has no place of its own");
+}
