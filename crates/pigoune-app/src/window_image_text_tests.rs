@@ -31,6 +31,7 @@ const SETTLING: Duration = Duration::from_millis(600);
 const NOTHING_HAPPENS: Duration = Duration::from_secs(4);
 const BEFORE_ERASING: Duration = Duration::from_secs(5);
 const AFTER_ERASING: Duration = Duration::from_secs(14);
+const BETWEEN_USES: Duration = Duration::from_millis(700);
 const GERMAN: usize = 2;
 
 const SETUP: &str = "#!/bin/sh
@@ -969,12 +970,9 @@ fn images_are_read_while_the_app_is_used() {
     let folder = Folder::new("image-text-used");
     open(window, &library(&folder, "Texts"));
     turn(window, true);
-    let started = Instant::now();
 
     let is_over = pump_until(|| {
-        if started.elapsed().as_millis() % 700 < 20 {
-            window.imp().activity.noticed();
-        }
+        window.imp().activity.notice_after(BETWEEN_USES);
         assert!(!window.imp().activity.is_calm(), "the app is being used");
         window.image_text_recipe().is_some()
             && waiting(window) == 0

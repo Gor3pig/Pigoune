@@ -171,6 +171,12 @@ impl Activity {
         let used = Instant::now().checked_sub(ago).expect("a recent moment");
         self.0.last_use.set(used);
     }
+
+    pub fn notice_after(&self, pause: Duration) {
+        if self.0.last_use.get().elapsed() >= pause {
+            self.noticed();
+        }
+    }
 }
 
 #[cfg(test)]

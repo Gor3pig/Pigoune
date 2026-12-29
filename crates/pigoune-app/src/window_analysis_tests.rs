@@ -371,6 +371,7 @@ pub fn an_image_that_cannot_be_drawn_is_not_announced_as_being_analysed() {
 }
 
 const LONGEST_ANALYSIS: Duration = Duration::from_secs(30);
+const BETWEEN_USES: Duration = Duration::from_millis(700);
 
 fn pump_while_used(window: &PigouneWindow, mut done: impl FnMut() -> bool) -> bool {
     let context = glib::MainContext::default();
@@ -379,9 +380,7 @@ fn pump_while_used(window: &PigouneWindow, mut done: impl FnMut() -> bool) -> bo
         if done() {
             return true;
         }
-        if started.elapsed().as_millis() % 700 < 20 {
-            window.imp().activity.noticed();
-        }
+        window.imp().activity.notice_after(BETWEEN_USES);
         assert!(!window.imp().activity.is_calm(), "the app is being used");
         context.iteration(false);
         std::thread::sleep(Duration::from_millis(5));
