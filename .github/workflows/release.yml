@@ -88,9 +88,10 @@ jobs:
     container: registry.fedoraproject.org/fedora:44
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
+      PACKAGES_KEY_ID: C2B28F2040D70D38CE3C447233E57F8DA70F47A4
     steps:
       - name: Install the packaging tools
-        run: dnf install -y --setopt=install_weak_deps=False rpm-build dnf-plugins-core git gh
+        run: dnf install -y --setopt=install_weak_deps=False rpm-build rpm-sign gnupg2 dnf-plugins-core git gh
 
       - name: Check out the tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -108,6 +109,20 @@ jobs:
             --output="rpmbuild/SOURCES/pigoune-$version.tar.gz" "$TAG"
           rpmbuild -bb packaging/pigoune.spec --define "_topdir $PWD/rpmbuild"
           cp rpmbuild/RPMS/x86_64/pigoune-*.rpm .
+
+      - name: Sign the package
+        env:
+          SIGNING_KEY: ${{ secrets.PACKAGES_REPO_SIGNING_KEY }}
+        run: |
+          export GNUPGHOME="$RUNNER_TEMP/gnupg-packages"
+          trap 'rm -rf "$GNUPGHOME"' EXIT
+          install -d -m 700 "$GNUPGHOME"
+          printf '%s\n' "$SIGNING_KEY" | gpg --batch --import
+          rpmsign --define "_gpg_name $PACKAGES_KEY_ID" --addsign pigoune-*.rpm
+          rpm --import website/pigoune-packages.asc
+          rpmkeys --checksig --verbose pigoune-*.rpm > signature.txt
+          cat signature.txt
+          grep -qi "signature.*$(echo "$PACKAGES_KEY_ID" | tail -c 9).*: OK" signature.txt
 
       - name: Check that the package installs and starts
         run: |

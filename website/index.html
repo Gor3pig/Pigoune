@@ -226,7 +226,7 @@
         <p>For Fedora 44 and later and for openSUSE Tumbleweed, which provide the GTK 4.22 and libadwaita 1.9 that Pigoune needs. openSUSE Leap, RHEL, AlmaLinux and Rocky Linux are too old for it. Add the signed Pigoune repository to receive updates with the rest of your system:</p>
         <pre><code>sudo curl -fsSL https://gor3pig.github.io/Pigoune/rpm/pigoune.repo -o /etc/yum.repos.d/pigoune.repo
 sudo dnf install pigoune</code></pre>
-        <p class="muted">On openSUSE Tumbleweed, run <code>sudo zypper addrepo https://gor3pig.github.io/Pigoune/rpm/pigoune.repo</code> and then <code>sudo zypper install pigoune</code> instead. You can also install the downloaded package with <code>sudo dnf install ./pigoune-*.rpm</code>, or on openSUSE with <code>sudo zypper install --allow-unsigned-rpm ./pigoune-*.rpm</code>, because this file is not signed; it then does not update itself.</p>
+        <p class="muted">On openSUSE Tumbleweed, run <code>sudo zypper addrepo https://gor3pig.github.io/Pigoune/rpm/pigoune.repo</code> and then <code>sudo zypper install pigoune</code> instead. You can also install the downloaded package with <code>sudo dnf install ./pigoune-*.rpm</code>. On openSUSE, first import the key that signs it with <code>sudo rpm --import https://gor3pig.github.io/Pigoune/pigoune-packages.asc</code>, then run <code>sudo zypper install ./pigoune-*.rpm</code>. A package installed this way does not update itself.</p>
 
         <h3>DEB package</h3>
         <p>For Ubuntu 26.04 LTS and later and for Debian testing (and the next stable Debian), which provide the GTK 4.22 and libadwaita 1.9 that Pigoune needs. Ubuntu 24.04 LTS and Debian 13 are too old for it. Add the signed Pigoune repository to receive updates with <code>apt upgrade</code>:</p>

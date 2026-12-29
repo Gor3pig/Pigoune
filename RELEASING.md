@@ -28,8 +28,9 @@ the tip of `dev`, so the two branches hold exactly the same commits and never dr
    is why it must run on `dev` first). Tag the commit with `vX.Y.Z` and push the tag.
 4. The release workflow builds the Flatpak package from the tag and attaches it to a draft
    release. Its second job then builds the RPM package (`packaging/pigoune.spec`, in a Fedora
-   container) and attaches it too, as does a third job for the DEB package
-   (`packaging/build-deb.sh`, in an Ubuntu 26.04 container) and a fourth for the AppImage
+   container), signs it with the key of the package repositories and attaches it too, as does a
+   third job for the DEB package (`packaging/build-deb.sh`, in an Ubuntu 26.04 container), which is
+   not signed, and a fourth for the AppImage
    (`packaging/build-appimage.sh`, in the same container; it downloads the AppImage runtime
    at a pinned version and checks its `sha256`, to update together when the runtime changes).
    Each of these three jobs starts the package it built with `.github/ci/check-that-it-starts.sh`
@@ -63,8 +64,8 @@ The music of the film is under CC BY 4.0: keep its credit under the film on both
 `website/apt-repo.sh` and `website/rpm-repo.sh` build the APT and RPM repositories from the DEB and
 RPM packages of the latest release, which the `Website` workflow downloads: `apt-ftparchive` for APT
 (suite `stable`, component `main`, `amd64`, a signed `InRelease` and `Release.gpg`) and `createrepo_c`
-for RPM (a signed `repomd.xml`, and the RPM itself signed with `rpmsign`). They only hold the latest
-version. The signing key is the one stored in the `PACKAGES_REPO_SIGNING_KEY` secret, separate from the
+for RPM (a signed `repomd.xml`, and the RPM itself, which `rpmsign` leaves as it is when the release
+workflow has already signed it). They only hold the latest version. The signing key is the one stored in the `PACKAGES_REPO_SIGNING_KEY` secret, separate from the
 Flatpak key; its public part is `website/pigoune-packages.asc`. The maintainer keeps an offline backup
 of the private key and of its revocation certificate; if the key is ever lost or stolen, create a new
 one, publish its public part and ask users to import it again.
@@ -110,7 +111,8 @@ content in both languages:
    `flatpak install --user`. The attached `.flatpak` file remains an alternative. The other
    formats come after it as secondary choices: the attached `.rpm` file is for Fedora 44 and later and openSUSE Tumbleweed
    (added through the signed repository at `/rpm/pigoune.repo` to receive updates, or installed from the
-   file with `sudo dnf install ./pigoune-*.rpm`, `zypper install` on openSUSE, without updates),
+   file with `sudo dnf install ./pigoune-*.rpm`, `zypper install` on openSUSE
+   after importing `pigoune-packages.asc` with `rpm --import`, without updates),
    the attached `.deb` file is for Ubuntu 26.04 LTS and later and Debian testing
    (added through the signed repository at `/apt/` to receive updates, or installed from the file with
    `sudo apt install ./pigoune_*_amd64.deb`, without updates), and the attached

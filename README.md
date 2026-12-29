@@ -136,9 +136,9 @@ sudo dnf install pigoune
 
 On openSUSE Tumbleweed, run `sudo zypper addrepo https://gor3pig.github.io/Pigoune/rpm/pigoune.repo` and then
 `sudo zypper install pigoune` instead. You can also download the package from the release and
-install it with `sudo dnf install ./pigoune-*.rpm`, or on openSUSE with
-`sudo zypper install --allow-unsigned-rpm ./pigoune-*.rpm`, because this file is not signed; it then does not
-update itself.
+install it with `sudo dnf install ./pigoune-*.rpm`. On openSUSE, first import the key that signs it with
+`sudo rpm --import https://gor3pig.github.io/Pigoune/pigoune-packages.asc`, then run
+`sudo zypper install ./pigoune-*.rpm`. A package installed this way does not update itself.
 
 #### DEB package
 
