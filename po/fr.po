@@ -4697,8 +4697,8 @@ msgstr ""
 "réessayez."
 
 #: crates/pigoune-app/src/window.rs:5167
-msgid "Export the Original Images Too?"
-msgstr "Exporter aussi les images d’origine ?"
+msgid "Export the Library?"
+msgstr "Exporter la bibliothèque ?"
 
 #: crates/pigoune-app/src/window.rs:5169
 msgid ""

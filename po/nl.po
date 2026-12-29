@@ -4046,8 +4046,8 @@ msgstr ""
 "Er loopt al een import. Wacht tot die klaar is en probeer het dan opnieuw."
 
 #: crates/pigoune-app/src/window.rs:5167
-msgid "Export the Original Images Too?"
-msgstr "Ook de originele afbeeldingen exporteren?"
+msgid "Export the Library?"
+msgstr "Bibliotheek exporteren?"
 
 #: crates/pigoune-app/src/window.rs:5169
 msgid ""

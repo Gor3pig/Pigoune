@@ -4029,8 +4029,8 @@ msgstr ""
 "Já há uma importação em andamento. Aguarde o fim dela e tente novamente."
 
 #: crates/pigoune-app/src/window.rs:5167
-msgid "Export the Original Images Too?"
-msgstr "Exportar também as imagens originais?"
+msgid "Export the Library?"
+msgstr "Exportar a biblioteca?"
 
 #: crates/pigoune-app/src/window.rs:5169
 msgid ""

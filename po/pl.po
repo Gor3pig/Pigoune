@@ -4043,8 +4043,8 @@ msgstr ""
 "ponownie."
 
 #: crates/pigoune-app/src/window.rs:5167
-msgid "Export the Original Images Too?"
-msgstr "Wyeksportować także oryginalne obrazy?"
+msgid "Export the Library?"
+msgstr "Wyeksportować bibliotekę?"
 
 #: crates/pigoune-app/src/window.rs:5169
 msgid ""

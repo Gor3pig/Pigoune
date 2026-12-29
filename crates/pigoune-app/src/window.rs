@@ -5164,7 +5164,7 @@ impl PigouneWindow {
             }
         }
         let dialog = adw::AlertDialog::new(
-            Some(&gettext("Export the Original Images Too?")),
+            Some(&gettext("Export the Library?")),
             Some(&gettext(
                 "The export contains every original image, which may still show what the annotations hide, and a copy of each annotated image with its annotations included.",
             )),
