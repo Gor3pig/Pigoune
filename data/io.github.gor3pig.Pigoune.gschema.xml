@@ -191,7 +191,12 @@
     <key name="editor-backdrop" type="s">
       <default>''</default>
       <summary>Last backdrop settings</summary>
-      <description>The last background, margin, corners and shadow chosen in the annotation editor, used for the next backdrop. Empty before the first one.</description>
+      <description>The last background, margin, corners, shadow, frame and format chosen in the annotation editor, used for the next backdrop. Empty before the first one.</description>
+    </key>
+    <key name="editor-backdrop-styles" type="s">
+      <default>''</default>
+      <summary>Saved backdrop styles</summary>
+      <description>The backdrop styles saved under a name in the annotation editor. Empty when there are none.</description>
     </key>
     <key name="sidebar-collections-expanded" type="b">
       <default>true</default>

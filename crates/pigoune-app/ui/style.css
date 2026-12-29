@@ -877,6 +877,23 @@ toggle-group.backdrop-segments > toggle {
   padding-right: 4px;
 }
 
+.backdrop-style {
+  min-height: 24px;
+  min-width: 24px;
+  padding: 2px 11px;
+  border-radius: 9999px;
+  font-size: 0.95em;
+}
+
+.backdrop-surprise {
+  color: var(--accent-color);
+  background-color: color-mix(in srgb, var(--accent-bg-color) 16%, transparent);
+}
+
+.backdrop-style.circular {
+  padding: 2px;
+}
+
 button.backdrop-swatch {
   min-width: 0;
   min-height: 0;

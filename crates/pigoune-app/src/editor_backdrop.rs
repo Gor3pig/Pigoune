@@ -8,7 +8,7 @@ use gettextrs::gettext;
 use gtk::{gdk, gio, glib, graphene, gsk};
 use pigoune_core::annotations::{
     Background, CaptureLayout, Color, Dressing, DressingMemory, EditSession, MATCHED_GRADIENTS,
-    matched_gradients, two_captures_fit,
+    SavedStyles, matched_gradients, surprising_dressing, two_captures_fit,
 };
 use pigoune_core::dominant_colors;
 
@@ -16,6 +16,7 @@ use super::{PigouneEditor, image_point, point_to_f32, visible_area};
 use crate::annotation_export::{self, Dressed, Paint};
 use crate::asset_colors;
 use crate::backdrop_panel::{BackdropChange, BackdropEvent, BackdropPanel, Offered};
+use crate::backdrop_styles::{self, StyleEvent};
 use crate::companion_pictures::{CompanionPictures, HeldPicture};
 use crate::editor_tool::EditorTool;
 use crate::layers_panel::{BackdropState, LayerAction};
@@ -213,11 +214,121 @@ impl PigouneEditor {
         let Some(current) = current else {
             return;
         };
-        let changed = change.applied_to(&current).within_limits();
-        if changed != current {
+        self.restyle(&change.applied_to(&current).within_limits());
+    }
+
+    fn restyle(&self, changed: &Dressing) {
+        let is_new = self.imp().drawing.borrow().session.dressing() != Some(changed);
+        if is_new {
             self.dress(Some(changed.clone()));
-            self.remember_backdrop(&changed);
+            self.remember_backdrop(changed);
         }
+    }
+
+    fn style_event(&self, event: StyleEvent) {
+        let Some(current) = self.imp().drawing.borrow().session.dressing().cloned() else {
+            return;
+        };
+        let styled = match event {
+            StyleEvent::Chosen(style) => {
+                let pictures = self.imp().offered_pictures.borrow().clone();
+                Some(style.applied_to(&current, &self.gradients(), &pictures))
+            }
+            StyleEvent::OwnChosen(name) => {
+                self.saved_styles()
+                    .applied_to(&name, &current, &self.gradients())
+            }
+            StyleEvent::KeepWanted => {
+                self.ask_for_a_style_name();
+                None
+            }
+            StyleEvent::ForgetWanted(name) => {
+                self.ask_before_forgetting_a_style(&name);
+                None
+            }
+        };
+        if let Some(styled) = styled {
+            self.restyle(&styled);
+        }
+    }
+
+    fn saved_styles(&self) -> SavedStyles {
+        let settings = self.imp().backdrop_settings.borrow();
+        settings
+            .as_ref()
+            .map_or_else(SavedStyles::default, |settings| {
+                SavedStyles::from_text(&settings.string(settings::EDITOR_BACKDROP_STYLES))
+            })
+    }
+
+    pub(super) fn change_styles(&self, change: impl FnOnce(&mut SavedStyles)) {
+        let mut styles = self.saved_styles();
+        change(&mut styles);
+        if let Some(settings) = self.imp().backdrop_settings.borrow().as_ref() {
+            let _ = settings.set_string(settings::EDITOR_BACKDROP_STYLES, &styles.to_text());
+        }
+        self.show_backdrop_settings();
+    }
+
+    fn ask_for_a_style_name(&self) {
+        backdrop_styles::ask_for_a_name(
+            self,
+            self.saved_styles(),
+            glib::clone!(
+                #[weak(rename_to = editor)]
+                self,
+                move |name| editor.keep_style(name)
+            ),
+        );
+    }
+
+    pub(super) fn keep_style(&self, name: &str) {
+        let current = self.imp().drawing.borrow().session.dressing().cloned();
+        if let Some(current) = current {
+            let gradients = self.gradients();
+            self.change_styles(|styles| {
+                styles.keep(name, &current, &gradients);
+            });
+        }
+    }
+
+    fn ask_before_forgetting_a_style(&self, name: &str) {
+        let unwanted = name.to_owned();
+        backdrop_styles::ask_before_forgetting(
+            self,
+            name,
+            glib::clone!(
+                #[weak(rename_to = editor)]
+                self,
+                move || editor.change_styles(|styles| styles.forget(&unwanted))
+            ),
+        );
+    }
+
+    fn surprise(&self) {
+        let (current, capture) = {
+            let drawing = self.imp().drawing.borrow();
+            let natural = self.imp().image_size.get();
+            let capture = drawing
+                .session
+                .crop()
+                .map_or(natural, |crop| (crop.width, crop.height));
+            (drawing.session.dressing().cloned(), capture)
+        };
+        let Some(current) = current else {
+            return;
+        };
+        let pictures = self.imp().offered_pictures.borrow().clone();
+        self.restyle(&surprising_dressing(
+            &current,
+            &self.gradients(),
+            &pictures,
+            two_captures_fit(capture.0, capture.1),
+            |count| {
+                let drawn = usize::try_from(glib::random_int()).unwrap_or(0);
+                drawn % count.max(1)
+            },
+        ));
     }
 
     pub(super) fn backdrop_event(&self, event: BackdropEvent) {
@@ -244,6 +355,8 @@ impl PigouneEditor {
                     .map_or(CaptureLayout::One, |dressing| dressing.layout);
                 self.ask_for_a_picture(PictureUse::Second(layout));
             }
+            BackdropEvent::SurpriseWanted => self.surprise(),
+            BackdropEvent::Style(event) => self.style_event(event),
             BackdropEvent::Removed => {
                 self.dress(None);
                 self.choose_tool(EditorTool::Select);
@@ -484,6 +597,7 @@ impl PigouneEditor {
                     gradients: &self.gradients(),
                     pictures: &self.offered_pictures(),
                     takes_two: two_captures_fit(capture.0, capture.1),
+                    styles: &self.saved_styles(),
                 },
                 &size,
             );

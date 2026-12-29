@@ -773,6 +773,7 @@ Every tool keeps the last settings you used, from one image to the next, until y
 
 An image always opens without a backdrop. Choose **Backdrop**, or click its row at the bottom of the **Layers** panel, to add one with the last settings you used. The image is updated as you change them:
 
+- **Styles**: **Plain**, **Tutorial** and **Announcement** set everything at once. The **+** button saves the current settings under a name of your choice, and the cross next to it deletes the style. **Surprise Me** tries another look; **Undo** brings the previous one back.
 - **Background**: **Matched** offers six gradients made from the colors of your image, **Image** uses a picture of your library, **Color** offers plain colors or a transparent background, and **Blur** uses your own image, enlarged and blurred. What you masked in it stays masked.
 - **Margin**, **Rounded Corners** and **Shadow** follow the size of the image, so a small and a large screenshot get the same look.
 - **Frame** draws the title bar of a window, or the bar of a browser with an empty address, above the image. Nothing on the image is covered.

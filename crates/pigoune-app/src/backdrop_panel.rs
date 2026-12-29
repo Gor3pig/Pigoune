@@ -6,9 +6,10 @@ use gettextrs::{gettext, pgettext};
 use gtk::gdk;
 use pigoune_core::annotations::{
     Background, CanvasFormat, CaptureFrame, CaptureLayout, Color, Companion, Dressing,
-    LARGEST_CORNERS, LARGEST_MARGIN, MATCHED_GRADIENTS, STRONGEST_SHADOW,
+    LARGEST_CORNERS, LARGEST_MARGIN, MATCHED_GRADIENTS, STRONGEST_SHADOW, SavedStyles,
 };
 
+use crate::backdrop_styles::{BackdropStyles, StyleEvent};
 use crate::backdrop_swatches::{BackdropSwatches, PictureSwatches};
 use crate::gesture_slider::{self, GestureSlider, SliderEvent};
 
@@ -70,13 +71,15 @@ impl BackdropChange {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BackdropEvent {
     Changed(BackdropChange),
     SeriesBegin,
     SeriesEnd,
     PictureWanted,
     SecondWanted,
+    SurpriseWanted,
+    Style(StyleEvent),
     Removed,
 }
 
@@ -86,6 +89,7 @@ pub struct Offered<'offered> {
     pub gradients: &'offered [Background],
     pub pictures: &'offered [(Background, gdk::Texture)],
     pub takes_two: bool,
+    pub styles: &'offered SavedStyles,
 }
 
 struct Captures {
@@ -96,6 +100,7 @@ struct Captures {
 
 pub struct BackdropPanel {
     group: adw::PreferencesGroup,
+    styles: BackdropStyles,
     families: adw::ToggleGroup,
     stack: gtk::Stack,
     gradients: Rc<BackdropSwatches>,
@@ -350,15 +355,7 @@ impl BackdropPanel {
         let colors = Rc::new(BackdropSwatches::new(&color_names(), &picked));
         colors.offer(&COLORS);
         let pictures = Rc::new(PictureSwatches::new(&picked));
-        let families = segments(
-            &gettext("Background"),
-            &[
-                (MATCHED, gettext("Matched")),
-                (PICTURE, gettext("Image")),
-                (COLOR, gettext("Color")),
-                (BLUR, gettext("Blur")),
-            ],
-        );
+        let families = Self::families_offered();
         let stack = gtk::Stack::new();
         stack.set_vhomogeneous(false);
         stack.add_named(gradients.widget(), Some(MATCHED));
@@ -368,6 +365,12 @@ impl BackdropPanel {
         Self::follow_families(&families, (&gradients, &pictures, &colors), &guarded);
         let group = adw::PreferencesGroup::new();
         group.set_title(&gettext("Backdrop"));
+        group.set_header_suffix(Some(&Self::surprise_button(&guarded)));
+        let styles = Self::styles_offered(&guarded);
+        group.add(&plain_row(&titled_box(
+            &gettext("Styles"),
+            &[styles.widget().upcast_ref()],
+        )));
         group.add(&plain_row(&titled_box(
             &gettext("Background"),
             &[families.upcast_ref(), stack.upcast_ref()],
@@ -415,6 +418,7 @@ impl BackdropPanel {
         group.add(&remove);
         Self {
             group,
+            styles,
             families,
             stack,
             gradients,
@@ -429,6 +433,32 @@ impl BackdropPanel {
             size,
             showing,
         }
+    }
+
+    fn families_offered() -> adw::ToggleGroup {
+        segments(
+            &gettext("Background"),
+            &[
+                (MATCHED, gettext("Matched")),
+                (PICTURE, gettext("Image")),
+                (COLOR, gettext("Color")),
+                (BLUR, gettext("Blur")),
+            ],
+        )
+    }
+
+    fn styles_offered(notify: &Notify) -> BackdropStyles {
+        let notify = notify.clone();
+        BackdropStyles::new(&(Rc::new(move |event| notify(BackdropEvent::Style(event))) as _))
+    }
+
+    fn surprise_button(notify: &Notify) -> gtk::Button {
+        let surprise = gtk::Button::with_label(&gettext("Surprise Me"));
+        surprise.add_css_class("backdrop-style");
+        surprise.add_css_class("backdrop-surprise");
+        let notify = notify.clone();
+        surprise.connect_clicked(move |_| notify(BackdropEvent::SurpriseWanted));
+        surprise
     }
 
     fn formats_offered(notify: &Notify) -> adw::ToggleGroup {
@@ -496,6 +526,7 @@ impl BackdropPanel {
 
     pub fn show(&self, dressing: &Dressing, offered: &Offered, size: &str) {
         self.showing.set(true);
+        self.styles.show(offered.styles);
         self.gradients.offer(offered.gradients);
         self.gradients.show(dressing.background);
         self.colors.show(dressing.background);
@@ -526,6 +557,11 @@ impl BackdropPanel {
     #[cfg(test)]
     pub fn frames(&self) -> &adw::ToggleGroup {
         &self.frames
+    }
+
+    #[cfg(test)]
+    pub fn styles(&self) -> &BackdropStyles {
+        &self.styles
     }
 
     #[cfg(test)]

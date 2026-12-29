@@ -107,3 +107,4 @@ crates/pigoune-app/src/collection_skipping.rs
 crates/pigoune-app/src/screenshot_preferences.rs
 crates/pigoune-app/src/picture_picker.rs
 crates/pigoune-app/src/backdrop_swatches.rs
+crates/pigoune-app/src/backdrop_styles.rs

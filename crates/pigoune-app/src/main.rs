@@ -16,6 +16,7 @@ mod asset_preview;
 mod asset_sort;
 mod asset_tile;
 mod backdrop_panel;
+mod backdrop_styles;
 mod backdrop_swatches;
 mod background_import;
 mod backup_dialog;

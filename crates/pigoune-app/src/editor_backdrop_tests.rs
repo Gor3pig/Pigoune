@@ -84,6 +84,8 @@ pub fn every_backdrop_test() {
     a_format_and_the_blur_are_chosen_in_the_panel();
     a_frame_chosen_in_the_panel_makes_room_for_its_bar();
     a_layout_asks_for_a_second_capture_then_shows_it();
+    a_style_or_a_surprise_changes_everything_at_once_and_one_undo_takes_it_back();
+    a_kept_style_is_offered_again_until_it_is_deleted();
     a_fan_lies_flat_while_annotating();
     a_click_on_a_tilted_annotation_selects_it_without_moving_it();
     the_image_family_asks_for_a_picture_then_offers_it_again();
@@ -197,6 +199,59 @@ fn a_layout_asks_for_a_second_capture_then_shows_it() {
     assert_eq!(stored, 1, "the copy is handed over to be saved");
     assert!(editor.undo() && editor.undo() && editor.undo());
     assert_eq!(dressing(&editor).and_then(|dressing| dressing.second), None);
+}
+
+fn a_style_or_a_surprise_changes_everything_at_once_and_one_undo_takes_it_back() {
+    let editor = editor();
+    editor.choose_tool(EditorTool::Backdrop);
+    let before = dressing(&editor);
+    let styles = panel_does(&editor, |panel| panel.styles().buttons());
+    assert_eq!(styles.len(), 4, "three styles and a way to keep one");
+    styles[1].emit_clicked();
+    let tutorial = dressing(&editor).expect("a backdrop");
+    assert_eq!(tutorial.frame, CaptureFrame::Browser);
+    assert_eq!(tutorial.format, CanvasFormat::Wide);
+    let frames = panel_does(&editor, |panel| panel.frames().clone());
+    assert_eq!(frames.active_name().as_deref(), Some("browser"));
+    assert!(editor.undo());
+    assert_eq!(dressing(&editor), before);
+    for _ in 0..20 {
+        let before = dressing(&editor);
+        editor.backdrop_event(BackdropEvent::SurpriseWanted);
+        let surprised = dressing(&editor);
+        assert_ne!(surprised, before);
+        assert!(editor.undo());
+        assert_eq!(dressing(&editor), before);
+        assert!(editor.redo());
+    }
+}
+
+fn a_kept_style_is_offered_again_until_it_is_deleted() {
+    let settings = crate::settings::load_in_memory();
+    let editor = editor();
+    editor.bind_settings(&settings);
+    editor.choose_tool(EditorTool::Backdrop);
+    let frames = panel_does(&editor, |panel| panel.frames().clone());
+    frames.set_active_name(Some("window"));
+    let kept = dressing(&editor);
+    editor.keep_style("My blog");
+    let offered = || panel_does(&editor, |panel| panel.styles().buttons());
+    assert_eq!(offered().len(), 5);
+    offered()[0].emit_clicked();
+    assert_ne!(dressing(&editor), kept);
+    let next = self::editor();
+    next.bind_settings(&settings);
+    next.choose_tool(EditorTool::Backdrop);
+    let mine = panel_does(&next, |panel| panel.styles().buttons());
+    assert_eq!(mine.len(), 5, "the style is offered for every image");
+    mine[3].emit_clicked();
+    assert_eq!(dressing(&next), kept);
+    assert_eq!(
+        panel_does(&next, |panel| panel.styles().removals()).len(),
+        1
+    );
+    next.change_styles(|styles| styles.forget("My blog"));
+    assert_eq!(panel_does(&next, |panel| panel.styles().buttons()).len(), 4);
 }
 
 fn a_fan_lies_flat_while_annotating() {

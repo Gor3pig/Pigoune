@@ -3,6 +3,7 @@ mod companion;
 mod crop;
 mod dressing;
 mod dressing_memory;
+mod dressing_styles;
 mod geometry;
 mod ink;
 mod interaction;
@@ -29,6 +30,9 @@ pub use dressing::{
     LARGEST_CORNERS, LARGEST_MARGIN, STRONGEST_SHADOW, SecondCapture, Shadow, two_captures_fit,
 };
 pub use dressing_memory::DressingMemory;
+pub use dressing_styles::{
+    DressingStyle, LONGEST_STYLE_NAME, MOST_STYLES, SavedStyles, style_name, surprising_dressing,
+};
 pub use geometry::{
     ArrowHead, Handle, HitMode, TEXT_BACKDROP_SHARE, TEXT_OUTLINE_SHARE, arrow_curve_control,
     arrow_head, constrained_end, curve_control, curve_point, curve_polyline, dash_pattern,

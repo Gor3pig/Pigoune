@@ -773,6 +773,7 @@ Chaque outil garde les derniers réglages utilisés, d’une image à l’autre,
 
 Une image s’ouvre toujours sans habillage. Choisissez **Habillage**, ou cliquez sur sa ligne en bas du panneau **Calques**, pour en ajouter un avec les derniers réglages utilisés. L’image se met à jour pendant que vous les changez :
 
+- **Styles** : **Sobre**, **Tutoriel** et **Annonce** règlent tout d’un coup. Le bouton **+** enregistre les réglages du moment sous le nom de votre choix, et la croix à côté de ce nom supprime le style. **Surprends-moi** essaie une autre allure ; **Annuler** rend la précédente.
 - **Fond** : **Assorti** propose six dégradés tirés des couleurs de votre image, **Image** utilise une image de votre bibliothèque, **Couleur** propose des couleurs unies ou un fond transparent, et **Flou** reprend votre image, agrandie et floutée. Ce que vous y avez masqué reste masqué.
 - **Marge**, **Coins arrondis** et **Ombre** suivent la taille de l’image : une petite et une grande capture ont ainsi la même allure.
 - **Cadre** dessine au-dessus de l’image la barre de titre d’une fenêtre, ou celle d’un navigateur avec une adresse vide. Rien n’est recouvert sur l’image.
