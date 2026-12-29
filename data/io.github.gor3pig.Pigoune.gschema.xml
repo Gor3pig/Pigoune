@@ -188,6 +188,11 @@
       <summary>Annotation tools expanded</summary>
       <description>Whether the tools of the annotation editor are shown.</description>
     </key>
+    <key name="editor-backdrop" type="s">
+      <default>''</default>
+      <summary>Last backdrop settings</summary>
+      <description>The last background, margin, corners and shadow chosen in the annotation editor, used for the next backdrop. Empty before the first one.</description>
+    </key>
     <key name="sidebar-collections-expanded" type="b">
       <default>true</default>
       <summary>Collections section expanded</summary>

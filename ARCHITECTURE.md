@@ -202,7 +202,15 @@ to change it.
     clipboard or exports it as a PNG through the file chooser of the system.
   - **Dressing.** A document can also hold a dressing (`annotations/dressing.rs`): a background
     (gradient, plain color or transparent), a margin, rounded corners and a shadow, kept as shares
-    of the capture so that they suit any size. No tool sets it yet. The final image draws the
+    of the capture so that they suit any size. It is edited by the Backdrop tool:
+    `editor_backdrop.rs` is the part of the editor that adds, changes, hides and removes it,
+    `backdrop_panel.rs` its settings, and `annotations/matched_gradients.rs` makes six gradients
+    from the dominant colors of the image. The last settings are kept as JSON in the
+    `editor-backdrop` setting (`annotations/dressing_memory.rs`), a matched gradient being
+    remembered by its place so that it follows the colors of the next image. A whole slider gesture
+    is one change of the history. The canvas (`PigouneZoomView`) takes a `Framing`: the area it
+    shows, the part of it that is the image and the radius of its corners; the editor draws the
+    background and the shadow under the image with the code of the final image. The final image draws the
     background and the shadow first, then the annotated image clipped to its corners, so a masked
     region never reaches the margin; without a dressing the drawing is exactly the one above. The
     shadow is computed at the size of the result, because a blur does not follow the scale of a

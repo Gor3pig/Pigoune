@@ -22,6 +22,7 @@ pub const LIST_DENSITY: &str = "list-density";
 pub const MOSAIC_SPACING: &str = "mosaic-spacing";
 pub const SHOW_LIST_FOOTER: &str = "show-list-footer";
 pub const LIST_COLUMNS: &str = "list-columns";
+pub const EDITOR_BACKDROP: &str = "editor-backdrop";
 pub const COLOR_SCHEME: &str = "color-scheme";
 pub const LANGUAGE: &str = "language";
 pub const SHORTCUTS: &str = "shortcuts";

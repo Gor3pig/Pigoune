@@ -755,6 +755,7 @@ Les outils sont dans le panneau de l’éditeur, à droite (dans une fenêtre é
 | Crayon, Surligneur | <kbd>P</kbd>, <kbd>H</kbd> | Traits à main levée, lissés |
 | Flou, Pixelisation | <kbd>B</kbd>, <kbd>X</kbd> | Cacher une information privée : l’effet s’applique à tout ce qui est dessiné en dessous |
 | Projecteur | <kbd>S</kbd> | Assombrir tout sauf un rectangle, un rectangle arrondi ou un ovale |
+| Habillage | <kbd>D</kbd> | Entourer l’image d’un fond, d’une marge, de coins arrondis et d’une ombre |
 
 <kbd>Suppr</kbd> supprime l’annotation sélectionnée. **Rogner** fonctionne avec des proportions libres ou fixes : cliquez sur **Appliquer** ou appuyez sur <kbd>Entrée</kbd> pour rogner, sur **Annuler** ou <kbd>Échap</kbd> pour renoncer. **Réinitialiser** revient à l’image entière.
 
@@ -767,6 +768,17 @@ Chaque outil garde les derniers réglages utilisés, d’une image à l’autre,
 - Une forme garde le même tracé à chaque ouverture, et sa copie est identique à l’original.
 - Les flèches peuvent être régulières ou effilées. Une flèche avec une pointe aux deux extrémités est toujours régulière.
 - Un réglage qui ne changerait rien n’est pas affiché : par exemple, **Taille de la pointe** disparaît quand la flèche n’a pas de pointe.
+
+#### Habiller l’image
+
+Une image s’ouvre toujours sans habillage. Choisissez **Habillage**, ou cliquez sur sa ligne en bas du panneau **Calques**, pour en ajouter un avec les derniers réglages utilisés. L’image se met à jour pendant que vous les changez :
+
+- **Fond** : **Assorti** propose six dégradés tirés des couleurs de votre image, et **Couleur** des couleurs unies, ou un fond transparent.
+- **Marge**, **Coins arrondis** et **Ombre** suivent la taille de l’image : une petite et une grande capture ont ainsi la même allure.
+- **Taille finale** donne la taille de l’image enregistrée, marge comprise.
+- L’œil de la ligne **Habillage** masque l’habillage sans perdre ses réglages, et **Retirer l’habillage** l’enlève. Les deux peuvent être annulés.
+
+Vous pouvez toujours annoter, rogner ou déplacer une annotation : cliquez dessus dans l’image pour revenir à l’outil **Sélection**.
 
 #### Les bulles de BD
 

@@ -2,13 +2,13 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use gettextrs::gettext;
-use gtk::{gdk, glib};
 use pigoune_core::annotations::{
     Color, DefaultValue, OptionKind, OptionSpec, Options, ToolDefinition, Value, color_to_value,
     is_set_by_handle, number_to_value, value_to_color,
 };
 
 use crate::editor_palette;
+use crate::gesture_slider::{self, GestureSlider, SliderEvent};
 
 #[derive(Debug, Clone)]
 pub enum OptionEvent {
@@ -269,47 +269,26 @@ fn slider_row(
     factor: f32,
     notify: &Notify,
 ) -> BuiltRow {
-    let row = adw::ActionRow::new();
-    row.set_title(&title_of(spec));
-    let scale = gtk::Scale::with_range(
-        gtk::Orientation::Horizontal,
-        f64::from(min),
-        f64::from(max),
-        1.0,
-    );
-    scale.set_width_request(140);
-    scale.set_valign(gtk::Align::Center);
-    scale.set_draw_value(false);
-    scale.update_property(&[gtk::accessible::Property::Label(&title_of(spec))]);
     let default = match spec.default {
         DefaultValue::Number(number) => number * factor,
         _ => min,
     };
-    scale.set_value(f64::from(default));
     let sender = notify.clone();
-    scale.connect_value_changed(move |scale| {
-        let value = narrow(scale.value()) / factor;
-        sender(OptionEvent::Changed(spec.id, number_to_value(value)));
-    });
-    let bracket = gtk::EventControllerLegacy::new();
-    bracket.set_propagation_phase(gtk::PropagationPhase::Capture);
-    let bracketed = notify.clone();
-    bracket.connect_event(move |_, event| {
-        match event.event_type() {
-            gdk::EventType::ButtonPress | gdk::EventType::KeyPress => {
-                bracketed(OptionEvent::SeriesBegin);
-            }
-            gdk::EventType::ButtonRelease | gdk::EventType::KeyRelease => {
-                bracketed(OptionEvent::SeriesEnd);
-            }
-            _ => {}
-        }
-        glib::Propagation::Proceed
-    });
-    scale.add_controller(bracket);
-    let unmapped = notify.clone();
-    scale.connect_unmap(move |_| unmapped(OptionEvent::SeriesEnd));
-    row.add_suffix(&scale);
+    let slider = gesture_slider::new(
+        &title_of(spec),
+        (f64::from(min), f64::from(max)),
+        f64::from(default),
+        move |event| {
+            sender(match event {
+                SliderEvent::Begin => OptionEvent::SeriesBegin,
+                SliderEvent::End => OptionEvent::SeriesEnd,
+                SliderEvent::Value(value) => {
+                    OptionEvent::Changed(spec.id, number_to_value(narrow(value) / factor))
+                }
+            });
+        },
+    );
+    let GestureSlider { row, scale } = slider;
     let setter = move |value: &Value| {
         if let Some(number) = value.as_f64() {
             scale.set_value(number * f64::from(factor));

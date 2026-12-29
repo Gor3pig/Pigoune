@@ -755,6 +755,7 @@ The tools are in the editor panel, on the right (in a narrow window, in the pane
 | Pen, Highlighter | <kbd>P</kbd>, <kbd>H</kbd> | Smoothed freehand strokes |
 | Blur, Pixelate | <kbd>B</kbd>, <kbd>X</kbd> | Hide private information: the effect applies to everything drawn below it |
 | Spotlight | <kbd>S</kbd> | Dims everything but a rectangle, a rounded rectangle or an oval |
+| Backdrop | <kbd>D</kbd> | Surrounds the image with a background, a margin, rounded corners and a shadow |
 
 <kbd>Delete</kbd> removes the selected annotation. **Crop** works with free or fixed proportions: click **Apply** or press <kbd>Enter</kbd> to crop, **Cancel** or <kbd>Esc</kbd> to give up. **Reset** goes back to the whole image.
 
@@ -767,6 +768,17 @@ Every tool keeps the last settings you used, from one image to the next, until y
 - A shape keeps the same look every time you open it, and a copy looks exactly like the original.
 - Arrows can be even or tapered. An arrow with a head at both ends is always even.
 - A setting that would change nothing is not shown: for example, **Arrowhead Size** disappears when the arrow has no head.
+
+#### Give the image a backdrop
+
+An image always opens without a backdrop. Choose **Backdrop**, or click its row at the bottom of the **Layers** panel, to add one with the last settings you used. The image is updated as you change them:
+
+- **Background**: **Matched** offers six gradients made from the colors of your image, and **Color** offers plain colors, or a transparent background.
+- **Margin**, **Rounded Corners** and **Shadow** follow the size of the image, so a small and a large screenshot get the same look.
+- **Final Size** gives the size of the saved image, margin included.
+- The eye of the **Backdrop** row hides the backdrop without losing its settings, and **Remove the Backdrop** takes it away. Both can be undone.
+
+You can still annotate, crop or move an annotation: click it on the image to go back to the **Select** tool.
 
 #### Speech bubbles
 

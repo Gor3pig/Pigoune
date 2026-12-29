@@ -6,6 +6,7 @@ use pigoune_core::annotations::{
 
 use crate::annotation_render::{self, Backdrop};
 use crate::tiled_render;
+use crate::zoom_view::push_outline;
 
 const SHADOW_TINT: (f32, f32, f32) = (0.04, 0.055, 0.157);
 
@@ -110,16 +111,28 @@ impl Composition<'_> {
         paint_background(snapshot, dressing.background, &whole(self.size));
         let margin = pixels(i32::try_from(frame.margin).unwrap_or(0)) * scale;
         snapshot.translate(&graphene::Point::new(margin, margin));
-        let capture = whole(self.capture);
-        let rounded = gsk::RoundedRect::from_rect(capture, length(frame.radius) * scale);
+        let outline =
+            gsk::RoundedRect::from_rect(whole(self.capture), length(frame.radius) * scale);
         if let Some(shadow) = frame.shadow {
-            paint_shadow(snapshot, &rounded, shadow, scale);
+            paint_shadow(snapshot, &outline, shadow, scale);
         }
-        if frame.radius > 0.0 {
-            snapshot.push_rounded_clip(&rounded);
-        } else {
-            snapshot.push_clip(&capture);
-        }
+        push_outline(snapshot, &outline);
+    }
+}
+
+pub fn append_backdrop(
+    snapshot: &gtk::Snapshot,
+    background: Background,
+    shadow: Option<Shadow>,
+    canvas: &graphene::Rect,
+    outline: &gsk::RoundedRect,
+    scale: f32,
+) {
+    paint_background(snapshot, background, canvas);
+    if let Some(shadow) = shadow {
+        snapshot.push_clip(canvas);
+        paint_shadow(snapshot, outline, shadow, scale);
+        snapshot.pop();
     }
 }
 

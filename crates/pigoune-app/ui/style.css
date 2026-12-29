@@ -872,6 +872,18 @@ button.annotation-swatch:checked {
   box-shadow: 0 0 0 2px @window_bg_color, 0 0 0 4px @accent_bg_color;
 }
 
+button.backdrop-swatch {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: 7px;
+  box-shadow: 0 0 0 1px alpha(currentColor, 0.18);
+}
+
+button.backdrop-swatch:checked {
+  box-shadow: 0 0 0 2px @card_bg_color, 0 0 0 4px @accent_bg_color;
+}
+
 button.annotation-swatch.swatch-0 {
   background-color: #e01b24;
 }
@@ -912,6 +924,10 @@ textview.annotation-editor text {
 textview.annotation-editor {
   outline: 1px dashed @accent_bg_color;
   outline-offset: 2px;
+}
+
+.layers-list row.layer-open {
+  background-color: alpha(@accent_bg_color, 0.2);
 }
 
 .layers-list row.layer-drop-above {

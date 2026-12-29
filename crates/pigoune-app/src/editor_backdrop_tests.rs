@@ -1,0 +1,346 @@
+use adw::prelude::*;
+use gtk::subclass::prelude::*;
+use gtk::{gdk, glib};
+use pigoune_core::AssetId;
+use pigoune_core::annotations::{
+    AnnotationDocument, Background, Crop, Dressing, Geometry, Options, Rect, Shape, definition,
+};
+
+use super::PigouneEditor;
+use crate::backdrop_panel::{BackdropEvent, COLORS};
+use crate::editor_tool::EditorTool;
+use crate::layers_panel::{BackdropState, LayerAction};
+use crate::zoom_view::PointerEvent;
+
+const WIDTH: i32 = 200;
+const HEIGHT: i32 = 120;
+
+fn picture([red, green, blue]: [u8; 3]) -> gdk::Texture {
+    let pixels = [red, green, blue, 255].repeat(usize::try_from(WIDTH * HEIGHT).expect("small"));
+    gdk::MemoryTexture::new(
+        WIDTH,
+        HEIGHT,
+        gdk::MemoryFormat::R8g8b8a8,
+        &glib::Bytes::from_owned(pixels),
+        usize::try_from(WIDTH * 4).expect("small"),
+    )
+    .upcast()
+}
+
+fn asset() -> AssetId {
+    AssetId::parse("00000000-0000-7000-8000-00000000000b").expect("id")
+}
+
+fn editor_with(document: AnnotationDocument) -> PigouneEditor {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let editor: PigouneEditor = glib::Object::new();
+    editor.open_item(asset(), &picture([46, 160, 67]), document);
+    editor
+}
+
+fn editor() -> PigouneEditor {
+    editor_with(AnnotationDocument::default())
+}
+
+fn dressing(editor: &PigouneEditor) -> Option<Dressing> {
+    editor.imp().drawing.borrow().session.dressing().cloned()
+}
+
+fn tool(editor: &PigouneEditor) -> EditorTool {
+    editor.imp().active_tool.get()
+}
+
+fn sliders(editor: &PigouneEditor) -> [gtk::Scale; 3] {
+    let panel = editor.imp().backdrop_panel.borrow();
+    panel.as_ref().expect("a panel").sliders()
+}
+
+fn swatches(editor: &PigouneEditor) -> (Vec<gtk::ToggleButton>, Vec<gtk::ToggleButton>) {
+    let panel = editor.imp().backdrop_panel.borrow();
+    panel.as_ref().expect("a panel").swatches()
+}
+
+fn choose_family(editor: &PigouneEditor, name: &str) {
+    let families = {
+        let panel = editor.imp().backdrop_panel.borrow();
+        panel.as_ref().expect("a panel").families().clone()
+    };
+    families.set_active_name(Some(name));
+}
+
+pub fn every_backdrop_test() {
+    an_image_opens_without_a_backdrop_and_the_tool_adds_one();
+    a_slider_changes_the_backdrop_and_one_undo_takes_the_gesture_back();
+    a_background_is_chosen_by_family_then_by_swatch();
+    the_last_settings_serve_the_next_image();
+    looking_at_the_settings_never_changes_the_image();
+    the_layer_opens_hides_and_shows_the_backdrop();
+    the_backdrop_surrounds_the_crop_and_leaves_it_while_cropping();
+    a_point_of_the_view_stays_on_the_same_pixel();
+    a_click_on_an_annotation_leaves_the_backdrop_settings();
+    removing_undoing_and_escaping_leave_the_tool();
+}
+
+fn an_image_opens_without_a_backdrop_and_the_tool_adds_one() {
+    let editor = editor();
+    assert_eq!(dressing(&editor), None);
+    assert!(editor.imp().zoom_view.framing().is_none());
+    assert!(!editor.needs_saving());
+
+    editor.choose_tool(EditorTool::Backdrop);
+
+    let added = dressing(&editor).expect("a backdrop");
+    assert_eq!((added.margin, added.corners, added.shadow), (8, 16, 55));
+    assert!(matches!(added.background, Background::Gradient { .. }));
+    assert!(editor.needs_saving());
+    let framing = editor.imp().zoom_view.framing().expect("a frame");
+    assert!((framing.canvas.x + 16.0).abs() < 0.01, "{framing:?}");
+    assert!((framing.canvas.width - 232.0).abs() < 0.01, "{framing:?}");
+    let panel = editor.imp().backdrop_panel.borrow();
+    let panel = panel.as_ref().expect("a panel");
+    assert!(panel.widget().is_visible());
+    assert!(panel.final_size().contains("232 × 152"));
+    assert!(!editor.imp().style_group.is_visible());
+}
+
+fn a_slider_changes_the_backdrop_and_one_undo_takes_the_gesture_back() {
+    let editor = editor();
+    editor.choose_tool(EditorTool::Backdrop);
+    let before = dressing(&editor);
+    let [margin, corners, shadow] = sliders(&editor);
+
+    editor.backdrop_event(BackdropEvent::SeriesBegin);
+    for value in 9..=15 {
+        margin.set_value(f64::from(value));
+    }
+    editor.backdrop_event(BackdropEvent::SeriesEnd);
+    assert_eq!(dressing(&editor).map(|dressing| dressing.margin), Some(15));
+    assert!(editor.undo());
+    assert_eq!(dressing(&editor), before);
+    assert!((margin.value() - 8.0).abs() < 0.01, "the slider follows");
+
+    corners.set_value(40.0);
+    shadow.set_value(0.0);
+    let changed = dressing(&editor).expect("a backdrop");
+    assert_eq!(
+        (changed.margin, changed.corners, changed.shadow),
+        (8, 40, 0)
+    );
+}
+
+fn a_background_is_chosen_by_family_then_by_swatch() {
+    let editor = editor();
+    editor.choose_tool(EditorTool::Backdrop);
+    let gradient = dressing(&editor).expect("a backdrop").background;
+    let (gradients, colors) = swatches(&editor);
+    assert!(gradients[0].is_active());
+
+    choose_family(&editor, "color");
+    assert_eq!(dressing(&editor).expect("one").background, COLORS[0]);
+    assert!(colors[0].is_active() && !gradients[0].is_active());
+    colors[5].set_active(true);
+    assert_eq!(
+        dressing(&editor).expect("one").background,
+        Background::Transparent
+    );
+    assert!(editor.undo() && editor.undo());
+    assert_eq!(dressing(&editor).expect("one").background, gradient);
+    assert!(gradients[0].is_active(), "the swatch follows the history");
+    gradients[3].set_active(true);
+    assert_ne!(dressing(&editor).expect("one").background, gradient);
+}
+
+fn the_last_settings_serve_the_next_image() {
+    let editor = editor();
+    let settings = crate::settings::load_in_memory();
+    editor.bind_settings(&settings);
+    editor.choose_tool(EditorTool::Backdrop);
+    sliders(&editor)[0].set_value(13.0);
+    choose_family(&editor, "color");
+    swatches(&editor).1[2].set_active(true);
+    let last = dressing(&editor);
+    editor.close();
+    assert_eq!(tool(&editor), EditorTool::Backdrop);
+
+    editor.open_item(
+        asset(),
+        &picture([224, 27, 36]),
+        AnnotationDocument::default(),
+    );
+    assert_eq!(tool(&editor), EditorTool::Select);
+    assert_eq!(dressing(&editor), None, "an image opens without a backdrop");
+    editor.choose_tool(EditorTool::Backdrop);
+    assert_eq!(dressing(&editor), last);
+
+    let another = self::editor();
+    another.bind_settings(&settings);
+    another.choose_tool(EditorTool::Backdrop);
+    assert_eq!(
+        dressing(&another),
+        last,
+        "the settings outlive the application"
+    );
+    settings
+        .set_string(crate::settings::EDITOR_BACKDROP, "damaged")
+        .expect("written");
+    let damaged = self::editor();
+    damaged.bind_settings(&settings);
+    damaged.choose_tool(EditorTool::Backdrop);
+    assert_eq!(dressing(&damaged).map(|dressing| dressing.margin), Some(8));
+}
+
+fn looking_at_the_settings_never_changes_the_image() {
+    let mut document = AnnotationDocument::default();
+    document.dressing = Some(Dressing::new(
+        Background::Color {
+            color: pigoune_core::annotations::Color {
+                r: 1,
+                g: 2,
+                b: 3,
+                a: 255,
+            },
+        },
+        3,
+        7,
+        11,
+    ));
+    let editor = editor_with(document.clone());
+    for _ in 0..3 {
+        editor.choose_tool(EditorTool::Backdrop);
+        editor.choose_tool(EditorTool::Select);
+    }
+    assert_eq!(dressing(&editor), document.dressing);
+    assert!(!editor.needs_saving());
+    let (gradients, colors) = swatches(&editor);
+    assert!(
+        gradients
+            .iter()
+            .chain(&colors)
+            .all(|swatch| !swatch.is_active()),
+        "a color that is not offered selects no swatch"
+    );
+}
+
+fn the_layer_opens_hides_and_shows_the_backdrop() {
+    let editor = editor();
+    assert_eq!(editor.layers_view().backdrop, BackdropState::Absent);
+    editor.layer_action(LayerAction::SetBackdropHidden(true));
+    assert!(!editor.needs_saving(), "there is nothing to hide");
+
+    editor.layer_action(LayerAction::OpenBackdrop);
+    assert_eq!(tool(&editor), EditorTool::Backdrop);
+    assert_eq!(editor.layers_view().backdrop, BackdropState::Shown);
+    editor.layer_action(LayerAction::SetBackdropHidden(true));
+    assert_eq!(editor.layers_view().backdrop, BackdropState::Hidden);
+    assert!(editor.imp().zoom_view.framing().is_none());
+    sliders(&editor)[1].set_value(33.0);
+    assert_eq!(
+        editor.layers_view().backdrop,
+        BackdropState::Shown,
+        "a changed setting is seen at once"
+    );
+    editor.layer_action(LayerAction::SetBackdropHidden(true));
+    editor.choose_tool(EditorTool::Select);
+    editor.choose_tool(EditorTool::Backdrop);
+    assert_eq!(editor.layers_view().backdrop, BackdropState::Shown);
+    assert_eq!(dressing(&editor).map(|dressing| dressing.corners), Some(33));
+}
+
+fn the_backdrop_surrounds_the_crop_and_leaves_it_while_cropping() {
+    let editor = editor();
+    editor.choose_tool(EditorTool::Backdrop);
+    let view = editor.imp().zoom_view.get();
+    editor
+        .imp()
+        .drawing
+        .borrow_mut()
+        .session
+        .set_crop(Some(Crop {
+            x: 20,
+            y: 10,
+            width: 100,
+            height: 100,
+        }));
+    editor.after_edit();
+    let framing = view.framing().expect("a frame");
+    assert!((framing.shown.x - 20.0).abs() < 0.01 && (framing.shown.width - 100.0).abs() < 0.01);
+    assert!((framing.canvas.x - 12.0).abs() < 0.01 && (framing.canvas.width - 116.0).abs() < 0.01);
+
+    editor.choose_tool(EditorTool::Crop);
+    assert!(
+        view.framing().is_none(),
+        "the whole image is shown to crop it"
+    );
+    editor.choose_tool(EditorTool::Select);
+    assert_eq!(view.framing(), Some(framing));
+}
+
+fn a_point_of_the_view_stays_on_the_same_pixel() {
+    let editor = editor();
+    let view = editor.imp().zoom_view.get();
+    editor.choose_tool(EditorTool::Backdrop);
+    for _ in 0..4 {
+        view.zoom_in();
+    }
+    let (zoom, pixel) = (view.zoom(), view.view_to_image(0.0, 0.0));
+    sliders(&editor)[0].set_value(20.0);
+    let after = view.view_to_image(0.0, 0.0);
+    assert!((view.zoom() - zoom).abs() < 0.001, "the zoom is kept");
+    assert!(
+        (after.x - pixel.x).abs() < 0.01 && (after.y - pixel.y).abs() < 0.01,
+        "{pixel:?} became {after:?}"
+    );
+}
+
+fn a_click_on_an_annotation_leaves_the_backdrop_settings() {
+    let editor = editor();
+    let shape = Shape::new(
+        "rectangle",
+        Geometry::Box(Rect {
+            x: 50.0,
+            y: 30.0,
+            width: 60.0,
+            height: 40.0,
+        }),
+        Options::defaults(definition("rectangle").expect("tool").options),
+    );
+    let id = editor.imp().drawing.borrow_mut().session.add(shape);
+    editor.choose_tool(EditorTool::Backdrop);
+    let at = |x: f64, y: f64| PointerEvent::Press(crate::zoom_math::Point { x, y });
+
+    assert!(
+        !editor.handle_pointer(at(-5.0, -5.0)),
+        "the margin only pans"
+    );
+    assert_eq!(tool(&editor), EditorTool::Backdrop);
+    assert!(editor.handle_pointer(at(50.0, 50.0)));
+    assert_eq!(tool(&editor), EditorTool::Select);
+    assert_eq!(editor.imp().drawing.borrow().session.selected(), Some(id));
+}
+
+fn removing_undoing_and_escaping_leave_the_tool() {
+    let editor = editor();
+    editor.choose_tool(EditorTool::Backdrop);
+    editor.backdrop_event(BackdropEvent::Removed);
+    assert_eq!(
+        (dressing(&editor), tool(&editor)),
+        (None, EditorTool::Select)
+    );
+    assert!(editor.undo());
+    assert!(dressing(&editor).is_some(), "a removal can be undone");
+
+    editor.choose_tool(EditorTool::Backdrop);
+    assert!(editor.undo());
+    assert_eq!(
+        (dressing(&editor), tool(&editor)),
+        (None, EditorTool::Select)
+    );
+    assert!(editor.redo());
+    assert!(dressing(&editor).is_some());
+    let (icon, letter) = (
+        EditorTool::Backdrop.icon_name(),
+        EditorTool::Backdrop.shortcut(),
+    );
+    assert_eq!((icon, letter), ("selection-background-symbolic", 'd'));
+}

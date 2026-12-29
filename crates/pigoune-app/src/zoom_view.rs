@@ -18,7 +18,8 @@ const PIXEL_GRID_WIDTH: f32 = 1.0;
 const PIXEL_GRID_OPACITY: f32 = 0.15;
 
 type ZoomChangedCallback = Box<dyn Fn(f64)>;
-type OverlayCallback = Rc<dyn Fn(&gtk::Snapshot, &graphene::Rect, &graphene::Rect, f64)>;
+type OverlayCallback = Rc<dyn Fn(&gtk::Snapshot, &gsk::RoundedRect, &graphene::Rect, f64)>;
+type UnderlayCallback = Rc<dyn Fn(&gtk::Snapshot, &graphene::Rect, &gsk::RoundedRect, f64)>;
 type PointerCallback = Rc<dyn Fn(PointerEvent) -> bool>;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -31,6 +32,21 @@ pub enum PointerEvent {
     Cancel,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Area {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Framing {
+    pub canvas: Area,
+    pub shown: Area,
+    pub radius: f64,
+}
+
 mod imp {
     use std::cell::{Cell, RefCell};
 
@@ -38,7 +54,10 @@ mod imp {
     use gtk::prelude::*;
     use gtk::{gdk, glib};
 
-    use super::{Inset, OverlayCallback, PointerCallback, Region, ZoomChangedCallback};
+    use super::{
+        Framing, Inset, OverlayCallback, PointerCallback, Region, UnderlayCallback,
+        ZoomChangedCallback,
+    };
     use crate::zoom_math::{Point, Size};
 
     pub struct PigouneZoomView {
@@ -46,6 +65,7 @@ mod imp {
         pub image: Cell<Size>,
         pub full: Cell<Size>,
         pub crop_origin: Cell<Point>,
+        pub framing: Cell<Option<Framing>>,
         pub is_vector: Cell<bool>,
         pub fits: Cell<bool>,
         pub zoom: Cell<f64>,
@@ -58,6 +78,7 @@ mod imp {
         pub pinch_start: Cell<f64>,
         pub on_zoom_changed: RefCell<Option<ZoomChangedCallback>>,
         pub overlay: RefCell<Option<OverlayCallback>>,
+        pub underlay: RefCell<Option<UnderlayCallback>>,
         pub on_pointer: RefCell<Option<PointerCallback>>,
         pub claimed: Cell<bool>,
         pub shift_held: Cell<bool>,
@@ -82,6 +103,7 @@ mod imp {
                     height: 1.0,
                 }),
                 crop_origin: Cell::new(Point { x: 0.0, y: 0.0 }),
+                framing: Cell::default(),
                 is_vector: Cell::default(),
                 fits: Cell::new(true),
                 zoom: Cell::new(1.0),
@@ -94,6 +116,7 @@ mod imp {
                 pinch_start: Cell::new(1.0),
                 on_zoom_changed: RefCell::default(),
                 overlay: RefCell::default(),
+                underlay: RefCell::default(),
                 on_pointer: RefCell::default(),
                 claimed: Cell::default(),
                 shift_held: Cell::default(),
@@ -151,9 +174,17 @@ impl PigouneZoomView {
 
     pub fn connect_overlay(
         &self,
-        callback: impl Fn(&gtk::Snapshot, &graphene::Rect, &graphene::Rect, f64) + 'static,
+        callback: impl Fn(&gtk::Snapshot, &gsk::RoundedRect, &graphene::Rect, f64) + 'static,
     ) {
         self.imp().overlay.replace(Some(Rc::new(callback)));
+        self.queue_draw();
+    }
+
+    pub fn connect_underlay(
+        &self,
+        callback: impl Fn(&gtk::Snapshot, &graphene::Rect, &gsk::RoundedRect, f64) + 'static,
+    ) {
+        self.imp().underlay.replace(Some(Rc::new(callback)));
         self.queue_draw();
     }
 
@@ -214,24 +245,79 @@ impl PigouneZoomView {
         };
         imp.image.set(size);
         imp.full.set(size);
+        imp.framing.set(None);
         imp.crop_origin.set(Point { x: 0.0, y: 0.0 });
         imp.is_vector.set(is_vector);
         self.fit_to_view();
     }
 
-    pub fn set_crop(&self, crop: Option<(f64, f64, f64, f64)>) {
+    pub fn set_framing(&self, framing: Option<Framing>) {
+        self.place_framing(framing);
+        self.fit_to_view();
+    }
+
+    pub fn follow_framing(&self, framing: Option<Framing>) {
         let imp = self.imp();
-        if let Some((x, y, width, height)) = crop {
-            imp.crop_origin.set(Point { x, y });
+        if imp.framing.get() == framing {
+            return;
+        }
+        let before = imp.crop_origin.get();
+        self.place_framing(framing);
+        if imp.fits.get() {
+            self.fit_to_view();
+            return;
+        }
+        let (center, after) = (imp.center.get(), imp.crop_origin.get());
+        self.apply_zoom(
+            imp.zoom.get(),
+            Point {
+                x: center.x + before.x - after.x,
+                y: center.y + before.y - after.y,
+            },
+        );
+    }
+
+    fn place_framing(&self, framing: Option<Framing>) {
+        let imp = self.imp();
+        imp.framing.set(framing);
+        if let Some(Framing { canvas, .. }) = framing {
+            imp.crop_origin.set(Point {
+                x: canvas.x,
+                y: canvas.y,
+            });
             imp.image.set(Size {
-                width: width.max(1.0),
-                height: height.max(1.0),
+                width: canvas.width.max(1.0),
+                height: canvas.height.max(1.0),
             });
         } else {
             imp.crop_origin.set(Point { x: 0.0, y: 0.0 });
             imp.image.set(imp.full.get());
         }
-        self.fit_to_view();
+    }
+
+    #[cfg(test)]
+    pub fn framing(&self) -> Option<Framing> {
+        self.imp().framing.get()
+    }
+
+    fn shown_outline(&self, bounds: &graphene::Rect, whole: &graphene::Rect) -> gsk::RoundedRect {
+        let imp = self.imp();
+        let zoom = imp.zoom.get();
+        match imp.framing.get() {
+            Some(framing) if framing.shown != framing.canvas || framing.radius > 0.0 => {
+                let shown = framing.shown;
+                gsk::RoundedRect::from_rect(
+                    graphene::Rect::new(
+                        whole.x() + point_to_f32(shown.x * zoom),
+                        whole.y() + point_to_f32(shown.y * zoom),
+                        point_to_f32(shown.width * zoom),
+                        point_to_f32(shown.height * zoom),
+                    ),
+                    point_to_f32(framing.radius * zoom),
+                )
+            }
+            _ => gsk::RoundedRect::from_rect(*bounds, 0.0),
+        }
     }
 
     pub fn set_comparison(&self, layer: Option<(gdk::Texture, Region, Inset)>) {
@@ -484,7 +570,12 @@ impl PigouneZoomView {
         } else {
             gsk::ScalingFilter::Trilinear
         };
-        snapshot.push_clip(&bounds);
+        let shown = self.shown_outline(&bounds, &whole);
+        let underlay = imp.underlay.borrow().clone();
+        if let Some(underlay) = underlay {
+            underlay(snapshot, &bounds, &shown, zoom);
+        }
+        push_outline(snapshot, &shown);
         let layer = imp.comparison.borrow().clone();
         let progress = imp.comparison_progress.get();
         match layer.filter(|_| progress > 0.0) {
@@ -517,7 +608,7 @@ impl PigouneZoomView {
         }
         let overlay = imp.overlay.borrow().clone();
         if let Some(overlay) = overlay {
-            overlay(snapshot, &bounds, &whole, zoom);
+            overlay(snapshot, &shown, &whole, zoom);
         }
     }
 
@@ -714,6 +805,14 @@ fn alt_pressed(gesture: &gtk::GestureDrag) -> bool {
     gesture
         .current_event_state()
         .contains(gdk::ModifierType::ALT_MASK)
+}
+
+pub fn push_outline(snapshot: &gtk::Snapshot, outline: &gsk::RoundedRect) {
+    if outline.is_rectilinear() {
+        snapshot.push_clip(outline.bounds());
+    } else {
+        snapshot.push_rounded_clip(outline);
+    }
 }
 
 fn draw_bounds(snapshot: &gtk::Snapshot, bounds: &graphene::Rect, color: &gdk::RGBA) {

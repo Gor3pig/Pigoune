@@ -5,7 +5,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use adw::subclass::prelude::*;
 use gettextrs::gettext;
-use gtk::{gdk, gio, glib, graphene, pango};
+use gtk::{gdk, gio, glib, graphene, gsk, pango};
 use pigoune_core::annotations::{
     AnnotationDocument, Crop, CropEditor, CropRatio, CursorKind, EditSession, Geometry, Handle,
     LayerMove, Options, Point, Rect, Shape, Snapping, Tool, ToolDefinition, Value, bubble_text_box,
@@ -23,14 +23,14 @@ use crate::editor_tool::EditorTool;
 use crate::held_modifiers::held;
 use crate::image_conversion;
 use crate::layers_model;
-use crate::layers_panel::{self, LayerAction, LayerRow, LayersPanel, LayersView};
+use crate::layers_panel::{self, BackdropState, LayerAction, LayerRow, LayersPanel, LayersView};
 use crate::mask_alert::{self, MaskChoice, Operation, Scope};
 use crate::new_picture::{self, NewPicture};
 use crate::picture_provider;
 use crate::settings;
 use crate::taken_screenshot::{Fate, TakenScreenshot};
 use crate::tool_flow;
-use crate::zoom_view::PointerEvent;
+use crate::zoom_view::{PointerEvent, push_outline};
 
 type ClosedCallback = Box<dyn Fn()>;
 type NoticeCallback = Box<dyn Fn(&str)>;
@@ -44,7 +44,7 @@ pub struct EditedCapture {
 }
 
 const TOOLS_PER_ROW: usize = 6;
-const COMPACT_TOOLS_PER_ROW: usize = 7;
+const COMPACT_TOOLS_PER_ROW: usize = 5;
 const COMPACT_SECTION_HEIGHT: i32 = 200;
 const LAYERS_MINIMUM_HEIGHT: i32 = 150;
 const SNAP_PIXELS: f64 = 6.0;
@@ -69,13 +69,15 @@ mod imp {
         RefCell, SaveCallback, TextEdit,
     };
     use adw::subclass::prelude::*;
-    use gtk::glib;
     use gtk::prelude::*;
+    use gtk::{gio, glib};
 
     use pigoune_core::annotations::{
-        AnnotationDocument, CropEditor, EditSession, Interaction, ToolMemory,
+        AnnotationDocument, Background, CropEditor, DressingMemory, EditSession, Interaction,
+        MATCHED_GRADIENTS, ToolMemory,
     };
 
+    use crate::backdrop_panel::BackdropPanel;
     use crate::editor_tool::EditorTool;
     use crate::zoom_view::PigouneZoomView;
 
@@ -140,6 +142,8 @@ mod imp {
         #[template_child]
         pub properties_scroller: TemplateChild<gtk::ScrolledWindow>,
         #[template_child]
+        pub properties_box: TemplateChild<gtk::Box>,
+        #[template_child]
         pub sections_paned: TemplateChild<gtk::Paned>,
         #[template_child]
         pub sections_stack: TemplateChild<adw::ViewStack>,
@@ -154,6 +158,8 @@ mod imp {
         pub bar_icon: TemplateChild<gtk::Image>,
         #[template_child]
         pub bar_label: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub canvas_overlay: TemplateChild<gtk::Overlay>,
         #[template_child]
         pub zoom_view: TemplateChild<PigouneZoomView>,
         #[template_child]
@@ -214,6 +220,10 @@ mod imp {
         pub text_provider: gtk::CssProvider,
         pub text_view_origin: Cell<[u32; 3]>,
         pub pixel_cache: crate::annotation_render::PixelCache,
+        pub backdrop_panel: RefCell<Option<BackdropPanel>>,
+        pub backdrop_memory: RefCell<DressingMemory>,
+        pub backdrop_settings: RefCell<Option<gio::Settings>>,
+        pub matched_gradients: RefCell<Option<[Background; MATCHED_GRADIENTS]>>,
     }
 
     #[glib::object_subclass]
@@ -307,6 +317,7 @@ impl PigouneEditor {
         settings
             .bind("editor-tools-expanded", &*imp.tools_toggle, "active")
             .build();
+        self.remember_backdrops_in(settings);
     }
 
     pub fn connect_closed(&self, callback: impl Fn() + 'static) {
@@ -525,9 +536,13 @@ impl PigouneEditor {
         let imp = self.imp();
         self.leave_the_taken_file();
         self.cancel_text();
-        if imp.active_tool.get() == EditorTool::Crop {
+        if matches!(
+            imp.active_tool.get(),
+            EditorTool::Crop | EditorTool::Backdrop
+        ) {
             self.choose_tool(EditorTool::Select);
         }
+        imp.matched_gradients.replace(None);
         imp.pixel_cache.clear();
         self.forget_original();
         imp.tool_memory
@@ -654,6 +669,7 @@ impl PigouneEditor {
         self.fill_layer_buttons();
         self.setup_layers();
         self.setup_sections();
+        self.setup_backdrop();
         imp.text_view.buffer().connect_changed(glib::clone!(
             #[weak(rename_to = editor)]
             self,
@@ -916,6 +932,8 @@ impl PigouneEditor {
                     .reorder_next_to(id, target, above);
             }
             LayerAction::OpenCrop => self.choose_tool(EditorTool::Crop),
+            LayerAction::OpenBackdrop => self.choose_tool(EditorTool::Backdrop),
+            LayerAction::SetBackdropHidden(hidden) => self.hide_backdrop(hidden),
         }
         self.after_edit();
     }
@@ -951,6 +969,8 @@ impl PigouneEditor {
             selected: drawing.session.selected(),
             image: format!("{width} × {height}"),
             crop,
+            backdrop: self.backdrop_state(),
+            backdrop_is_open: self.imp().active_tool.get() == EditorTool::Backdrop,
         }
     }
 
@@ -1080,10 +1100,11 @@ impl PigouneEditor {
             .measure(gtk::Orientation::Vertical, -1)
             .0;
         let highest = (paned.height() - LAYERS_MINIMUM_HEIGHT).max(lowest);
+        let usual = paned.height() * 11 / 20;
         let position = imp
             .chosen_position
             .get()
-            .unwrap_or(paned.height() * 11 / 20);
+            .unwrap_or_else(|| usual.max(self.room_for_backdrop()));
         paned.set_position(position.clamp(lowest, highest));
     }
 
@@ -1189,6 +1210,7 @@ impl PigouneEditor {
             imp.bottom_sheet.set_open(false);
         }
         self.place_output_buttons();
+        self.keep_canvas_above_the_sheet();
     }
 
     fn sync_sidebar(&self) {
@@ -1258,8 +1280,7 @@ impl PigouneEditor {
         imp.zoom_view.connect_overlay(glib::clone!(
             #[weak(rename_to = editor)]
             self,
-            move |snapshot, visible, whole, zoom| editor
-                .draw_overlay(snapshot, visible, whole, zoom)
+            move |snapshot, shown, whole, zoom| editor.draw_overlay(snapshot, shown, whole, zoom)
         ));
         imp.zoom_view.connect_pointer(glib::clone!(
             #[weak(rename_to = editor)]
@@ -1273,7 +1294,7 @@ impl PigouneEditor {
     fn draw_overlay(
         &self,
         snapshot: &gtk::Snapshot,
-        visible: &graphene::Rect,
+        shown: &gsk::RoundedRect,
         whole: &graphene::Rect,
         zoom: f64,
     ) {
@@ -1286,7 +1307,7 @@ impl PigouneEditor {
             self.follow_text_origin([whole.x(), whole.y(), scale]);
         }
         snapshot.save();
-        snapshot.push_clip(visible);
+        push_outline(snapshot, shown);
         snapshot.translate(&graphene::Point::new(whole.x(), whole.y()));
         snapshot.scale(scale, scale);
         let context = self.pango_context();
@@ -1422,6 +1443,9 @@ impl PigouneEditor {
         }
         if imp.active_tool.get() == EditorTool::Text {
             return self.handle_text_pointer(event);
+        }
+        if imp.active_tool.get() == EditorTool::Backdrop {
+            return self.handle_backdrop_pointer(event);
         }
         self.handle_object_pointer(event)
     }
@@ -1873,7 +1897,7 @@ impl PigouneEditor {
             let current = drawing.session.crop();
             drawing.crop_editor = Some(CropEditor::new(width, height, current));
         }
-        imp.zoom_view.set_crop(None);
+        imp.zoom_view.set_framing(None);
     }
 
     fn stop_cropping(&self) {
@@ -1883,16 +1907,7 @@ impl PigouneEditor {
     }
 
     fn show_session_crop(&self) {
-        let imp = self.imp();
-        let crop = imp.drawing.borrow().session.crop();
-        imp.zoom_view.set_crop(crop.map(|crop| {
-            (
-                f64::from(crop.x),
-                f64::from(crop.y),
-                f64::from(crop.width),
-                f64::from(crop.height),
-            )
-        }));
+        self.imp().zoom_view.set_framing(self.framing());
     }
 
     fn sync_crop_panel(&self) {
@@ -2032,6 +2047,7 @@ impl PigouneEditor {
         for button in imp.layer_edit_buttons.borrow().iter() {
             button.set_sensitive(has_selection);
         }
+        imp.zoom_view.follow_framing(self.framing());
         imp.zoom_view.queue_draw();
         self.sync_layers();
         self.keep_keyboard_focus();
@@ -2342,6 +2358,10 @@ impl PigouneEditor {
                 self.finish_cropping(false);
                 true
             }
+            gdk::Key::Escape if self.imp().active_tool.get() == EditorTool::Backdrop => {
+                self.choose_tool(EditorTool::Select);
+                true
+            }
             gdk::Key::F2 if self.layers_have_focus() => self.rename_selected_layer(),
             gdk::Key::Return | gdk::Key::KP_Enter | gdk::Key::F2 => self.edit_selected_text(),
             gdk::Key::Escape => self.escape(),
@@ -2410,6 +2430,11 @@ impl PigouneEditor {
             self.show_session_crop();
         }
         self.after_edit();
+        if self.imp().active_tool.get() == EditorTool::Backdrop
+            && self.backdrop_state() == BackdropState::Absent
+        {
+            self.choose_tool(EditorTool::Select);
+        }
         true
     }
 
@@ -2546,7 +2571,10 @@ impl PigouneEditor {
     }
 
     fn target_kind(&self) -> Option<&'static str> {
-        if self.imp().active_tool.get() == EditorTool::Crop {
+        if matches!(
+            self.imp().active_tool.get(),
+            EditorTool::Crop | EditorTool::Backdrop
+        ) {
             return None;
         }
         let drawing = self.imp().drawing.borrow();
@@ -2603,6 +2631,7 @@ impl PigouneEditor {
                 imp.option_rows.replace(rows);
             }
         }
+        self.show_backdrop_settings();
         let cropping = imp.active_tool.get() == EditorTool::Crop;
         imp.crop_group.set_visible(cropping);
         imp.style_group
@@ -2711,9 +2740,14 @@ impl PigouneEditor {
         } else if !cropping && was_cropping {
             self.stop_cropping();
         }
+        if imp.active_tool.get() == EditorTool::Backdrop {
+            self.open_backdrop();
+        }
         self.stop_picking();
         self.show_active_tool();
         self.update_panel();
+        self.make_room_for_backdrop();
+        self.sync_layers();
         imp.zoom_view.queue_draw();
     }
 
@@ -2829,6 +2863,13 @@ fn set_section_arrow(arrow: &gtk::Image, shown: bool) {
     }));
 }
 
+#[path = "editor_backdrop.rs"]
+mod backdrop;
+
 #[cfg(test)]
 #[path = "editor_panel_tests.rs"]
 pub mod panel_tests;
+
+#[cfg(test)]
+#[path = "editor_backdrop_tests.rs"]
+pub mod backdrop_tests;

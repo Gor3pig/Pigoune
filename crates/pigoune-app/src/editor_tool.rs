@@ -21,10 +21,11 @@ pub enum EditorTool {
     Pixelate,
     Spotlight,
     Bubble,
+    Backdrop,
 }
 
 impl EditorTool {
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::Select,
         Self::Crop,
         Self::Rectangle,
@@ -39,10 +40,11 @@ impl EditorTool {
         Self::Pixelate,
         Self::Spotlight,
         Self::Bubble,
+        Self::Backdrop,
     ];
 
     pub fn creates(self) -> bool {
-        !matches!(self, Self::Select | Self::Crop)
+        !matches!(self, Self::Select | Self::Crop | Self::Backdrop)
     }
 
     pub fn shortcut(self) -> char {
@@ -61,6 +63,7 @@ impl EditorTool {
             Self::Pixelate => 'x',
             Self::Spotlight => 's',
             Self::Bubble => 'u',
+            Self::Backdrop => 'd',
         }
     }
 
@@ -85,6 +88,7 @@ impl EditorTool {
             Self::Pixelate => "pixelate",
             Self::Spotlight => "spotlight",
             Self::Bubble => "bubble",
+            Self::Backdrop => "backdrop",
         }
     }
 
@@ -104,6 +108,7 @@ impl EditorTool {
             Self::Pixelate => "grid-four-symbolic",
             Self::Spotlight => "flashlight-symbolic",
             Self::Bubble => "chat-circle-symbolic",
+            Self::Backdrop => "selection-background-symbolic",
         }
     }
 
@@ -123,6 +128,7 @@ impl EditorTool {
             Self::Pixelate => gettext("Pixelate"),
             Self::Spotlight => gettext("Spotlight"),
             Self::Bubble => gettext("Bubble"),
+            Self::Backdrop => gettext("Backdrop"),
         }
     }
 

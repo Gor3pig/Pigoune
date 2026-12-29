@@ -75,6 +75,12 @@ impl fmt::Debug for Measurer {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Series {
+    Option { object: u32, option: String },
+    Dressing,
+}
+
 #[derive(Debug, Clone)]
 pub struct EditSession {
     document: AnnotationDocument,
@@ -86,7 +92,7 @@ pub struct EditSession {
     measurer: Option<Measurer>,
     nudging: Option<u32>,
     option_series_open: bool,
-    option_series: Option<(u32, String)>,
+    option_series: Option<Series>,
 }
 
 impl EditSession {
@@ -315,10 +321,17 @@ impl EditSession {
             return false;
         }
         let before = std::mem::replace(&mut self.document.dressing, dressing.clone());
+        if self.continues_dressing_series() {
+            self.merge_dressing_into_last_change(dressing);
+            return true;
+        }
         self.record(Edit::Dressed {
             before,
             after: dressing,
         });
+        if self.option_series_open {
+            self.option_series = Some(Series::Dressing);
+        }
         true
     }
 
@@ -619,7 +632,10 @@ impl EditSession {
                 after,
             });
             if self.option_series_open {
-                self.option_series = Some((selected, id.to_owned()));
+                self.option_series = Some(Series::Option {
+                    object: selected,
+                    option: id.to_owned(),
+                });
             }
         }
         true
@@ -627,10 +643,10 @@ impl EditSession {
 
     fn continues_option_series(&self, selected: u32, option: &str) -> bool {
         self.option_series_open
-            && self
-                .option_series
-                .as_ref()
-                .is_some_and(|(object, key)| *object == selected && key == option)
+            && self.option_series.as_ref().is_some_and(|series| {
+                matches!(series, Series::Option { object, option: key }
+                        if *object == selected && key == option)
+            })
             && matches!(self.undo.last(), Some(Edit::Changed { id, .. }) if *id == selected)
     }
 
@@ -645,6 +661,29 @@ impl EditSession {
         };
         let back_to_start = *before == after;
         *latest = after;
+        self.settle_merged_change(back_to_start);
+    }
+
+    fn continues_dressing_series(&self) -> bool {
+        self.option_series_open
+            && self.option_series == Some(Series::Dressing)
+            && matches!(self.undo.last(), Some(Edit::Dressed { .. }))
+    }
+
+    fn merge_dressing_into_last_change(&mut self, after: Option<Dressing>) {
+        let Some(Edit::Dressed {
+            before,
+            after: latest,
+        }) = self.undo.last_mut()
+        else {
+            return;
+        };
+        let back_to_start = *before == after;
+        *latest = after;
+        self.settle_merged_change(back_to_start);
+    }
+
+    fn settle_merged_change(&mut self, back_to_start: bool) {
         if back_to_start {
             self.undo.pop();
             self.option_series = None;

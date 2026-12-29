@@ -11,6 +11,7 @@ use crate::rename_click::{NameClick, starts_renaming};
 const HANDLE_ICON: &str = "list-drag-handle-symbolic";
 const IMAGE_ICON: &str = "image-x-generic-symbolic";
 const CROP_ICON: &str = "crop-symbolic";
+const BACKDROP_ICON: &str = "selection-background-symbolic";
 const SHOWN_ICON: &str = "view-reveal-symbolic";
 const HIDDEN_ICON: &str = "view-conceal-symbolic";
 const FREE_ICON: &str = "changes-allow-symbolic";
@@ -29,6 +30,24 @@ pub enum LayerAction {
     SetLocked(u32, bool),
     Drop { id: u32, target: u32, above: bool },
     OpenCrop,
+    OpenBackdrop,
+    SetBackdropHidden(bool),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum BackdropState {
+    #[default]
+    Absent,
+    Hidden,
+    Shown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RowKind {
+    Annotation(u32),
+    Crop,
+    Backdrop,
+    Inert,
 }
 
 pub type Dispatch = Rc<dyn Fn(LayerAction)>;
@@ -64,11 +83,16 @@ pub struct LayersView {
     pub selected: Option<u32>,
     pub image: String,
     pub crop: String,
+    pub backdrop: BackdropState,
+    pub backdrop_is_open: bool,
 }
 
 impl LayersView {
     fn same_structure(&self, other: &Self) -> bool {
-        self.rows == other.rows && self.image == other.image && self.crop == other.crop
+        self.rows == other.rows
+            && self.image == other.image
+            && self.crop == other.crop
+            && self.backdrop == other.backdrop
     }
 }
 
@@ -76,7 +100,7 @@ pub struct LayersPanel {
     list: gtk::ListBox,
     scroller: gtk::ScrolledWindow,
     dispatch: Dispatch,
-    ids: RefCell<Vec<Option<u32>>>,
+    kinds: RefCell<Vec<RowKind>>,
     shown: RefCell<Option<LayersView>>,
     pending: RefCell<Option<LayersView>>,
     labels: RefCell<Vec<(u32, gtk::EditableLabel)>>,
@@ -127,7 +151,7 @@ impl LayersPanel {
             list,
             scroller,
             dispatch,
-            ids: RefCell::new(Vec::new()),
+            kinds: RefCell::new(Vec::new()),
             shown: RefCell::new(None),
             pending: RefCell::new(None),
             labels: RefCell::new(Vec::new()),
@@ -136,6 +160,7 @@ impl LayersPanel {
             last_name_click: Cell::new(None),
         });
         panel.connect_list();
+        panel.keep_open_backdrop_in_view();
         panel
     }
 
@@ -157,15 +182,24 @@ impl LayersPanel {
             let Some(panel) = panel.upgrade() else {
                 return;
             };
-            if panel.id_of(row).is_none() {
-                (panel.dispatch)(LayerAction::OpenCrop);
+            match panel.kind_of(row) {
+                Some(RowKind::Crop) => (panel.dispatch)(LayerAction::OpenCrop),
+                Some(RowKind::Backdrop) => (panel.dispatch)(LayerAction::OpenBackdrop),
+                _ => {}
             }
         });
     }
 
-    fn id_of(&self, row: &gtk::ListBoxRow) -> Option<u32> {
+    fn kind_of(&self, row: &gtk::ListBoxRow) -> Option<RowKind> {
         let index = usize::try_from(row.index()).ok()?;
-        self.ids.borrow().get(index).copied().flatten()
+        self.kinds.borrow().get(index).copied()
+    }
+
+    fn id_of(&self, row: &gtk::ListBoxRow) -> Option<u32> {
+        match self.kind_of(row) {
+            Some(RowKind::Annotation(id)) => Some(id),
+            _ => None,
+        }
     }
 
     pub fn focus_inside(&self) -> bool {
@@ -187,6 +221,7 @@ impl LayersPanel {
             .is_some_and(|shown| shown.same_structure(&view));
         if same {
             self.select_in_list(view.selected);
+            self.mark_backdrop(view.backdrop_is_open);
             self.shown.replace(Some(view));
             return;
         }
@@ -203,26 +238,51 @@ impl LayersPanel {
         while let Some(child) = self.list.first_child() {
             self.list.remove(&child);
         }
-        self.ids.borrow_mut().clear();
+        self.kinds.borrow_mut().clear();
         self.labels.borrow_mut().clear();
         if view.rows.is_empty() {
             let row = Self::hint_row(&gettext("No annotations"));
             self.list.append(&row);
-            self.ids.borrow_mut().push(None);
+            self.kinds.borrow_mut().push(RowKind::Inert);
         }
         for layer in &view.rows {
             let row = self.build_row(layer);
             self.list.append(&row);
-            self.ids.borrow_mut().push(Some(layer.id));
+            self.kinds.borrow_mut().push(RowKind::Annotation(layer.id));
         }
         let background = Self::fixed_row(IMAGE_ICON, &gettext("Image"), &view.image, false);
         self.list.append(&background);
-        self.ids.borrow_mut().push(None);
+        self.kinds.borrow_mut().push(RowKind::Inert);
         let crop = Self::fixed_row(CROP_ICON, &gettext("Crop"), &view.crop, true);
         self.list.append(&crop);
-        self.ids.borrow_mut().push(None);
+        self.kinds.borrow_mut().push(RowKind::Crop);
+        self.list.append(&self.backdrop_row(view.backdrop));
+        self.kinds.borrow_mut().push(RowKind::Backdrop);
         self.syncing.set(false);
         self.select_in_list(view.selected);
+        self.mark_backdrop(view.backdrop_is_open);
+    }
+
+    fn mark_backdrop(&self, is_open: bool) {
+        let index = self
+            .kinds
+            .borrow()
+            .iter()
+            .position(|kind| *kind == RowKind::Backdrop);
+        let Some(row) = index
+            .and_then(|index| i32::try_from(index).ok())
+            .and_then(|index| self.list.row_at_index(index))
+        else {
+            return;
+        };
+        if is_open {
+            if !row.has_css_class("layer-open") {
+                row.add_css_class("layer-open");
+                self.reveal(&row);
+            }
+        } else {
+            row.remove_css_class("layer-open");
+        }
     }
 
     fn hint_row(text: &str) -> gtk::ListBoxRow {
@@ -262,13 +322,45 @@ impl LayersPanel {
         row
     }
 
+    fn backdrop_row(&self, state: BackdropState) -> gtk::ListBoxRow {
+        let detail = if state == BackdropState::Absent {
+            gettext("No backdrop")
+        } else {
+            String::new()
+        };
+        let row = Self::fixed_row(BACKDROP_ICON, &gettext("Backdrop"), &detail, true);
+        let hidden = state == BackdropState::Hidden;
+        if state != BackdropState::Absent
+            && let Some(content) = row.child().and_downcast::<gtk::Box>()
+        {
+            content.set_margin_top(4);
+            content.set_margin_bottom(4);
+            content.set_margin_end(6);
+            let label = if hidden {
+                gettext("Show the Backdrop")
+            } else {
+                gettext("Hide the Backdrop")
+            };
+            let button = gtk::Button::from_icon_name(if hidden { HIDDEN_ICON } else { SHOWN_ICON });
+            button.add_css_class("flat");
+            button.add_css_class("circular");
+            button.set_focus_on_click(false);
+            button.set_tooltip_text(Some(&label));
+            button.update_property(&[gtk::accessible::Property::Label(&label)]);
+            let dispatch = self.dispatch.clone();
+            button.connect_clicked(move |_| dispatch(LayerAction::SetBackdropHidden(!hidden)));
+            content.append(&button);
+        }
+        row
+    }
+
     fn select_in_list(&self, selected: Option<u32>) {
         self.syncing.set(true);
         let index = selected.and_then(|id| {
-            self.ids
+            self.kinds
                 .borrow()
                 .iter()
-                .position(|candidate| *candidate == Some(id))
+                .position(|candidate| *candidate == RowKind::Annotation(id))
         });
         match index.and_then(|index| i32::try_from(index).ok()) {
             Some(index) => {
@@ -282,6 +374,31 @@ impl LayersPanel {
             None => self.list.unselect_all(),
         }
         self.syncing.set(false);
+    }
+
+    fn keep_open_backdrop_in_view(self: &Rc<Self>) {
+        let panel = Rc::downgrade(self);
+        self.scroller
+            .vadjustment()
+            .connect_changed(move |adjustment| {
+                let panel = panel.clone();
+                let adjustment = adjustment.clone();
+                glib::idle_add_local_once(move || {
+                    let is_open = panel
+                        .upgrade()
+                        .is_some_and(|panel| panel.shows_open_backdrop());
+                    if is_open {
+                        adjustment.set_value(adjustment.upper() - adjustment.page_size());
+                    }
+                });
+            });
+    }
+
+    fn shows_open_backdrop(&self) -> bool {
+        self.shown
+            .borrow()
+            .as_ref()
+            .is_some_and(|shown| shown.backdrop_is_open)
     }
 
     fn reveal(&self, row: &gtk::ListBoxRow) {
@@ -664,6 +781,8 @@ pub mod tests {
             selected,
             image: "1200 x 800".to_owned(),
             crop: "Not cropped".to_owned(),
+            backdrop: BackdropState::Absent,
+            backdrop_is_open: false,
         }
     }
 
@@ -701,6 +820,9 @@ pub mod tests {
         let mut cropped = base.clone();
         cropped.crop = "800 x 600".to_owned();
         assert!(!base.same_structure(&cropped));
+        let mut dressed = base.clone();
+        dressed.backdrop = BackdropState::Shown;
+        assert!(!base.same_structure(&dressed));
     }
 
     #[test]

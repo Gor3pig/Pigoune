@@ -243,3 +243,52 @@ fn a_dressing_leaves_the_annotations_and_the_selection_alone() {
     assert!(session.undo());
     assert_eq!(session.document().objects, objects);
 }
+
+#[test]
+fn a_whole_slider_gesture_on_a_dressing_is_undone_at_once() {
+    let mut session = EditSession::new(AnnotationDocument::default());
+    let first = Dressing::new(gradient(), 8, 16, 55);
+    session.set_dressing(Some(first.clone()));
+    session.mark_saved();
+    session.begin_option_series();
+    for margin in 9..=14 {
+        assert!(session.set_dressing(Some(Dressing::new(gradient(), margin, 16, 55))));
+    }
+    session.end_option_series();
+    assert!(session.is_modified());
+    assert!(session.undo());
+    assert_eq!(session.dressing(), Some(&first));
+    assert!(!session.is_modified());
+    assert!(session.redo());
+    assert_eq!(session.dressing().map(|dressing| dressing.margin), Some(14));
+}
+
+#[test]
+fn a_slider_brought_back_to_its_start_leaves_no_change() {
+    let mut session = EditSession::new(AnnotationDocument::default());
+    let first = Dressing::new(gradient(), 8, 16, 55);
+    session.set_dressing(Some(first.clone()));
+    session.mark_saved();
+    session.begin_option_series();
+    session.set_dressing(Some(Dressing::new(gradient(), 12, 16, 55)));
+    session.set_dressing(Some(first));
+    session.end_option_series();
+    assert!(!session.is_modified());
+    assert!(session.undo());
+    assert_eq!(session.dressing(), None, "only the first change is left");
+}
+
+#[test]
+fn separate_gestures_on_a_dressing_stay_separate_changes() {
+    let mut session = EditSession::new(AnnotationDocument::default());
+    session.set_dressing(Some(Dressing::new(gradient(), 8, 16, 55)));
+    for margin in [10, 12] {
+        session.begin_option_series();
+        session.set_dressing(Some(Dressing::new(gradient(), margin, 16, 55)));
+        session.end_option_series();
+    }
+    assert!(session.undo());
+    assert_eq!(session.dressing().map(|dressing| dressing.margin), Some(10));
+    assert!(session.undo());
+    assert_eq!(session.dressing().map(|dressing| dressing.margin), Some(8));
+}

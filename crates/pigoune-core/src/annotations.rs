@@ -1,10 +1,12 @@
 mod bubble;
 mod crop;
 mod dressing;
+mod dressing_memory;
 mod geometry;
 mod ink;
 mod interaction;
 mod layers;
+mod matched_gradients;
 mod options;
 mod session;
 mod shape;
@@ -23,6 +25,7 @@ pub use crop::{CropEditor, CropRatio, SMALLEST_SIDE};
 pub use dressing::{
     Background, DressedFrame, Dressing, LARGEST_CORNERS, LARGEST_MARGIN, STRONGEST_SHADOW, Shadow,
 };
+pub use dressing_memory::DressingMemory;
 pub use geometry::{
     ArrowHead, Handle, HitMode, TEXT_BACKDROP_SHARE, TEXT_OUTLINE_SHARE, arrow_curve_control,
     arrow_head, constrained_end, curve_control, curve_point, curve_polyline, dash_pattern,
@@ -35,6 +38,7 @@ pub use geometry::{
 pub use ink::{Ink, Nib, ink_ellipse, ink_line, ink_outline, ink_rectangle};
 pub use interaction::{CursorKind, Interaction, RigidFrame, Tool, Turning};
 pub use layers::{LayerEntry, layer_entries};
+pub use matched_gradients::{MATCHED_GRADIENTS, matched_gradients};
 pub use options::{
     Condition, DefaultValue, OptionKind, OptionSpec, Options, color_to_value, number_to_value,
     value_to_color,

@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 11:40+0100\n"
+"POT-Creation-Date: 2026-12-29 20:15+0100\n"
 "PO-Revision-Date: 2026-10-01 00:00+0200\n"
 "Last-Translator: Gor3pig\n"
 "Language-Team: French\n"
@@ -2433,96 +2433,106 @@ msgid "Whether the tools of the annotation editor are shown."
 msgstr "Indique si les outils de l’éditeur d’annotation sont affichés."
 
 #: data/io.github.gor3pig.Pigoune.gschema.xml:193
+msgid "Last backdrop settings"
+msgstr "Derniers réglages de l’habillage"
+
+#: data/io.github.gor3pig.Pigoune.gschema.xml:194
+msgid ""
+"The last background, margin, corners and shadow chosen in the annotation "
+"editor, used for the next backdrop. Empty before the first one."
+msgstr "Le fond, la marge, les coins et l’ombre choisis en dernier dans l’éditeur d’annotation, repris pour l’habillage suivant. Vide avant le premier."
+
+#: data/io.github.gor3pig.Pigoune.gschema.xml:198
 msgid "Collections section expanded"
 msgstr "Section Collections dépliée"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:194
+#: data/io.github.gor3pig.Pigoune.gschema.xml:199
 msgid "Whether the Collections section of the sidebar is expanded."
 msgstr "Indique si la section Collections de la barre latérale est dépliée."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:198
+#: data/io.github.gor3pig.Pigoune.gschema.xml:203
 msgid "Smart collections section expanded"
 msgstr "Section Collections dynamiques dépliée"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:199
+#: data/io.github.gor3pig.Pigoune.gschema.xml:204
 msgid "Whether the Smart Collections section of the sidebar is expanded."
 msgstr ""
 "Indique si la section Collections dynamiques de la barre latérale est "
 "dépliée."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:203
+#: data/io.github.gor3pig.Pigoune.gschema.xml:208
 msgid "Tags section expanded"
 msgstr "Section Tags dépliée"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:204
+#: data/io.github.gor3pig.Pigoune.gschema.xml:209
 msgid "Whether the Tags section of the sidebar is expanded."
 msgstr "Indique si la section Tags de la barre latérale est dépliée."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:208
+#: data/io.github.gor3pig.Pigoune.gschema.xml:213
 msgid "Organization section expanded"
 msgstr "Section Organisation dépliée"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:209
+#: data/io.github.gor3pig.Pigoune.gschema.xml:214
 msgid "Whether the Organization section of the details panel is expanded."
 msgstr "Indique si la section Organisation du panneau de détails est dépliée."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:213
+#: data/io.github.gor3pig.Pigoune.gschema.xml:218
 msgid "Note and credits section expanded"
 msgstr "Section Note et crédits dépliée"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:214
+#: data/io.github.gor3pig.Pigoune.gschema.xml:219
 msgid "Whether the Note and Credits section of the details panel is expanded."
 msgstr ""
 "Indique si la section Note et crédits du panneau de détails est dépliée."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:218
+#: data/io.github.gor3pig.Pigoune.gschema.xml:223
 msgid "Text in image section expanded"
 msgstr "Section Texte dans l’image dépliée"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:219
+#: data/io.github.gor3pig.Pigoune.gschema.xml:224
 msgid "Whether the Text in Image section of the details panel is expanded."
 msgstr ""
 "Indique si la section Texte dans l’image du panneau de détails est dépliée."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:223
+#: data/io.github.gor3pig.Pigoune.gschema.xml:228
 msgid "File section expanded"
 msgstr "Section Fichier dépliée"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:224
+#: data/io.github.gor3pig.Pigoune.gschema.xml:229
 msgid "Whether the File section of the details panel is expanded."
 msgstr "Indique si la section Fichier du panneau de détails est dépliée."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:233
+#: data/io.github.gor3pig.Pigoune.gschema.xml:238
 msgid "Collection sort criterion"
 msgstr "Critère de tri des collections"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:234
+#: data/io.github.gor3pig.Pigoune.gschema.xml:239
 msgid "How collections are ordered in the sidebar."
 msgstr "Ordre des collections dans la barre latérale."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:238
+#: data/io.github.gor3pig.Pigoune.gschema.xml:243
 msgid "Reverse collection order"
 msgstr "Ordre des collections inversé"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:239
+#: data/io.github.gor3pig.Pigoune.gschema.xml:244
 msgid ""
 "Whether the natural direction of the collection sort criterion is reversed."
 msgstr ""
 "Indique si le sens naturel du critère de tri des collections est inversé."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:248
+#: data/io.github.gor3pig.Pigoune.gschema.xml:253
 msgid "Smart collection sort criterion"
 msgstr "Critère de tri des collections dynamiques"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:249
+#: data/io.github.gor3pig.Pigoune.gschema.xml:254
 msgid "How smart collections are ordered in the sidebar."
 msgstr "Ordre des collections dynamiques dans la barre latérale."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:253
+#: data/io.github.gor3pig.Pigoune.gschema.xml:258
 msgid "Reverse smart collection order"
 msgstr "Ordre des collections dynamiques inversé"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:254
+#: data/io.github.gor3pig.Pigoune.gschema.xml:259
 msgid ""
 "Whether the natural direction of the smart collection sort criterion is "
 "reversed."
@@ -2530,37 +2540,37 @@ msgstr ""
 "Indique si le sens naturel du critère de tri des collections dynamiques est "
 "inversé."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:258
+#: data/io.github.gor3pig.Pigoune.gschema.xml:263
 msgid "Show smart collections"
 msgstr "Afficher les collections dynamiques"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:259
+#: data/io.github.gor3pig.Pigoune.gschema.xml:264
 msgid "Whether the sidebar shows the smart collections section."
 msgstr ""
 "Indique si la barre latérale affiche la section des collections dynamiques."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:270
+#: data/io.github.gor3pig.Pigoune.gschema.xml:275
 msgid "Thumbnail background"
 msgstr "Fond des vignettes"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:271
+#: data/io.github.gor3pig.Pigoune.gschema.xml:276
 msgid "Background shown behind the thumbnails of the grid."
 msgstr "Fond affiché derrière les vignettes de la grille."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:275
+#: data/io.github.gor3pig.Pigoune.gschema.xml:280
 msgid "Show formats"
 msgstr "Afficher les formats"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:276
+#: data/io.github.gor3pig.Pigoune.gschema.xml:281
 msgid "Whether each thumbnail of the grid shows the format of its asset."
 msgstr ""
 "Indique si chaque vignette de la grille affiche le format de son élément."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:280
+#: data/io.github.gor3pig.Pigoune.gschema.xml:285
 msgid "Open assets on double-click"
 msgstr "Ouvrir les éléments au double-clic"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:281
+#: data/io.github.gor3pig.Pigoune.gschema.xml:286
 msgid ""
 "Whether a double-click opens an asset in its default application instead of "
 "the preview."
@@ -2568,11 +2578,11 @@ msgstr ""
 "Indique si un double-clic ouvre un élément dans son application par défaut "
 "au lieu de l’aperçu."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:285
+#: data/io.github.gor3pig.Pigoune.gschema.xml:290
 msgid "Keep screenshots only in Pigoune"
 msgstr "Garder les captures d’écran uniquement dans Pigoune"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:286
+#: data/io.github.gor3pig.Pigoune.gschema.xml:291
 msgid ""
 "Whether the copy the desktop saves of a screenshot taken from Pigoune is "
 "deleted once Pigoune has it."
@@ -2580,11 +2590,11 @@ msgstr ""
 "Indique si la copie d’une capture d’écran faite depuis Pigoune, enregistrée "
 "par le bureau, est supprimée une fois que Pigoune l’a reçue."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:290
+#: data/io.github.gor3pig.Pigoune.gschema.xml:295
 msgid "Screenshots folder"
 msgstr "Dossier des captures d’écran"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:291
+#: data/io.github.gor3pig.Pigoune.gschema.xml:296
 msgid ""
 "Folder where the desktop saves its screenshots, needed by the Flatpak "
 "version to delete them. Empty when it was not chosen."
@@ -2592,11 +2602,11 @@ msgstr ""
 "Dossier où le bureau enregistre ses captures d’écran, nécessaire à la "
 "version Flatpak pour les supprimer. Vide s’il n’a pas été choisi."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:295
+#: data/io.github.gor3pig.Pigoune.gschema.xml:300
 msgid "Search the whole library"
 msgstr "Rechercher dans toute la bibliothèque"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:296
+#: data/io.github.gor3pig.Pigoune.gschema.xml:301
 msgid ""
 "Whether searches and filters look in the whole library, except in the trash "
 "and smart collections."
@@ -2604,11 +2614,11 @@ msgstr ""
 "Indique si la recherche et les filtres regardent dans toute la bibliothèque, "
 "sauf dans la corbeille et les collections dynamiques."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:300
+#: data/io.github.gor3pig.Pigoune.gschema.xml:305
 msgid "Search the text in images"
 msgstr "Rechercher le texte des images"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:301
+#: data/io.github.gor3pig.Pigoune.gschema.xml:306
 msgid ""
 "Whether Pigoune reads the text of images, on this computer only, so that "
 "searches find it."
@@ -2616,11 +2626,11 @@ msgstr ""
 "Indique si Pigoune lit le texte des images, uniquement sur cet ordinateur, "
 "pour que les recherches le trouvent."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:305
+#: data/io.github.gor3pig.Pigoune.gschema.xml:310
 msgid "Text in images already suggested"
 msgstr "Texte des images déjà proposé"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:306
+#: data/io.github.gor3pig.Pigoune.gschema.xml:311
 msgid ""
 "Whether a search without results has already offered to search the text in "
 "images."
@@ -2628,11 +2638,11 @@ msgstr ""
 "Indique si une recherche sans résultat a déjà proposé de chercher le texte "
 "des images."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:310
+#: data/io.github.gor3pig.Pigoune.gschema.xml:315
 msgid "Languages of the text in images"
 msgstr "Langues du texte des images"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:311
+#: data/io.github.gor3pig.Pigoune.gschema.xml:316
 msgid ""
 "Codes of the languages read in images, or an empty list for the language of "
 "the interface and English."
@@ -2640,37 +2650,37 @@ msgstr ""
 "Codes des langues lues dans les images, ou liste vide pour la langue de "
 "l’interface et l’anglais."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:315
+#: data/io.github.gor3pig.Pigoune.gschema.xml:320
 msgid "Show tags"
 msgstr "Afficher les tags"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:316
+#: data/io.github.gor3pig.Pigoune.gschema.xml:321
 msgid "Whether the sidebar shows the tags section."
 msgstr "Indique si la barre latérale affiche la section des tags."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:320
+#: data/io.github.gor3pig.Pigoune.gschema.xml:325
 msgid "Show asset counts"
 msgstr "Afficher le nombre d’éléments"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:321
+#: data/io.github.gor3pig.Pigoune.gschema.xml:326
 msgid "Whether the sidebar shows how many assets each entry contains."
 msgstr ""
 "Indique si la barre latérale affiche le nombre d’éléments de chaque entrée."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:325
+#: data/io.github.gor3pig.Pigoune.gschema.xml:330
 msgid "Show asset names"
 msgstr "Afficher le nom des éléments"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:326
+#: data/io.github.gor3pig.Pigoune.gschema.xml:331
 msgid "Whether the grid shows the name of each asset under its thumbnail."
 msgstr ""
 "Indique si la grille affiche le nom de chaque élément sous sa vignette."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:330
+#: data/io.github.gor3pig.Pigoune.gschema.xml:335
 msgid "Clickable asset names"
 msgstr "Noms des éléments cliquables"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:331
+#: data/io.github.gor3pig.Pigoune.gschema.xml:336
 msgid ""
 "Whether clicking, double-clicking or dragging from the name under a "
 "thumbnail acts on the asset like the thumbnail does."
@@ -2678,11 +2688,11 @@ msgstr ""
 "Indique si un clic, un double-clic ou un glisser depuis le nom sous une "
 "vignette agit sur l’élément comme le fait la vignette."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:335
+#: data/io.github.gor3pig.Pigoune.gschema.xml:340
 msgid "Reopen the last library at startup"
 msgstr "Rouvrir la dernière bibliothèque au lancement"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:336
+#: data/io.github.gor3pig.Pigoune.gschema.xml:341
 msgid ""
 "Whether Pigoune opens the library left open last time instead of its welcome "
 "page."
@@ -2690,43 +2700,43 @@ msgstr ""
 "Si Pigoune ouvre la bibliothèque laissée ouverte la dernière fois au lieu de "
 "sa page d’accueil."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:340
+#: data/io.github.gor3pig.Pigoune.gschema.xml:345
 msgid "Play animations on hover"
 msgstr "Animer au survol"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:341
+#: data/io.github.gor3pig.Pigoune.gschema.xml:346
 msgid ""
 "Whether animated thumbnails play when the pointer is over them in the grid."
 msgstr ""
 "Si les vignettes animées s’animent quand le pointeur les survole dans la "
 "grille."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:345
+#: data/io.github.gor3pig.Pigoune.gschema.xml:350
 msgid "Reopen the last sidebar entry"
 msgstr "Rouvrir la dernière entrée de la barre latérale"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:346
+#: data/io.github.gor3pig.Pigoune.gschema.xml:351
 msgid ""
 "Whether the library opens on the last selected sidebar entry instead of All."
 msgstr ""
 "Indique si la bibliothèque s’ouvre sur la dernière entrée sélectionnée "
 "plutôt que sur « Tout »."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:350
+#: data/io.github.gor3pig.Pigoune.gschema.xml:355
 msgid "Confirm before emptying the trash"
 msgstr "Confirmer avant de vider la corbeille"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:351
+#: data/io.github.gor3pig.Pigoune.gschema.xml:356
 msgid "Whether Pigoune asks before deleting the assets in the trash for good."
 msgstr ""
 "Indique si Pigoune demande confirmation avant de supprimer définitivement "
 "les éléments de la corbeille."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:355
+#: data/io.github.gor3pig.Pigoune.gschema.xml:360
 msgid "Empty the trash automatically"
 msgstr "Vider automatiquement la corbeille"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:356
+#: data/io.github.gor3pig.Pigoune.gschema.xml:361
 msgid ""
 "Whether assets that have been in the trash for more than 30 days are deleted "
 "for good."
@@ -2734,63 +2744,63 @@ msgstr ""
 "Indique si les éléments présents dans la corbeille depuis plus de 30 jours "
 "sont supprimés définitivement."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:360
+#: data/io.github.gor3pig.Pigoune.gschema.xml:365
 msgid "Last sidebar entry"
 msgstr "Dernière entrée de la barre latérale"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:361
+#: data/io.github.gor3pig.Pigoune.gschema.xml:366
 msgid "The sidebar entry selected when the library was last shown."
 msgstr ""
 "Entrée de la barre latérale sélectionnée lors du dernier affichage de la "
 "bibliothèque."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:366
+#: data/io.github.gor3pig.Pigoune.gschema.xml:371
 msgid "Thumbnail size"
 msgstr "Taille des vignettes"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:367
+#: data/io.github.gor3pig.Pigoune.gschema.xml:372
 msgid "Side of the thumbnails in the library grid, in pixels."
 msgstr "Côté des vignettes dans la grille de la bibliothèque, en pixels."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:378
+#: data/io.github.gor3pig.Pigoune.gschema.xml:383
 msgid "Export format"
 msgstr "Format d’export"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:379
+#: data/io.github.gor3pig.Pigoune.gschema.xml:384
 msgid "Format last chosen to export assets converted."
 msgstr "Dernier format choisi pour exporter des éléments convertis."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:384
+#: data/io.github.gor3pig.Pigoune.gschema.xml:389
 msgid "Export quality"
 msgstr "Qualité d’export"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:385
+#: data/io.github.gor3pig.Pigoune.gschema.xml:390
 msgid "Quality of JPEG and AVIF exports."
 msgstr "Qualité des exports JPEG et AVIF."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:389
+#: data/io.github.gor3pig.Pigoune.gschema.xml:394
 msgid "Export background color"
 msgstr "Couleur de fond des exports"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:390
+#: data/io.github.gor3pig.Pigoune.gschema.xml:395
 msgid "Color that fills transparent areas when an export has no transparency."
 msgstr ""
 "Couleur qui remplit les zones transparentes quand un export n’a pas de "
 "transparence."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:394
+#: data/io.github.gor3pig.Pigoune.gschema.xml:399
 msgid "Keep transparency in exports"
 msgstr "Garder la transparence dans les exports"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:395
+#: data/io.github.gor3pig.Pigoune.gschema.xml:400
 msgid "Whether PNG, WebP, AVIF and ICO exports keep transparent areas."
 msgstr "Si les exports PNG, WebP, AVIF et ICO gardent les zones transparentes."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:403
+#: data/io.github.gor3pig.Pigoune.gschema.xml:408
 msgid "Export size unit"
 msgstr "Unité de taille des exports"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:404
+#: data/io.github.gor3pig.Pigoune.gschema.xml:409
 msgid ""
 "Whether the export width and height are in pixels or a percentage of the "
 "original."
@@ -2798,11 +2808,11 @@ msgstr ""
 "Si la largeur et la hauteur des exports sont en pixels ou en pourcentage de "
 "l’original."
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:408
+#: data/io.github.gor3pig.Pigoune.gschema.xml:413
 msgid "Icon export sizes"
 msgstr "Tailles des exports d’icône"
 
-#: data/io.github.gor3pig.Pigoune.gschema.xml:409
+#: data/io.github.gor3pig.Pigoune.gschema.xml:414
 msgid "Sizes, in pixels, gathered in an exported ICO file."
 msgstr "Tailles, en pixels, réunies dans un fichier ICO exporté."
 
@@ -2937,7 +2947,7 @@ msgid "New Library"
 msgstr "Nouvelle bibliothèque"
 
 #: crates/pigoune-app/ui/new-library-dialog.blp:17
-#: crates/pigoune-app/src/editor.rs:599
+#: crates/pigoune-app/src/editor.rs:614
 #: crates/pigoune-app/src/mask_alert.rs:102
 #: crates/pigoune-app/src/window.rs:4223 crates/pigoune-app/src/window.rs:4811
 #: crates/pigoune-app/src/window.rs:5172 crates/pigoune-app/src/window.rs:6899
@@ -3008,6 +3018,112 @@ msgstr "Impossible d’ouvrir l’aide"
 #: crates/pigoune-app/src/application.rs:203
 msgid "translator-credits"
 msgstr "Gor3pig"
+
+#: crates/pigoune-app/src/backdrop_panel.rs:81
+msgid "Dark Gradient"
+msgstr "Dégradé sombre"
+
+#: crates/pigoune-app/src/backdrop_panel.rs:82
+msgid "Light Gradient"
+msgstr "Dégradé clair"
+
+#: crates/pigoune-app/src/backdrop_panel.rs:83
+msgid "First Two-Color Gradient"
+msgstr "Premier dégradé de deux couleurs"
+
+#: crates/pigoune-app/src/backdrop_panel.rs:84
+msgid "Second Two-Color Gradient"
+msgstr "Second dégradé de deux couleurs"
+
+#: crates/pigoune-app/src/backdrop_panel.rs:85
+msgid "Contrasting Gradient"
+msgstr "Dégradé contrasté"
+
+#: crates/pigoune-app/src/backdrop_panel.rs:86
+msgid "Soft Gray Gradient"
+msgstr "Dégradé gris doux"
+
+#: crates/pigoune-app/src/backdrop_panel.rs:92
+#: crates/pigoune-app/src/editor_palette.rs:30
+#: crates/pigoune-app/ui/preferences-dialog.blp:97
+msgid "White"
+msgstr "Blanc"
+
+#: crates/pigoune-app/src/backdrop_panel.rs:93
+msgid "Light Gray"
+msgstr "Gris clair"
+
+#: crates/pigoune-app/src/backdrop_panel.rs:94
+#: crates/pigoune-app/src/editor_palette.rs:27
+msgid "Blue"
+msgstr "Bleu"
+
+#: crates/pigoune-app/src/backdrop_panel.rs:95
+msgid "Light Blue"
+msgstr "Bleu clair"
+
+#: crates/pigoune-app/src/backdrop_panel.rs:96
+#: crates/pigoune-app/src/editor_palette.rs:29
+#: crates/pigoune-app/ui/preferences-dialog.blp:99
+msgid "Black"
+msgstr "Noir"
+
+#: crates/pigoune-app/src/backdrop_panel.rs:97
+msgid "Transparent"
+msgstr "Transparent"
+
+#: crates/pigoune-app/src/backdrop_panel.rs:166
+msgid "Matched"
+msgstr "Assorti"
+
+#: crates/pigoune-app/src/backdrop_panel.rs:166
+#: crates/pigoune-app/src/editor_options.rs:44
+#: crates/pigoune-app/src/filter_choices.rs:269
+#: crates/pigoune-app/ui/collection-look-dialog.blp:90
+#: crates/pigoune-app/ui/wallpaper-dialog.blp:267
+msgid "Color"
+msgstr "Couleur"
+
+#: crates/pigoune-app/src/backdrop_panel.rs:171
+#: crates/pigoune-app/src/backdrop_panel.rs:229
+#: crates/pigoune-app/ui/asset-preview.blp:157
+#: crates/pigoune-app/ui/asset-preview.blp:160
+#: crates/pigoune-app/ui/export-as-dialog.blp:292
+msgid "Background"
+msgstr "Fond"
+
+#: crates/pigoune-app/src/backdrop_panel.rs:178
+#: crates/pigoune-app/src/editor_tool.rs:131
+#: crates/pigoune-app/src/layers_panel.rs:331
+msgid "Backdrop"
+msgstr "Habillage"
+
+#: crates/pigoune-app/src/backdrop_panel.rs:181
+msgid "Margin"
+msgstr "Marge"
+
+#: crates/pigoune-app/src/backdrop_panel.rs:187
+msgid "Rounded Corners"
+msgstr "Coins arrondis"
+
+#: crates/pigoune-app/src/backdrop_panel.rs:193
+#: crates/pigoune-app/src/editor_options.rs:52
+msgid "Shadow"
+msgstr "Ombre"
+
+#: crates/pigoune-app/src/backdrop_panel.rs:202
+msgid "Final Size"
+msgstr "Taille finale"
+
+#: crates/pigoune-app/src/backdrop_panel.rs:206
+msgid "Remove the Backdrop"
+msgstr "Retirer l’habillage"
+
+#: crates/pigoune-app/src/editor_backdrop.rs:279
+#: crates/pigoune-app/src/editor.rs:1920
+#, rust-format
+msgid "{width} × {height} px"
+msgstr "{width} × {height} px"
 
 #: crates/pigoune-app/src/list_columns.rs:39
 #: crates/pigoune-app/src/window.rs:1036
@@ -3101,13 +3217,13 @@ msgid_plural "{count} selected"
 msgstr[0] "{count} sélectionné"
 msgstr[1] "{count} sélectionnés"
 
-#: crates/pigoune-app/src/editor.rs:256
+#: crates/pigoune-app/src/editor.rs:266
 msgid "Your desktop’s copy could not be identified for certain: it was kept"
 msgstr ""
 "La copie de votre bureau n’a pas pu être identifiée avec certitude : elle "
 "est conservée"
 
-#: crates/pigoune-app/src/editor.rs:259
+#: crates/pigoune-app/src/editor.rs:269
 #, rust-format
 msgid ""
 "Your desktop’s copy stayed in “{folder}”: choose this folder in Preferences"
@@ -3115,145 +3231,140 @@ msgstr ""
 "La copie de votre bureau est restée dans « {folder} » : choisissez ce "
 "dossier dans les préférences"
 
-#: crates/pigoune-app/src/editor.rs:263
+#: crates/pigoune-app/src/editor.rs:273
 #, rust-format
 msgid "“{folder}” is read-only for Pigoune: choose it again in Preferences"
 msgstr ""
 "« {folder} » est en lecture seule pour Pigoune : choisissez-le à nouveau "
 "dans les préférences"
 
-#: crates/pigoune-app/src/editor.rs:267
+#: crates/pigoune-app/src/editor.rs:277
 msgid "This disk does not allow a safe deletion: your desktop’s copy was kept"
 msgstr ""
 "Ce disque ne permet pas une suppression sûre : la copie de votre bureau est "
 "conservée"
 
-#: crates/pigoune-app/src/editor.rs:270
+#: crates/pigoune-app/src/editor.rs:280
 msgid "This system does not say where your desktop’s copy is: it was kept"
 msgstr ""
 "Ce système n’indique pas où est la copie de votre bureau : elle est conservée"
 
-#: crates/pigoune-app/src/editor.rs:272
+#: crates/pigoune-app/src/editor.rs:282
 msgid "Screenshot not stored yet: your desktop’s copy was kept"
 msgstr ""
 "Capture pas encore enregistrée : la copie de votre bureau est conservée"
 
-#: crates/pigoune-app/src/editor.rs:589
+#: crates/pigoune-app/src/editor.rs:604
 msgid "Discard the Changes?"
 msgstr "Abandonner les modifications ?"
 
-#: crates/pigoune-app/src/editor.rs:590
+#: crates/pigoune-app/src/editor.rs:605
 msgid "The annotations and changes made to this image will be lost."
 msgstr ""
 "Les annotations et les modifications faites sur cette image seront perdues."
 
-#: crates/pigoune-app/src/editor.rs:594
+#: crates/pigoune-app/src/editor.rs:609
 msgid "Discard the Capture?"
 msgstr "Abandonner la capture ?"
 
-#: crates/pigoune-app/src/editor.rs:595 crates/pigoune-app/src/window.rs:7848
+#: crates/pigoune-app/src/editor.rs:610 crates/pigoune-app/src/window.rs:7848
 msgid "This capture is not saved in the library and will be lost."
 msgstr ""
 "Cette capture n’est pas enregistrée dans la bibliothèque et sera perdue."
 
-#: crates/pigoune-app/src/editor.rs:600 crates/pigoune-app/src/window.rs:7651
+#: crates/pigoune-app/src/editor.rs:615 crates/pigoune-app/src/window.rs:7651
 #: crates/pigoune-app/src/window.rs:7912
 msgid "_Discard"
 msgstr "A_bandonner"
 
-#: crates/pigoune-app/src/editor.rs:748
-#: crates/pigoune-app/src/layers_panel.rs:101
+#: crates/pigoune-app/src/editor.rs:764
+#: crates/pigoune-app/src/layers_panel.rs:125
 msgid "Bring to Front"
 msgstr "Mettre au premier plan"
 
-#: crates/pigoune-app/src/editor.rs:753
-#: crates/pigoune-app/src/layers_panel.rs:102
+#: crates/pigoune-app/src/editor.rs:769
+#: crates/pigoune-app/src/layers_panel.rs:126
 msgid "Bring Forward"
 msgstr "Avancer d’un plan"
 
-#: crates/pigoune-app/src/editor.rs:758
-#: crates/pigoune-app/src/layers_panel.rs:103
+#: crates/pigoune-app/src/editor.rs:774
+#: crates/pigoune-app/src/layers_panel.rs:127
 msgid "Send Backward"
 msgstr "Reculer d’un plan"
 
-#: crates/pigoune-app/src/editor.rs:763
-#: crates/pigoune-app/src/layers_panel.rs:104
+#: crates/pigoune-app/src/editor.rs:779
+#: crates/pigoune-app/src/layers_panel.rs:128
 msgid "Send to Back"
 msgstr "Mettre à l’arrière-plan"
 
-#: crates/pigoune-app/src/editor.rs:786
-#: crates/pigoune-app/src/layers_panel.rs:98
+#: crates/pigoune-app/src/editor.rs:802
+#: crates/pigoune-app/src/layers_panel.rs:122
 msgid "Duplicate"
 msgstr "Dupliquer"
 
-#: crates/pigoune-app/src/editor.rs:787
-#: crates/pigoune-app/src/layers_panel.rs:119
+#: crates/pigoune-app/src/editor.rs:803
+#: crates/pigoune-app/src/layers_panel.rs:143
 msgid "Delete"
 msgstr "Supprimer"
 
-#: crates/pigoune-app/src/editor.rs:935
+#: crates/pigoune-app/src/editor.rs:953
 #, rust-format
 msgid "{tool}: {text}"
 msgstr "{tool} : {text}"
 
-#: crates/pigoune-app/src/editor.rs:946
+#: crates/pigoune-app/src/editor.rs:964
 msgid "Not cropped"
 msgstr "Aucun rognage"
 
-#: crates/pigoune-app/src/editor.rs:986
-#: crates/pigoune-app/src/editor_tool.rs:112
+#: crates/pigoune-app/src/editor.rs:1006
+#: crates/pigoune-app/src/editor_tool.rs:117
 msgid "Select"
 msgstr "Sélection"
 
-#: crates/pigoune-app/src/editor.rs:1124 crates/pigoune-app/ui/editor.blp:266
+#: crates/pigoune-app/src/editor.rs:1145 crates/pigoune-app/ui/editor.blp:266
 msgid "Properties"
 msgstr "Propriétés"
 
-#: crates/pigoune-app/src/editor.rs:1126 crates/pigoune-app/ui/editor.blp:364
+#: crates/pigoune-app/src/editor.rs:1147 crates/pigoune-app/ui/editor.blp:364
 msgid "Layers"
 msgstr "Calques"
 
-#: crates/pigoune-app/src/editor.rs:1205
+#: crates/pigoune-app/src/editor.rs:1227
 msgid "Show the Sidebar (F9)"
 msgstr "Afficher la barre latérale (F9)"
 
-#: crates/pigoune-app/src/editor.rs:1207 crates/pigoune-app/ui/editor.blp:59
+#: crates/pigoune-app/src/editor.rs:1229 crates/pigoune-app/ui/editor.blp:59
 msgid "Hide the Sidebar (F9)"
 msgstr "Masquer la barre latérale (F9)"
 
-#: crates/pigoune-app/src/editor.rs:1598
+#: crates/pigoune-app/src/editor.rs:1622
 msgid "This text is locked"
 msgstr "Ce texte est verrouillé"
 
-#: crates/pigoune-app/src/editor.rs:1905
-#, rust-format
-msgid "{width} × {height} px"
-msgstr "{width} × {height} px"
-
-#: crates/pigoune-app/src/editor.rs:2023
-#: crates/pigoune-app/src/layers_panel.rs:209
+#: crates/pigoune-app/src/editor.rs:2038
+#: crates/pigoune-app/src/layers_panel.rs:244
 #: crates/pigoune-app/ui/editor.blp:131
 msgid "No annotations"
 msgstr "Aucune annotation"
 
-#: crates/pigoune-app/src/editor.rs:2025
+#: crates/pigoune-app/src/editor.rs:2040
 #, rust-format
 msgid "Annotations: {count}"
 msgstr "Annotations : {count}"
 
-#: crates/pigoune-app/src/editor.rs:2100
+#: crates/pigoune-app/src/editor.rs:2116
 msgid "Copy to Clipboard"
 msgstr "Copier dans le presse-papiers"
 
-#: crates/pigoune-app/src/editor.rs:2101
+#: crates/pigoune-app/src/editor.rs:2117
 msgid "Export as PNG…"
 msgstr "Exporter en PNG…"
 
-#: crates/pigoune-app/src/editor.rs:2123
+#: crates/pigoune-app/src/editor.rs:2139
 msgid "The image could not be created or saved."
 msgstr "L’image n’a pas pu être créée ou enregistrée."
 
-#: crates/pigoune-app/src/editor.rs:2125 crates/pigoune-app/src/window.rs:2694
+#: crates/pigoune-app/src/editor.rs:2141 crates/pigoune-app/src/window.rs:2694
 #: crates/pigoune-app/src/window.rs:4109 crates/pigoune-app/src/window.rs:4521
 #: crates/pigoune-app/src/window.rs:4603 crates/pigoune-app/src/window.rs:4758
 #: crates/pigoune-app/src/window.rs:4849 crates/pigoune-app/src/window.rs:4888
@@ -3278,57 +3389,50 @@ msgstr "L’image n’a pas pu être créée ou enregistrée."
 msgid "_Close"
 msgstr "_Fermer"
 
-#: crates/pigoune-app/src/editor.rs:2184 crates/pigoune-app/src/editor.rs:2189
+#: crates/pigoune-app/src/editor.rs:2200 crates/pigoune-app/src/editor.rs:2205
 msgid "Unable to Copy the Image"
 msgstr "Impossible de copier l’image"
 
-#: crates/pigoune-app/src/editor.rs:2192
+#: crates/pigoune-app/src/editor.rs:2208
 msgid "Image copied to the clipboard"
 msgstr "Image copiée dans le presse-papiers"
 
-#: crates/pigoune-app/src/editor.rs:2228 crates/pigoune-app/src/window.rs:7499
+#: crates/pigoune-app/src/editor.rs:2244 crates/pigoune-app/src/window.rs:7499
 msgid "Unable to Save the Image"
 msgstr "Impossible d’enregistrer l’image"
 
-#: crates/pigoune-app/src/editor.rs:2259
+#: crates/pigoune-app/src/editor.rs:2275
 msgid "Export Image As"
 msgstr "Exporter l’image sous"
 
-#: crates/pigoune-app/src/editor.rs:2260 crates/pigoune-app/src/window.rs:4994
+#: crates/pigoune-app/src/editor.rs:2276 crates/pigoune-app/src/window.rs:4994
 #: crates/pigoune-app/src/window.rs:5102 crates/pigoune-app/src/window.rs:5173
 #: crates/pigoune-app/src/window.rs:5256
 msgid "_Export"
 msgstr "_Exporter"
 
-#: crates/pigoune-app/src/editor.rs:2261
+#: crates/pigoune-app/src/editor.rs:2277
 #: crates/pigoune-app/src/pasted_content.rs:110
 msgid "Capture"
 msgstr "Capture"
 
-#: crates/pigoune-app/src/editor.rs:2269 crates/pigoune-app/src/editor.rs:2279
+#: crates/pigoune-app/src/editor.rs:2285 crates/pigoune-app/src/editor.rs:2295
 msgid "Unable to Export the Image"
 msgstr "Impossible d’exporter l’image"
 
-#: crates/pigoune-app/src/editor.rs:2277
+#: crates/pigoune-app/src/editor.rs:2293
 msgid "Image exported"
 msgstr "Image exportée"
 
-#: crates/pigoune-app/src/editor.rs:2628
+#: crates/pigoune-app/src/editor.rs:2657
 #, rust-format
 msgid "{tool}: Defaults"
 msgstr "{tool} : valeurs par défaut"
 
-#: crates/pigoune-app/src/editor.rs:2727
+#: crates/pigoune-app/src/editor.rs:2761
 #, rust-format
 msgid "{tool} (stays active)"
 msgstr "{tool} (reste sélectionné)"
-
-#: crates/pigoune-app/src/editor_options.rs:44
-#: crates/pigoune-app/src/filter_choices.rs:269
-#: crates/pigoune-app/ui/collection-look-dialog.blp:90
-#: crates/pigoune-app/ui/wallpaper-dialog.blp:267
-msgid "Color"
-msgstr "Couleur"
 
 #: crates/pigoune-app/src/editor_options.rs:45
 msgid "Opacity"
@@ -3357,10 +3461,6 @@ msgstr "Contenu de la pastille"
 #: crates/pigoune-app/src/editor_options.rs:51
 msgid "Text Outline"
 msgstr "Contour du texte"
-
-#: crates/pigoune-app/src/editor_options.rs:52
-msgid "Shadow"
-msgstr "Ombre"
 
 #: crates/pigoune-app/src/editor_options.rs:53
 msgid "Shaft"
@@ -3630,81 +3730,67 @@ msgstr "Jaune"
 msgid "Green"
 msgstr "Vert"
 
-#: crates/pigoune-app/src/editor_palette.rs:27
-msgid "Blue"
-msgstr "Bleu"
-
 #: crates/pigoune-app/src/editor_palette.rs:28
 msgid "Purple"
 msgstr "Violet"
 
-#: crates/pigoune-app/src/editor_palette.rs:29
-#: crates/pigoune-app/ui/preferences-dialog.blp:99
-msgid "Black"
-msgstr "Noir"
-
-#: crates/pigoune-app/src/editor_palette.rs:30
-#: crates/pigoune-app/ui/preferences-dialog.blp:97
-msgid "White"
-msgstr "Blanc"
-
-#: crates/pigoune-app/src/editor_tool.rs:113
-#: crates/pigoune-app/src/layers_panel.rs:221
+#: crates/pigoune-app/src/editor_tool.rs:118
+#: crates/pigoune-app/src/layers_panel.rs:256
 #: crates/pigoune-app/ui/editor.blp:287
 msgid "Crop"
 msgstr "Rogner"
 
-#: crates/pigoune-app/src/editor_tool.rs:114
+#: crates/pigoune-app/src/editor_tool.rs:119
 msgid "Rectangle"
 msgstr "Rectangle"
 
-#: crates/pigoune-app/src/editor_tool.rs:115
+#: crates/pigoune-app/src/editor_tool.rs:120
 msgid "Ellipse"
 msgstr "Ellipse"
 
-#: crates/pigoune-app/src/editor_tool.rs:116
+#: crates/pigoune-app/src/editor_tool.rs:121
 msgid "Line"
 msgstr "Ligne"
 
-#: crates/pigoune-app/src/editor_tool.rs:117
+#: crates/pigoune-app/src/editor_tool.rs:122
 msgid "Arrow"
 msgstr "Flèche"
 
-#: crates/pigoune-app/src/editor_tool.rs:118
+#: crates/pigoune-app/src/editor_tool.rs:123
 #: crates/pigoune-app/ui/editor.blp:75
 msgid "Text"
 msgstr "Texte"
 
-#: crates/pigoune-app/src/editor_tool.rs:119
+#: crates/pigoune-app/src/editor_tool.rs:124
 msgid "Steps"
 msgstr "Étapes"
 
-#: crates/pigoune-app/src/editor_tool.rs:120
+#: crates/pigoune-app/src/editor_tool.rs:125
 msgid "Pen"
 msgstr "Crayon"
 
-#: crates/pigoune-app/src/editor_tool.rs:121
+#: crates/pigoune-app/src/editor_tool.rs:126
 msgid "Highlighter"
 msgstr "Surligneur"
 
-#: crates/pigoune-app/src/editor_tool.rs:122
+#: crates/pigoune-app/src/editor_tool.rs:127
 #: crates/pigoune-app/ui/wallpaper-dialog.blp:277
 msgid "Blur"
 msgstr "Flou"
 
-#: crates/pigoune-app/src/editor_tool.rs:123
+#: crates/pigoune-app/src/editor_tool.rs:128
 msgid "Pixelate"
 msgstr "Pixelisation"
 
-#: crates/pigoune-app/src/editor_tool.rs:124
+#: crates/pigoune-app/src/editor_tool.rs:129
 msgid "Spotlight"
 msgstr "Projecteur"
 
-#: crates/pigoune-app/src/editor_tool.rs:125
+#: crates/pigoune-app/src/editor_tool.rs:130
 msgid "Bubble"
 msgstr "Bulle"
 
-#: crates/pigoune-app/src/editor_tool.rs:131
+#: crates/pigoune-app/src/editor_tool.rs:137
 msgid "Step"
 msgstr "Étape"
 
@@ -3811,37 +3897,49 @@ msgstr[1] ""
 "\n"
 "{list}"
 
-#: crates/pigoune-app/src/layers_panel.rs:97
+#: crates/pigoune-app/src/layers_panel.rs:121
 #: crates/pigoune-app/src/asset_details.rs:236
 msgid "Rename"
 msgstr "Renommer"
 
-#: crates/pigoune-app/src/layers_panel.rs:108
-#: crates/pigoune-app/src/layers_panel.rs:350
+#: crates/pigoune-app/src/layers_panel.rs:132
+#: crates/pigoune-app/src/layers_panel.rs:467
 msgid "Show"
 msgstr "Afficher"
 
-#: crates/pigoune-app/src/layers_panel.rs:110
-#: crates/pigoune-app/src/layers_panel.rs:350
+#: crates/pigoune-app/src/layers_panel.rs:134
+#: crates/pigoune-app/src/layers_panel.rs:467
 msgid "Hide"
 msgstr "Masquer"
 
-#: crates/pigoune-app/src/layers_panel.rs:113
-#: crates/pigoune-app/src/layers_panel.rs:357
+#: crates/pigoune-app/src/layers_panel.rs:137
+#: crates/pigoune-app/src/layers_panel.rs:474
 msgid "Unlock"
 msgstr "Déverrouiller"
 
-#: crates/pigoune-app/src/layers_panel.rs:115
-#: crates/pigoune-app/src/layers_panel.rs:357
+#: crates/pigoune-app/src/layers_panel.rs:139
+#: crates/pigoune-app/src/layers_panel.rs:474
 msgid "Lock"
 msgstr "Verrouiller"
 
-#: crates/pigoune-app/src/layers_panel.rs:218
+#: crates/pigoune-app/src/layers_panel.rs:253
 #: crates/pigoune-app/ui/wallpaper-dialog.blp:397
 msgid "Image"
 msgstr "Image"
 
-#: crates/pigoune-app/src/layers_panel.rs:330
+#: crates/pigoune-app/src/layers_panel.rs:327
+msgid "No backdrop"
+msgstr "Aucun habillage"
+
+#: crates/pigoune-app/src/layers_panel.rs:340
+msgid "Show the Backdrop"
+msgstr "Afficher l’habillage"
+
+#: crates/pigoune-app/src/layers_panel.rs:342
+msgid "Hide the Backdrop"
+msgstr "Masquer l’habillage"
+
+#: crates/pigoune-app/src/layers_panel.rs:447
 msgid "Drag to Reorder"
 msgstr "Glisser pour réorganiser"
 
@@ -4307,7 +4405,7 @@ msgid "Choose a Location"
 msgstr "Choisir un emplacement"
 
 #: crates/pigoune-app/src/window.rs:1331
-#: crates/pigoune-app/src/asset_preview.rs:1460
+#: crates/pigoune-app/src/asset_preview.rs:1458
 msgid "The original image is not available"
 msgstr "L’image d’origine n’est pas disponible"
 
@@ -4359,7 +4457,7 @@ msgid "Unable to Change the Asset"
 msgstr "Impossible de modifier l’élément"
 
 #: crates/pigoune-app/src/window.rs:2384
-#: crates/pigoune-app/src/asset_preview.rs:1501
+#: crates/pigoune-app/src/asset_preview.rs:1499
 #: crates/pigoune-app/src/wallpaper_dialog.rs:223
 msgid "This image could not be loaded: its file may be missing or damaged"
 msgstr ""
@@ -4424,12 +4522,12 @@ msgstr "Ouvrir l’aperçu"
 #: crates/pigoune-app/ui/asset-details.blp:212
 #: crates/pigoune-app/ui/asset-details.blp:223
 #: crates/pigoune-app/ui/asset-preview.blp:269
-#: crates/pigoune-app/src/asset_preview.rs:1636
+#: crates/pigoune-app/src/asset_preview.rs:1643
 msgid "Open With…"
 msgstr "Ouvrir avec…"
 
 #: crates/pigoune-app/src/window.rs:3807
-#: crates/pigoune-app/src/asset_preview.rs:1640
+#: crates/pigoune-app/src/asset_preview.rs:1647
 #: crates/pigoune-app/src/shortcuts.rs:331
 msgid "Show in Files"
 msgstr "Afficher dans Fichiers"
@@ -4442,24 +4540,24 @@ msgstr "Trouver des éléments similaires…"
 #: crates/pigoune-app/ui/asset-details.blp:235
 #: crates/pigoune-app/ui/asset-details.blp:246
 #: crates/pigoune-app/ui/asset-preview.blp:276
-#: crates/pigoune-app/src/asset_preview.rs:1644
+#: crates/pigoune-app/src/asset_preview.rs:1651
 msgid "Copy"
 msgstr "Copier"
 
 #: crates/pigoune-app/src/window.rs:3826
 #: crates/pigoune-app/ui/asset-details.blp:258
 #: crates/pigoune-app/ui/asset-preview.blp:283
-#: crates/pigoune-app/src/asset_preview.rs:1646
+#: crates/pigoune-app/src/asset_preview.rs:1653
 msgid "Export To…"
 msgstr "Exporter vers…"
 
 #: crates/pigoune-app/src/window.rs:3830
-#: crates/pigoune-app/src/asset_preview.rs:1650
+#: crates/pigoune-app/src/asset_preview.rs:1657
 msgid "Convert and Export…"
 msgstr "Convertir et exporter…"
 
 #: crates/pigoune-app/src/window.rs:3835
-#: crates/pigoune-app/src/asset_preview.rs:1655
+#: crates/pigoune-app/src/asset_preview.rs:1662
 msgid "Frame and Set as Wallpaper…"
 msgstr "Cadrer et définir comme fond d’écran…"
 
@@ -4471,7 +4569,7 @@ msgstr "_Restaurer"
 
 #: crates/pigoune-app/src/window.rs:3856
 #: crates/pigoune-app/src/asset_preview.rs:648
-#: crates/pigoune-app/src/asset_preview.rs:1665
+#: crates/pigoune-app/src/asset_preview.rs:1672
 #: crates/pigoune-app/src/asset_details.rs:715
 #: crates/pigoune-app/src/asset_details.rs:790
 msgid "Remove from Favorites"
@@ -4479,7 +4577,7 @@ msgstr "Retirer des favoris"
 
 #: crates/pigoune-app/src/window.rs:3858
 #: crates/pigoune-app/src/asset_preview.rs:652
-#: crates/pigoune-app/src/asset_preview.rs:1667
+#: crates/pigoune-app/src/asset_preview.rs:1674
 #: crates/pigoune-app/src/asset_details.rs:717
 #: crates/pigoune-app/src/asset_details.rs:792
 msgid "Add to Favorites"
@@ -4496,7 +4594,7 @@ msgstr "Ajouter à une collection…"
 
 #: crates/pigoune-app/src/window.rs:3878
 #: crates/pigoune-app/ui/asset-details.blp:105
-#: crates/pigoune-app/src/asset_preview.rs:1671
+#: crates/pigoune-app/src/asset_preview.rs:1678
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:98
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:240
 #: crates/pigoune-app/src/duplicates_page.rs:815
@@ -6170,12 +6268,6 @@ msgstr "Zoom arrière"
 msgid "Zoom In"
 msgstr "Zoom avant"
 
-#: crates/pigoune-app/ui/asset-preview.blp:157
-#: crates/pigoune-app/ui/asset-preview.blp:160
-#: crates/pigoune-app/ui/export-as-dialog.blp:292
-msgid "Background"
-msgstr "Fond"
-
 #: crates/pigoune-app/ui/asset-preview.blp:179
 msgid "Transparent Background"
 msgstr "Fond transparent"
@@ -6226,7 +6318,7 @@ msgid "Next Asset"
 msgstr "Élément suivant"
 
 #: crates/pigoune-app/ui/asset-preview.blp:451
-#: crates/pigoune-app/src/asset_preview.rs:1462
+#: crates/pigoune-app/src/asset_preview.rs:1460
 msgid "Hold to See the Original Image"
 msgstr "Maintenir pour voir l’image d’origine"
 
@@ -6238,7 +6330,7 @@ msgstr "Image d’origine"
 msgid "Play"
 msgstr "Lecture"
 
-#: crates/pigoune-app/src/asset_preview.rs:1471
+#: crates/pigoune-app/src/asset_preview.rs:1469
 msgid ""
 "This GIMP image uses features Pigoune cannot draw exactly: the preview is "
 "approximate"
@@ -6246,35 +6338,35 @@ msgstr ""
 "Cette image GIMP utilise des fonctions que Pigoune ne sait pas dessiner "
 "exactement : l’aperçu est approché"
 
-#: crates/pigoune-app/src/asset_preview.rs:1480
+#: crates/pigoune-app/src/asset_preview.rs:1478
 msgid "This file is protected by a password: Pigoune cannot show it"
 msgstr ""
 "Ce fichier est protégé par un mot de passe : Pigoune ne peut pas l’afficher"
 
-#: crates/pigoune-app/src/asset_preview.rs:1483
+#: crates/pigoune-app/src/asset_preview.rs:1481
 msgid "The program that draws this kind of file is not available"
 msgstr "Le programme qui dessine ce type de fichier n’est pas disponible"
 
-#: crates/pigoune-app/src/asset_preview.rs:1486
+#: crates/pigoune-app/src/asset_preview.rs:1484
 msgid "Pigoune cannot show this kind of GIMP file"
 msgstr "Pigoune ne sait pas afficher ce type de fichier GIMP"
 
-#: crates/pigoune-app/src/asset_preview.rs:1489
+#: crates/pigoune-app/src/asset_preview.rs:1487
 msgid "This GIMP image is too large to be shown"
 msgstr "Cette image GIMP est trop grande pour être affichée"
 
-#: crates/pigoune-app/src/asset_preview.rs:1492
+#: crates/pigoune-app/src/asset_preview.rs:1490
 msgid ""
 "Pigoune cannot show this kind of Photoshop file, a 32-bit one for example"
 msgstr ""
 "Pigoune ne sait pas afficher ce type de fichier Photoshop, un fichier en 32 "
 "bits par exemple"
 
-#: crates/pigoune-app/src/asset_preview.rs:1494
+#: crates/pigoune-app/src/asset_preview.rs:1492
 msgid "This Photoshop image is too large to be shown"
 msgstr "Cette image Photoshop est trop grande pour être affichée"
 
-#: crates/pigoune-app/src/asset_preview.rs:1496
+#: crates/pigoune-app/src/asset_preview.rs:1494
 msgid ""
 "This Photoshop file was saved without a preview: turn on Maximize "
 "Compatibility in Photoshop"
@@ -6282,11 +6374,11 @@ msgstr ""
 "Ce fichier Photoshop a été enregistré sans aperçu : activez « Maximiser la "
 "compatibilité » dans Photoshop"
 
-#: crates/pigoune-app/src/asset_preview.rs:1499
+#: crates/pigoune-app/src/asset_preview.rs:1497
 msgid "The full-size image could not be loaded: showing its thumbnail"
 msgstr "L’image en taille réelle n’a pas pu être chargée : voici sa vignette"
 
-#: crates/pigoune-app/src/asset_preview.rs:1605
+#: crates/pigoune-app/src/asset_preview.rs:1603
 #: crates/pigoune-app/src/analysis_progress.rs:33
 #: crates/pigoune-app/src/library_info_dialog.rs:940
 #: crates/pigoune-app/src/wallpaper_dialog.rs:699
@@ -6294,7 +6386,7 @@ msgstr "L’image en taille réelle n’a pas pu être chargée : voici sa vign
 msgid "{percent}%"
 msgstr "{percent} %"
 
-#: crates/pigoune-app/src/asset_preview.rs:1704
+#: crates/pigoune-app/src/asset_preview.rs:1711
 #, rust-format
 msgid "{position} of {count}"
 msgstr "{position} sur {count}"

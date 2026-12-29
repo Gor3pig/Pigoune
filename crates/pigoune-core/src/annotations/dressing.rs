@@ -72,6 +72,18 @@ impl Dressing {
     }
 
     #[must_use]
+    pub fn with_background(mut self, background: Background) -> Self {
+        self.background = background;
+        self
+    }
+
+    #[must_use]
+    pub fn with_hidden(mut self, hidden: bool) -> Self {
+        self.hidden = hidden;
+        self
+    }
+
+    #[must_use]
     pub fn margin_around(&self, width: f64, height: f64) -> f64 {
         reference_side(width, height) * f64::from(self.margin.min(LARGEST_MARGIN)) / MARGIN_UNITS
     }
