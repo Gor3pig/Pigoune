@@ -761,7 +761,7 @@ Les outils sont dans le panneau de l’éditeur, à droite (dans une fenêtre é
 
 #### Les réglages d’un outil
 
-Chaque outil garde les derniers réglages utilisés, d’une image à l’autre, jusqu’à la fermeture de Pigoune : couleur (avec une pipette pour en prélever une dans l’image), opacité, épaisseur, ombre et d’autres réglages. Si vous changez un réglage pendant qu’une annotation est sélectionnée, il s’applique à cette annotation, puis à la prochaine que vous dessinez avec le même outil. La rotation, la courbure d’une flèche et la force d’un flou ou d’une pixelisation restent propres à leur annotation, et une nouvelle image ne commence jamais avec un flou ou une pixelisation plus faible que d’habitude. L’outil Texte a aussi la police, la taille, le gras, l’italique, le fond, la bulle et le contour.
+Chaque outil de dessin garde les derniers réglages utilisés, d’une image à l’autre, jusqu’à la fermeture de Pigoune : couleur (avec une pipette pour en prélever une dans l’image), opacité, épaisseur, ombre et d’autres réglages. Si vous changez un réglage pendant qu’une annotation est sélectionnée, il s’applique à cette annotation, puis à la prochaine que vous dessinez avec le même outil. La rotation, la courbure d’une flèche et la force d’un flou ou d’une pixelisation restent propres à leur annotation, et une nouvelle image ne commence jamais avec un flou ou une pixelisation plus faible que d’habitude. L’outil Texte a aussi la police, la taille, le gras, l’italique, le fond, la bulle et le contour.
 
 - **Type de trait** choisit un trait continu, en tirets ou pointillé, pour les rectangles, ellipses, lignes, bulles, le crayon et les flèches à tige régulière.
 - **Aspect du tracé** (Précis, Esquissé ou Très esquissé) donne aux rectangles, ellipses, lignes, flèches et bulles l’allure d’un dessin fait à la main. Rectangles, ellipses, lignes et bulles sont tracés comme au feutre : un trait qui s’épaissit et s’affine, avec un second plus fin quand le trait est continu ; une flèche tremble seulement un peu.
@@ -771,13 +771,13 @@ Chaque outil garde les derniers réglages utilisés, d’une image à l’autre,
 
 #### Habiller l’image
 
-Une image s’ouvre toujours sans habillage. Choisissez **Habillage**, ou cliquez sur sa ligne en bas du panneau **Calques**, pour en ajouter un avec les derniers réglages utilisés. L’image se met à jour pendant que vous les changez :
+Une nouvelle image s’ouvre sans habillage, et une image enregistrée avec un habillage s’ouvre avec lui. Choisissez **Habillage**, ou cliquez sur sa ligne en bas du panneau **Calques**, pour en ajouter un avec les derniers réglages utilisés, que Pigoune retient même après sa fermeture. L’image se met à jour pendant que vous les changez :
 
-- **Styles** : **Sobre**, **Tutoriel** et **Annonce** règlent tout d’un coup. Le bouton **+** enregistre les réglages du moment sous le nom de votre choix, et la croix à côté de ce nom supprime le style. **Surprends-moi** essaie une autre allure ; **Annuler** rend la précédente.
+- **Styles** : **Sobre**, **Tutoriel** et **Annonce** règlent tout d’un coup. Le bouton **+** enregistre les réglages du moment sous le nom de votre choix, jusqu’à 12 styles, et la croix à côté de ce nom supprime le style. **Surprends-moi** essaie une autre allure ; **Annuler** rend la précédente.
 - **Fond** : **Assorti** propose six dégradés tirés des couleurs de votre image, **Image** utilise une image de votre bibliothèque, **Couleur** propose des couleurs unies ou un fond transparent, et **Flou** reprend votre image, agrandie et floutée. Ce que vous y avez masqué reste masqué.
 - **Cadre** ouvre un menu de 22 cadres avec leur aperçu : **Fenêtres** (fenêtre, navigateur, terminal…), **Appareils** (ordinateur portable, écran, tablette, téléphone), **Papier et objets** (photo instantanée, tableau, carnet…) et **Effets** (verre, double contour, pile de cartes, viseur). Le menu reste ouvert pendant que vous essayez. Le cadre se place autour de l’image et ne la recouvre pas ; la tablette et le téléphone arrondissent seulement ses coins.
 - **Marge**, **Coins arrondis** et **Ombre** suivent la taille de l’image : une petite et une grande capture ont ainsi la même allure. Certains cadres, comme le téléphone ou le timbre, fixent eux-mêmes les coins : **Coins arrondis** est alors grisé.
-- **Captures** montre une seconde image de votre bibliothèque avec la vôtre, **Côte à côte** ou en **Éventail**. Pendant que vous annotez, l’éventail se met à plat, puis il revient avec l’habillage.
+- **Captures** montre une seconde image de votre bibliothèque avec la vôtre, **Côte à côte** ou en **Éventail**. Elle prend la forme de la vôtre : ce qui dépasse à droite ou en bas n’est pas montré. Pendant que vous annotez, l’éventail se met à plat, puis il revient avec l’habillage.
 - **Format** ajoute du fond autour de l’image pour la rendre carrée, en 16:9 ou en bannière. L’image elle-même n’est jamais coupée.
 - **Taille finale** donne la taille de l’image enregistrée, marge comprise.
 - L’œil de la ligne **Habillage** masque l’habillage sans perdre ses réglages, et **Retirer l’habillage** l’enlève. Les deux peuvent être annulés.
@@ -855,7 +855,7 @@ Une annotation **Flou** ou **Pixelisation** cache ce qui est dessous, annotation
 
 Pigoune en tient compte :
 
-- Si un flou ou une pixelisation est masqué (avec l’œil de son calque), certaines informations peuvent redevenir visibles dans le résultat. Pigoune vous avertit avant de **copier**, d’**exporter**, d’**ouvrir avec une autre application** ou de mettre en **fond d’écran** une image qui contient un effet masqué. Dans l’éditeur, il propose aussi de réafficher cet effet d’abord.
+- Si un flou ou une pixelisation est masqué (avec l’œil de son calque), certaines informations peuvent redevenir visibles dans le résultat. Pigoune vous avertit avant de **copier**, d’**exporter**, d’**ouvrir avec une autre application**, de mettre en **fond d’écran** ou d’utiliser dans l’**habillage** d’une autre image une image qui contient un effet masqué. Pour l’image que vous modifiez, il propose aussi de réafficher cet effet d’abord.
 - Glisser une telle image hors de Pigoune est refusé tant que vous n’avez pas réaffiché les effets masqués : Pigoune ne propose pas de continuer quand même.
 - L’export de toute la bibliothèque donne chaque original **et** une copie de chaque image annotée : les originaux peuvent donc contenir des choses qui ne sont plus visibles sur les copies annotées. Pigoune vous le rappelle et vous demande de confirmer avant d’exporter : les originaux ne peuvent pas être laissés de côté.
 - **Afficher dans Fichiers** ne pose pas cette question : il montre une copie de l’image annotée dans votre gestionnaire de fichiers, où elle peut ensuite être ouverte ou copiée. Vérifiez d’abord les effets masqués si cela compte pour vous.

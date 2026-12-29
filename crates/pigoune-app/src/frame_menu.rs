@@ -271,6 +271,10 @@ impl FrameMenu {
         let row = adw::ActionRow::builder().title(&title).build();
         row.add_suffix(&button);
         row.set_activatable_widget(Some(&button));
+        button.update_relation(&[gtk::accessible::Relation::LabelledBy(&[
+            row.upcast_ref::<gtk::Widget>().upcast_ref(),
+            name.upcast_ref(),
+        ])]);
         row
     }
 

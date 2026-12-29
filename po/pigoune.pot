@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 22:22+0100\n"
+"POT-Creation-Date: 2026-12-29 23:01+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -83,7 +83,9 @@ msgid "Convert assets to PNG, JPEG, WebP, AVIF or ICO, at any size"
 msgstr ""
 
 #: data/io.github.gor3pig.Pigoune.metainfo.xml.in:24
-msgid "Take screenshots or paste images and annotate them in the app"
+msgid ""
+"Take screenshots or paste images, annotate them and give them a backdrop in "
+"the app"
 msgstr ""
 
 #: data/io.github.gor3pig.Pigoune.metainfo.xml.in:25
@@ -2398,8 +2400,8 @@ msgid "Soft Gray Gradient"
 msgstr ""
 
 #: crates/pigoune-app/src/backdrop_panel.rs:149
-#: crates/pigoune-app/src/editor_palette.rs:30
-#: crates/pigoune-app/ui/preferences-dialog.blp:97
+#: crates/pigoune-app/src/asset_colors.rs:23
+msgctxt "resource color"
 msgid "White"
 msgstr ""
 
@@ -2408,7 +2410,8 @@ msgid "Light Gray"
 msgstr ""
 
 #: crates/pigoune-app/src/backdrop_panel.rs:151
-#: crates/pigoune-app/src/editor_palette.rs:27
+#: crates/pigoune-app/src/asset_colors.rs:16
+msgctxt "resource color"
 msgid "Blue"
 msgstr ""
 
@@ -2417,8 +2420,8 @@ msgid "Light Blue"
 msgstr ""
 
 #: crates/pigoune-app/src/backdrop_panel.rs:153
-#: crates/pigoune-app/src/editor_palette.rs:29
-#: crates/pigoune-app/ui/preferences-dialog.blp:99
+#: crates/pigoune-app/src/asset_colors.rs:21
+msgctxt "resource color"
 msgid "Black"
 msgstr ""
 
@@ -2454,67 +2457,67 @@ msgstr ""
 msgid "Banner"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:294
+#: crates/pigoune-app/src/backdrop_panel.rs:300
 msgid "Change the Second Capture…"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:299
-#: crates/pigoune-app/src/backdrop_panel.rs:314
+#: crates/pigoune-app/src/backdrop_panel.rs:305
+#: crates/pigoune-app/src/backdrop_panel.rs:320
 msgid "Captures"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:307
+#: crates/pigoune-app/src/backdrop_panel.rs:313
 msgid "This image is too large to be shown with a second capture."
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:368
+#: crates/pigoune-app/src/backdrop_panel.rs:374
 #: crates/pigoune-app/src/editor_tool.rs:131
 #: crates/pigoune-app/src/layers_panel.rs:331
 msgid "Backdrop"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:371
-#: crates/pigoune-app/src/backdrop_panel.rs:374
+#: crates/pigoune-app/src/backdrop_panel.rs:377
+#: crates/pigoune-app/src/backdrop_panel.rs:380
 msgid "Preparing the picture…"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:382
+#: crates/pigoune-app/src/backdrop_panel.rs:388
 msgid "Styles"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:386
-#: crates/pigoune-app/src/backdrop_panel.rs:432
+#: crates/pigoune-app/src/backdrop_panel.rs:392
+#: crates/pigoune-app/src/backdrop_panel.rs:438
 #: crates/pigoune-app/ui/asset-preview.blp:157
 #: crates/pigoune-app/ui/asset-preview.blp:160
 #: crates/pigoune-app/ui/export-as-dialog.blp:292
 msgid "Background"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:399
-#: crates/pigoune-app/src/backdrop_panel.rs:481
+#: crates/pigoune-app/src/backdrop_panel.rs:405
+#: crates/pigoune-app/src/backdrop_panel.rs:487
 #: crates/pigoune-app/ui/export-as-dialog.blp:55
 msgid "Format"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:403
+#: crates/pigoune-app/src/backdrop_panel.rs:409
 msgid "Final Size"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:407
+#: crates/pigoune-app/src/backdrop_panel.rs:413
 msgid "Remove the Backdrop"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:434
+#: crates/pigoune-app/src/backdrop_panel.rs:440
 msgid "Matched"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:435
+#: crates/pigoune-app/src/backdrop_panel.rs:441
 #: crates/pigoune-app/src/layers_panel.rs:253
 #: crates/pigoune-app/ui/wallpaper-dialog.blp:397
 msgid "Image"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:436
+#: crates/pigoune-app/src/backdrop_panel.rs:442
 #: crates/pigoune-app/src/editor_options.rs:44
 #: crates/pigoune-app/src/filter_choices.rs:269
 #: crates/pigoune-app/ui/collection-look-dialog.blp:90
@@ -2522,43 +2525,42 @@ msgstr ""
 msgid "Color"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:437
-#: crates/pigoune-app/src/editor_tool.rs:127
-#: crates/pigoune-app/ui/wallpaper-dialog.blp:277
+#: crates/pigoune-app/src/backdrop_panel.rs:443
+msgctxt "background of a screenshot"
 msgid "Blur"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:450
+#: crates/pigoune-app/src/backdrop_panel.rs:456
 msgid "Margin"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:456
+#: crates/pigoune-app/src/backdrop_panel.rs:462
 msgid "Rounded Corners"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:462
+#: crates/pigoune-app/src/backdrop_panel.rs:468
 #: crates/pigoune-app/src/editor_options.rs:52
 msgid "Shadow"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:471
+#: crates/pigoune-app/src/backdrop_panel.rs:477
 msgid "Surprise Me"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:498
+#: crates/pigoune-app/src/backdrop_panel.rs:504
 msgid "Choose from the Library…"
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:509
+#: crates/pigoune-app/src/backdrop_panel.rs:515
 msgid "Your image, enlarged and blurred. What you masked stays masked."
 msgstr ""
 
-#: crates/pigoune-app/src/backdrop_panel.rs:556
+#: crates/pigoune-app/src/backdrop_panel.rs:566
 msgid "Set by this frame"
 msgstr ""
 
-#: crates/pigoune-app/src/editor_backdrop.rs:654
-#: crates/pigoune-app/src/editor.rs:1969
+#: crates/pigoune-app/src/editor_backdrop.rs:692
+#: crates/pigoune-app/src/editor.rs:1972
 #, rust-format
 msgid "{width} × {height} px"
 msgstr ""
@@ -2773,30 +2775,30 @@ msgid_plural "{count} selected"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/pigoune-app/src/editor.rs:278
+#: crates/pigoune-app/src/editor.rs:279
 msgid "Your desktop’s copy could not be identified for certain: it was kept"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:281
+#: crates/pigoune-app/src/editor.rs:282
 #, rust-format
 msgid ""
 "Your desktop’s copy stayed in “{folder}”: choose this folder in Preferences"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:285
+#: crates/pigoune-app/src/editor.rs:286
 #, rust-format
 msgid "“{folder}” is read-only for Pigoune: choose it again in Preferences"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:289
+#: crates/pigoune-app/src/editor.rs:290
 msgid "This disk does not allow a safe deletion: your desktop’s copy was kept"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:292
+#: crates/pigoune-app/src/editor.rs:293
 msgid "This system does not say where your desktop’s copy is: it was kept"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:294
+#: crates/pigoune-app/src/editor.rs:295
 msgid "Screenshot not stored yet: your desktop’s copy was kept"
 msgstr ""
 
@@ -2851,64 +2853,64 @@ msgstr ""
 msgid "Delete"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:997
+#: crates/pigoune-app/src/editor.rs:1000
 #, rust-format
 msgid "{tool}: {text}"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:1008
+#: crates/pigoune-app/src/editor.rs:1011
 msgid "Not cropped"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:1050
+#: crates/pigoune-app/src/editor.rs:1053
 #: crates/pigoune-app/src/editor_tool.rs:117
 msgid "Select"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:1189 crates/pigoune-app/ui/editor.blp:266
+#: crates/pigoune-app/src/editor.rs:1192 crates/pigoune-app/ui/editor.blp:266
 msgid "Properties"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:1191 crates/pigoune-app/ui/editor.blp:364
+#: crates/pigoune-app/src/editor.rs:1194 crates/pigoune-app/ui/editor.blp:364
 msgid "Layers"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:1271
+#: crates/pigoune-app/src/editor.rs:1274
 msgid "Show the Sidebar (F9)"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:1273 crates/pigoune-app/ui/editor.blp:59
+#: crates/pigoune-app/src/editor.rs:1276 crates/pigoune-app/ui/editor.blp:59
 msgid "Hide the Sidebar (F9)"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:1671
+#: crates/pigoune-app/src/editor.rs:1674
 msgid "This text is locked"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:2087
+#: crates/pigoune-app/src/editor.rs:2090
 #: crates/pigoune-app/src/layers_panel.rs:244
 #: crates/pigoune-app/ui/editor.blp:131
 msgid "No annotations"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:2089
+#: crates/pigoune-app/src/editor.rs:2092
 #, rust-format
 msgid "Annotations: {count}"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:2167
+#: crates/pigoune-app/src/editor.rs:2170
 msgid "Copy to Clipboard"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:2168
+#: crates/pigoune-app/src/editor.rs:2171
 msgid "Export as PNG…"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:2190
+#: crates/pigoune-app/src/editor.rs:2193
 msgid "The image could not be created or saved."
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:2192 crates/pigoune-app/src/window.rs:2696
+#: crates/pigoune-app/src/editor.rs:2195 crates/pigoune-app/src/window.rs:2696
 #: crates/pigoune-app/src/window.rs:4117 crates/pigoune-app/src/window.rs:4529
 #: crates/pigoune-app/src/window.rs:4611 crates/pigoune-app/src/window.rs:4766
 #: crates/pigoune-app/src/window.rs:4857 crates/pigoune-app/src/window.rs:4896
@@ -2933,47 +2935,47 @@ msgstr ""
 msgid "_Close"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:2251 crates/pigoune-app/src/editor.rs:2256
+#: crates/pigoune-app/src/editor.rs:2254 crates/pigoune-app/src/editor.rs:2259
 msgid "Unable to Copy the Image"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:2259
+#: crates/pigoune-app/src/editor.rs:2262
 msgid "Image copied to the clipboard"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:2295 crates/pigoune-app/src/window.rs:7586
+#: crates/pigoune-app/src/editor.rs:2298 crates/pigoune-app/src/window.rs:7586
 msgid "Unable to Save the Image"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:2332
+#: crates/pigoune-app/src/editor.rs:2335
 msgid "Export Image As"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:2333 crates/pigoune-app/src/window.rs:5002
+#: crates/pigoune-app/src/editor.rs:2336 crates/pigoune-app/src/window.rs:5002
 #: crates/pigoune-app/src/window.rs:5110 crates/pigoune-app/src/window.rs:5181
 #: crates/pigoune-app/src/window.rs:5264
 msgid "_Export"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:2334
+#: crates/pigoune-app/src/editor.rs:2337
 #: crates/pigoune-app/src/pasted_content.rs:110
 msgid "Capture"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:2342 crates/pigoune-app/src/editor.rs:2352
+#: crates/pigoune-app/src/editor.rs:2345 crates/pigoune-app/src/editor.rs:2355
 msgid "Unable to Export the Image"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:2350
+#: crates/pigoune-app/src/editor.rs:2353
 msgid "Image exported"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:2717
+#: crates/pigoune-app/src/editor.rs:2720
 #, rust-format
 msgid "{tool}: Defaults"
 msgstr ""
 
-#: crates/pigoune-app/src/editor.rs:2822
+#: crates/pigoune-app/src/editor.rs:2825
 #, rust-format
 msgid "{tool} (stays active)"
 msgstr ""
@@ -3274,8 +3276,22 @@ msgstr ""
 msgid "Green"
 msgstr ""
 
+#: crates/pigoune-app/src/editor_palette.rs:27
+msgid "Blue"
+msgstr ""
+
 #: crates/pigoune-app/src/editor_palette.rs:28
 msgid "Purple"
+msgstr ""
+
+#: crates/pigoune-app/src/editor_palette.rs:29
+#: crates/pigoune-app/ui/preferences-dialog.blp:99
+msgid "Black"
+msgstr ""
+
+#: crates/pigoune-app/src/editor_palette.rs:30
+#: crates/pigoune-app/ui/preferences-dialog.blp:97
+msgid "White"
 msgstr ""
 
 #: crates/pigoune-app/src/editor_tool.rs:118
@@ -3315,6 +3331,11 @@ msgstr ""
 
 #: crates/pigoune-app/src/editor_tool.rs:126
 msgid "Highlighter"
+msgstr ""
+
+#: crates/pigoune-app/src/editor_tool.rs:127
+#: crates/pigoune-app/ui/wallpaper-dialog.blp:277
+msgid "Blur"
 msgstr ""
 
 #: crates/pigoune-app/src/editor_tool.rs:128
@@ -8240,11 +8261,6 @@ msgctxt "resource color"
 msgid "Teal"
 msgstr ""
 
-#: crates/pigoune-app/src/asset_colors.rs:16
-msgctxt "resource color"
-msgid "Blue"
-msgstr ""
-
 #: crates/pigoune-app/src/asset_colors.rs:17
 msgctxt "resource color"
 msgid "Purple"
@@ -8265,19 +8281,9 @@ msgctxt "resource color"
 msgid "Beige"
 msgstr ""
 
-#: crates/pigoune-app/src/asset_colors.rs:21
-msgctxt "resource color"
-msgid "Black"
-msgstr ""
-
 #: crates/pigoune-app/src/asset_colors.rs:22
 msgctxt "resource color"
 msgid "Gray"
-msgstr ""
-
-#: crates/pigoune-app/src/asset_colors.rs:23
-msgctxt "resource color"
-msgid "White"
 msgstr ""
 
 #: crates/pigoune-app/src/asset_details.rs:399

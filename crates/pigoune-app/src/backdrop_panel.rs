@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use gettextrs::{gettext, pgettext};
-use gtk::gdk;
+use gtk::{gdk, glib};
 use pigoune_core::annotations::{
     Background, CanvasFormat, CaptureFrame, CaptureLayout, Color, Companion, Dressing,
     LARGEST_CORNERS, LARGEST_MARGIN, MATCHED_GRADIENTS, STRONGEST_SHADOW, SavedStyles,
@@ -146,11 +146,11 @@ fn gradient_names() -> [String; MATCHED_GRADIENTS] {
 
 fn color_names() -> [String; COLORS.len()] {
     [
-        gettext("White"),
+        pgettext("resource color", "White"),
         gettext("Light Gray"),
-        gettext("Blue"),
+        pgettext("resource color", "Blue"),
         gettext("Light Blue"),
-        gettext("Black"),
+        pgettext("resource color", "Black"),
         gettext("Transparent"),
     ]
 }
@@ -202,7 +202,13 @@ fn segments(title: &str, choices: &[(&'static str, String)]) -> adw::ToggleGroup
     let group = adw::ToggleGroup::new();
     group.add_css_class("backdrop-segments");
     for (name, label) in choices {
-        group.add(adw::Toggle::builder().name(*name).label(label).build());
+        group.add(
+            adw::Toggle::builder()
+                .name(*name)
+                .label(label)
+                .tooltip(glib::markup_escape_text(label))
+                .build(),
+        );
     }
     group
         .upcast_ref::<gtk::Widget>()
@@ -434,7 +440,7 @@ impl BackdropPanel {
                 (MATCHED, gettext("Matched")),
                 (PICTURE, gettext("Image")),
                 (COLOR, gettext("Color")),
-                (BLUR, gettext("Blur")),
+                (BLUR, pgettext("background of a screenshot", "Blur")),
             ],
         )
     }

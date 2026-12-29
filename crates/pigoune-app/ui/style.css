@@ -916,7 +916,12 @@ button.backdrop-swatch {
   min-height: 0;
   padding: 0;
   border-radius: 7px;
-  box-shadow: 0 0 0 1px alpha(currentColor, 0.18);
+  box-shadow: 0 0 0 1px var(--border-color);
+}
+
+button.backdrop-swatch:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
 }
 
 button.backdrop-swatch:checked {

@@ -761,7 +761,7 @@ The tools are in the editor panel, on the right (in a narrow window, in the pane
 
 #### Settings of a tool
 
-Every tool keeps the last settings you used, from one image to the next, until you close Pigoune: color (with an eyedropper to take one from the image), opacity, thickness, shadow and more. A setting changed while an annotation is selected applies to that annotation, and the next one you draw with the same tool starts with it. The rotation, the curve of an arrow and the strength of a blur or a pixelation stay with their annotation, and a new image never starts with a weaker blur or pixelation than usual. The text tool also has font, size, bold, italic, background, bubble and outline.
+Every drawing tool keeps the last settings you used, from one image to the next, until you close Pigoune: color (with an eyedropper to take one from the image), opacity, thickness, shadow and more. A setting changed while an annotation is selected applies to that annotation, and the next one you draw with the same tool starts with it. The rotation, the curve of an arrow and the strength of a blur or a pixelation stay with their annotation, and a new image never starts with a weaker blur or pixelation than usual. The text tool also has font, size, bold, italic, background, bubble and outline.
 
 - **Line Type** chooses a solid, dashed or dotted stroke, for rectangles, ellipses, lines, bubbles, the pen and arrows with an even shaft.
 - **Hand-Drawn Look** (Precise, Sketchy or Very Sketchy) gives rectangles, ellipses, lines, arrows and speech bubbles the look of a drawing made by hand. Rectangles, ellipses, lines and bubbles are drawn as if with a felt-tip pen: a stroke that swells and thins out, with a finer second one when the line is solid; an arrow only trembles slightly.
@@ -771,13 +771,13 @@ Every tool keeps the last settings you used, from one image to the next, until y
 
 #### Give the image a backdrop
 
-An image always opens without a backdrop. Choose **Backdrop**, or click its row at the bottom of the **Layers** panel, to add one with the last settings you used. The image is updated as you change them:
+A new image opens without a backdrop, and an image saved with one opens with it. Choose **Backdrop**, or click its row at the bottom of the **Layers** panel, to add one with the last settings you used, which Pigoune remembers even after you close it. The image is updated as you change them:
 
-- **Styles**: **Plain**, **Tutorial** and **Announcement** set everything at once. The **+** button saves the current settings under a name of your choice, and the cross next to it deletes the style. **Surprise Me** tries another look; **Undo** brings the previous one back.
+- **Styles**: **Plain**, **Tutorial** and **Announcement** set everything at once. The **+** button saves the current settings under a name of your choice, up to 12 styles, and the cross next to it deletes the style. **Surprise Me** tries another look; **Undo** brings the previous one back.
 - **Background**: **Matched** offers six gradients made from the colors of your image, **Image** uses a picture of your library, **Color** offers plain colors or a transparent background, and **Blur** uses your own image, enlarged and blurred. What you masked in it stays masked.
 - **Frame** opens a menu of 22 frames with a preview of each: **Windows** (window, browser, terminal…), **Devices** (laptop, display, tablet, phone), **Paper and Objects** (instant photo, picture frame, notebook…) and **Effects** (glass, double outline, stack of cards, viewfinder). The menu stays open while you try them. The frame goes around the image and does not cover it; the tablet and the phone only round its corners.
 - **Margin**, **Rounded Corners** and **Shadow** follow the size of the image, so a small and a large screenshot get the same look. Some frames, such as the phone or the stamp, set the corners themselves: **Rounded Corners** is then grayed out.
-- **Captures** shows a second image of your library with yours, **Side by Side** or as a **Fan**. While you annotate, a fan lies flat, then comes back when you return to the backdrop.
+- **Captures** shows a second image of your library with yours, **Side by Side** or as a **Fan**. It takes the shape of yours: what does not fit at the right or at the bottom is not shown. While you annotate, a fan lies flat, then comes back when you return to the backdrop.
 - **Format** adds background around the image to make it square, 16:9 or a wide banner. The image itself is never cut.
 - **Final Size** gives the size of the saved image, margin included.
 - The eye of the **Backdrop** row hides the backdrop without losing its settings, and **Remove the Backdrop** takes it away. Both can be undone.
@@ -855,7 +855,7 @@ A **Blur** or a **Pixelate** annotation hides what is under it, annotations incl
 
 Pigoune takes this into account:
 
-- If a blur or a pixelation is hidden (with the eye of its layer), some information may be visible again in the result. Pigoune warns you before you **copy** or **export** such an image, **open it with another application** or set it as your **wallpaper**. When you are in the editor, it also offers to show the hidden effect first.
+- If a blur or a pixelation is hidden (with the eye of its layer), some information may be visible again in the result. Pigoune warns you before you **copy** or **export** such an image, **open it with another application**, set it as your **wallpaper** or use it in the **backdrop** of another image. For the image you are editing, it also offers to show the hidden effect first.
 - Dragging such an image out of Pigoune is refused until you show the hidden effects again, with no option to continue anyway.
 - Exporting the whole library gives every original **and** a copy of each annotated image, so the originals may contain things that are no longer visible on the annotated copies. Pigoune reminds you of this and asks you to confirm before it exports: the originals cannot be left out.
 - **Show in Files** does not ask this question: it reveals a copy of the annotated image in your file manager, where it can then be opened or copied. Check the hidden effects first if that matters.

@@ -48,7 +48,7 @@ Use one word for one idea, and name things by what the user sees.
 | save / export / copy | to the library / to a file / to the clipboard | |
 | take a screenshot | the capture action | |
 | line type | solid, dashed or dotted stroke | |
-| backdrop | what surrounds the image: background, margin, rounded corners and shadow | not the background alone, which is one of its settings |
+| backdrop | what surrounds the image: background, margin, rounded corners, shadow, frame and format | not the background alone, which is one of its settings |
 | hand-drawn look | precise, sketchy or very sketchy | |
 
 Translate these ideas naturally rather than word for word, and keep the same word for the same
