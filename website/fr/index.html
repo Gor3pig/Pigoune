@@ -49,7 +49,7 @@
           <a href="../film/pigoune-film-fr.mp4">Télécharger le film</a>
         </video>
       </div>
-      <figcaption>Pigoune en deux minutes et demie. <span class="credit">Musique : « Candlepower » de <a href="https://chriszabriskie.com">Chris Zabriskie</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.fr">CC BY 4.0</a>, modifiée.</span></figcaption>
+      <figcaption>Pigoune en deux minutes et demie. <span class="credit">Musique : « Candlepower » de <a href="https://chriszabriskie.com">Chris Zabriskie</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.fr">CC BY 4.0</a>, modifiée.</span></figcaption>
     </figure>
 
     <section class="wrap">
@@ -94,7 +94,7 @@
     <section class="wrap">
       <h2>Retrouvez le texte de vos images</h2>
       <div class="intro">
-        <p>Tapez <em>facture</em> : Pigoune trouve la capture, le document scanné ou l’affiche où ce mot est écrit, y compris le texte de vos annotations.</p>
+        <p>Tapez <em>facture</em> : Pigoune trouve la capture, le document scanné ou l’affiche où ce mot est écrit, y compris le texte de vos annotations.</p>
         <p><strong>Vos images sont lues uniquement sur votre ordinateur</strong>, rien n’est envoyé nulle part. L’option reste coupée tant que vous ne l’activez pas dans Préférences › Comportement. <a href="https://github.com/Gor3pig/Pigoune/blob/main/help/fr/README.md#le-texte-des-images">En savoir plus</a></p>
       </div>
     </section>
@@ -219,25 +219,25 @@
         <p class="muted">Pigoune fonctionne sous toute distribution Linux qui accepte Flatpak (GNOME, KDE Plasma, Xfce et d’autres), sur un PC 64 bits Intel ou AMD. Il n’existe pas de version pour Windows, macOS ni pour les appareils ARM.</p>
 
         <h3>Autres formats</h3>
-        <p>Chaque publication contient aussi un paquet RPM, un paquet DEB et une AppImage. Ce sont des choix secondaires pour celles et ceux qui ne peuvent pas utiliser Flatpak : seul le Flatpak se met à jour tout seul depuis Logiciels, mais les paquets RPM et DEB viennent avec un dépôt signé à ajouter une fois, et l’AppImage peut être mise à jour avec un gestionnaire d’AppImage. Flatpak reste le format recommandé et le mieux pris en charge.</p>
+        <p>Chaque publication contient aussi un paquet RPM, un paquet DEB et une AppImage. Ce sont des choix secondaires pour celles et ceux qui ne peuvent pas utiliser Flatpak : seul le Flatpak se met à jour tout seul depuis Logiciels, mais les paquets RPM et DEB viennent avec un dépôt signé à ajouter une fois, et l’AppImage peut être mise à jour avec un gestionnaire d’AppImage. Flatpak reste le format recommandé et le mieux pris en charge.</p>
 
         <h3>Paquet RPM</h3>
-        <p>Chaque <a href="https://github.com/Gor3pig/Pigoune/releases">publication</a> contient aussi un paquet <code>.rpm</code> pour Fedora 44 et suivantes et pour openSUSE Tumbleweed, qui fournissent le GTK 4.22 et la libadwaita 1.9 dont Pigoune a besoin. openSUSE Leap, RHEL, AlmaLinux et Rocky Linux sont trop anciennes. Ajoutez le dépôt signé de Pigoune pour recevoir les mises à jour avec le reste du système :</p>
+        <p>Chaque <a href="https://github.com/Gor3pig/Pigoune/releases">publication</a> contient aussi un paquet <code>.rpm</code> pour Fedora 44 et suivantes et pour openSUSE Tumbleweed, qui fournissent le GTK 4.22 et la libadwaita 1.9 dont Pigoune a besoin. openSUSE Leap, RHEL, AlmaLinux et Rocky Linux sont trop anciennes. Ajoutez le dépôt signé de Pigoune pour recevoir les mises à jour avec le reste du système :</p>
         <pre><code>sudo curl -fsSL https://gor3pig.github.io/Pigoune/rpm/pigoune.repo -o /etc/yum.repos.d/pigoune.repo
 sudo dnf install pigoune</code></pre>
         <p class="muted">Sous openSUSE Tumbleweed, lancez plutôt <code>sudo zypper addrepo https://gor3pig.github.io/Pigoune/rpm/pigoune.repo</code> puis <code>sudo zypper install pigoune</code>. Vous pouvez aussi installer le paquet téléchargé avec <code>sudo dnf install ./pigoune-*.rpm</code>, ou sous openSUSE avec <code>sudo zypper install --allow-unsigned-rpm ./pigoune-*.rpm</code>, car ce fichier n’est pas signé ; il ne se met alors pas à jour tout seul.</p>
 
         <h3>Paquet DEB</h3>
-        <p>Chaque publication contient aussi un paquet <code>.deb</code> pour Ubuntu 26.04 LTS et suivantes et pour Debian testing (et la prochaine Debian stable), qui fournissent le GTK 4.22 et la libadwaita 1.9 dont Pigoune a besoin. Ubuntu 24.04 LTS et Debian 13 sont trop anciennes. Ajoutez le dépôt signé de Pigoune pour recevoir les mises à jour avec <code>apt upgrade</code> :</p>
+        <p>Chaque publication contient aussi un paquet <code>.deb</code> pour Ubuntu 26.04 LTS et suivantes et pour Debian testing (et la prochaine Debian stable), qui fournissent le GTK 4.22 et la libadwaita 1.9 dont Pigoune a besoin. Ubuntu 24.04 LTS et Debian 13 sont trop anciennes. Ajoutez le dépôt signé de Pigoune pour recevoir les mises à jour avec <code>apt upgrade</code> :</p>
         <pre><code>sudo install -d -m 0755 /etc/apt/keyrings
 sudo curl -fsSL https://gor3pig.github.io/Pigoune/pigoune-packages.asc -o /etc/apt/keyrings/pigoune.asc
 echo "deb [signed-by=/etc/apt/keyrings/pigoune.asc] https://gor3pig.github.io/Pigoune/apt stable main" | sudo tee /etc/apt/sources.list.d/pigoune.list
 sudo apt update
 sudo apt install pigoune</code></pre>
-        <p class="muted">Vous pouvez aussi installer le paquet téléchargé avec <code>sudo apt install ./pigoune_*_amd64.deb</code> ; il ne se met alors pas à jour tout seul.</p>
+        <p class="muted">Vous pouvez aussi installer le paquet téléchargé avec <code>sudo apt install ./pigoune_*_amd64.deb</code> ; il ne se met alors pas à jour tout seul.</p>
 
         <h3>AppImage</h3>
-        <p>Chaque publication contient aussi une <code>AppImage</code> qui fonctionne sur la plupart des distributions récentes pour PC 64 bits Intel ou AMD, y compris celles trop anciennes pour les paquets ci-dessus : elle embarque son propre GTK, sa libadwaita, ses décodeurs d’images, Ghostscript et Tesseract. Elle a besoin de FUSE 3 (la commande <code>fusermount3</code>), ne se met pas à jour toute seule, n’apparaît ni dans le menu des applications ni dans la recherche de GNOME et, contrairement aux autres formats, décode les images sans le bac à sable supplémentaire. Préférez Flatpak quand c’est possible. Elle embarque ses informations de mise à jour et chaque publication joint un fichier <code>.AppImage.zsync</code> : des outils comme <a href="https://github.com/AppImageCommunity/AppImageUpdate">AppImageUpdate</a> ou <a href="https://github.com/kem-a/AppManager">AppManager</a> peuvent donc repérer les nouvelles versions et ne télécharger que ce qui a changé. Pigoune ne cherche jamais lui-même de mise à jour, et ces mises à jour ne sont pas signées, contrairement à celles du dépôt Flatpak.</p>
+        <p>Chaque publication contient aussi une <code>AppImage</code> qui fonctionne sur la plupart des distributions récentes pour PC 64 bits Intel ou AMD, y compris celles trop anciennes pour les paquets ci-dessus : elle embarque son propre GTK, sa libadwaita, ses décodeurs d’images, Ghostscript et Tesseract. Elle a besoin de FUSE 3 (la commande <code>fusermount3</code>), ne se met pas à jour toute seule, n’apparaît ni dans le menu des applications ni dans la recherche de GNOME et, contrairement aux autres formats, décode les images sans le bac à sable supplémentaire. Préférez Flatpak quand c’est possible. Elle embarque ses informations de mise à jour et chaque publication joint un fichier <code>.AppImage.zsync</code> : des outils comme <a href="https://github.com/AppImageCommunity/AppImageUpdate">AppImageUpdate</a> ou <a href="https://github.com/kem-a/AppManager">AppManager</a> peuvent donc repérer les nouvelles versions et ne télécharger que ce qui a changé. Pigoune ne cherche jamais lui-même de mise à jour, et ces mises à jour ne sont pas signées, contrairement à celles du dépôt Flatpak.</p>
         <pre><code>chmod +x Pigoune-*-x86_64.AppImage
 ./Pigoune-*-x86_64.AppImage</code></pre>
       </div>

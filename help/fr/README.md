@@ -23,7 +23,7 @@ Pigoune range tous vos éléments graphiques (icônes, logos, illustrations) dan
 
 **Aller plus loin**
 
-- [Votre bibliothèque](#votre-bibliothèque) : sauvegarde, stockage, santé, doublons, export
+- [Votre bibliothèque](#votre-bibliothèque) : sauvegarde, stockage, santé, doublons, export
 - [Préférences](#préférences) : les réglages
 - [Raccourcis clavier](#raccourcis-clavier)
 - [Questions et réponses](#questions-et-réponses)
@@ -72,7 +72,7 @@ Il y a cinq façons de faire entrer des éléments.
 
 Une image collée s’appelle **Image collée** suivie de la date et de l’heure ; vous pouvez la renommer ensuite.
 
-Avec **Ouvrir avec**, Pigoune s’ouvre si besoin et affiche le rapport d’importation habituel. Si aucune bibliothèque n’est ouverte, les images attendent que vous en ouvriez ou en créiez une. Pigoune n’apparaît dans **Ouvrir avec** que pour les types de fichiers qu’il importe, sauf le PDF (glissez-les plutôt dans la fenêtre, pour que Pigoune ne soit jamais proposé comme lecteur de PDF), et ne devient jamais l’application par défaut sauf si vous le choisissez.
+Avec **Ouvrir avec**, Pigoune s’ouvre si besoin et affiche le rapport d’importation habituel. Si aucune bibliothèque n’est ouverte, les images attendent que vous en ouvriez ou en créiez une. Pigoune n’apparaît dans **Ouvrir avec** que pour les types de fichiers qu’il importe, sauf le PDF, pour ne jamais être proposé comme lecteur de PDF : glissez plutôt ces fichiers dans la fenêtre. Pigoune ne devient l’application par défaut que si vous le choisissez.
 
 <details>
 <summary>Ce que fournit le navigateur</summary>
@@ -92,17 +92,17 @@ Pigoune garde ce que le navigateur lui fournit : le fichier d’origine avec Ch
 
 Les photos HEIC s’affichent si le système sait les décoder. C’est toujours le cas avec le paquet Flatpak et l’AppImage.
 
-Les fichiers Photoshop (PSD) s’affichent à partir de l’image fusionnée que Photoshop y enregistre : les calques ne sont pas montrés et le fichier lui-même reste intact. Pigoune lit les cas courants, en RVB, niveaux de gris, CMJN ou couleurs indexées, avec 8 ou 16 bits par couleur. Le CMJN est converti de façon simple, donc les couleurs peuvent différer un peu de celles de Photoshop. Les fichiers Krita (KRA) et OpenRaster (ORA) s’affichent à partir de l’image fusionnée qu’ils contiennent, ou de leur petit aperçu quand ils n’en ont pas : les calques ne sont pas montrés et le fichier reste intact. Une copie, un export ou un fond d’écran utilise cette image, et glisser le fichier vers une autre application donne le fichier lui-même.
+Les fichiers Photoshop (PSD) s’affichent à partir de l’image fusionnée que Photoshop y enregistre : les calques ne sont pas montrés et le fichier lui-même reste intact. Pigoune lit les cas courants, en RVB, niveaux de gris, CMJN ou couleurs indexées, avec 8 ou 16 bits par couleur. Le CMJN est converti de façon simple, donc les couleurs peuvent différer un peu de celles de Photoshop. Les fichiers Krita (KRA) et OpenRaster (ORA) s’affichent à partir de l’image fusionnée qu’ils contiennent, ou de leur petit aperçu quand ils n’en ont pas : les calques ne sont pas montrés et le fichier reste intact. Une copie, un export ou un fond d’écran utilise cette image, et glisser le fichier vers une autre application donne le fichier lui-même.
 
-Une icône macOS (ICNS) s’affiche à partir de sa plus grande image, et les tailles qu’elle contient sont listées ; une ancienne icône qui ne contient que les images des vieux systèmes (RVB avec masque, jusqu’à 128 pixels) est dessinée à partir de la plus grande, et un fichier sans aucun des types connus est gardé et montre l’image de remplacement habituelle. Un SVG compressé (SVGZ) est dessiné comme un vecteur, comme un SVG.
+Une icône macOS (ICNS) s’affiche à partir de sa plus grande image, et les tailles qu’elle contient sont listées ; une ancienne icône qui ne contient que les images des vieux systèmes (RVB avec masque, jusqu’à 128 pixels) est dessinée à partir de la plus grande, et un fichier sans aucun des types connus est gardé et montre l’image de remplacement habituelle. Un SVG compressé (SVGZ) est dessiné comme un vecteur, comme un SVG.
 
-Les fichiers de textures et de rendus (TGA, DDS, QOI, EXR et HDR) sont dessinés par le système. Un fichier TGA n’a pas de signature fiable : Pigoune ne l’accepte que si son en-tête est plausible et si son nom se termine par `.tga`. Un fichier DDS doit être d’un des types compressés courants (DXT). Les images EXR et HDR peuvent être plus lumineuses qu’un écran : leurs hautes lumières sont écrêtées. Un fichier que le système ne sait pas dessiner est refusé comme toute image qui ne peut pas être affichée.
+Les fichiers de textures et de rendus (TGA, DDS, QOI, EXR et HDR) sont dessinés par le système. Un fichier TGA n’a pas de signature fiable : Pigoune ne l’accepte que si son en-tête est plausible et si son nom se termine par `.tga`. Un fichier DDS doit être d’un des types compressés courants (DXT). Les images EXR et HDR peuvent être plus lumineuses qu’un écran : leurs hautes lumières sont écrêtées. Un fichier que le système ne sait pas dessiner est refusé comme toute image qui ne peut pas être affichée.
 
-Les fichiers GIMP (XCF) ne contiennent aucune image fusionnée : Pigoune les dessine lui-même à partir de leurs calques, groupes et masques, avec les modes de fusion de GIMP (Multiplier, Écran, Superposer et les autres). Quelques fonctions rares ne sont pas reproduites, comme les modes Effacer la couleur et Dissoudre ou les filtres non destructifs de GIMP 3 : l’aperçu indique alors qu’il est approché. Le fichier reste intact, et une copie, un export ou un fond d’écran utilise l’image dessinée.
+Les fichiers GIMP (XCF) ne contiennent aucune image fusionnée : Pigoune les dessine lui-même à partir de leurs calques, groupes et masques, avec les modes de fusion de GIMP (Multiplier, Écran, Superposer et les autres). Quelques fonctions rares ne sont pas reproduites, comme les modes Effacer la couleur et Dissoudre ou les filtres non destructifs de GIMP 3 : l’aperçu indique alors qu’il est approché. Le fichier reste intact, et une copie, un export ou un fond d’écran utilise l’image dessinée.
 
 Les fichiers PDF, EPS et Adobe Illustrator (AI) sont dessinés par Ghostscript, un programme à part, qui ne lit que le fichier à dessiner et ne peut modifier aucun de vos fichiers. Il est inclus dans le Flatpak et l’AppImage ; les paquets DEB et RPM l’installent normalement avec Pigoune. S’il manque, ces fichiers ne peuvent pas être affichés. Seule la première page est montrée (le nombre de pages figure dans les détails). Elle est redessinée quand vous zoomez, comme un SVG, et reste donc nette jusqu’à un très fort zoom : une page de PDF a un fond blanc, un dessin EPS ou AI un fond transparent. Un PDF protégé par un mot de passe est importé mais ne peut pas être affiché, et l’aperçu le dit. Un fichier abîmé est refusé.
 
-Les zones transparentes d’un PSD restent transparentes. Un PSD que Pigoune ne sait pas dessiner, par exemple en 32 bits, ou enregistré sans **Maximiser la compatibilité** dans Photoshop (il ne contient alors aucune image fusionnée), est quand même importé : il montre l’image de remplacement habituelle et l’aperçu en donne la raison. Un PSD abîmé est refusé. Une copie, un export ou un fond d’écran utilise l’image fusionnée, et glisser le fichier vers une autre application donne le PSD lui-même.
+Les zones transparentes d’un PSD restent transparentes. Un PSD que Pigoune ne sait pas dessiner, par exemple en 32 bits, ou enregistré sans **Maximiser la compatibilité** dans Photoshop (il ne contient alors aucune image fusionnée), est quand même importé : il montre l’image de remplacement habituelle et l’aperçu en donne la raison. Un PSD abîmé est refusé. Une copie, un export ou un fond d’écran utilise l’image fusionnée, et glisser le fichier vers une autre application donne le PSD lui-même.
 
 Si vous importez dans une collection un fichier déjà présent, l’élément existant est ajouté à cette collection et reste dans les autres. S’il était à la corbeille, il est restauré et n’appartient alors qu’à cette collection.
 
@@ -265,11 +265,11 @@ Appuyez sur <kbd>F2</kbd>, ou faites un clic droit et choisissez **Renommer N é
 
 | Mode | Ce qu’il fait |
 |---|---|
-| **Remplacer** | Remplace un morceau de texte dans chaque nom. Choisissez le **Texte à chercher**, le texte **Remplacer par** et si vous voulez **Respecter la casse**. |
+| **Remplacer** | Remplace un morceau de texte dans chaque nom. Remplissez **Texte à chercher** et **Remplacer par**, puis activez **Respecter la casse** pour distinguer les majuscules des minuscules. |
 | **Ajouter** | Ajoute un **Texte à ajouter** avant ou après chaque nom (**Position**). |
 | **Numéroter** | Donne à chaque élément le même **Nom de base** suivi d’un numéro, placé avant ou après le nom (**Position**). Choisissez le **Séparateur**, le numéro où **Commencer à** et le nombre de **Chiffres** complétés par des zéros. Activez **Conserver les noms actuels** pour seulement ajouter le numéro à chaque nom, sans changer le nom. |
 
-L’**Aperçu** liste chaque nom avant et après le changement, et indique combien d’éléments seront renommés. **Renommer** est désactivé si un nom devenait vide. Deux éléments peuvent finir avec le même nom.
+L’**Aperçu** liste chaque nom avant et après le changement, et indique combien d’éléments seront renommés. **Renommer** est désactivé si un nom risque de devenir vide. Deux éléments peuvent finir avec le même nom.
 
 Seul le nom affiché dans Pigoune change, jamais le fichier d’origine. Un seul <kbd>Ctrl</kbd>+<kbd>Z</kbd> annule tout le renommage, et <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>Z</kbd> le refait.
 
@@ -292,20 +292,20 @@ La recherche ne porte pas sur le format. Pour ne garder que les SVG, par exemple
 
 #### Le texte des images
 
-Pigoune peut aussi chercher le texte contenu dans vos images. Activez **Préférences › Comportement › Rechercher le texte des images** et, dans **Langues à lire**, choisissez les langues de ce texte. Pigoune lit alors vos images discrètement en arrière-plan, plus lentement pendant que vous l’utilisez, et uniquement sur votre ordinateur : rien n’est envoyé nulle part. La progression apparaît dans la petite barre au-dessus de la Corbeille, dans la barre latérale, et dans **Gérer la bibliothèque**, sous **Résumé**. **Relire…** sous **Stockage** relit toutes les images, et une recherche affichée se complète d’elle-même au fil de la lecture. Quand vous sélectionnez une image, la section **Texte dans l’image** des détails montre ce qui a été lu : vous voyez pourquoi elle a été trouvée, et vous pouvez sélectionner le texte et le copier.
+Pigoune peut aussi chercher le texte contenu dans vos images. Activez **Préférences › Comportement › Rechercher le texte des images** et, dans **Langues à lire**, choisissez les langues de ce texte. Pigoune lit alors vos images discrètement en arrière-plan, plus lentement pendant que vous l’utilisez, et uniquement sur votre ordinateur : rien n’est envoyé nulle part. La progression apparaît dans la petite barre au-dessus de la Corbeille, dans la barre latérale, et dans **Gérer la bibliothèque**, sous **Résumé**. **Relire…** sous **Stockage** relit toutes les images, et une recherche affichée se complète d’elle-même au fil de la lecture. Quand vous sélectionnez une image, la section **Texte dans l’image** des détails montre ce qui a été lu : vous voyez pourquoi elle a été trouvée, et vous pouvez sélectionner le texte et le copier.
 
 Les images annotées sont lues telles que vous les voyez, avec leurs annotations et leur recadrage. Le texte que vous écrivez dans une annotation est trouvé lui aussi, et Pigoune relit l’image chaque fois que vous enregistrez ses annotations. Le texte flouté, pixelisé, recouvert ou coupé par le recadrage n’est plus trouvé.
 
 - Les mots d’au moins quatre lettres sont aussi trouvés à l’intérieur de mots plus longs. Les plus courts ne sont trouvés qu’au début d’un mot, pour que `art` ne trouve pas *partir*.
 - Le texte imprimé est bien lu, même petit, un peu penché, un peu flou, dans l’ombre ou clair sur fond sombre. L’écriture à la main, les lettres décoratives et le texte très flou ou très déformé sont souvent manqués. Quand Pigoune n’est pas sûr d’un mot, il l’écarte plutôt que d’en afficher un faux.
-- Une image qui ne contient qu’une ou deux lettres ou chiffres, comme `A4` ou `42`, est considérée comme sans texte : des lettres isolées sont trop souvent vues par erreur dans les photos.
-- Ne choisissez que les langues utiles : chacune ralentit la lecture. La langue de l’interface est privilégiée quand elle en fait partie. Changer ce choix relit toutes les images.
+- Une image qui ne contient qu’une ou deux lettres ou chiffres, comme `A4` ou `42`, est considérée comme sans texte : des lettres isolées sont trop souvent vues par erreur dans les photos.
+- Ne choisissez que les langues utiles : chacune ralentit la lecture. La langue de l’interface est privilégiée quand elle en fait partie. Changer ce choix relit toutes les images.
 - Désactiver l’option efface le texte déjà lu dans la bibliothèque ouverte après une dizaine de secondes, dès que vous laissez Pigoune tranquille un instant. Le texte lu dans vos autres bibliothèques est effacé à leur prochaine ouverture. Vos images, annotations et tags ne sont pas touchés. Si vous réactivez l’option plus tard, toutes les images sont relues.
-- La fonction est désactivée par défaut. Le Flatpak et l’AppImage contiennent tout le nécessaire. Les paquets DEB et RPM installent normalement Tesseract et ses langues avec Pigoune ; si le réglage est grisé, installez-les depuis votre distribution. Ils utilisent des fichiers de langue plus légers que le Flatpak et l’AppImage, et se trompent donc un peu plus souvent.
+- La fonction est désactivée par défaut. Le Flatpak et l’AppImage contiennent tout le nécessaire. Les paquets DEB et RPM installent normalement Tesseract et ses langues avec Pigoune ; si le réglage est grisé, installez-les depuis votre distribution. Ils utilisent des fichiers de langue plus légers que le Flatpak et l’AppImage, et se trompent donc un peu plus souvent.
 - Tant qu’elle est coupée, la première recherche sans résultat propose de l’activer sur place. Ensuite, une courte ligne rappelle où se trouve l’option.
 - Seule la première page d’un fichier PDF, EPS ou Illustrator est lue.
 - La lecture se met en pause quand l’ordinateur économise l’énergie, puis reprend d’elle-même.
-- Une sauvegarde ne contient pas le texte lu : une bibliothèque restaurée relit ses images.
+- Une sauvegarde ne contient pas le texte lu : une bibliothèque restaurée relit ses images.
 - Une image dont le fichier est inaccessible, ou trop longue à lire, est laissée de côté et réessayée plus tard.
 
 #### Où il cherche
@@ -375,8 +375,8 @@ Tapez dans la recherche de GNOME, la vue d’ensemble ouverte avec la touche <kb
 
 Avec le Flatpak, Pigoune n’est pas au départ dans la recherche de GNOME : ouvrez **Paramètres**, puis **Recherche**, et activez **Pigoune**. Avec les paquets DEB et RPM, il y est tout de suite. L’AppImage n’y apparaît pas.
 
-- Cliquez sur un résultat : Pigoune s’ouvre sur **Tout** avec cet élément sélectionné.
-- Cliquez sur le nom **Pigoune** au-dessus des résultats : Pigoune s’ouvre avec vos mots déjà saisis dans le champ de recherche.
+- Cliquez sur un résultat : Pigoune s’ouvre sur **Tout** avec cet élément sélectionné.
+- Cliquez sur le nom **Pigoune** au-dessus des résultats : Pigoune s’ouvre avec vos mots déjà saisis dans le champ de recherche.
 
 Pigoune n’a pas besoin d’être ouvert. Il cherche dans la bibliothèque qu’il ouvre au démarrage, la dernière utilisée, et ne montre que les éléments hors de la corbeille. Pour la désactiver, utilisez le même interrupteur dans **Paramètres**, puis **Recherche**.
 
@@ -425,7 +425,7 @@ Parcourez les éléments en grille, en mosaïque ou en liste, puis ouvrez l’ap
 
 ### La mosaïque
 
-La mosaïque montre chaque vignette avec ses vraies proportions, rangées sur des lignes qui remplissent la largeur de la fenêtre : les images larges et hautes se côtoient sans marges vides. Elle n’affiche aucun nom : survolez une vignette pour lire son nom, ou regardez le panneau de détails.
+La mosaïque montre les vignettes avec leurs vraies proportions, rangées sur des lignes qui remplissent la largeur de la fenêtre : les images larges et hautes se côtoient sans marges vides. Elle n’affiche aucun nom : survolez une vignette pour lire son nom, ou regardez le panneau de détails.
 
 <img src="../../data/screenshots/14.png" alt="La mosaïque d’une collection de fonds d’écran larges, hauts et carrés, rangés en lignes complètes sans marges" width="720">
 
@@ -442,12 +442,12 @@ La liste montre un élément par ligne, avec sa vignette et ses détails en colo
 
 - **Colonnes** : Vignette, Nom, Type, Dimensions, Poids, Date d’ajout et Favori sont affichées au départ. Un clic droit sur un titre de colonne permet d’afficher ou de masquer des colonnes, dont **Tags**, **Collections**, **Créé** et **Modifié**, ou de les réinitialiser. Faites glisser le bord d’un titre pour redimensionner une colonne. Le choix des colonnes et leur largeur sont mémorisés.
 - **Tags** : ils apparaissent en petites pastilles. Celles qui tiennent sont affichées, suivies d’un compte comme **+2** ; survolez-le pour les voir toutes.
-- **Dates** : **Créé** et **Modifié** sont les dates du fichier d’origine au moment de l’import, affichées en jour. Elles montrent un tiret pour les éléments importés avant Pigoune 4.0, et quand le système de fichiers ne connaît pas la date de création.
+- **Dates** : **Créé** et **Modifié** sont les dates du fichier d’origine au moment de l’import : seul le jour est affiché, sans l’heure. Un tiret les remplace pour les éléments importés avant Pigoune 4.0, ou quand le système de fichiers ne connaît pas la date de création.
 - **Tri** : cliquez sur le titre d’une colonne, sauf la vignette, pour trier par elle, et cliquez de nouveau pour inverser l’ordre. Le bouton de tri fait la même chose. Les éléments sans tag, sans collection ou sans date viennent toujours en dernier, et le tri par favori place les favoris en premier.
 - **Taille des vignettes et hauteur des lignes** : **Taille des vignettes** et **Densité des lignes** se règlent dans les [Préférences](#affichage). <kbd>Ctrl</kbd>+<kbd>+</kbd> et <kbd>Ctrl</kbd>+<kbd>-</kbd> passent d’une taille de vignette à l’autre.
-- **Les lignes se comportent comme les vignettes** : sélectionnez avec <kbd>Ctrl</kbd>+clic, <kbd>Maj</kbd>+clic ou <kbd>Ctrl</kbd>+<kbd>A</kbd>, ouvrez l’aperçu avec <kbd>Espace</kbd> ou un double-clic, renommez avec <kbd>F2</kbd>, utilisez le même menu du clic droit, et faites glisser des lignes hors de Pigoune ou sur une collection de la barre latérale. Les images animées s’animent au survol d’une ligne.
-- **Pied de page** : une ligne sous la liste donne le nombre et le poids total des éléments affichés, et de ceux qui sont sélectionnés. Désactivez-le avec **Afficher le pied de page de la liste** dans les **Préférences**.
-- **Clavier** : <kbd>Maj</kbd>+<kbd>Tab</kbd> passe des lignes aux titres de colonnes. Les flèches se déplacent entre les titres, <kbd>Entrée</kbd> trie, <kbd>Menu</kbd> ou <kbd>Maj</kbd>+<kbd>F10</kbd> ouvre le menu des colonnes et <kbd>Tab</kbd> revient aux lignes.
+- **Les lignes se comportent comme les vignettes** : sélectionnez avec <kbd>Ctrl</kbd>+clic, <kbd>Maj</kbd>+clic ou <kbd>Ctrl</kbd>+<kbd>A</kbd>, ouvrez l’aperçu avec <kbd>Espace</kbd> ou un double-clic, renommez avec <kbd>F2</kbd>, utilisez le même menu du clic droit, et faites glisser des lignes hors de Pigoune ou sur une collection de la barre latérale. Les images animées s’animent au survol d’une ligne.
+- **Pied de page** : une ligne sous la liste donne le nombre et le poids total des éléments affichés, et de ceux qui sont sélectionnés. Désactivez-le avec **Afficher le pied de page de la liste** dans les **Préférences**.
+- **Clavier** : <kbd>Maj</kbd>+<kbd>Tab</kbd> passe des lignes aux titres de colonnes. Les flèches se déplacent entre les titres, <kbd>Entrée</kbd> trie, <kbd>Menu</kbd> ou <kbd>Maj</kbd>+<kbd>F10</kbd> ouvre le menu des colonnes et <kbd>Tab</kbd> revient aux lignes.
 
 ### L’aperçu détaillé
 
@@ -519,7 +519,7 @@ Hormis le glisser-déposer et l’export de toute la bibliothèque, ces actions 
 
 Glissez des éléments depuis la grille vers n’importe quelle application : un éditeur de texte, un logiciel de graphisme, une page web… Pigoune y dépose une copie qui porte le nom de l’élément.
 
-Avec beaucoup d’éléments lourds, ou sur un disque lent, le pointeur peut montrer que Pigoune prépare les copies : gardez le bouton appuyé jusqu’à ce qu’il change, puis déposez.
+Avec beaucoup d’éléments lourds, ou sur un disque lent, le pointeur peut montrer que Pigoune prépare les copies : gardez le bouton appuyé jusqu’à ce qu’il change, puis déposez.
 
 Pour les copier à la place, appuyez sur <kbd>Ctrl</kbd>+<kbd>C</kbd> et collez-les ailleurs.
 
@@ -561,7 +561,7 @@ Les autres formats gardent la transparence, sauf si vous désactivez **Garder la
 | Option | Effet |
 |---|---|
 | **Largeur et hauteur** | En pixels ou en pourcentage. 100 % garde la taille d’origine. |
-| **Garder les proportions** (le cadenas) | Fermé, les proportions sont gardées : changer un côté ajuste l’autre. Ouvrez-le pour étirer librement une image. |
+| **Garder les proportions** (le cadenas) | Cadenas fermé, les proportions sont gardées : changer un côté ajuste l’autre. Ouvrez-le pour étirer librement une image. |
 | **Taille de mon écran** | Adapte plusieurs images à votre écran d’un coup : chaque image prend exactement la taille de l’écran où se trouve Pigoune, par exemple 1920 × 1080. |
 | **Remplir l’écran** | Centre l’image, couvre tout l’écran et coupe ce qui dépasse. |
 | **Image entière** | Garde toute l’image et remplit les bandes avec la couleur de fond, ou les laisse transparentes quand la transparence est gardée. |
@@ -697,19 +697,19 @@ Choisissez **Faire une capture d’écran** dans le menu d’importation, appuye
 
 Pigoune cache sa fenêtre, et votre bureau vous demande de choisir la zone, une fenêtre ou tout l’écran.
 
-Votre bureau enregistre aussi sa propre copie de la capture, en général dans **Images** ou dans son dossier **Captures d’écran**. Pour éviter ce doublon, activez **Préférences › Comportement › Garder les captures d’écran uniquement dans Pigoune** : cette copie est supprimée définitivement, sans passer par la corbeille, une fois que Pigoune a reçu la capture. Cela concerne uniquement les captures que vous faites avec Pigoune : celles que vous faites avec votre bureau ou une autre application ne sont jamais touchées. Avec le Flatpak, Pigoune vous demande d’abord de choisir le dossier où votre bureau enregistre ses captures, car il n’a pas le droit d’y supprimer quoi que ce soit sans votre accord.
+Votre bureau enregistre aussi sa propre copie de la capture, en général dans **Images** ou dans son dossier **Captures d’écran**. Pour éviter ce doublon, activez **Préférences › Comportement › Garder les captures d’écran uniquement dans Pigoune** : cette copie est supprimée définitivement, sans passer par la corbeille, une fois que Pigoune a reçu la capture. Cela concerne uniquement les captures que vous faites avec Pigoune : celles que vous faites avec votre bureau ou une autre application ne sont jamais touchées. Avec le Flatpak, Pigoune vous demande d’abord de choisir le dossier où votre bureau enregistre ses captures, car il n’a pas le droit d’y supprimer quoi que ce soit sans votre accord.
 
 Pigoune ne supprime que le fichier exact que votre bureau vient d’enregistrer pour lui, après avoir vérifié son emplacement, sa date et son contenu. Au moindre doute, la copie reste à sa place et Pigoune vous le dit. Les captures que vous faites sans Pigoune, et tous vos autres fichiers, ne sont jamais touchés.
 
-Quand la copie reste, Pigoune vous dit pourquoi :
+Quand la copie reste, Pigoune vous dit pourquoi :
 
-- **Elle est dans un autre dossier** : Pigoune vous donne son nom pour que vous puissiez le choisir dans les préférences.
-- **Le dossier choisi est en lecture seule pour Pigoune** : choisissez-le à nouveau dans les préférences, sans l’option de lecture seule du sélecteur de dossier.
-- **Votre système n’indique pas où est la copie** : cela arrive avec le Flatpak sur un système plus ancien, comme Ubuntu 24.04. La copie y reste toujours.
-- **Le disque ne permet pas une suppression sûre** : certains disques, souvent externes, ne pourraient pas rendre le fichier si une dernière vérification échouait, donc Pigoune n’y touche pas.
-- **La copie n’a pas pu être identifiée avec certitude** : par exemple, elle a été modifiée depuis la capture.
+- **Elle est dans un autre dossier** : Pigoune vous donne son nom pour que vous puissiez le choisir dans les préférences.
+- **Le dossier choisi est en lecture seule pour Pigoune** : choisissez-le à nouveau dans les préférences, sans l’option de lecture seule du sélecteur de dossier.
+- **Votre système n’indique pas où est la copie** : cela arrive avec le Flatpak sur un système plus ancien, comme Ubuntu 24.04. La copie y reste toujours.
+- **Le disque ne permet pas une suppression sûre** : certains disques, souvent externes, ne pourraient pas rendre le fichier si une dernière vérification échouait, donc Pigoune n’y touche pas.
+- **La copie n’a pas pu être identifiée avec certitude** : par exemple, elle a été modifiée depuis la capture.
 
-Quand ce réglage est activé, une capture que vous quittez sans l’enregistrer n’est gardée nulle part. Si votre ordinateur s’arrête au moment précis de la suppression, la copie peut se retrouver à côté de sa place habituelle, dans un dossier nommé « Pigoune » suivi de lettres et de chiffres.
+Quand ce réglage est activé, une capture que vous quittez sans l’enregistrer n’est gardée nulle part. Si votre ordinateur s’arrête au moment précis de la suppression, la copie peut se retrouver à côté de sa place habituelle, dans un dossier nommé « Pigoune » suivi de lettres et de chiffres.
 
 #### Coller une image
 
@@ -755,14 +755,14 @@ Les outils sont dans le panneau de l’éditeur, à droite (dans une fenêtre é
 Chaque outil garde les derniers réglages utilisés, d’une image à l’autre, jusqu’à la fermeture de Pigoune : couleur (avec une pipette pour en prélever une dans l’image), opacité, épaisseur, ombre et d’autres réglages. Un réglage changé pendant qu’une annotation est sélectionnée s’applique à elle, et la prochaine que vous dessinez avec le même outil commence avec lui. La rotation, la courbure d’une flèche et la force d’un flou ou d’une pixelisation restent propres à leur annotation, et une nouvelle image ne commence jamais avec un flou ou une pixelisation plus faible que d’habitude. L’outil Texte a aussi la police, la taille, le gras, l’italique, le fond, la bulle et le contour.
 
 - **Type de trait** choisit un trait continu, en tirets ou pointillé, pour les rectangles, ellipses, lignes, bulles, le crayon et les flèches à tige régulière.
-- **Aspect du tracé** (Précis, Esquissé ou Très esquissé) donne aux rectangles, ellipses, lignes, flèches et bulles l’allure d’un dessin fait à la main. Rectangles, ellipses, lignes et bulles sont tracés comme au feutre : un trait qui s’épaissit et s’affine, avec un second plus fin quand le trait est continu ; une flèche tremble seulement un peu.
+- **Aspect du tracé** (Précis, Esquissé ou Très esquissé) donne aux rectangles, ellipses, lignes, flèches et bulles l’allure d’un dessin fait à la main. Rectangles, ellipses, lignes et bulles sont tracés comme au feutre : un trait qui s’épaissit et s’affine, avec un second plus fin quand le trait est continu ; une flèche tremble seulement un peu.
 - Une forme garde le même tracé à chaque ouverture, et sa copie est identique à l’original.
 - Les flèches peuvent être régulières ou effilées. Une flèche avec une pointe aux deux extrémités est toujours régulière.
 - Un réglage qui ne changerait rien n’est pas affiché : par exemple, **Taille de la pointe** disparaît quand la flèche n’a pas de pointe.
 
 #### Les bulles de BD
 
-- Glissez pour dessiner la bulle, puis tapez : le texte est centré et passe à la ligne tout seul. Double-cliquez sur une bulle pour modifier son texte.
+- Glissez pour dessiner la bulle, puis tapez : le texte est centré et passe à la ligne tout seul. Double-cliquez sur une bulle pour modifier son texte.
 - **Forme de la bulle** choisit un ovale, un rectangle arrondi ou un nuage pour une pensée, et **Bosses du nuage** règle la taille des bosses du nuage.
 - Glissez la poignée ronde au bout de la pointe pour la diriger où vous voulez. Elle s’arrête à une taille de bulle du bord.
 - **Police de la bulle** choisit une police de BD ou la police normale, et **Fond de la bulle** la couleur de l’intérieur.
@@ -788,7 +788,7 @@ Une nouvelle annotation reste sélectionnée : vous pouvez la déplacer, la red
 
 #### Redimensionner et faire pivoter
 
-- Un **texte** sélectionné a des poignées comme les autres annotations : en tirer une agrandit ou réduit les lettres, et le coin opposé reste en place.
+- Un **texte** sélectionné a des poignées comme les autres annotations : en tirer une agrandit ou réduit les lettres, et le coin opposé reste en place.
 - La poignée ronde au-dessus du cadre d’une annotation sélectionnée la fait **pivoter**. Maintenez <kbd>Maj</kbd> pour pivoter par pas de 15 degrés. Une pastille d’étape ou un projecteur ne pivote pas.
 - Un rectangle, une ellipse, une bulle, un texte, un flou et une pixelisation ont aussi un réglage **Rotation** dans le panneau, de -180 à 180 degrés, pour un angle exact.
 - Une ligne, une flèche, un trait de crayon ou de surligneur pivote autour du centre de son cadre, sans réglage d’angle.
@@ -814,7 +814,7 @@ Un calque masqué disparaît de l’éditeur et du résultat, mais n’est pas s
 
 ### Votre espace de travail
 
-**Outils**, **Propriétés** et **Calques** se partagent le panneau de droite, l’un sous l’autre. Dans une fenêtre étroite, ce panneau s’ouvre par le bas, et Propriétés et Calques deviennent deux onglets. Les outils forment une petite grille d’icônes : survolez-en une pour voir son nom et son raccourci. Glissez la poignée entre Propriétés et Calques pour donner plus de hauteur à l’un.
+**Outils**, **Propriétés** et **Calques** se partagent le panneau de droite, l’un sous l’autre. Dans une fenêtre étroite, ce panneau s’ouvre par le bas, et Propriétés et Calques deviennent deux onglets. Les outils forment une petite grille d’icônes : survolez-en une pour voir son nom et son raccourci. Glissez la poignée entre Propriétés et Calques pour donner plus de hauteur à l’un.
 
 Le bouton à côté de **Rétablir** dans l’en-tête, ou <kbd>F9</kbd>, masque tout le panneau de l’éditeur pour laisser plus de place à l’image. **Enregistrer** et les boutons de copie, d’export et de capture passent alors dans l’en-tête.
 
@@ -830,7 +830,7 @@ Une annotation **Flou** ou **Pixelisation** cache ce qui est dessous, annotation
 Pigoune en tient compte :
 
 - Si un flou ou une pixelisation est masqué (avec l’œil de son calque), certaines informations peuvent redevenir visibles dans le résultat. Pigoune vous avertit avant de **copier**, d’**exporter**, d’**ouvrir avec une autre application** ou de mettre en **fond d’écran** une image qui en a un, et propose de l’afficher d’abord quand vous êtes dans l’éditeur.
-- Glisser une telle image hors de Pigoune est refusé tant que vous n’avez pas réaffiché les effets masqués, sans possibilité de continuer malgré tout.
+- Glisser une telle image hors de Pigoune est refusé tant que vous n’avez pas réaffiché les effets masqués : Pigoune ne propose pas de continuer quand même.
 - L’export de toute la bibliothèque donne chaque original **et** une copie de chaque image annotée : les originaux peuvent donc contenir des choses qui ne sont plus visibles sur les copies annotées. Pigoune vous le rappelle et vous demande de confirmer avant d’exporter : les originaux ne peuvent pas être laissés de côté.
 - **Afficher dans Fichiers** ne pose pas cette question : il montre une copie de l’image annotée dans votre gestionnaire de fichiers, où elle peut ensuite être ouverte ou copiée. Vérifiez d’abord les effets masqués si cela compte pour vous.
 
@@ -845,7 +845,7 @@ Pigoune en tient compte :
 
 Sélectionnez un élément annoté et choisissez **Annoter…** (dans le panneau de détails ou le menu contextuel). L’enregistrement met à jour le même élément. **Afficher l’original** ouvre votre gestionnaire de fichiers sur l’image intacte stockée dans la bibliothèque.
 
-La grille, l’aperçu et l’onglet **Doublons** montrent l’image annotée, mais la recherche de doublons compare les originaux. La copier ou l’exporter donne un PNG aplati. L’original reste rangé à côté de l’image annotée : il suit celle-ci à la corbeille comme à la restauration, et compte dans l’espace utilisé par votre bibliothèque.
+La grille, l’aperçu et l’onglet **Doublons** montrent l’image annotée, mais la recherche de doublons compare les originaux. Copier ou exporter l’image annotée donne un PNG où les annotations sont fusionnées avec l’image. L’original reste rangé à côté de l’image annotée : il suit celle-ci à la corbeille comme à la restauration, et compte dans l’espace utilisé par votre bibliothèque.
 
 ### Comparer avec l’original
 
@@ -874,7 +874,7 @@ Les éléments de la corbeille peuvent encore être copiés, exportés ou ouvert
 | Pour… | Faites ceci |
 |---|---|
 | **Annuler** | Appuyez sur <kbd>Ctrl</kbd>+<kbd>Z</kbd>, cliquez sur **Annuler** en haut de la barre latérale, ou sur **Annuler** dans le message qui apparaît après une action. |
-| **Rétablir** | Appuyez sur <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>Z</kbd> (ou <kbd>Ctrl</kbd>+<kbd>Y</kbd>), ou cliquez sur **Rétablir** à côté de **Annuler** ou dans le message qui suit une annulation. |
+| **Rétablir** | Appuyez sur <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>Z</kbd> (ou <kbd>Ctrl</kbd>+<kbd>Y</kbd>), ou cliquez sur **Rétablir** à côté d’**Annuler** ou dans le message qui suit une annulation. |
 
 Vous pouvez rétablir un changement annulé tant que vous n’en faites pas un autre.
 
@@ -918,11 +918,11 @@ Une bibliothèque ne peut être ouverte que dans une seule fenêtre de Pigoune �
 
 Une sauvegarde met toute la bibliothèque dans une seule archive ZIP : les éléments, leurs collections, tags, notes et dates, et la corbeille si vous le souhaitez. Elle ne contient pas les vignettes, que Pigoune reconstruit. N’importe quel gestionnaire de fichiers peut ouvrir l’archive.
 
-L’archive contient les images d’origine : ce que vous avez caché avec une annotation peut y être lu.
+L’archive contient les images d’origine : ce que vous avez caché avec une annotation peut y être lu.
 
 **Sauvegarder** : choisissez **Sauvegarder la bibliothèque…** dans le menu principal.
 
-1. Choisissez le dossier **Enregistrer dans**. L’archive porte le nom de la bibliothèque et le jour, par exemple `Logos 2026-12-20.zip`, et ne remplace jamais un fichier existant.
+1. Sous **Enregistrer dans**, choisissez le dossier de destination. L’archive porte le nom de la bibliothèque et le jour, par exemple `Logos 2026-12-20.zip`, et ne remplace jamais un fichier existant.
 2. Activez **Inclure la corbeille** pour garder aussi les éléments de la corbeille (désactivé au départ).
 3. Laissez **Vérifier l’archive après sa création** activé pour que Pigoune relise l’archive et s’assure qu’elle est intacte. Cela prend un peu plus de temps.
 4. Cliquez sur **Sauvegarder**. Une barre montre la progression, et vous pouvez annuler. La dernière page donne le nombre de fichiers et le poids, et **Afficher dans Fichiers** ouvre le dossier. Elle indique aussi combien d’éléments n’ont pas de fichier lisible et ne sont pas dans l’archive, s’il y en a : voir [Vérifier la santé de la bibliothèque](#vérifier-la-santé-de-la-bibliothèque).
@@ -931,7 +931,7 @@ Pigoune ne se ferme pas pendant une sauvegarde ou une restauration : attendez q
 
 **Restaurer** : choisissez **Restaurer une sauvegarde…** dans le menu principal. Cela fonctionne même sans bibliothèque ouverte.
 
-1. Choisissez le fichier de **Sauvegarde** (une archive ZIP faite par Pigoune) et le dossier où **Restaurer dans**.
+1. Choisissez le fichier de **Sauvegarde** (une archive ZIP faite par Pigoune) puis, sous **Restaurer dans**, le dossier de destination.
 2. Cliquez sur **Restaurer**. Pigoune vérifie l’archive pendant la copie, et ne crée aucune bibliothèque si elle est endommagée.
 3. **Ouvrir la bibliothèque** ouvre la bibliothèque restaurée.
 
@@ -1065,7 +1065,7 @@ Ouvrez les **Préférences** depuis le menu principal, ou appuyez sur <kbd>Ctrl<
 
 | Réglage | Ce qu’il fait |
 |---|---|
-| **Langue de l’interface** | Suit votre système, ou choisissez une autre langue. Elle s’applique au prochain démarrage ; **Redémarrer** le fait tout de suite. Quelques fenêtres fournies par GNOME, comme celle qui permet de choisir un dossier, peuvent rester dans la langue du système. |
+| **Langue de l’interface** | La langue de Pigoune : celle de votre système ou une autre. Le changement s’applique au prochain démarrage ; **Redémarrer** l’applique tout de suite. Quelques fenêtres fournies par GNOME, comme celle qui permet de choisir un dossier, peuvent rester dans la langue du système. |
 | **Rouvrir la dernière bibliothèque** | Au lancement, ouvre la bibliothèque laissée ouverte. Désactivez-le pour partir de la page d’accueil. |
 | **Bibliothèques récentes** | Combien de bibliothèques récentes le menu principal et la page d’accueil proposent, de 0 à 8. Choisissez 0 pour désactiver la liste. |
 | **Rouvrir la dernière entrée** | Une bibliothèque s’ouvre sur l’entrée utilisée la dernière fois plutôt que sur **Tout**. |
@@ -1085,7 +1085,7 @@ Ouvrez les **Préférences** depuis le menu principal, ou appuyez sur <kbd>Ctrl<
 | **Fond des vignettes** | Le fond par défaut, blanc, gris, noir ou damier, pour voir les images blanches ou noires et les zones transparentes. |
 | **Animer les vignettes au survol** | Désactivez-le si les vignettes qui bougent vous distraient. Les animations se jouent toujours dans le panneau de détails et l’aperçu. |
 
-Quand les noms ne sont pas cliquables, seule la vignette réagit aux clics, aux doubles clics et aux glissers, et un rectangle de sélection peut partir du nom.
+Quand les noms ne sont pas cliquables, seule la vignette réagit aux clics, aux doubles-clics et au glisser-déposer, et un rectangle de sélection peut partir du nom.
 
 #### Options de la liste
 
@@ -1229,7 +1229,7 @@ Non. Les annotations, flou et pixelisation compris, sont conservées à côté d
 
 ### Pigoune envoie-t-il quelque chose sur internet ?
 
-Non. Pigoune fonctionne entièrement hors ligne, sans compte et sans télémétrie. La recherche de mises à jour n’est jamais faite par Pigoune lui-même : Flatpak, votre gestionnaire de paquets ou un gestionnaire d’AppImage s’en charge, et demande seulement au dépôt de Pigoune ou aux publications GitHub si une nouvelle version existe.
+Non. Pigoune fonctionne entièrement hors ligne, sans compte et sans télémétrie. La recherche de mises à jour n’est jamais faite par Pigoune lui-même : Flatpak, votre gestionnaire de paquets ou un gestionnaire d’AppImage s’en charge, et demande seulement au dépôt de Pigoune ou aux publications GitHub si une nouvelle version existe.
 
 ### Comment mettre Pigoune à jour ?
 
@@ -1237,7 +1237,7 @@ L’application Logiciels s’en charge : elle propose chaque nouvelle version,
 
 Si Pigoune reste ouvert, une bannière en haut de la fenêtre l’annonce aussi dans la demi-heure. Cliquez sur **Mettre à jour**, attendez la fin de l’installation, puis cliquez sur **Redémarrer**.
 
-Cela décrit la version Flatpak, la recommandée. Si vous avez installé le paquet RPM ou DEB depuis le dépôt de Pigoune, votre système le met à jour avec le reste : `sudo dnf upgrade` (ou `sudo zypper update`) et `sudo apt upgrade`. Si vous l’avez installé depuis un fichier téléchargé, téléchargez le suivant et installez-le de la même façon. L’AppImage peut être mise à jour avec un gestionnaire d’AppImage comme AppImageUpdate ou AppManager. Les commandes d’installation sont dans le [README](https://github.com/Gor3pig/Pigoune/blob/main/README.fr.md#installation).
+Cela décrit la version Flatpak, la recommandée. Si vous avez installé le paquet RPM ou DEB depuis le dépôt de Pigoune, votre système le met à jour avec le reste : `sudo dnf upgrade` (ou `sudo zypper update`) et `sudo apt upgrade`. Si vous l’avez installé depuis un fichier téléchargé, téléchargez le suivant et installez-le de la même façon. L’AppImage peut être mise à jour avec un gestionnaire d’AppImage comme AppImageUpdate ou AppManager. Les commandes d’installation sont dans le [README](https://github.com/Gor3pig/Pigoune/blob/main/README.fr.md#installation).
 
 ### Puis-je revenir à Pigoune 3 après la mise à jour ?
 

@@ -31,7 +31,7 @@ software centers, the launcher and the settings descriptions. The other language
 
 In French, write a non-breaking space inside « » and before `:`, `;`, `?` and `!`, so a line
 break never separates them from the word. `./check.sh` checks these spaces and the
-curly apostrophe (’).
+curly apostrophe (’), in the translation and in the French documents.
 
 ## Glossary of the annotation editor
 

@@ -87,6 +87,20 @@ french_typography_is_consistent() {
     fi
 }
 
+french_documents_use_french_typography() {
+    local document found status=0
+    for document in README.fr.md help/fr/README.md website/fr/index.html; do
+        found=$(sed -E -e '/^```/,/^```/s/.*//' -e '/<pre>/,/<\/pre>/s/.*//' \
+            -e 's/`[^`]*`/x/g' -e 's/<code>[^<]*<\/code>/x/g' -e 's/<[^>]*>//g' "$document" \
+            | grep -nP '\w\x27[\w*]|\S [:;?!»](\s|\*|\)|$)|« ' || true)
+        if [ -n "$found" ]; then
+            printf '%s: use a typographic apostrophe and a non-breaking space before : ; ? ! » and after « on these lines:\n%s\n' "$document" "$found"
+            status=1
+        fi
+    done
+    return $status
+}
+
 FULLY_TRANSLATED_LANGUAGE=fr
 
 translations_are_complete() {
@@ -153,6 +167,7 @@ step "Translatable files are listed" translatable_files_are_listed
 step "Translations are complete" translations_are_complete
 step "French guillemets" french_guillemets_use_non_breaking_spaces
 step "French typography" french_typography_is_consistent
+step "French documents" french_documents_use_french_typography
 
 printf '\n'
 if [ ${#failures[@]} -eq 0 ]; then
