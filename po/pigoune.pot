@@ -149,7 +149,7 @@ msgid "Annotate a screenshot or any image without touching the original"
 msgstr ""
 
 #: data/io.github.gor3pig.Pigoune.metainfo.xml.in:92
-msgid "Layers, hand-drawn looks and a tools column"
+msgid "Layers, hand-drawn looks and every tool at hand"
 msgstr ""
 
 #: data/io.github.gor3pig.Pigoune.metainfo.xml.in:129

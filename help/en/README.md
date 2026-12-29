@@ -100,7 +100,7 @@ Texture and render files (TGA, DDS, QOI, EXR and HDR) are drawn by the system. A
 
 GIMP files (XCF) hold no merged image, so Pigoune draws them itself from their layers, groups and masks, with the blend modes GIMP uses (Multiply, Screen, Overlay and the others). A few rare features are not reproduced, such as the Color Erase and Dissolve modes and the non-destructive filters of GIMP 3: the preview then tells you it is approximate. The file stays untouched, and a copy, an export or a wallpaper uses the drawn image.
 
-PDF, EPS and Adobe Illustrator (AI) files are drawn by Ghostscript, a program that comes with Pigoune, runs on its own and cannot read or write your files. Only the first page is shown (the number of pages is in the details), and it stays sharp at every zoom, like an SVG: a PDF page has a white background, an EPS or AI drawing a transparent one. A PDF protected by a password is imported but cannot be shown, and the preview says so. A damaged file is refused.
+PDF, EPS and Adobe Illustrator (AI) files are drawn by Ghostscript, a separate program that only reads the file it draws and cannot change any of your files. It is included in the Flatpak and the AppImage; the DEB and RPM packages normally install it along with Pigoune. If it is missing, these files cannot be shown. Only the first page is shown (the number of pages is in the details). It is redrawn as you zoom, like an SVG, so it stays sharp until a very strong zoom: a PDF page has a white background, an EPS or AI drawing a transparent one. A PDF protected by a password is imported but cannot be shown, and the preview says so. A damaged file is refused.
 
 Transparent areas of a PSD stay transparent. A PSD that Pigoune cannot draw, such as a 32-bit one, or one saved without **Maximize Compatibility** in Photoshop (it then holds no merged image), is still imported: it shows the usual placeholder and the preview says why. A damaged one is refused. A copy, an export or a wallpaper uses the merged image, and dragging the file out gives the PSD itself.
 
@@ -153,6 +153,8 @@ Then right-click it to create a sub-collection, rename it (<kbd>F2</kbd>), custo
 
 An asset can belong to several collections. Removing it from one keeps it in the library and in its other collections.
 
+When you drag an asset from **All** onto a collection, it leaves all its other collections: hold <kbd>Ctrl</kbd> to keep them. When you drag it from a collection, it only leaves that one. From **Favorites**, a tag, a smart collection or a search widened to **Everywhere**, dragging only adds it to the new collection.
+
 While you drag, the pointer shows what you are doing: a plain arrow for a move, a **+** for an addition. It changes as soon as you press or release <kbd>Ctrl</kbd>.
 
 > [!WARNING]
@@ -184,7 +186,7 @@ The sidebar shows tags as pills with their number of assets.
 - Right-click it to rename or delete it.
 - Beyond twelve tags, **+ N others** shows the rest.
 
-Renaming a tag to the name of another one merges them.
+If you give a tag the name of another tag at the same level, Pigoune offers to merge them.
 
 #### Nested tags
 
@@ -297,7 +299,7 @@ Annotated images are read as you see them, with their annotations and their crop
 - Printed text is read well, even small, slightly tilted, slightly blurred, in a shadow or light on a dark background. Handwriting, decorative letters and very blurred or strongly distorted text are often missed. When Pigoune is not sure of a word, it leaves it out rather than show a wrong one.
 - An image that only holds one or two letters or digits, such as `A4` or `42`, counts as having no text: lone letters are too often seen by mistake in photos.
 - Choose only the languages you need: each one makes the reading slower. The language of the interface is trusted first when it is one of them. Changing the choice reads every image again.
-- Turning the option off erases the text already read in the open library after about ten seconds, once you stop using Pigoune for a moment. Your other libraries are cleared the next time you open them. Your images, annotations and tags are not touched. If you turn the option on again later, every image is read again.
+- Turning the option off erases the text already read in the open library after about ten seconds, once you stop using Pigoune for a moment. The text read in your other libraries is erased the next time you open them. Your images, annotations and tags are not touched. If you turn the option on again later, every image is read again.
 - The feature is off by default. The Flatpak and the AppImage contain everything it needs. The DEB and RPM packages normally install Tesseract and its languages along with Pigoune; if the setting is greyed out, install them from your distribution. They use lighter language files than the Flatpak and the AppImage, so they misread a little more often.
 - Until you turn it on, the first search without results offers to do it on the spot. After that, a short line reminds you where the option is.
 - Only the first page of a PDF, EPS or Illustrator file is read.
@@ -361,7 +363,7 @@ Colors add up with types and favorites: red and SVG show the red SVG files.
 
 **Orientation** keeps the assets in **Landscape**, **Portrait** or **Square** format. Pick two orientations to see both. An image counts as square when its sides differ by 5% at most.
 
-**Fits My Screen** keeps the images at least as large as the screen Pigoune is shown on, in real pixels, in width and in height, for example 1920 × 1080 or larger. They fill the screen without being enlarged, so without blur. SVG files are always left aside.
+**Fits My Screen** keeps the images at least as large as the screen Pigoune is shown on, in real pixels, in width and in height, for example 1920 × 1080 or larger. They fill the screen without being enlarged, so without blur. Vector files (SVG, SVGZ, PDF, EPS and AI) are never included.
 
 > [!TIP]
 > **Landscape** and **Fits My Screen** together find good wallpapers.
@@ -370,7 +372,7 @@ Colors add up with types and favorites: red and SVG show the red SVG files.
 
 Type in the GNOME search, the overview opened with the <kbd>Super</kbd> key, and Pigoune offers the matching assets with a small preview of each. It searches the same things as the search field in Pigoune.
 
-Pigoune is not in the GNOME search at first: open **Settings**, then **Search**, and turn on **Pigoune**.
+With the Flatpak, Pigoune is not in the GNOME search at first: open **Settings**, then **Search**, and turn on **Pigoune**. With the DEB and RPM packages, it is there right away. The AppImage does not appear in it.
 
 - Click a result: Pigoune opens on **All** with that asset selected.
 - Click the name **Pigoune** above the results: Pigoune opens with your words already typed in the search field.
@@ -509,7 +511,7 @@ Take your assets out of Pigoune, or turn them into something else: a copy, an ex
 | Find look-alikes | **Find Similar…** | [Find similar assets](#find-similar-assets) |
 | Make a wallpaper | **Frame and Set as Wallpaper…** | [Wallpapers](#wallpapers) |
 
-Except for dragging, copying and exporting the whole library, these actions are in the right-click menu of an asset.
+Except for dragging and for exporting the whole library, these actions are in the right-click menu of an asset.
 
 ### Drag and copy
 
@@ -562,7 +564,7 @@ The other formats keep transparency, unless you turn off **Keep Transparency** t
 | **Fill the Screen** | Centers the image, covers the whole screen and cuts what overflows. |
 | **Whole Image** | Keeps the whole image and fills the empty bands with the background color, or leaves them transparent when transparency is kept. |
 
-With the padlock closed, each image keeps its proportions. When you export several images, they all get the same longest side, even when they do not all have the same shape.
+With the padlock closed, each image keeps its proportions. When you export several images with a size in pixels, they all get the same longest side, even when they do not all have the same shape. The size shown at first is that of the first image: to keep the size of each one, choose **%** and 100. As a percentage, each image is resized from its own size.
 
 <details>
 <summary>Good to know</summary>
@@ -774,10 +776,11 @@ Every tool keeps the last settings you used, from one image to the next, until y
 
 A new annotation stays selected: you can move it, resize it by its handles and change its settings right away, with the **Select** tool, which comes back after each drawing. To draw several in a row, double-click the drawing tool or press its letter twice.
 
-- With a drawing tool, click the outline of an annotation to select it, or anywhere else, even inside another annotation, to draw. The **Select** tool selects an annotation by its inside too.
+- A drawing tool always draws, even on top of another annotation. To select an annotation, use the **Select** tool, or hold <kbd>Ctrl</kbd> with a drawing tool.
+- An empty shape is selected by its outline. Once it is selected, you can also drag it by its inside.
 - A selected arrow has a round handle in the middle: drag it to bend the arrow, double-click it to straighten the arrow.
 - A selected bubble has a round handle at the tip of its tail.
-- A selected blur, pixelation or spotlight has a round handle in its center: drag it to move the area with any tool.
+- To move a blur, a pixelation or a spotlight, drag it by its inside with the **Select** tool.
 - The arrow keys nudge the selection by one pixel (ten with <kbd>Shift</kbd>).
 - <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> duplicates it.
 
@@ -817,7 +820,7 @@ Pigoune remembers whether the panel is hidden. None of this changes your annotat
 
 ### Hide what is private
 
-A **Blur** or a **Pixelate** annotation hides what is under it, annotations included. Like every annotation, it never destroys anything: the original file stays as it was imported. It is saved with the other annotations and stays editable: you can move it, resize it or hide it later. Its starting strength follows the size of the image, so that it hides as much on a large photo as on a small one; adjust it if you can still guess what is under it.
+A **Blur** or a **Pixelate** annotation hides what is under it, annotations included. Like every annotation, it never destroys anything: the original file stays as it was imported. It is saved with the other annotations and stays editable: you can move it, resize it or hide it later. Its starting strength follows the size of the image, so that it hides as much on a large photo as on a small one; increase it if you can still guess what is under it.
 
 > [!WARNING]
 > The original image stays in your library, with what you hid. A pixelation with large blocks removes the details it covers, but a light blur is not an anonymization and may be partly recoverable. For anything sensitive, prefer a pixelation or a strong blur, and do not share the original file.
@@ -826,7 +829,7 @@ Pigoune takes this into account:
 
 - If a blur or a pixelation is hidden (with the eye of its layer), some information may be visible again in the result. Pigoune warns you before you **copy**, **export**, **open with another application** or set as **wallpaper** an image that has one, and offers to show it first when you are in the editor.
 - Dragging such an image out of Pigoune is refused until you show the hidden effects again, with no option to continue anyway.
-- Exporting the whole library gives every original **and** a copy of each annotated image, so the originals may contain things that are no longer visible on the annotated copies. Pigoune asks whether you want the originals too before it exports.
+- Exporting the whole library gives every original **and** a copy of each annotated image, so the originals may contain things that are no longer visible on the annotated copies. Pigoune reminds you of this and asks you to confirm before it exports: the originals cannot be left out.
 - **Show in Files** does not ask this question: it reveals a copy of the annotated image in your file manager, where it can then be opened or copied. Check the hidden effects first if that matters.
 
 ### Keep the result
@@ -926,7 +929,7 @@ Pigoune does not quit while a backup is running: wait for it to finish or cancel
 **Restore**: choose **Restore a Backup…** in the main menu. It works even when no library is open.
 
 1. Choose the **Backup** file (a ZIP archive made by Pigoune) and the folder to **Restore In**.
-2. Click **Restore**. Pigoune checks the archive before it copies anything.
+2. Click **Restore**. Pigoune checks the archive as it copies it, and creates no library if the archive is damaged.
 3. **Open the Library** opens the restored library.
 
 A restoration always creates a **new** library next to your others, named like the original (with `(2)` added if that name is taken). It never replaces an existing library. Pigoune refuses a file that is not a backup, a damaged archive, and a backup made by a newer version than yours.
@@ -1003,7 +1006,7 @@ Click **Search**. Pigoune first analyzes in detail, once, the assets that could 
 
 1. Pick the asset to keep with its round button. The largest image is picked first, and this choice deletes nothing.
 2. Tick the box (“Move to Trash”) on each asset you want to remove. Nothing is ticked for you.
-3. Click **Move N Assets to the Trash…**, which appears once something is ticked. A summary shows what is kept and what goes to the trash, with the collections, tags and notes that stay behind.
+3. Click **Move N Assets to the Trash…**, which appears once something is ticked. A summary shows what is kept and what goes to the trash, with the collections, tags and notes that go with it: the asset you keep does not get them.
 4. Confirm. Only the assets you ticked are moved, and **Cancel** changes nothing.
 
 A message lets you undo the move: the assets stay in the trash until you empty it, or for 30 days if it empties itself.

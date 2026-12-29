@@ -95,7 +95,11 @@ body:
     attributes:
       label: Installation
       options:
-        - Flatpak package from a GitHub release
+        - Flatpak from the Pigoune repository (recommended)
+        - Flatpak file from a GitHub release
+        - RPM package
+        - DEB package
+        - AppImage
         - Built from source
         - Other
     validations:

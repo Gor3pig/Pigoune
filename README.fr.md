@@ -201,11 +201,11 @@ Pigoune est un logiciel libre distribué sous licence [GNU GPL v3 ou ultérieure
 Les icônes des collections et des outils d’annotation viennent de [Phosphor Icons](https://phosphoricons.com), distribuées
 sous [licence MIT](crates/pigoune-app/icons/LICENSE-phosphor).
 
-Le paquet Flatpak contient aussi [Ghostscript](https://ghostscript.com), distribué sous
-[licence GNU AGPL v3](https://www.gnu.org/licenses/agpl-3.0.fr.html), que Pigoune lance comme
-programme séparé pour dessiner les fichiers PDF, EPS et AI. Il est compilé à partir de l’archive
-officielle des sources, dont la somme de contrôle est figée dans
-`build-aux/io.github.gor3pig.Pigoune.json`.
+Les paquets Flatpak et AppImage contiennent aussi [Ghostscript](https://ghostscript.com), distribué
+sous [licence GNU AGPL v3](https://www.gnu.org/licenses/agpl-3.0.fr.html), que Pigoune lance comme
+programme séparé pour dessiner les fichiers PDF, EPS et AI. Dans le Flatpak, il est compilé à partir
+de l’archive officielle des sources, dont la somme de contrôle est figée dans
+`build-aux/io.github.gor3pig.Pigoune.json` ; dans l’AppImage, il vient des paquets d’Ubuntu.
 
 Les paquets Flatpak et AppImage contiennent [Tesseract](https://github.com/tesseract-ocr/tesseract) et
 ses modèles de langues, distribués sous [licence Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0),

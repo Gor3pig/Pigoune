@@ -175,10 +175,10 @@ website/film.sh /tmp/pigoune-website
 python3 -m http.server --directory /tmp/pigoune-website
 ```
 
-Then open <http://localhost:8000/>. The `Website` workflow publishes it on GitHub Pages
-whenever `website/`, the icons or the screenshots change on `main`, which only happens when a release is made, and when a release is
-published, together with the signed Flatpak, APT and RPM repositories described in
-[RELEASING.md](RELEASING.md).
+Then open <http://localhost:8000/>. The `Website` workflow publishes it on GitHub Pages when a
+release is published, together with the signed Flatpak, APT and RPM repositories described in
+[RELEASING.md](RELEASING.md). Changes merged into `dev` therefore appear on the website with the next
+release.
 
 ## Releases
 

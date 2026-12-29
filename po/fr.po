@@ -165,8 +165,8 @@ msgstr ""
 "Annotez une capture ou n’importe quelle image sans toucher à l’original"
 
 #: data/io.github.gor3pig.Pigoune.metainfo.xml.in:92
-msgid "Layers, hand-drawn looks and a tools column"
-msgstr "Calques, tracés esquissés et colonne d’outils"
+msgid "Layers, hand-drawn looks and every tool at hand"
+msgstr "Calques, tracés esquissés et tous les outils à portée de main"
 
 #: data/io.github.gor3pig.Pigoune.metainfo.xml.in:129
 msgid ""
