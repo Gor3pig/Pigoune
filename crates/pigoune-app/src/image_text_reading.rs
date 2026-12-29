@@ -19,6 +19,7 @@ use crate::{annotated_files, asset_colors, error_messages, image_check, settings
 
 const DRAWING_PIXELS: u32 = 1600;
 const LONGEST_IMAGE_READ: u64 = 30_000;
+const MOST_PIXELS_READ: u64 = 48_000_000;
 const BATCH: usize = 10;
 const WAITING_AT_ONCE: usize = 200;
 const ENGINE_PROGRAM: &str = "tesseract";
@@ -708,22 +709,40 @@ fn waiting_image(asset: &Asset, annotation: Option<AnnotationRender>) -> Waiting
         file: None,
         size: known_size(asset),
         work: Work::of(asset),
-        pixels: shown_shape(asset, annotation.as_ref())
-            .map_or(usual, |shape| pixels_to_read(usual, shape)),
+        pixels: shown_shapes(asset, annotation.as_ref()).map_or(usual, |(capture, whole)| {
+            pixels_to_read_inside(usual, capture, whole)
+        }),
         annotation,
     }
 }
 
-fn shown_shape(asset: &Asset, annotation: Option<&AnnotationRender>) -> Option<(u32, u32)> {
+fn shown_shapes(
+    asset: &Asset,
+    annotation: Option<&AnnotationRender>,
+) -> Option<((u32, u32), (u32, u32))> {
     let natural = asset.dimensions.map(|size| (size.width(), size.height()));
     let Some(document) =
         annotation.and_then(|render| AnnotationDocument::from_json(&render.document).ok())
     else {
-        return natural;
+        return natural.map(|natural| (natural, natural));
     };
-    natural
-        .or_else(|| document.crop.map(|crop| (crop.width, crop.height)))
-        .map(|natural| document.final_size(natural))
+    let crop = document.crop.map(|crop| (crop.width, crop.height));
+    let natural = natural.or(crop)?;
+    Some((crop.unwrap_or(natural), document.final_size(natural)))
+}
+
+fn pixels_to_read_inside(usual: u32, capture: (u32, u32), whole: (u32, u32)) -> u32 {
+    let plain = pixels_to_read(usual, whole);
+    let longest = |(width, height): (u32, u32)| u64::from(width.max(height).max(1));
+    let shortest = |(width, height): (u32, u32)| u64::from(width.min(height).max(1));
+    if capture == whole || longest(capture) <= shortest(capture) * 2 {
+        return plain;
+    }
+    let alone = u64::from(pixels_to_read(usual, capture)).min(longest(capture));
+    let wanted = alone * longest(whole) / longest(capture);
+    let affordable = (MOST_PIXELS_READ * longest(whole) / shortest(whole)).isqrt();
+    let enough = wanted.min(affordable).min(LONGEST_IMAGE_READ);
+    u32::try_from(enough).unwrap_or(plain).max(plain)
 }
 
 fn pixels_to_read(usual: u32, (width, height): (u32, u32)) -> u32 {
@@ -738,7 +757,9 @@ fn pixels_to_read(usual: u32, (width, height): (u32, u32)) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{DRAWING_PIXELS, LONGEST_PAGE_SIDE, languages_to_read, pixels_to_read};
+    use super::{
+        DRAWING_PIXELS, LONGEST_PAGE_SIDE, languages_to_read, pixels_to_read, pixels_to_read_inside,
+    };
 
     #[test]
     fn only_a_long_image_is_read_at_a_larger_size() {
@@ -748,6 +769,19 @@ mod tests {
         assert_eq!(pixels_to_read(LONGEST_PAGE_SIDE, (1920, 9600)), 8000);
         assert_eq!(pixels_to_read(LONGEST_PAGE_SIDE, (12_000, 300)), 30_000);
         assert_eq!(pixels_to_read(DRAWING_PIXELS, (100, 1000)), 8000);
+    }
+
+    #[test]
+    fn a_dressing_never_makes_a_long_capture_too_small_to_read() {
+        let read = |capture, whole| pixels_to_read_inside(LONGEST_PAGE_SIDE, capture, whole);
+        for size in [(1920, 1080), (1080, 2160), (1200, 8000), (12_000, 300)] {
+            assert_eq!(read(size, size), pixels_to_read(LONGEST_PAGE_SIDE, size));
+        }
+        assert_eq!(read((3840, 2160), (4400, 2720)), LONGEST_PAGE_SIDE);
+        assert_eq!(read((1200, 8000), (8384, 8384)), 6928);
+        assert_eq!(read((1200, 8000), (14_905, 8384)), 9237);
+        assert_eq!(read((300, 900), (1000, 1000)), LONGEST_PAGE_SIDE);
+        assert_eq!(read((8000, 20), (8003, 23)), 30_000);
     }
 
     fn codes(codes: &[&str]) -> Vec<String> {
