@@ -1,4 +1,4 @@
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::io::Write;
 use std::net::TcpListener;
@@ -149,6 +149,69 @@ fn the_tag_editor_stays_short_whatever_the_number_of_tags() {
     assert!(none < 50, "an empty field stays one line high: {none}");
     assert!(two < 145, "a few tags keep their usual room: {two}");
     assert!(many <= 260, "the field scrolls instead of growing: {many}");
+}
+
+fn a_typed_tag_reuses_the_one_that_exists_in_a_branch() {
+    let folder = Folder::new("typed-tags");
+    let mut library = library_with(&folder, "Typed", "Alpha", &PICTURES[..1]);
+    let asset = library.visible_assets().expect("assets")[0].id;
+    let _rig = rig();
+    for name in ["animals/cat", "animals/birds", "games/birds"] {
+        library
+            .apply_tag_command(&TagCommand::Add {
+                assets: vec![asset],
+                name: name.to_owned(),
+            })
+            .expect("the tag is added");
+    }
+    let tags = library.tags().expect("tags");
+    let editor = PigouneTagEditor::default();
+    editor.show_tags(Vec::new(), tags);
+    let window = gtk::Window::builder().child(&editor).build();
+    window.present();
+    editor.focus_entry();
+    pump(LONG);
+    let added = Rc::new(RefCell::new(Vec::new()));
+    editor.connect_added({
+        let added = added.clone();
+        move |names| added.borrow_mut().extend(names)
+    });
+    let entry = editor.imp().entry.get().expect("an entry").clone();
+    let typed = |text: &str| {
+        entry.set_text(text);
+        pump(SHORT);
+        (added.take(), entry.text().to_string())
+    };
+    let done = |name: &str| (vec![name.to_owned()], String::new());
+
+    assert_eq!(typed("cat "), done("animals/cat"));
+    assert_eq!(typed("cat,"), done("animals/cat"));
+    assert_eq!(typed("animals "), done("animals"));
+    assert_eq!(typed("dog "), done("dog"));
+    assert_eq!(typed("birds,"), (Vec::new(), "birds ".to_owned()));
+    assert_eq!(
+        *editor.imp().offers.borrow(),
+        ["animals/birds", "games/birds"]
+    );
+    let popover = editor.imp().popover.get().expect("a list").clone();
+    assert!(popover.is_visible(), "the branches are offered at once");
+    assert_eq!(
+        typed("birds dog ca"),
+        (vec!["dog".to_owned()], "birds ca".to_owned())
+    );
+
+    let row = editor
+        .imp()
+        .suggestions
+        .get()
+        .and_then(|list| list.row_at_index(1))
+        .expect("the second branch is offered");
+    row.emit_activate();
+    pump(SHORT);
+
+    assert_eq!(added.take(), ["games/birds"]);
+    assert_eq!(entry.text(), "ca", "what was typed next is kept");
+    window.destroy();
 }
 
 fn picture() -> gtk::gdk::Texture {
@@ -5693,7 +5756,7 @@ fn files_that_cannot_be_deleted_are_told_even_in_another_library() {
     assert!(last_toast().starts_with(&name), "{}", last_toast());
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 176] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 177] = [
     (
         "what_is_copied_after_images_is_never_replaced_by_them",
         what_is_copied_after_images_is_never_replaced_by_them,
@@ -6189,6 +6252,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 176] = [
     (
         "removing_a_tag_puts_the_images_sorted_by_tag_back_in_order",
         removing_a_tag_puts_the_images_sorted_by_tag_back_in_order,
+    ),
+    (
+        "a_typed_tag_reuses_the_one_that_exists_in_a_branch",
+        a_typed_tag_reuses_the_one_that_exists_in_a_branch,
     ),
     (
         "the_tag_editor_stays_short_whatever_the_number_of_tags",

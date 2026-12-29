@@ -135,6 +135,42 @@ pub fn enter_target(all: &[Tag], typed: &str) -> EnterTarget {
     }
 }
 
+pub struct TypedTags {
+    pub finished: Vec<String>,
+    pub kept: String,
+}
+
+pub fn typed_tags(all: &[Tag], text: &str) -> TypedTags {
+    let (names, being_typed) = split_finished(text);
+    let mut finished = Vec::new();
+    let mut kept = String::new();
+    for name in names {
+        match enter_target(all, &name) {
+            EnterTarget::Use(path) => finished.push(path),
+            EnterTarget::Ambiguous => {
+                kept.push_str(&name);
+                kept.push(' ');
+            }
+        }
+    }
+    kept.push_str(&being_typed);
+    TypedTags { finished, kept }
+}
+
+pub fn first_waiting_name(text: &str) -> Option<String> {
+    split_finished(text).0.into_iter().next()
+}
+
+pub fn without_first_waiting_name(text: &str) -> String {
+    let (names, being_typed) = split_finished(text);
+    names
+        .into_iter()
+        .skip(1)
+        .chain([being_typed])
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 pub fn create_offer(all: &[Tag], typed: &str) -> Option<CreateOffer> {
     let path = shortened(typed.trim());
     let (parents, name) = path.rsplit_once(LEVEL_SEPARATOR)?;
@@ -158,8 +194,8 @@ mod tests {
     use pigoune_core::{Tag, TagId};
 
     use super::{
-        EnterTarget, create_offer, enter_target, fragment_being_typed, names_in, path_of,
-        split_finished, suggestions,
+        EnterTarget, create_offer, enter_target, first_waiting_name, fragment_being_typed,
+        names_in, path_of, split_finished, suggestions, typed_tags, without_first_waiting_name,
     };
 
     fn tag(number: u8, name: &str) -> Tag {
@@ -421,6 +457,55 @@ mod tests {
         ];
 
         assert_eq!(used(enter_target(&all, "Birds")), "ambiguous");
+    }
+
+    fn birds_in_two_branches() -> [Tag; 5] {
+        let animals = tag(1, "Animals");
+        let games = tag(2, "Games");
+        [
+            animals.clone(),
+            games.clone(),
+            child(3, "Birds", &animals),
+            child(4, "Birds", &games),
+            child(5, "Cat", &animals),
+        ]
+    }
+
+    #[test]
+    fn a_space_or_a_comma_reuses_the_same_tag_as_enter() {
+        let all = birds_in_two_branches();
+        for text in ["cat ", "cat,", "Cat\u{a0}"] {
+            let typed = typed_tags(&all, text);
+            assert_eq!(typed.finished, ["Animals/Cat"], "{text:?}");
+            assert_eq!(typed.kept, "");
+        }
+
+        let typed = typed_tags(&all, "fish games animals/dog ca");
+        assert_eq!(typed.finished, ["fish", "games", "animals/dog"]);
+        assert_eq!(typed.kept, "ca");
+    }
+
+    #[test]
+    fn a_name_shared_by_several_nested_tags_waits_for_a_choice() {
+        let all = birds_in_two_branches();
+
+        let typed = typed_tags(&all, "cat,birds,fi");
+
+        assert_eq!(typed.finished, ["Animals/Cat"]);
+        assert_eq!(typed.kept, "birds fi");
+        let again = typed_tags(&all, &typed.kept);
+        assert!(again.finished.is_empty());
+        assert_eq!(again.kept, typed.kept);
+        assert_eq!(first_waiting_name(&typed.kept).as_deref(), Some("birds"));
+        assert_eq!(without_first_waiting_name(&typed.kept), "fi");
+    }
+
+    #[test]
+    fn nothing_waits_while_a_single_name_is_typed() {
+        assert_eq!(first_waiting_name("birds"), None);
+        assert_eq!(without_first_waiting_name("birds"), "birds");
+        assert_eq!(without_first_waiting_name("birds "), "");
+        assert_eq!(without_first_waiting_name("birds owls ca"), "owls ca");
     }
 
     #[test]

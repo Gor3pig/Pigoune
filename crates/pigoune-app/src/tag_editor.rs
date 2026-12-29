@@ -339,13 +339,14 @@ impl PigouneTagEditor {
     fn on_text_changed(&self) {
         let entry = part(&self.imp().entry);
         let text = entry.text();
-        let (finished, rest) = tag_input::split_finished(&text);
-        if rest != text.as_str() {
+        let tag_input::TypedTags { finished, kept } =
+            tag_input::typed_tags(&self.imp().all.borrow(), &text);
+        if kept != text.as_str() {
             glib::idle_add_local_once(glib::clone!(
                 #[weak]
                 entry,
                 move || {
-                    entry.set_text(&rest);
+                    entry.set_text(&kept);
                     entry.set_position(-1);
                 }
             ));
@@ -397,8 +398,12 @@ impl PigouneTagEditor {
         let current_ids: Vec<TagId> = imp.current.borrow().iter().map(|tag| tag.id).collect();
         let text = entry.text();
         let all = imp.all.borrow();
-        let typed = tag_input::fragment_being_typed(&text);
-        let found = tag_input::suggestions(&all, typed, &current_ids);
+        let waiting = tag_input::first_waiting_name(&text);
+        let (typed, already) = match &waiting {
+            Some(name) => (name.as_str(), &[][..]),
+            None => (tag_input::fragment_being_typed(&text), &current_ids[..]),
+        };
+        let found = tag_input::suggestions(&all, typed, already);
         let mut offers = Vec::new();
         for tag in &found {
             list.append(&suggestion_row(&all, tag));
@@ -436,12 +441,19 @@ impl PigouneTagEditor {
             return;
         };
         let entry = part(&imp.entry);
+        let text = entry.text();
+        let left = match tag_input::first_waiting_name(&text) {
+            Some(_) => tag_input::without_first_waiting_name(&text),
+            None => String::new(),
+        };
         part(&imp.popover).popdown();
         entry.set_text("");
         if let Some(on_added) = imp.on_added.borrow().as_ref() {
             on_added(vec![path]);
         }
         entry.grab_focus();
+        entry.set_text(&left);
+        entry.set_position(-1);
     }
 
     fn submit(&self) {

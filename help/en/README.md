@@ -198,7 +198,7 @@ Type a path with a slash, for example `animals/goat`, to create or reuse each le
 | What | How it works |
 |---|---|
 | **Suggestions** | Typing `animals/` suggests its sub-tags, and every suggestion shows its parents. |
-| **Plain name** | A plain name followed by <kbd>Enter</kbd> reuses that tag wherever it is. If several tags share it, pick one in the list. |
+| **Plain name** | A plain name ended with <kbd>Enter</kbd>, <kbd>Space</kbd> or a comma reuses that tag wherever it is. If several tags share it, pick one in the list. |
 | **Same name** | The same name can exist in two different branches, but not twice at the same level. |
 | **Search** | Searching a parent's name also finds the assets of its sub-tags. |
 

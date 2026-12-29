@@ -198,7 +198,7 @@ Tapez un chemin avec une barre oblique, par exemple `animaux/chèvre`, pour cré
 | Sujet | Fonctionnement |
 |---|---|
 | **Suggestions** | Taper `animaux/` propose ses sous-tags, et chaque suggestion montre ses parents. |
-| **Nom simple** | Un nom simple suivi de <kbd>Entrée</kbd> réutilise le tag de ce nom où qu’il soit. Si plusieurs tags le portent, choisissez le bon dans la liste. |
+| **Nom simple** | Un nom simple validé par <kbd>Entrée</kbd>, la barre d’espace ou une virgule réutilise le tag de ce nom où qu’il soit. Si plusieurs tags le portent, choisissez le bon dans la liste. |
 | **Même nom** | Le même nom peut exister dans deux branches différentes, mais pas deux fois au même niveau. |
 | **Recherche** | Chercher le nom d’un parent trouve aussi les éléments de ses sous-tags. |
 
