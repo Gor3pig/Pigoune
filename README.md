@@ -35,7 +35,7 @@ Your original files are never touched.
 <tr>
 <td width="33%" valign="top">
 
-**Drop**<br>Files and folders, any common format, duplicates spotted, or Open With from Files.
+**Drop**<br>Files and folders, dropped or sent by Open With from Files, in any common format. Duplicates are spotted.
 
 </td>
 <td width="33%" valign="top">
@@ -45,7 +45,7 @@ Your original files are never touched.
 </td>
 <td width="33%" valign="top">
 
-**Find**<br>Instant search and filters, even among thousands, also from the GNOME search, and even by the text inside your images.
+**Find**<br>Instant search and filters, even among thousands of assets, from the GNOME search too, and by the text inside your images.
 
 </td>
 </tr>
@@ -86,14 +86,17 @@ Search the Text in Images**. [Learn more](help/en/README.md#text-in-images)
 ### Recommended: Flatpak
 
 Flatpak is the recommended way to install Pigoune. It works on any distribution, the Software app
-updates Pigoune with signed updates, and the application runs in a full sandbox. Prefer it whenever
+keeps Pigoune up to date with signed updates, and Pigoune runs in a full sandbox. Prefer it whenever
 you can.
+
+Pigoune runs on any Linux distribution that supports Flatpak, on a 64-bit Intel or AMD PC. There
+is no version for Windows, macOS or ARM devices. The application is available in 8 languages.
 
 #### 1. Set up Flatpak
 
 Fedora, Linux Mint, Pop!_OS and many other distributions ship Flatpak already. On Ubuntu and a
 few others, follow the [official guide for your distribution](https://flathub.org/setup) first,
-then restart your session.
+then restart your computer.
 
 #### 2. Install Pigoune
 
@@ -106,27 +109,25 @@ flatpak install --user https://gor3pig.github.io/Pigoune/pigoune.flatpakref
 
 #### 3. Stay up to date
 
-Pigoune is updated like your other apps: the Software app offers each new version, and every update is signed. The `.flatpak` file of
-each version is also attached to its [release](https://github.com/Gor3pig/Pigoune/releases), and
-you can build Pigoune yourself by following [CONTRIBUTING.md](CONTRIBUTING.md).
+Pigoune is updated like your other apps: the Software app offers each new version, and every update
+is signed.
 
-Pigoune runs on any Linux distribution that supports Flatpak, on a 64-bit Intel or AMD PC. There
-is no version for Windows, macOS or ARM devices. The application is available in 8 languages.
+Other ways to get the Flatpak: the `.flatpak` file attached to each
+[release](https://github.com/Gor3pig/Pigoune/releases), or your own build, by following
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Other formats
 
-Each release also carries an RPM package, a DEB package and an AppImage. They are secondary choices
-for people who cannot use Flatpak: only the Flatpak updates itself from Software, but the RPM and DEB packages
-come with a signed repository you add once, and the AppImage can be updated with an AppImage
-manager. Flatpak remains the recommended and best supported format.
+Each [release](https://github.com/Gor3pig/Pigoune/releases) also carries an RPM package, a DEB
+package and an AppImage. They are secondary choices for people who cannot use Flatpak, which remains
+the recommended and best supported format. The RPM and DEB packages are updated with your system once
+you have added their signed repository; the AppImage is updated with an AppImage manager.
 
 #### RPM package
 
-Each [release](https://github.com/Gor3pig/Pigoune/releases) also carries an `.rpm` package for
-Fedora 44 and later and for openSUSE Tumbleweed, which provide the GTK 4.22 and libadwaita 1.9
-that Pigoune needs. Older distributions, such as openSUSE Leap, RHEL, AlmaLinux and Rocky Linux,
-are too old for it. To receive updates with the rest of your system, add the signed Pigoune
-repository and install from it:
+For Fedora 44 and later and for openSUSE Tumbleweed, which provide the GTK 4.22 and libadwaita 1.9
+that Pigoune needs. openSUSE Leap, RHEL, AlmaLinux and Rocky Linux are too old for it. Add the signed
+Pigoune repository to receive updates with the rest of your system:
 
 ```sh
 sudo curl -fsSL https://gor3pig.github.io/Pigoune/rpm/pigoune.repo -o /etc/yum.repos.d/pigoune.repo
@@ -141,10 +142,9 @@ update itself.
 
 #### DEB package
 
-Each release also carries a `.deb` package for Ubuntu 26.04 LTS and later and for Debian testing
-(and the next stable Debian), which provide the GTK 4.22 and libadwaita 1.9 that Pigoune needs.
-Ubuntu 24.04 LTS and Debian 13 are too old for it. To receive updates with `apt upgrade`, add the
-signed Pigoune repository and install from it:
+For Ubuntu 26.04 LTS and later and for Debian testing (and the next stable Debian), which provide the
+GTK 4.22 and libadwaita 1.9 that Pigoune needs. Ubuntu 24.04 LTS and Debian 13 are too old for it.
+Add the signed Pigoune repository to receive updates with `apt upgrade`:
 
 ```sh
 sudo install -d -m 0755 /etc/apt/keyrings
@@ -159,9 +159,9 @@ You can also download the package from the release and install it with
 
 #### AppImage
 
-Each release also carries an `AppImage` that runs on most recent 64-bit Intel or AMD distributions,
-including the ones too old for the packages above (it carries its own GTK, libadwaita, image
-decoders, Ghostscript and Tesseract). Download it, make it executable and run it:
+For most recent 64-bit Intel or AMD distributions, including the ones too old for the packages above:
+it carries its own GTK, libadwaita, image decoders, Ghostscript and Tesseract. Download it, make it
+executable and run it:
 
 ```sh
 chmod +x Pigoune-*-x86_64.AppImage
@@ -169,15 +169,14 @@ chmod +x Pigoune-*-x86_64.AppImage
 ```
 
 It needs FUSE 3 (the `fusermount3` command, installed on most desktops); without it, start it with
-`APPIMAGE_EXTRACT_AND_RUN=1`. It does not update itself (see below), it does not appear in the application
-menu or in the GNOME search, and, unlike the other formats, it decodes images without the extra
-sandbox. Prefer Flatpak when you can.
+`APPIMAGE_EXTRACT_AND_RUN=1`. It does not appear in the application menu or in the GNOME search and,
+unlike the other formats, it decodes images without the extra sandbox.
 
-It carries update information, and each release attaches a `.AppImage.zsync` file, so tools such as
+It does not update itself, and Pigoune never checks for updates, but tools such as
 [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate) or
 [AppManager](https://github.com/kem-a/AppManager) can find new versions and download only what
-changed. Pigoune itself never checks for updates, and these updates are not signed, unlike those of
-the Flatpak repository.
+changed, thanks to the `.AppImage.zsync` file of each release. These updates are not signed, unlike
+those of the Flatpak repository.
 
 ## User guide
 

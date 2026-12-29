@@ -19,7 +19,7 @@ msgstr "Pigoune"
 #: data/io.github.gor3pig.Pigoune.desktop.in:4
 #: data/io.github.gor3pig.Pigoune.metainfo.xml.in:8
 msgid "Organize, find and reuse your graphic assets"
-msgstr "Rangez, retrouvez et réutilisez vos éléments graphiques"
+msgstr "Organisez, retrouvez et réutilisez vos éléments graphiques"
 
 #: data/io.github.gor3pig.Pigoune.desktop.in:11
 msgid "icons;logos;illustrations;svg;assets;library;graphics;text;ocr;"
@@ -94,7 +94,7 @@ msgstr ""
 #: data/io.github.gor3pig.Pigoune.metainfo.xml.in:23
 msgid "Take screenshots or paste images and annotate them in the app"
 msgstr ""
-"Faire des captures d’écran ou coller des images et les annoter dans "
+"Faites des captures d’écran ou collez des images, et annotez-les dans "
 "l’application"
 
 #: data/io.github.gor3pig.Pigoune.metainfo.xml.in:24
@@ -126,11 +126,12 @@ msgstr "Renommez plusieurs éléments d’un coup, avec aperçu en direct"
 
 #: data/io.github.gor3pig.Pigoune.metainfo.xml.in:48
 msgid "Narrow down your library with search and filters"
-msgstr "Affinez votre bibliothèque avec la recherche et les filtres"
+msgstr "Trouvez le bon élément avec la recherche et les filtres"
 
 #: data/io.github.gor3pig.Pigoune.metainfo.xml.in:52
 msgid "Look closely at an asset and step through its animation"
-msgstr "Examinez un élément de près et parcourez son animation"
+msgstr ""
+"Examinez un élément de près et parcourez son animation image par image"
 
 #: data/io.github.gor3pig.Pigoune.metainfo.xml.in:56
 msgid "Convert assets to PNG, JPEG, WebP, AVIF or ICO"
@@ -147,8 +148,7 @@ msgstr "Combinez les mots avec « et » ou « ou » d’un simple clic"
 #: data/io.github.gor3pig.Pigoune.metainfo.xml.in:68
 msgid "Save a search as a smart collection that fills itself"
 msgstr ""
-"Enregistrez une recherche dans une collection dynamique qui se remplit toute "
-"seule"
+"Transformez une recherche en collection dynamique qui se remplit toute seule"
 
 #: data/io.github.gor3pig.Pigoune.metainfo.xml.in:72
 msgid "Find the images that fit your screen"
