@@ -94,6 +94,13 @@ attached to the draft: the Flatpak package `pigoune-X.Y.Z.flatpak` (the recommen
 job of the release workflow, `complete`, fails when one of them is missing, so a failed
 package job must be fixed and rebuilt (see the last section) before publishing.
 
+Each package job also attests its file with `actions/attest`: GitHub signs a public record that ties
+the file to this repository, to the commit and to the workflow that built it. `complete` downloads
+the four packages from the draft and fails if an attestation is missing or does not match. An
+attestation cannot be erased from the public log, and it must describe the file that is
+published: never replace a package of the draft by hand, rebuild it with the workflow. Releases up to
+4.3.3 have no build attestation.
+
 The DEB and AppImage jobs, like the `Check` workflow, install Rust with
 `.github/ci/install-rust.sh`: it downloads the installer at a pinned version and checks its
 `sha256`, to update together.

@@ -181,6 +181,17 @@ comme [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate) ou
 télécharger que ce qui a changé, grâce au fichier `.AppImage.zsync` de chaque publication. Ces mises à
 jour ne sont pas signées, contrairement à celles du dépôt Flatpak.
 
+### Vérifier un fichier téléchargé
+
+Après la version 4.3.3, chaque paquet joint à une publication porte une attestation : une preuve publique
+qu’il a été fabriqué par ce dépôt. C’est facultatif, et surtout utile pour le paquet DEB et l’AppImage,
+qui ne sont pas signés eux-mêmes. Avec [GitHub CLI](https://cli.github.com/) installé et connecté à un compte, lancez cette
+commande sur le fichier téléchargé, par exemple :
+
+```sh
+gh attestation verify pigoune_*_amd64.deb --repo Gor3pig/Pigoune
+```
+
 ## Guide d’utilisation
 
 Le [guide d’utilisation](help/fr/README.md) présente pas à pas tout ce que Pigoune sait faire.

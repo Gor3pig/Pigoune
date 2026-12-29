@@ -178,6 +178,17 @@ It does not update itself, and Pigoune never checks for updates, but tools such 
 changed, thanks to the `.AppImage.zsync` file of each release. These updates are not signed, unlike
 those of the Flatpak repository.
 
+### Check a downloaded file
+
+After version 4.3.3, each package attached to a release carries an attestation: a public proof that it
+was built by this repository. It is optional, and useful mostly for the DEB package and the
+AppImage, which are not signed themselves. With the [GitHub CLI](https://cli.github.com/) installed and signed in, run
+this command on the file you downloaded, for example:
+
+```sh
+gh attestation verify pigoune_*_amd64.deb --repo Gor3pig/Pigoune
+```
+
 ## User guide
 
 The [user guide](help/en/README.md) walks you through everything Pigoune can do. In the app, it
