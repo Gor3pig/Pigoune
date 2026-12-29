@@ -6,14 +6,14 @@ use adw::subclass::prelude::*;
 use gettextrs::gettext;
 use gtk::{gdk, gio, glib, graphene};
 
-use pigoune_core::annotations::{AnnotationDocument, Crop};
+use pigoune_core::annotations::AnnotationDocument;
 use pigoune_core::{Asset, Dimensions, PsdError, XcfError};
 
 use crate::animation_player::{AnimationPlayer, PlaybackState};
 use crate::annotated_files::VECTOR_PIXELS;
 use crate::asset_facts;
 use crate::asset_object::PigouneAssetObject;
-use crate::compare_hold::{Comparison, Original, PressOutcome, Region, region_of};
+use crate::compare_hold::{Comparison, Inset, NO_INSET, Original, PressOutcome, Region, region_of};
 use crate::page_renderer::PageProblem;
 use crate::shortcuts;
 use crate::swipe_steps;
@@ -139,7 +139,7 @@ mod imp {
         #[template_child]
         pub compare_stack: TemplateChild<gtk::Stack>,
         pub compare: Cell<crate::compare_hold::Comparison>,
-        pub compare_crop: Cell<Option<pigoune_core::annotations::Crop>>,
+        pub compare_document: RefCell<pigoune_core::annotations::AnnotationDocument>,
         pub compare_loading: RefCell<Option<glib::JoinHandle<()>>>,
         pub compare_animation: RefCell<Option<adw::TimedAnimation>>,
         pub compare_window: RefCell<Option<(glib::WeakRef<gtk::Window>, glib::SignalHandlerId)>>,
@@ -1320,7 +1320,7 @@ impl PigouneAssetPreview {
         imp.zoom_view.set_comparison(None);
         let Some(render) = asset.annotation() else {
             imp.compare.set(Comparison::default());
-            imp.compare_crop.set(None);
+            imp.compare_document.take();
             imp.compare_button.set_visible(false);
             return;
         };
@@ -1328,10 +1328,8 @@ impl PigouneAssetPreview {
             .asset()
             .dimensions
             .map(|dimensions| (dimensions.width(), dimensions.height()));
-        let crop = AnnotationDocument::from_json(&render.document)
-            .ok()
-            .map(|document| document.crop);
-        let available = crop.is_some()
+        let document = AnnotationDocument::from_json(&render.document).ok();
+        let available = document.is_some()
             && asset
                 .readable_source()
                 .is_some_and(|source| source.is_file());
@@ -1339,7 +1337,7 @@ impl PigouneAssetPreview {
         let mut comparison = imp.compare.get();
         let generation = comparison.show_image(available, pixels);
         imp.compare.set(comparison);
-        imp.compare_crop.set(crop.flatten());
+        imp.compare_document.replace(document.unwrap_or_default());
         imp.compare_button.set_visible(true);
         self.update_comparison_button();
         if comparison.original() == Original::Preparing {
@@ -1355,7 +1353,7 @@ impl PigouneAssetPreview {
         let Some(file) = asset.readable_source() else {
             return;
         };
-        let pixels = if imp.compare_crop.get().is_some() {
+        let pixels = if imp.compare_document.borrow().crop.is_some() {
             VECTOR_PIXELS
         } else {
             self.render_pixels()
@@ -1382,10 +1380,10 @@ impl PigouneAssetPreview {
         }
         let region = texture
             .as_ref()
-            .and_then(|texture| shown_region(imp.compare_crop.get(), texture));
+            .and_then(|texture| shown_region(&imp.compare_document.borrow(), texture));
         let usable = texture.is_some() && region.is_some();
-        if let (Some(texture), Some(region)) = (texture, region) {
-            imp.zoom_view.set_comparison(Some((texture, region)));
+        if let (Some(texture), Some((region, inset))) = (texture, region) {
+            imp.zoom_view.set_comparison(Some((texture, region, inset)));
         }
         let reveal = comparison.loaded(generation, usable);
         imp.compare.set(comparison);
@@ -1615,8 +1613,8 @@ fn neighbour(current: u32, offset: i32, count: u32) -> Option<u32> {
         .filter(|position| *position < count)
 }
 
-fn shown_region(crop: Option<Crop>, original: &gdk::Texture) -> Option<Region> {
-    let crop = crop.map(|crop| {
+fn shown_region(document: &AnnotationDocument, original: &gdk::Texture) -> Option<(Region, Inset)> {
+    let crop = document.crop.map(|crop| {
         (
             f64::from(crop.x),
             f64::from(crop.y),
@@ -1627,7 +1625,16 @@ fn shown_region(crop: Option<Crop>, original: &gdk::Texture) -> Option<Region> {
     let sides = u32::try_from(original.width())
         .ok()
         .zip(u32::try_from(original.height()).ok());
-    region_of(crop, sides)
+    let region = region_of(crop, sides)?;
+    let inset = document.shown_dressing().map_or(NO_INSET, |dressing| {
+        let (width, height) = crop.map_or_else(
+            || (f64::from(original.width()), f64::from(original.height())),
+            |(_, _, width, height)| (width, height),
+        );
+        let (across, down) = dressing.margin_shares(width, height);
+        Inset { across, down }
+    });
+    Some((region, inset))
 }
 
 fn context_menu_model(favorite: bool, editing: bool) -> gio::MenuModel {

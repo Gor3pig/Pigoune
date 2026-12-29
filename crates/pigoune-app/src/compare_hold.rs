@@ -31,6 +31,17 @@ pub const WHOLE: Region = Region {
     height: 1.0,
 };
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Inset {
+    pub across: f64,
+    pub down: f64,
+}
+
+pub const NO_INSET: Inset = Inset {
+    across: 0.0,
+    down: 0.0,
+};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Comparison {
     generation: u64,
@@ -142,6 +153,23 @@ pub fn region_of(crop: Option<(f64, f64, f64, f64)>, size: Option<(u32, u32)>) -
         width: (right - left) / full_width,
         height: (bottom - top) / full_height,
     })
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "screen coordinates fit easily in f32"
+)]
+#[must_use]
+pub fn inside(bounds: (f32, f32, f32, f32), inset: Inset) -> (f32, f32, f32, f32) {
+    let (x, y, width, height) = bounds;
+    let across = (f64::from(width) * inset.across) as f32;
+    let down = (f64::from(height) * inset.down) as f32;
+    (
+        x + across,
+        y + down,
+        width - across * 2.0,
+        height - down * 2.0,
+    )
 }
 
 #[must_use]
@@ -313,6 +341,17 @@ mod tests {
         let (left, top, width, height) = destination((10.0, 20.0, 200.0, 100.0), region);
         assert_eq!((width, height), (400.0, 200.0));
         assert_eq!((left, top), (10.0 - 100.0, 20.0 - 50.0));
+    }
+
+    #[test]
+    fn the_original_of_a_dressed_image_stays_where_the_capture_is() {
+        let bounds = (10.0, 20.0, 200.0, 100.0);
+        assert_eq!(inside(bounds, NO_INSET), bounds);
+        let inset = Inset {
+            across: 0.1,
+            down: 0.2,
+        };
+        assert_eq!(inside(bounds, inset), (30.0, 40.0, 160.0, 60.0));
     }
 
     #[test]

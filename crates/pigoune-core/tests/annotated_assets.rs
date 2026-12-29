@@ -3,7 +3,8 @@ use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 
 use pigoune_core::annotations::{
-    AnnotationDocument, AnnotationObject, BLUR, DocumentError, Geometry, Options, Rect, Shape,
+    AnnotationDocument, AnnotationObject, BLUR, Background, DocumentError, Dressing, Geometry,
+    Options, Rect, Shape,
 };
 use pigoune_core::{
     AnnotatedError, AssetCommand, AssetId, AssetView, ImportOutcome, Library, TagCommand, TextField,
@@ -192,6 +193,73 @@ fn saving_an_empty_document_removes_the_annotations() {
         .expect("emptied");
     assert!(fixture.library.annotations(id).expect("q").is_none());
     assert!(fixture.library.annotated_ids().expect("ids").is_empty());
+}
+
+fn dressed_document() -> AnnotationDocument {
+    let mut document = AnnotationDocument::default();
+    document.dressing = Some(Dressing::new(Background::Transparent, 8, 16, 55));
+    document
+}
+
+#[test]
+fn an_image_that_is_only_dressed_keeps_its_dressing_and_its_file() {
+    let mut fixture = Fixture::new();
+    let id = fixture.import("a.png", 1);
+    let before = fs::read(fixture.stored_file(id)).expect("read");
+    fixture
+        .library
+        .save_annotations(id, &dressed_document())
+        .expect("saved");
+    assert_eq!(
+        fixture.library.annotation_document(id).expect("q"),
+        Some(dressed_document())
+    );
+    assert!(
+        fixture
+            .library
+            .annotated_ids()
+            .expect("listed")
+            .contains(&id)
+    );
+    assert_eq!(fs::read(fixture.stored_file(id)).expect("read"), before);
+    let dressed_key = fixture
+        .library
+        .annotation_render(id)
+        .expect("q")
+        .expect("render")
+        .key;
+    let mut wider = dressed_document();
+    wider.dressing = Some(Dressing::new(Background::Transparent, 9, 16, 55));
+    fixture.library.save_annotations(id, &wider).expect("saved");
+    assert_ne!(
+        fixture
+            .library
+            .annotation_render(id)
+            .expect("q")
+            .expect("render")
+            .key,
+        dressed_key,
+        "another margin is another picture"
+    );
+    fixture
+        .library
+        .save_annotations(id, &AnnotationDocument::default())
+        .expect("saved");
+    assert_eq!(fixture.library.annotations(id).expect("q"), None);
+}
+
+#[test]
+fn a_new_capture_that_is_only_dressed_is_imported_with_its_dressing() {
+    let mut fixture = Fixture::new();
+    let path = fixture.png("capture.png", 7);
+    let id = fixture
+        .library
+        .import_with_annotations(&path, &dressed_document())
+        .expect("imported");
+    assert_eq!(
+        fixture.library.annotation_document(id).expect("q"),
+        Some(dressed_document())
+    );
 }
 
 #[test]

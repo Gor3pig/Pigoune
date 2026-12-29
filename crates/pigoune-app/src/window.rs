@@ -9488,10 +9488,10 @@ fn welcome_recent_row(label: &str, root: &Path) -> adw::ActionRow {
 }
 
 fn output_natural_size(asset: &PigouneAssetObject) -> (u32, u32) {
-    asset
-        .annotation()
-        .and_then(|render| annotated_files::cropped_size(&render.document))
-        .unwrap_or_else(|| natural_size(asset))
+    let natural = natural_size(asset);
+    asset.annotation().map_or(natural, |render| {
+        annotated_files::final_size(&render.document, natural)
+    })
 }
 
 pub fn texture_size(texture: &gdk::Texture) -> Option<(u32, u32)> {

@@ -1,9 +1,9 @@
 use gtk::prelude::*;
 use gtk::{gdk, glib, graphene, gsk, pango};
 use pigoune_core::annotations::{
-    AnnotationDocument, Color, Crop, EditSession, Geometry, GeometryKind, LayerMove, OptionKind,
-    OptionSpec, Options, Point, Rect, Shape, ToolDefinition, Value, color_to_value, definition,
-    definitions, is_set_by_handle, number_to_value, translated,
+    AnnotationDocument, Background, Color, Crop, Dressing, EditSession, Geometry, GeometryKind,
+    LayerMove, OptionKind, OptionSpec, Options, Point, Rect, Shape, ToolDefinition, Value,
+    color_to_value, definition, definitions, is_set_by_handle, number_to_value, translated,
 };
 
 use crate::annotation_export;
@@ -862,6 +862,239 @@ fn a_crop_keeps_the_region_and_its_coordinates(rig: &Rig) {
     );
 }
 
+const NAVY: Color = Color {
+    r: 20,
+    g: 40,
+    b: 160,
+    a: 255,
+};
+
+fn dressed(mut document: AnnotationDocument, dressing: Dressing) -> AnnotationDocument {
+    document.dressing = Some(dressing);
+    document
+}
+
+fn masked_and_annotated() -> AnnotationDocument {
+    document(vec![
+        boxed("rectangle", 40.0, 30.0, 40.0, 20.0, &[]),
+        boxed("blur", 90.0, 20.0, 60.0, 60.0, &[]),
+        boxed("pixelate", 20.0, 70.0, 60.0, 40.0, &[]),
+    ])
+}
+
+fn a_hidden_dressing_changes_nothing(rig: &Rig) {
+    let plain = masked_and_annotated();
+    let mut dressing = Dressing::new(Background::Color { color: NAVY }, 10, 40, 80);
+    dressing.hidden = true;
+    let expected = rig.export(&plain);
+    let hidden = rig.export(&dressed(plain, dressing));
+    assert_eq!((hidden.width, hidden.height), (WIDTH, HEIGHT));
+    assert_eq!(hidden.data, expected.data);
+}
+
+fn a_dressing_surrounds_the_capture_without_touching_a_pixel_of_it(rig: &Rig) {
+    let mut cropped = masked_and_annotated();
+    cropped.crop = Some(Crop {
+        x: 20,
+        y: 10,
+        width: 100,
+        height: 60,
+    });
+    for (plain, margin) in [(masked_and_annotated(), 20), (cropped, 10)] {
+        let expected = rig.export(&plain);
+        let result = rig.export(&dressed(
+            plain,
+            Dressing::new(Background::Color { color: NAVY }, 10, 0, 0),
+        ));
+        assert_eq!(
+            (result.width, result.height),
+            (expected.width + margin * 2, expected.height + margin * 2)
+        );
+        for y in 0..result.height {
+            for x in 0..result.width {
+                let (inner_x, inner_y) = (x - margin, y - margin);
+                let is_inside = (0..expected.width).contains(&inner_x)
+                    && (0..expected.height).contains(&inner_y);
+                let wanted = if is_inside {
+                    expected.at(inner_x, inner_y)
+                } else {
+                    [NAVY.r, NAVY.g, NAVY.b, 255]
+                };
+                assert_eq!(result.at(x, y), wanted, "pixel {x} {y}");
+            }
+        }
+    }
+}
+
+fn rounded_corners_show_the_background_and_keep_the_middle(rig: &Rig) {
+    let blank = AnnotationDocument::default();
+    let result = rig.export(&dressed(
+        blank.clone(),
+        Dressing::new(Background::Color { color: NAVY }, 10, 60, 0),
+    ));
+    let navy = [NAVY.r, NAVY.g, NAVY.b, 255];
+    for (x, y) in [(20, 20), (219, 20), (20, 139), (219, 139)] {
+        assert_eq!(result.at(x, y), navy, "corner {x} {y}");
+    }
+    assert_eq!(result.at(120, 80), source(100, 60));
+    assert_eq!(result.at(120, 20), source(100, 0));
+    assert_eq!(result.at(20, 80), source(0, 60));
+    let bare = rig.export(&dressed(
+        blank,
+        Dressing::new(Background::Transparent, 10, 60, 0),
+    ));
+    assert_eq!(bare.at(0, 0)[3], 0, "a transparent margin");
+    assert_eq!(bare.at(20, 20)[3], 0, "a transparent corner");
+    assert_eq!(bare.at(120, 80), source(100, 60));
+}
+
+fn the_shadow_stays_around_the_capture_and_falls_downwards(rig: &Rig) {
+    let white = Color {
+        r: 255,
+        g: 255,
+        b: 255,
+        a: 255,
+    };
+    let shaded = |shadow| {
+        rig.export(&dressed(
+            AnnotationDocument::default(),
+            Dressing::new(Background::Color { color: white }, 10, 0, shadow),
+        ))
+    };
+    let (none, soft, strong) = (shaded(0), shaded(40), shaded(100));
+    let below = |picture: &Picture| picture.at(120, 142)[0];
+    let above = |picture: &Picture| picture.at(120, 17)[0];
+    assert_eq!(below(&none), 255);
+    assert!(below(&soft) < 255 && below(&strong) < below(&soft));
+    assert!(
+        below(&strong) < above(&strong),
+        "the light comes from above"
+    );
+    for (x, y) in [(20, 20), (120, 80), (219, 139)] {
+        assert_eq!(strong.at(x, y), source(x - 20, y - 20), "inside {x} {y}");
+    }
+}
+
+fn the_gradient_runs_from_the_first_colour_to_the_second(rig: &Rig) {
+    let start = Color {
+        r: 240,
+        g: 20,
+        b: 20,
+        a: 255,
+    };
+    let result = rig.export(&dressed(
+        AnnotationDocument::default(),
+        Dressing::new(Background::Gradient { start, end: NAVY }, 10, 0, 0),
+    ));
+    assert!(near(result.at(0, 0), [240, 20, 20, 255], 4));
+    assert!(near(
+        result.at(result.width - 1, result.height - 1),
+        [NAVY.r, NAVY.g, NAVY.b, 255],
+        4
+    ));
+    let corner = result.at(result.width - 1, 0);
+    assert!(corner[0] < 240 && corner[0] > NAVY.r, "{corner:?}");
+}
+
+fn nothing_masked_comes_back_with_a_dressing(rig: &Rig) {
+    let mask = |kind| document(vec![boxed(kind, 0.0, 0.0, 200.0, 120.0, &[])]);
+    for kind in ["blur", "pixelate"] {
+        let plain = rig.export(&mask(kind));
+        let result = rig.export(&dressed(
+            mask(kind),
+            Dressing::new(Background::Transparent, 10, 0, 0),
+        ));
+        for y in 0..HEIGHT {
+            for x in 0..WIDTH {
+                assert_eq!(result.at(x + 20, y + 20), plain.at(x, y), "{kind} {x} {y}");
+            }
+        }
+        assert_eq!(result.at(19, 60)[3], 0, "the mask does not spill outside");
+    }
+}
+
+fn large_texture(width: i32, height: i32) -> gdk::Texture {
+    let mut bytes = Vec::new();
+    for y in 0..height {
+        for x in 0..width {
+            let shade = u8::try_from((x * 7 + y * 3) % 256).expect("byte");
+            bytes.extend_from_slice(&[shade, 255 - shade, 90, 255]);
+        }
+    }
+    gdk::MemoryTexture::new(
+        width,
+        height,
+        gdk::MemoryFormat::R8g8b8a8,
+        &glib::Bytes::from_owned(bytes),
+        usize::try_from(width * 4).expect("stride"),
+    )
+    .upcast()
+}
+
+fn the_three_drawings_of_a_dressed_image_agree(rig: &Rig) {
+    let texture = large_texture(2300, 1300);
+    let cache = PixelCache::default();
+    let backdrop = Backdrop {
+        texture: &texture,
+        renderer: &rig.renderer,
+        cache: &cache,
+    };
+    let start = Color {
+        r: 240,
+        g: 20,
+        b: 20,
+        a: 255,
+    };
+    let document = dressed(
+        document(vec![boxed("blur", 900.0, 900.0, 400.0, 300.0, &[])]),
+        Dressing::new(Background::Gradient { start, end: NAVY }, 8, 20, 70),
+    );
+    let whole = picture(
+        &annotation_export::final_texture(&backdrop, &document, &rig.context).expect("drawn"),
+    );
+    assert_eq!(
+        (whole.width, whole.height),
+        (2300 + 184 * 2, 1300 + 184 * 2)
+    );
+    let yielding = picture(
+        &glib::MainContext::default()
+            .block_on(annotation_export::final_texture_yielding(
+                &backdrop,
+                &document,
+                &rig.context,
+            ))
+            .expect("drawn"),
+    );
+    assert_eq!(
+        (yielding.width, yielding.height),
+        (whole.width, whole.height)
+    );
+    let furthest = whole
+        .data
+        .iter()
+        .zip(&yielding.data)
+        .map(|(one, other)| one.abs_diff(*other))
+        .max();
+    assert!(
+        furthest.is_some_and(|gap| gap <= 1),
+        "no seam between the pieces: {furthest:?}"
+    );
+    let small = picture(
+        &annotation_export::reduced_texture(&backdrop, &document, &rig.context, 256)
+            .expect("drawn"),
+    );
+    assert_eq!((small.width, small.height), (256, 160));
+    for (x, y) in [(2, 2), (128, 3), (3, 80), (128, 150), (253, 157)] {
+        let middle = |place: i32| (place * whole.width + whole.width / 2) / small.width;
+        assert!(
+            near(small.at(x, y), whole.at(middle(x), middle(y)), 6),
+            "the shadow keeps its share of the picture at {x} {y}: {:?} against {:?}",
+            small.at(x, y),
+            whole.at(middle(x), middle(y))
+        );
+    }
+}
+
 fn blur_covers_only_its_region_and_follows_it(rig: &Rig) {
     let blur = boxed(
         "blur",
@@ -1686,6 +1919,16 @@ fn masks_are_opaque_and_cheap(rig: &Rig) {
     each_new_blur_costs_as_much_as_the_previous_one(rig);
 }
 
+fn dressed_pictures(rig: &Rig) {
+    a_hidden_dressing_changes_nothing(rig);
+    a_dressing_surrounds_the_capture_without_touching_a_pixel_of_it(rig);
+    rounded_corners_show_the_background_and_keep_the_middle(rig);
+    the_shadow_stays_around_the_capture_and_falls_downwards(rig);
+    the_gradient_runs_from_the_first_colour_to_the_second(rig);
+    nothing_masked_comes_back_with_a_dressing(rig);
+    the_three_drawings_of_a_dressed_image_agree(rig);
+}
+
 #[test]
 fn rendering_suite() {
     let Some(rig) = rig() else {
@@ -1708,6 +1951,7 @@ fn rendering_suite() {
     the_cartoon_lettering_is_really_another_font(&rig);
     layers_follow_their_order(&rig);
     a_crop_keeps_the_region_and_its_coordinates(&rig);
+    dressed_pictures(&rig);
     blur_covers_only_its_region_and_follows_it(&rig);
     a_hidden_layer_stays_hidden_under_an_effect(&rig);
     a_blur_stays_opaque_near_the_edges_of_the_image(&rig);

@@ -1,12 +1,37 @@
 use gtk::prelude::*;
 use gtk::{gdk, graphene, gsk, pango};
-use pigoune_core::annotations::AnnotationDocument;
+use pigoune_core::annotations::{
+    AnnotationDocument, Background, Color, DressedFrame, Dressing, Shadow,
+};
 
 use crate::annotation_render::{self, Backdrop};
 use crate::tiled_render;
 
+const SHADOW_TINT: (f32, f32, f32) = (0.04, 0.055, 0.157);
+
+struct Dressed<'a> {
+    dressing: &'a Dressing,
+    frame: DressedFrame,
+}
+
+struct Composition<'a> {
+    left: i32,
+    top: i32,
+    capture: (i32, i32),
+    size: (i32, i32),
+    dressed: Option<Dressed<'a>>,
+}
+
 fn pixels(value: i32) -> f32 {
     f32::from(i16::try_from(value).unwrap_or(i16::MAX))
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "lengths inside an image fit easily in f32"
+)]
+fn length(value: f64) -> f32 {
+    value as f32
 }
 
 fn paint_image(
@@ -24,19 +49,120 @@ fn paint_image(
     annotation_render::append_document(snapshot, document, context, Some(backdrop), None);
 }
 
-fn visible_area(
-    backdrop: &Backdrop,
-    document: &AnnotationDocument,
-) -> Option<(i32, i32, i32, i32)> {
-    match document.crop {
-        Some(crop) => Some((
+fn composition<'a>(
+    backdrop: &Backdrop<'_>,
+    document: &'a AnnotationDocument,
+) -> Option<Composition<'a>> {
+    let (left, top, width, height) = match document.crop {
+        Some(crop) => (
             i32::try_from(crop.x).ok()?,
             i32::try_from(crop.y).ok()?,
             i32::try_from(crop.width).ok()?,
             i32::try_from(crop.height).ok()?,
-        )),
-        None => Some((0, 0, backdrop.texture.width(), backdrop.texture.height())),
+        ),
+        None => (0, 0, backdrop.texture.width(), backdrop.texture.height()),
+    };
+    let mut composition = Composition {
+        left,
+        top,
+        capture: (width, height),
+        size: (width, height),
+        dressed: None,
+    };
+    if let Some(dressing) = document.shown_dressing() {
+        let frame = dressing.frame(u32::try_from(width).ok()?, u32::try_from(height).ok()?);
+        composition.size = (
+            i32::try_from(frame.width).ok()?,
+            i32::try_from(frame.height).ok()?,
+        );
+        composition.dressed = Some(Dressed { dressing, frame });
     }
+    Some(composition)
+}
+
+impl Composition<'_> {
+    fn paint(
+        &self,
+        snapshot: &gtk::Snapshot,
+        scale: f32,
+        backdrop: &Backdrop,
+        document: &AnnotationDocument,
+        context: &pango::Context,
+    ) {
+        if let Some(dressed) = &self.dressed {
+            self.paint_dressing(snapshot, scale, dressed);
+        }
+        if scale < 1.0 {
+            snapshot.scale(scale, scale);
+        }
+        snapshot.translate(&graphene::Point::new(-pixels(self.left), -pixels(self.top)));
+        paint_image(snapshot, backdrop, document, context);
+        if self.dressed.is_some() {
+            snapshot.pop();
+        }
+    }
+
+    fn paint_dressing(&self, snapshot: &gtk::Snapshot, scale: f32, dressed: &Dressed) {
+        let Dressed { dressing, frame } = dressed;
+        let whole = |(width, height): (i32, i32)| {
+            graphene::Rect::new(0.0, 0.0, pixels(width) * scale, pixels(height) * scale)
+        };
+        paint_background(snapshot, dressing.background, &whole(self.size));
+        let margin = pixels(i32::try_from(frame.margin).unwrap_or(0)) * scale;
+        snapshot.translate(&graphene::Point::new(margin, margin));
+        let capture = whole(self.capture);
+        let rounded = gsk::RoundedRect::from_rect(capture, length(frame.radius) * scale);
+        if let Some(shadow) = frame.shadow {
+            paint_shadow(snapshot, &rounded, shadow, scale);
+        }
+        if frame.radius > 0.0 {
+            snapshot.push_rounded_clip(&rounded);
+        } else {
+            snapshot.push_clip(&capture);
+        }
+    }
+}
+
+fn rgba(color: Color) -> gdk::RGBA {
+    let share = |channel: u8| f32::from(channel) / f32::from(u8::MAX);
+    gdk::RGBA::new(
+        share(color.r),
+        share(color.g),
+        share(color.b),
+        share(color.a),
+    )
+}
+
+fn paint_background(snapshot: &gtk::Snapshot, background: Background, area: &graphene::Rect) {
+    match background {
+        Background::Transparent => {}
+        Background::Color { color } => snapshot.append_color(&rgba(color), area),
+        Background::Gradient { start, end } => {
+            let reach = (area.width() + area.height()) / 4.0;
+            let (middle_x, middle_y) = (area.width() / 2.0, area.height() / 2.0);
+            snapshot.append_linear_gradient(
+                area,
+                &graphene::Point::new(middle_x - reach, middle_y - reach),
+                &graphene::Point::new(middle_x + reach, middle_y + reach),
+                &[
+                    gsk::ColorStop::new(0.0, rgba(start)),
+                    gsk::ColorStop::new(1.0, rgba(end)),
+                ],
+            );
+        }
+    }
+}
+
+fn paint_shadow(snapshot: &gtk::Snapshot, outline: &gsk::RoundedRect, shadow: Shadow, scale: f32) {
+    let (red, green, blue) = SHADOW_TINT;
+    snapshot.append_outset_shadow(
+        outline,
+        &gdk::RGBA::new(red, green, blue, length(shadow.opacity)),
+        0.0,
+        length(shadow.drop) * scale,
+        0.0,
+        length(shadow.blur) * scale,
+    );
 }
 
 pub async fn final_texture_yielding(
@@ -44,10 +170,10 @@ pub async fn final_texture_yielding(
     document: &AnnotationDocument,
     context: &pango::Context,
 ) -> Option<gdk::Texture> {
-    let (left, top, width, height) = visible_area(backdrop, document)?;
+    let composition = composition(backdrop, document)?;
+    let (width, height) = composition.size;
     tiled_render::render_yielding(backdrop.renderer, width, height, &|snapshot| {
-        snapshot.translate(&graphene::Point::new(-pixels(left), -pixels(top)));
-        paint_image(snapshot, backdrop, document, context);
+        composition.paint(snapshot, 1.0, backdrop, document, context);
     })
     .await
 }
@@ -58,7 +184,8 @@ pub fn reduced_texture(
     context: &pango::Context,
     longest_side: i32,
 ) -> Option<gdk::Texture> {
-    let (left, top, width, height) = visible_area(backdrop, document)?;
+    let composition = composition(backdrop, document)?;
+    let (width, height) = composition.size;
     let longest = width.max(height);
     let target = longest_side.min(longest);
     let scale = pixels(target) / pixels(longest);
@@ -68,9 +195,7 @@ pub fn reduced_texture(
         reduced(width),
         reduced(height),
         &|snapshot| {
-            snapshot.scale(scale, scale);
-            snapshot.translate(&graphene::Point::new(-pixels(left), -pixels(top)));
-            paint_image(snapshot, backdrop, document, context);
+            composition.paint(snapshot, scale, backdrop, document, context);
         },
     )
 }
@@ -80,17 +205,9 @@ pub fn final_texture(
     document: &AnnotationDocument,
     context: &pango::Context,
 ) -> Option<gdk::Texture> {
-    let (left, top, width, height) = match document.crop {
-        Some(crop) => (
-            i32::try_from(crop.x).ok()?,
-            i32::try_from(crop.y).ok()?,
-            i32::try_from(crop.width).ok()?,
-            i32::try_from(crop.height).ok()?,
-        ),
-        None => (0, 0, backdrop.texture.width(), backdrop.texture.height()),
-    };
+    let composition = composition(backdrop, document)?;
+    let (width, height) = composition.size;
     tiled_render::render(backdrop.renderer, width, height, &|snapshot| {
-        snapshot.translate(&graphene::Point::new(-pixels(left), -pixels(top)));
-        paint_image(snapshot, backdrop, document, context);
+        composition.paint(snapshot, 1.0, backdrop, document, context);
     })
 }

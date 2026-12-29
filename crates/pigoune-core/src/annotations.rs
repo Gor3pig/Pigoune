@@ -1,5 +1,6 @@
 mod bubble;
 mod crop;
+mod dressing;
 mod geometry;
 mod ink;
 mod interaction;
@@ -19,6 +20,9 @@ use serde_json::Map;
 
 pub use bubble::{bubble_hit, bubble_outline, bubble_parts, bubble_tail, bubble_text_box};
 pub use crop::{CropEditor, CropRatio, SMALLEST_SIDE};
+pub use dressing::{
+    Background, DressedFrame, Dressing, LARGEST_CORNERS, LARGEST_MARGIN, STRONGEST_SHADOW, Shadow,
+};
 pub use geometry::{
     ArrowHead, Handle, HitMode, TEXT_BACKDROP_SHARE, TEXT_OUTLINE_SHARE, arrow_curve_control,
     arrow_head, constrained_end, curve_control, curve_point, curve_polyline, dash_pattern,
@@ -59,6 +63,7 @@ pub use tools::{
 
 pub const DOCUMENT_VERSION: u32 = 1;
 pub const MAX_DOCUMENT_BYTES: usize = 16 * 1024 * 1024;
+const DRESSING_FIELD: &str = "dressing";
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum DocumentError {
@@ -243,6 +248,7 @@ impl AnnotationObject {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct AnnotationDocument {
     pub crop: Option<Crop>,
+    pub dressing: Option<Dressing>,
     pub objects: Vec<AnnotationObject>,
     next_id: u32,
     extra: Map<String, Value>,
@@ -269,6 +275,7 @@ impl AnnotationDocument {
     pub fn new(crop: Option<Crop>, objects: Vec<AnnotationObject>) -> Self {
         Self {
             crop,
+            dressing: None,
             objects,
             next_id: 0,
             extra: Map::new(),
@@ -277,7 +284,28 @@ impl AnnotationDocument {
 
     #[must_use]
     pub fn same_content_as(&self, other: &Self) -> bool {
-        self.crop == other.crop && self.objects == other.objects && self.extra == other.extra
+        self.crop == other.crop
+            && self.dressing == other.dressing
+            && self.objects == other.objects
+            && self.extra == other.extra
+    }
+
+    #[must_use]
+    pub fn is_blank(&self) -> bool {
+        self.objects.is_empty()
+            && self.crop.is_none()
+            && self.dressing.is_none()
+            && !self.extra.contains_key(DRESSING_FIELD)
+    }
+
+    #[must_use]
+    pub fn shown_dressing(&self) -> Option<&Dressing> {
+        self.dressing.as_ref().filter(|dressing| !dressing.hidden)
+    }
+
+    #[must_use]
+    pub fn final_size(&self, natural: (u32, u32)) -> (u32, u32) {
+        dressing::final_size(natural, self.crop, self.shown_dressing())
     }
 
     pub fn reserve_id(&mut self) -> u32 {
@@ -370,6 +398,13 @@ impl AnnotationDocument {
                     .map_err(|error| DocumentError::Corrupt(format!("crop: {error}")))?,
             ),
         };
+        let dressing = fields
+            .get(DRESSING_FIELD)
+            .and_then(|stored| Dressing::deserialize(stored).ok())
+            .map(Dressing::within_limits);
+        if dressing.is_some() || fields.get(DRESSING_FIELD).is_some_and(Value::is_null) {
+            fields.remove(DRESSING_FIELD);
+        }
         let Some(Value::Array(objects)) = fields.remove("objects") else {
             return Err(DocumentError::Corrupt(
                 "the document has no objects".to_owned(),
@@ -391,6 +426,7 @@ impl AnnotationDocument {
         let next_id = stored_next_id.filter(|next| *next > highest).unwrap_or(0);
         Ok(Self {
             crop,
+            dressing,
             objects,
             next_id,
             extra: fields,
@@ -414,6 +450,12 @@ impl AnnotationDocument {
             fields.insert(
                 "crop".to_owned(),
                 serde_json::to_value(crop).unwrap_or(Value::Null),
+            );
+        }
+        if let Some(dressing) = &self.dressing {
+            fields.insert(
+                DRESSING_FIELD.to_owned(),
+                serde_json::to_value(dressing).unwrap_or(Value::Null),
             );
         }
         let objects = self

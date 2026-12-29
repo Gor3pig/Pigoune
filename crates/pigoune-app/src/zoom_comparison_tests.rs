@@ -1,7 +1,7 @@
 use gtk::prelude::*;
 use gtk::{gdk, glib, graphene, gsk};
 
-use crate::compare_hold::{Region, WHOLE};
+use crate::compare_hold::{Inset, NO_INSET, Region, WHOLE};
 use crate::zoom_view::PigouneZoomView;
 
 const SIDE: i32 = 20;
@@ -79,7 +79,7 @@ pub fn the_original_fades_in_inside_the_frame_of_the_annotated_image(renderer: &
     assert_eq!(plain, [220, 0, 0]);
     let zoom = view.zoom();
 
-    view.set_comparison(Some((texture(blue, blue), WHOLE)));
+    view.set_comparison(Some((texture(blue, blue), WHOLE, NO_INSET)));
     assert_eq!(
         pixel_at(renderer, &view, cx, cy),
         plain,
@@ -115,7 +115,7 @@ pub fn the_original_fades_in_inside_the_frame_of_the_annotated_image(renderer: &
         width: 0.5,
         height: 1.0,
     };
-    view.set_comparison(Some((texture(green, yellow), half)));
+    view.set_comparison(Some((texture(green, yellow), half, NO_INSET)));
     view.set_comparison_progress(1.0);
     for (x, y) in [
         (bounds.x() + 3.0, bounds.y() + 3.0),
@@ -131,6 +131,23 @@ pub fn the_original_fades_in_inside_the_frame_of_the_annotated_image(renderer: &
             "a cropped original shows only the cropped region, in the same frame"
         );
     }
+    let quarter = Inset {
+        across: 0.25,
+        down: 0.25,
+    };
+    view.set_comparison(Some((texture(blue, blue), WHOLE, quarter)));
+    view.set_comparison_progress(1.0);
+    assert_eq!(pixel_at(renderer, &view, cx, cy), [0, 0, 220]);
+    let around = pixel_at(renderer, &view, bounds.x() + 3.0, bounds.y() + 3.0);
+    assert_ne!(
+        around,
+        [0, 0, 220],
+        "the original does not cover the margin"
+    );
+    assert_ne!(
+        around, plain,
+        "the background is gone while the original shows"
+    );
     view.set_comparison_progress(0.0);
     assert_eq!(view.image_bounds(), bounds);
     window.close();

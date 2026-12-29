@@ -90,10 +90,10 @@ impl Library {
         let stored_document = document.to_json()?;
         self.asset(id)?.ok_or(AnnotatedError::AssetNotFound(id))?;
         let transaction = self.connection.transaction()?;
-        if has_any(document) {
-            write_document(&transaction, id, &stored_document)?;
-        } else {
+        if document.is_blank() {
             transaction.execute("DELETE FROM asset_annotations WHERE asset_id = ?1", [id])?;
+        } else {
+            write_document(&transaction, id, &stored_document)?;
         }
         transaction.commit()?;
         details_store::forget(&mut self.connection, &[id]);
@@ -114,7 +114,7 @@ impl Library {
             .map_err(AnnotatedError::from)
             .and_then(|outcome| {
                 if let ImportOutcome::Imported(id) = outcome
-                    && has_any(document)
+                    && !document.is_blank()
                 {
                     write_document(&self.connection, id, &stored_document)?;
                 }
@@ -177,10 +177,6 @@ impl Library {
             document,
         }
     }
-}
-
-fn has_any(document: &AnnotationDocument) -> bool {
-    !document.objects.is_empty() || document.crop.is_some()
 }
 
 fn write_document(

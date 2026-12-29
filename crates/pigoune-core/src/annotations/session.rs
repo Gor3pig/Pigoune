@@ -5,8 +5,8 @@ use serde_json::Value;
 
 use super::geometry::{self, HitMode};
 use super::{
-    AnnotationDocument, AnnotationObject, Crop, Geometry, ObjectContent, ObjectState, Point, Rect,
-    SEED_OPTION, Shape, seed_for_object,
+    AnnotationDocument, AnnotationObject, Crop, Dressing, Geometry, ObjectContent, ObjectState,
+    Point, Rect, SEED_OPTION, Shape, seed_for_object,
 };
 
 const HISTORY_LIMIT: usize = 500;
@@ -29,6 +29,10 @@ enum Edit {
     Cropped {
         before: Option<Crop>,
         after: Option<Crop>,
+    },
+    Dressed {
+        before: Option<Dressing>,
+        after: Option<Dressing>,
     },
     Reordered {
         from: usize,
@@ -293,6 +297,27 @@ impl EditSession {
         self.record(Edit::Cropped {
             before,
             after: crop,
+        });
+        true
+    }
+
+    #[must_use]
+    pub fn dressing(&self) -> Option<&Dressing> {
+        self.document.dressing.as_ref()
+    }
+
+    pub fn set_dressing(&mut self, dressing: Option<Dressing>) -> bool {
+        if self.gesture.is_some() {
+            return false;
+        }
+        let dressing = dressing.map(Dressing::within_limits);
+        if self.document.dressing == dressing {
+            return false;
+        }
+        let before = std::mem::replace(&mut self.document.dressing, dressing.clone());
+        self.record(Edit::Dressed {
+            before,
+            after: dressing,
         });
         true
     }
@@ -712,6 +737,10 @@ impl EditSession {
             }
             (Edit::Cropped { before, after }, _) => {
                 self.document.crop = if backwards { *before } else { *after };
+            }
+            (Edit::Dressed { before, after }, _) => {
+                let wanted = if backwards { before } else { after };
+                self.document.dressing.clone_from(wanted);
             }
             (Edit::Flagged { id, before, after }, backwards) => {
                 if let Some(object) = self.document.objects.iter_mut().find(|o| o.id == *id) {

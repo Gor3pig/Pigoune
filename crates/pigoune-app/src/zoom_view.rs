@@ -4,7 +4,7 @@ use adw::prelude::*;
 use adw::subclass::prelude::*;
 use gtk::{gdk, glib, graphene, gsk};
 
-use crate::compare_hold::{self, Region};
+use crate::compare_hold::{self, Inset, Region};
 use crate::zoom_math::{self, Point, Size};
 
 const WHEEL_ZOOM_FACTOR: f64 = 1.25;
@@ -38,7 +38,7 @@ mod imp {
     use gtk::prelude::*;
     use gtk::{gdk, glib};
 
-    use super::{OverlayCallback, PointerCallback, Region, ZoomChangedCallback};
+    use super::{Inset, OverlayCallback, PointerCallback, Region, ZoomChangedCallback};
     use crate::zoom_math::{Point, Size};
 
     pub struct PigouneZoomView {
@@ -65,7 +65,7 @@ mod imp {
         pub ctrl_held: Cell<bool>,
         pub drag_origin: Cell<Point>,
         pub cursor_override: RefCell<Option<String>>,
-        pub comparison: RefCell<Option<(gdk::Texture, Region)>>,
+        pub comparison: RefCell<Option<(gdk::Texture, Region, Inset)>>,
         pub comparison_progress: Cell<f64>,
     }
 
@@ -234,7 +234,7 @@ impl PigouneZoomView {
         self.fit_to_view();
     }
 
-    pub fn set_comparison(&self, layer: Option<(gdk::Texture, Region)>) {
+    pub fn set_comparison(&self, layer: Option<(gdk::Texture, Region, Inset)>) {
         let imp = self.imp();
         imp.comparison.replace(layer);
         imp.comparison_progress.set(0.0);
@@ -244,7 +244,13 @@ impl PigouneZoomView {
     #[cfg(test)]
     pub fn comparison_region(&self) -> Option<Region> {
         let layer = self.imp().comparison.borrow();
-        layer.as_ref().map(|(_, region)| *region)
+        layer.as_ref().map(|(_, region, _)| *region)
+    }
+
+    #[cfg(test)]
+    pub fn comparison_inset(&self) -> Option<Inset> {
+        let layer = self.imp().comparison.borrow();
+        layer.as_ref().map(|(_, _, inset)| *inset)
     }
 
     pub fn set_comparison_progress(&self, progress: f64) {
@@ -482,19 +488,22 @@ impl PigouneZoomView {
         let layer = imp.comparison.borrow().clone();
         let progress = imp.comparison_progress.get();
         match layer.filter(|_| progress > 0.0) {
-            Some((original, region)) => {
+            Some((original, region, inset)) => {
                 snapshot.push_cross_fade(progress.min(1.0));
                 snapshot.append_scaled_texture(&texture, filter, &whole);
                 snapshot.pop();
-                let (x, y, width, height) = compare_hold::destination(
+                let shown = compare_hold::inside(
                     (bounds.x(), bounds.y(), bounds.width(), bounds.height()),
-                    region,
+                    inset,
                 );
+                let (x, y, width, height) = compare_hold::destination(shown, region);
+                snapshot.push_clip(&graphene::Rect::new(shown.0, shown.1, shown.2, shown.3));
                 snapshot.append_scaled_texture(
                     &original,
                     filter,
                     &graphene::Rect::new(x, y, width, height),
                 );
+                snapshot.pop();
                 snapshot.pop();
             }
             None => snapshot.append_scaled_texture(&texture, filter, &whole),

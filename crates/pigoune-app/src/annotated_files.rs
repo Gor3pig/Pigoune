@@ -65,9 +65,8 @@ async fn flattened(
     Some(render.file.clone())
 }
 
-pub fn cropped_size(document: &str) -> Option<(u32, u32)> {
-    let crop = AnnotationDocument::from_json(document).ok()?.crop?;
-    Some((crop.width, crop.height))
+pub fn final_size(document: &str, natural: (u32, u32)) -> (u32, u32) {
+    AnnotationDocument::from_json(document).map_or(natural, |document| document.final_size(natural))
 }
 
 pub fn png_size(file: &Path) -> Option<(u32, u32)> {
@@ -137,12 +136,18 @@ mod tests {
     }
 
     #[test]
-    fn a_crop_gives_the_size_of_the_flattened_image_and_no_crop_gives_none() {
+    fn a_crop_and_a_dressing_give_the_size_of_the_flattened_image() {
         let cropped =
             r#"{"version":1,"crop":{"x":10,"y":20,"width":300,"height":120},"objects":[]}"#;
-        assert_eq!(cropped_size(cropped), Some((300, 120)));
-        assert_eq!(cropped_size(r#"{"version":1,"objects":[]}"#), None);
-        assert_eq!(cropped_size("not a document"), None);
+        let natural = (1000, 800);
+        assert_eq!(final_size(cropped, natural), (300, 120));
+        assert_eq!(
+            final_size(r#"{"version":1,"objects":[]}"#, natural),
+            natural
+        );
+        assert_eq!(final_size("not a document", natural), natural);
+        let dressed = r#"{"version":1,"dressing":{"background":{"kind":"transparent"},"margin":10,"corners":0,"shadow":0},"objects":[]}"#;
+        assert_eq!(final_size(dressed, natural), (1200, 1000));
     }
 
     #[test]

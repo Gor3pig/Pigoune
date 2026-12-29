@@ -5434,6 +5434,63 @@ fn a_cropped_drawing_is_compared_with_the_right_place() {
     );
 }
 
+fn a_dressed_image_is_shown_larger_and_compared_inside_its_margin() {
+    let folder = Folder::new("dressed-drawing");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let drawing = folder.0.join("wide.svg");
+    std::fs::write(
+        &drawing,
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\">\
+         <rect width=\"100\" height=\"50\" fill=\"red\"/></svg>",
+    )
+    .expect("written");
+    let mut document = pigoune_core::annotations::AnnotationDocument::default();
+    document.dressing = Some(pigoune_core::annotations::Dressing::new(
+        pigoune_core::annotations::Background::Transparent,
+        10,
+        16,
+        55,
+    ));
+    let id = window
+        .imp()
+        .library
+        .borrow_mut()
+        .as_mut()
+        .expect("open")
+        .import_with_annotations(&drawing, &document)
+        .expect("imported");
+    window.refresh_grid();
+    window.imp().asset_grid.select_asset(id);
+    window.open_preview(None);
+    let view = window.imp().asset_preview.imp().zoom_view.get();
+    pump_until(|| view.comparison_inset().is_some());
+
+    let inset = view.comparison_inset().expect("the original can be seen");
+    assert!((inset.across - 10.0 / 120.0).abs() < 0.001, "{inset:?}");
+    assert!((inset.down - 10.0 / 70.0).abs() < 0.001, "{inset:?}");
+    assert_eq!(
+        view.comparison_region(),
+        Some(crate::compare_hold::WHOLE),
+        "nothing was cropped"
+    );
+    let render = window
+        .imp()
+        .library
+        .borrow()
+        .as_ref()
+        .expect("open")
+        .annotation_render(id)
+        .expect("read")
+        .expect("a rendering");
+    pump_until(|| crate::annotated_files::png_size(&render.file).is_some());
+    assert_eq!(
+        crate::annotated_files::png_size(&render.file),
+        Some(document.final_size((2048, 1024)))
+    );
+}
+
 fn another_image_chosen_meanwhile_is_not_annotated_in_its_place() {
     let folder = Folder::new("annotate-then-move");
     let rig = opened(&folder);
@@ -5799,7 +5856,7 @@ fn files_that_cannot_be_deleted_are_told_even_in_another_library() {
     assert!(last_toast().starts_with(&name), "{}", last_toast());
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 178] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 179] = [
     (
         "what_is_copied_after_images_is_never_replaced_by_them",
         what_is_copied_after_images_is_never_replaced_by_them,
@@ -6459,6 +6516,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 178] = [
     (
         "a_cropped_drawing_is_compared_with_the_right_place",
         a_cropped_drawing_is_compared_with_the_right_place,
+    ),
+    (
+        "a_dressed_image_is_shown_larger_and_compared_inside_its_margin",
+        a_dressed_image_is_shown_larger_and_compared_inside_its_margin,
     ),
     (
         "another_image_chosen_meanwhile_is_not_annotated_in_its_place",

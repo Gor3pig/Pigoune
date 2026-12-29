@@ -715,10 +715,15 @@ fn waiting_image(asset: &Asset, annotation: Option<AnnotationRender>) -> Waiting
 }
 
 fn shown_shape(asset: &Asset, annotation: Option<&AnnotationRender>) -> Option<(u32, u32)> {
-    annotation
-        .and_then(|render| AnnotationDocument::from_json(&render.document).ok()?.crop)
-        .map(|crop| (crop.width, crop.height))
-        .or_else(|| asset.dimensions.map(|size| (size.width(), size.height())))
+    let natural = asset.dimensions.map(|size| (size.width(), size.height()));
+    let Some(document) =
+        annotation.and_then(|render| AnnotationDocument::from_json(&render.document).ok())
+    else {
+        return natural;
+    };
+    natural
+        .or_else(|| document.crop.map(|crop| (crop.width, crop.height)))
+        .map(|natural| document.final_size(natural))
 }
 
 fn pixels_to_read(usual: u32, (width, height): (u32, u32)) -> u32 {
