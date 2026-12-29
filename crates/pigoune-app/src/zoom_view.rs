@@ -5,7 +5,7 @@ use adw::subclass::prelude::*;
 use gtk::{gdk, glib, graphene, gsk};
 use pigoune_core::annotations::Edges;
 
-use crate::capture_frame::{capture_outline, card_outline, turn};
+use crate::capture_frame::{capture_outline, turn};
 use crate::compare_hold::{self, Region};
 use crate::zoom_math::{self, Point, Size};
 
@@ -46,7 +46,8 @@ pub struct Area {
 pub struct Framing {
     pub canvas: Area,
     pub shown: Area,
-    pub bar: f64,
+    pub around: Edges,
+    pub top_radius: f64,
     pub radius: f64,
     pub tilt: f64,
 }
@@ -55,8 +56,8 @@ impl Framing {
     fn straightened(&self, point: Point) -> Point {
         let shown = self.shown;
         let middle = Point {
-            x: shown.x + shown.width / 2.0,
-            y: shown.y + (shown.height - self.bar) / 2.0,
+            x: shown.x + (shown.width + self.around.right - self.around.left) / 2.0,
+            y: shown.y + (shown.height + self.around.bottom - self.around.top) / 2.0,
         };
         let (sine, cosine) = (-self.tilt).to_radians().sin_cos();
         let (across, down) = (point.x - middle.x, point.y - middle.y);
@@ -337,7 +338,7 @@ impl PigouneZoomView {
                         point_to_f32(shown.width * zoom),
                         point_to_f32(shown.height * zoom),
                     ),
-                    point_to_f32(framing.bar * zoom),
+                    point_to_f32(framing.top_radius * zoom),
                     point_to_f32(framing.radius * zoom),
                 )
             }
@@ -650,9 +651,16 @@ impl PigouneZoomView {
 
     fn tilt_as_framed(&self, snapshot: &gtk::Snapshot, shown: &gsk::RoundedRect, zoom: f64) {
         if let Some(framing) = self.imp().framing.get() {
-            let bar = point_to_f32(framing.bar * zoom);
-            let card = card_outline(shown.bounds(), bar, 0.0);
-            turn(snapshot, card.bounds(), point_to_f32(framing.tilt));
+            let around = framing.around;
+            let side = |length: f64| point_to_f32(length * zoom);
+            let capture = shown.bounds();
+            let card = graphene::Rect::new(
+                capture.x() - side(around.left),
+                capture.y() - side(around.top),
+                capture.width() + side(around.left + around.right),
+                capture.height() + side(around.top + around.bottom),
+            );
+            turn(snapshot, &card, point_to_f32(framing.tilt));
         }
     }
 

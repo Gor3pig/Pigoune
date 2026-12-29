@@ -894,6 +894,23 @@ toggle-group.backdrop-segments > toggle {
   padding: 2px;
 }
 
+.frame-menu > contents {
+  padding: 6px;
+}
+
+button.frame-tile {
+  padding: 4px;
+  font-weight: normal;
+}
+
+button.frame-tile:checked {
+  background-color: color-mix(in srgb, var(--accent-bg-color) 25%, transparent);
+}
+
+.frame-preview {
+  border-radius: 6px;
+}
+
 button.backdrop-swatch {
   min-width: 0;
   min-height: 0;

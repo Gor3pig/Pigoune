@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 21:27+0100\n"
+"POT-Creation-Date: 2026-12-29 22:22+0100\n"
 "PO-Revision-Date: 2026-10-06 10:06+0200\n"
 "Last-Translator: Gor3pig\n"
 "Language-Team: Dutch\n"
@@ -2379,168 +2379,149 @@ msgstr "Kan de hulp niet openen"
 msgid "translator-credits"
 msgstr "Gor3pig"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:137
+#: crates/pigoune-app/src/backdrop_panel.rs:138
 msgid "Dark Gradient"
 msgstr "Donker verloop"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:138
+#: crates/pigoune-app/src/backdrop_panel.rs:139
 msgid "Light Gradient"
 msgstr "Licht verloop"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:139
+#: crates/pigoune-app/src/backdrop_panel.rs:140
 msgid "First Two-Color Gradient"
 msgstr "Eerste tweekleurige verloop"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:140
+#: crates/pigoune-app/src/backdrop_panel.rs:141
 msgid "Second Two-Color Gradient"
 msgstr "Tweede tweekleurige verloop"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:141
+#: crates/pigoune-app/src/backdrop_panel.rs:142
 msgid "Contrasting Gradient"
 msgstr "Contrasterend verloop"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:142
+#: crates/pigoune-app/src/backdrop_panel.rs:143
 msgid "Soft Gray Gradient"
 msgstr "Zacht grijs verloop"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:148
+#: crates/pigoune-app/src/backdrop_panel.rs:149
 #: crates/pigoune-app/src/editor_palette.rs:30
 #: crates/pigoune-app/ui/preferences-dialog.blp:97
 msgid "White"
 msgstr "Wit"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:149
+#: crates/pigoune-app/src/backdrop_panel.rs:150
 msgid "Light Gray"
 msgstr "Lichtgrijs"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:150
+#: crates/pigoune-app/src/backdrop_panel.rs:151
 #: crates/pigoune-app/src/editor_palette.rs:27
 msgid "Blue"
 msgstr "Blauw"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:151
+#: crates/pigoune-app/src/backdrop_panel.rs:152
 msgid "Light Blue"
 msgstr "Lichtblauw"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:152
+#: crates/pigoune-app/src/backdrop_panel.rs:153
 #: crates/pigoune-app/src/editor_palette.rs:29
 #: crates/pigoune-app/ui/preferences-dialog.blp:99
 msgid "Black"
 msgstr "Zwart"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:153
+#: crates/pigoune-app/src/backdrop_panel.rs:154
 msgid "Transparent"
 msgstr "Transparant"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:176
-#: crates/pigoune-app/src/shortcuts_page.rs:68
-msgid "None"
-msgstr "Geen"
-
 #: crates/pigoune-app/src/backdrop_panel.rs:177
-msgid "Window"
-msgstr "Venster"
-
-#: crates/pigoune-app/src/backdrop_panel.rs:178
-msgid "Browser"
-msgstr "Browser"
-
-#: crates/pigoune-app/src/backdrop_panel.rs:192
 msgctxt "number of screenshots"
 msgid "Single"
 msgstr "Eén"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:193
+#: crates/pigoune-app/src/backdrop_panel.rs:178
 msgid "Side by Side"
 msgstr "Naast elkaar"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:194
+#: crates/pigoune-app/src/backdrop_panel.rs:179
 msgctxt "arrangement of two screenshots"
 msgid "Fan"
 msgstr "Waaier"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:209
+#: crates/pigoune-app/src/backdrop_panel.rs:194
 msgid "Auto"
 msgstr "Auto"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:210
+#: crates/pigoune-app/src/backdrop_panel.rs:195
 #: crates/pigoune-app/src/asset_facts.rs:16
 #: crates/pigoune-app/ui/editor.blp:297
 msgid "Square"
 msgstr "Vierkant"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:212
+#: crates/pigoune-app/src/backdrop_panel.rs:197
 msgid "Banner"
 msgstr "Banner"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:309
+#: crates/pigoune-app/src/backdrop_panel.rs:294
 msgid "Change the Second Capture…"
 msgstr "Tweede opname wijzigen…"
 
+#: crates/pigoune-app/src/backdrop_panel.rs:299
 #: crates/pigoune-app/src/backdrop_panel.rs:314
-#: crates/pigoune-app/src/backdrop_panel.rs:329
 msgid "Captures"
 msgstr "Opnamen"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:322
+#: crates/pigoune-app/src/backdrop_panel.rs:307
 msgid "This image is too large to be shown with a second capture."
 msgstr ""
 "Deze afbeelding is te groot om met een tweede opname te worden getoond."
 
-#: crates/pigoune-app/src/backdrop_panel.rs:383
+#: crates/pigoune-app/src/backdrop_panel.rs:368
 #: crates/pigoune-app/src/editor_tool.rs:131
 #: crates/pigoune-app/src/layers_panel.rs:331
 msgid "Backdrop"
 msgstr "Aankleding"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:386
-#: crates/pigoune-app/src/backdrop_panel.rs:389
+#: crates/pigoune-app/src/backdrop_panel.rs:371
+#: crates/pigoune-app/src/backdrop_panel.rs:374
 msgid "Preparing the picture…"
 msgstr "De afbeelding wordt voorbereid…"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:397
+#: crates/pigoune-app/src/backdrop_panel.rs:382
 msgid "Styles"
 msgstr "Stijlen"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:401
-#: crates/pigoune-app/src/backdrop_panel.rs:450
+#: crates/pigoune-app/src/backdrop_panel.rs:386
+#: crates/pigoune-app/src/backdrop_panel.rs:432
 #: crates/pigoune-app/ui/asset-preview.blp:157
 #: crates/pigoune-app/ui/asset-preview.blp:160
 #: crates/pigoune-app/ui/export-as-dialog.blp:292
 msgid "Background"
 msgstr "Achtergrond"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:410
-#: crates/pigoune-app/src/backdrop_panel.rs:508
-msgctxt "around a screenshot"
-msgid "Frame"
-msgstr "Kader"
-
-#: crates/pigoune-app/src/backdrop_panel.rs:417
-#: crates/pigoune-app/src/backdrop_panel.rs:499
+#: crates/pigoune-app/src/backdrop_panel.rs:399
+#: crates/pigoune-app/src/backdrop_panel.rs:481
 #: crates/pigoune-app/ui/export-as-dialog.blp:55
 msgid "Format"
 msgstr "Indeling"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:421
+#: crates/pigoune-app/src/backdrop_panel.rs:403
 msgid "Final Size"
 msgstr "Uiteindelijke grootte"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:425
+#: crates/pigoune-app/src/backdrop_panel.rs:407
 msgid "Remove the Backdrop"
 msgstr "Aankleding verwijderen"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:452
+#: crates/pigoune-app/src/backdrop_panel.rs:434
 msgid "Matched"
 msgstr "Passend"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:453
+#: crates/pigoune-app/src/backdrop_panel.rs:435
 #: crates/pigoune-app/src/layers_panel.rs:253
 #: crates/pigoune-app/ui/wallpaper-dialog.blp:397
 msgid "Image"
 msgstr "Afbeelding"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:454
+#: crates/pigoune-app/src/backdrop_panel.rs:436
 #: crates/pigoune-app/src/editor_options.rs:44
 #: crates/pigoune-app/src/filter_choices.rs:269
 #: crates/pigoune-app/ui/collection-look-dialog.blp:90
@@ -2548,43 +2529,165 @@ msgstr "Afbeelding"
 msgid "Color"
 msgstr "Kleur"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:455
+#: crates/pigoune-app/src/backdrop_panel.rs:437
 #: crates/pigoune-app/src/editor_tool.rs:127
 #: crates/pigoune-app/ui/wallpaper-dialog.blp:277
 msgid "Blur"
 msgstr "Vervaging"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:468
+#: crates/pigoune-app/src/backdrop_panel.rs:450
 msgid "Margin"
 msgstr "Marge"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:474
+#: crates/pigoune-app/src/backdrop_panel.rs:456
 msgid "Rounded Corners"
 msgstr "Afgeronde hoeken"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:480
+#: crates/pigoune-app/src/backdrop_panel.rs:462
 #: crates/pigoune-app/src/editor_options.rs:52
 msgid "Shadow"
 msgstr "Schaduw"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:489
+#: crates/pigoune-app/src/backdrop_panel.rs:471
 msgid "Surprise Me"
 msgstr "Verras me"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:516
+#: crates/pigoune-app/src/backdrop_panel.rs:498
 msgid "Choose from the Library…"
 msgstr "Kiezen uit de bibliotheek…"
 
-#: crates/pigoune-app/src/backdrop_panel.rs:527
+#: crates/pigoune-app/src/backdrop_panel.rs:509
 msgid "Your image, enlarged and blurred. What you masked stays masked."
 msgstr ""
 "Uw afbeelding, vergroot en vervaagd. Wat u hebt verborgen, blijft verborgen."
 
-#: crates/pigoune-app/src/editor_backdrop.rs:653
+#: crates/pigoune-app/src/backdrop_panel.rs:556
+msgid "Set by this frame"
+msgstr "Bepaald door dit kader"
+
+#: crates/pigoune-app/src/editor_backdrop.rs:654
 #: crates/pigoune-app/src/editor.rs:1969
 #, rust-format
 msgid "{width} × {height} px"
 msgstr "{width} × {height} px"
+
+#: crates/pigoune-app/src/frame_menu.rs:44
+msgid "No Frame"
+msgstr "Geen kader"
+
+#: crates/pigoune-app/src/frame_menu.rs:45
+msgid "Window"
+msgstr "Venster"
+
+#: crates/pigoune-app/src/frame_menu.rs:46
+msgid "Browser"
+msgstr "Browser"
+
+#: crates/pigoune-app/src/frame_menu.rs:47
+msgid "Dark Window"
+msgstr "Donker venster"
+
+#: crates/pigoune-app/src/frame_menu.rs:48
+msgid "Dark Browser"
+msgstr "Donkere browser"
+
+#: crates/pigoune-app/src/frame_menu.rs:49
+msgid "GNOME Window"
+msgstr "GNOME-venster"
+
+#: crates/pigoune-app/src/frame_menu.rs:50
+msgid "Browser with Tabs"
+msgstr "Browser met tabbladen"
+
+#: crates/pigoune-app/src/frame_menu.rs:51
+msgid "Terminal"
+msgstr "Terminal"
+
+#: crates/pigoune-app/src/frame_menu.rs:52
+msgctxt "frame around a screenshot"
+msgid "Retro"
+msgstr "Retro"
+
+#: crates/pigoune-app/src/frame_menu.rs:53
+msgid "Laptop"
+msgstr "Laptop"
+
+#: crates/pigoune-app/src/frame_menu.rs:54
+msgid "Desktop Display"
+msgstr "Beeldscherm"
+
+#: crates/pigoune-app/src/frame_menu.rs:55
+msgid "Tablet"
+msgstr "Tablet"
+
+#: crates/pigoune-app/src/frame_menu.rs:56
+msgid "Phone"
+msgstr "Telefoon"
+
+#: crates/pigoune-app/src/frame_menu.rs:57
+msgid "Instant Photo"
+msgstr "Instantfoto"
+
+#: crates/pigoune-app/src/frame_menu.rs:58
+msgid "Taped Paper"
+msgstr "Papier met plakband"
+
+#: crates/pigoune-app/src/frame_menu.rs:59
+msgid "Picture Frame"
+msgstr "Schilderijlijst"
+
+#: crates/pigoune-app/src/frame_menu.rs:60
+msgid "Spiral Notebook"
+msgstr "Spiraalschrift"
+
+#: crates/pigoune-app/src/frame_menu.rs:61
+msgid "Film Strip"
+msgstr "Filmstrook"
+
+#: crates/pigoune-app/src/frame_menu.rs:62
+msgid "Postage Stamp"
+msgstr "Postzegel"
+
+#: crates/pigoune-app/src/frame_menu.rs:63
+msgctxt "frame around a screenshot"
+msgid "Glass"
+msgstr "Glas"
+
+#: crates/pigoune-app/src/frame_menu.rs:64
+msgid "Double Outline"
+msgstr "Dubbele rand"
+
+#: crates/pigoune-app/src/frame_menu.rs:65
+msgid "Stack of Cards"
+msgstr "Stapel kaarten"
+
+#: crates/pigoune-app/src/frame_menu.rs:66
+msgid "Viewfinder"
+msgstr "Zoeker"
+
+#: crates/pigoune-app/src/frame_menu.rs:72
+msgctxt "frames around a screenshot"
+msgid "Windows"
+msgstr "Vensters"
+
+#: crates/pigoune-app/src/frame_menu.rs:73
+msgctxt "frames around a screenshot"
+msgid "Devices"
+msgstr "Apparaten"
+
+#: crates/pigoune-app/src/frame_menu.rs:74
+msgid "Paper and Objects"
+msgstr "Papier en voorwerpen"
+
+#: crates/pigoune-app/src/frame_menu.rs:75
+msgctxt "frames around a screenshot"
+msgid "Effects"
+msgstr "Effecten"
+
+#: crates/pigoune-app/src/frame_menu.rs:238
+msgctxt "around a screenshot"
+msgid "Frame"
+msgstr "Kader"
 
 #: crates/pigoune-app/src/list_columns.rs:39
 #: crates/pigoune-app/src/window.rs:1038
@@ -3449,7 +3552,9 @@ msgstr "De achtergrond kan informatie onthullen die u wilde verbergen."
 #: crates/pigoune-app/src/mask_alert.rs:74
 msgid ""
 "The image you are editing could then reveal information you meant to hide."
-msgstr "De afbeelding die u bewerkt, kan dan informatie onthullen die u wilde verbergen."
+msgstr ""
+"De afbeelding die u bewerkt, kan dan informatie onthullen die u wilde "
+"verbergen."
 
 #: crates/pigoune-app/src/mask_alert.rs:89
 msgid "Cop_y Anyway"
@@ -11256,6 +11361,10 @@ msgstr "Items herstellen"
 #: crates/pigoune-app/src/shortcuts.rs:335
 msgid "Empty the Trash"
 msgstr "De prullenbak legen"
+
+#: crates/pigoune-app/src/shortcuts_page.rs:68
+msgid "None"
+msgstr "Geen"
 
 #: crates/pigoune-app/src/shortcuts_page.rs:76
 msgid "Reset to Default"

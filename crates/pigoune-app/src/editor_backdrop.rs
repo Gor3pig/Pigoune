@@ -8,8 +8,8 @@ use adw::subclass::prelude::*;
 use gettextrs::gettext;
 use gtk::{gdk, gio, glib, graphene, gsk};
 use pigoune_core::annotations::{
-    Background, CaptureLayout, Color, Dressing, DressingMemory, EditSession, MATCHED_GRADIENTS,
-    SavedStyles, matched_gradients, surprising_dressing, two_captures_fit,
+    Background, CaptureFrame, CaptureLayout, Color, Dressing, DressingMemory, Edges, EditSession,
+    MATCHED_GRADIENTS, SavedStyles, matched_gradients, surprising_dressing, two_captures_fit,
 };
 use pigoune_core::{AssetId, dominant_colors};
 
@@ -332,6 +332,7 @@ impl PigouneEditor {
             &current,
             &self.gradients(),
             &pictures,
+            &CaptureFrame::suited_to(capture.0, capture.1),
             two_captures_fit(capture.0, capture.1),
             |count| {
                 let drawn = usize::try_from(glib::random_int()).unwrap_or(0);
@@ -696,7 +697,8 @@ impl PigouneEditor {
         let mut framing = Framing {
             canvas: shown,
             shown,
-            bar: 0.0,
+            around: Edges::default(),
+            top_radius: 0.0,
             radius: 0.0,
             tilt: 0.0,
         };
@@ -706,7 +708,8 @@ impl PigouneEditor {
             let frame = self.while_working(dressing).frame(width, height);
             framing.tilt = frame.tilt;
             framing.radius = frame.radius;
-            framing.bar = f64::from(frame.bar);
+            framing.top_radius = frame.top_radius;
+            framing.around = frame.around;
             framing.canvas = Area {
                 x: shown.x - f64::from(frame.left),
                 y: shown.y - f64::from(frame.top),

@@ -5,7 +5,7 @@ use pigoune_core::annotations::{
 };
 
 use crate::annotation_render::{self, Backdrop};
-use crate::capture_frame::{append_bar, append_filled, capture_outline, card_outline, turn};
+use crate::capture_frame::{Placement, append_filled, append_frame, turn};
 use crate::companion_pictures::CompanionPictures;
 use crate::image_conversion;
 use crate::tiled_render;
@@ -191,13 +191,9 @@ impl Composition {
             &capture,
             scale,
         );
-        let (bar, radius) = (edge(frame.bar), length(frame.radius) * scale);
-        turn(
-            snapshot,
-            card_outline(&capture, bar, radius).bounds(),
-            length(frame.tilt),
-        );
-        push_outline(snapshot, &capture_outline(capture, bar, radius));
+        let placement = Placement::new(frame, &capture, scale);
+        turn(snapshot, &placement.card().rect(), length(frame.tilt));
+        push_outline(snapshot, &placement.outline());
     }
 }
 
@@ -232,12 +228,11 @@ fn paint_second(
     tilt: f32,
     scale: f32,
 ) {
-    let bar = length(f64::from(dressed.frame.bar)) * scale;
-    let radius = length(dressed.frame.radius) * scale;
+    let placement = Placement::new(&dressed.frame, &area, scale);
     paint_card(snapshot, dressed, &area, tilt, scale);
     snapshot.save();
-    turn(snapshot, card_outline(&area, bar, radius).bounds(), tilt);
-    push_outline(snapshot, &capture_outline(area, bar, radius));
+    turn(snapshot, &placement.card().rect(), tilt);
+    push_outline(snapshot, &placement.outline());
     append_filled(snapshot, &area, dressed.second.as_ref());
     snapshot.pop();
     snapshot.restore();
@@ -250,14 +245,14 @@ fn paint_card(
     tilt: f32,
     scale: f32,
 ) {
-    let bar = length(f64::from(dressed.frame.bar)) * scale;
-    let card = card_outline(capture, bar, length(dressed.frame.radius) * scale);
+    let placement = Placement::new(&dressed.frame, capture, scale);
     snapshot.save();
-    turn(snapshot, card.bounds(), tilt);
-    if let Some(shadow) = dressed.frame.shadow {
-        paint_shadow(snapshot, &card, shadow, scale);
-    }
-    append_bar(snapshot, dressed.style, &card, bar);
+    turn(snapshot, &placement.card().rect(), tilt);
+    append_frame(snapshot, dressed.style, &placement, |outline| {
+        if let Some(shadow) = dressed.frame.shadow {
+            paint_shadow(snapshot, outline, shadow, scale);
+        }
+    });
     snapshot.restore();
 }
 

@@ -11,6 +11,7 @@ use pigoune_core::annotations::{
 
 use crate::backdrop_styles::{BackdropStyles, StyleEvent};
 use crate::backdrop_swatches::{BackdropSwatches, PictureSwatches};
+use crate::frame_menu::FrameMenu;
 use crate::gesture_slider::{self, GestureSlider, SliderEvent};
 
 const MATCHED: &str = "matched";
@@ -121,7 +122,7 @@ pub struct BackdropPanel {
     gradients: Rc<BackdropSwatches>,
     pictures: Rc<PictureSwatches>,
     colors: Rc<BackdropSwatches>,
-    frames: adw::ToggleGroup,
+    frames: FrameMenu,
     captures: Captures,
     formats: adw::ToggleGroup,
     margin: GestureSlider,
@@ -160,22 +161,6 @@ fn family_of(background: Background) -> &'static str {
         Background::Color { .. } | Background::Transparent => COLOR,
         Background::Picture { .. } => PICTURE,
         Background::Blur => BLUR,
-    }
-}
-
-fn name_of_frame(frame: CaptureFrame) -> &'static str {
-    match frame {
-        CaptureFrame::None => "none",
-        CaptureFrame::Window => "window",
-        CaptureFrame::Browser => "browser",
-    }
-}
-
-fn label_of_frame(frame: CaptureFrame) -> String {
-    match frame {
-        CaptureFrame::None => gettext("None"),
-        CaptureFrame::Window => gettext("Window"),
-        CaptureFrame::Browser => gettext("Browser"),
     }
 }
 
@@ -401,15 +386,12 @@ impl BackdropPanel {
             &gettext("Background"),
             &[families.upcast_ref(), stack.upcast_ref()],
         )));
+        let frames = Self::frames_offered(&guarded);
+        group.add(frames.row());
         let [margin, corners, shadow] = Self::sliders_offered(&guarded);
         for slider in [&margin, &corners, &shadow] {
             group.add(&slider.row);
         }
-        let frames = Self::frames_offered(&guarded);
-        group.add(&plain_row(&titled_box(
-            &pgettext("around a screenshot", "Frame"),
-            &[frames.upcast_ref()],
-        )));
         let captures = Captures::new(&guarded);
         group.add(&plain_row(&captures.content()));
         let formats = Self::formats_offered(&guarded);
@@ -503,12 +485,12 @@ impl BackdropPanel {
         )
     }
 
-    fn frames_offered(notify: &Notify) -> adw::ToggleGroup {
-        choice(
-            &pgettext("around a screenshot", "Frame"),
-            CaptureFrame::ALL.map(|frame| (frame, name_of_frame(frame), label_of_frame(frame))),
-            notify,
-            BackdropChange::Frame,
+    fn frames_offered(notify: &Notify) -> FrameMenu {
+        let notify = notify.clone();
+        FrameMenu::new(
+            &(Rc::new(move |frame| {
+                notify(BackdropEvent::Changed(BackdropChange::Frame(frame)));
+            }) as _),
         )
     }
 
@@ -566,6 +548,15 @@ impl BackdropPanel {
         &self.group
     }
 
+    fn show_corners(&self, are_free: bool) {
+        self.corners.scale.set_sensitive(are_free);
+        self.corners.row.set_subtitle(&if are_free {
+            String::new()
+        } else {
+            gettext("Set by this frame")
+        });
+    }
+
     pub fn show(&self, dressing: &Dressing, offered: &Offered, size: &str) {
         self.showing.set(true);
         self.styles.show(offered.styles);
@@ -574,8 +565,8 @@ impl BackdropPanel {
         self.colors.show(dressing.background);
         self.pictures.show(offered.pictures, dressing.background);
         self.captures.show(dressing, offered.takes_two);
-        self.frames
-            .set_active_name(Some(name_of_frame(dressing.frame)));
+        self.frames.show(dressing.frame);
+        self.show_corners(dressing.frame.follows_the_corners());
         self.formats.set_active_name(Some(name_of(dressing.format)));
         let family = family_of(dressing.background);
         self.families.set_active_name(Some(family));
@@ -597,7 +588,7 @@ impl BackdropPanel {
     }
 
     #[cfg(test)]
-    pub fn frames(&self) -> &adw::ToggleGroup {
+    pub fn frames(&self) -> &FrameMenu {
         &self.frames
     }
 

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::{Color, Companion, Crop};
+use super::{CaptureFrame, Color, Companion, Crop};
 
 pub const LARGEST_MARGIN: u32 = 20;
 pub const LARGEST_CORNERS: u32 = 60;
@@ -9,7 +9,7 @@ pub const STRONGEST_SHADOW: u32 = 100;
 
 const MARGIN_UNITS: f64 = 100.0;
 const CORNER_UNITS: f64 = 1000.0;
-const BAR_SHARE: f64 = 0.05;
+const UNITS: f64 = 100.0;
 const SHADOW_DROP_SHARE: f64 = 0.018;
 const SHADOW_BLUR_SHARE: f64 = 0.055;
 const SHADOW_OPACITY_PER_UNIT: f64 = 0.007;
@@ -64,26 +64,6 @@ impl CanvasFormat {
             ((height * wanted).min(widest).max(width), height)
         } else {
             (width, (width / wanted).min(tallest).max(height))
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum CaptureFrame {
-    #[default]
-    None,
-    Window,
-    Browser,
-}
-
-impl CaptureFrame {
-    pub const ALL: [Self; 3] = [Self::None, Self::Window, Self::Browser];
-
-    fn bar(self, reference: f64) -> f64 {
-        match self {
-            Self::None => 0.0,
-            Self::Window | Self::Browser => reference * BAR_SHARE,
         }
     }
 }
@@ -149,7 +129,9 @@ pub struct DressedFrame {
     pub height: u32,
     pub left: u32,
     pub top: u32,
-    pub bar: u32,
+    pub around: Edges,
+    pub unit: f64,
+    pub top_radius: f64,
     pub radius: f64,
     pub shadow: Option<Shadow>,
     pub tilt: f64,
@@ -272,13 +254,28 @@ impl Dressing {
         self.arranged(self.shown_layout(width, height), width, height)
     }
 
+    fn radii(&self, card: (u32, u32), reference: f64, bar: u32) -> (f64, f64) {
+        let most = f64::from(card.0.min(card.1)) / 2.0;
+        if !self.frame.follows_the_corners() {
+            let own = (reference * self.frame.own_corners() / UNITS).min(most);
+            return (own, own);
+        }
+        let wanted = reference * f64::from(self.corners.min(LARGEST_CORNERS)) / CORNER_UNITS;
+        let radius = wanted.min(most);
+        if self.frame.has_a_title_bar() && bar > 0 {
+            (0.0, radius.min(f64::from(bar)))
+        } else {
+            (radius, radius)
+        }
+    }
+
     fn arranged(&self, layout: CaptureLayout, width: u32, height: u32) -> DressedFrame {
         let (exact_width, exact_height) = (f64::from(width), f64::from(height));
         let reference = reference_side(exact_width, exact_height);
         let around = whole(self.margin_around(exact_width, exact_height)).saturating_mul(2);
-        let bar = whole(self.frame.bar(reference));
-        let card = height.saturating_add(bar);
-        let cards = Cards::placed(layout, (width, card), reference);
+        let around_capture = Around::of(self.frame, width, height);
+        let card = around_capture.card(width, height);
+        let cards = Cards::placed(layout, card, reference);
         let least = (
             cards.size.0.saturating_add(around),
             cards.size.1.saturating_add(around),
@@ -291,23 +288,20 @@ impl Dressing {
             whole(canvas_height).max(least.1),
         );
         let (left, top) = (
-            (canvas.0 - cards.size.0) / 2,
-            (canvas.1 - cards.size.1) / 2 + bar,
+            (canvas.0 - cards.size.0) / 2 + around_capture.left,
+            (canvas.1 - cards.size.1) / 2 + around_capture.top,
         );
-        let wanted = reference * f64::from(self.corners.min(LARGEST_CORNERS)) / CORNER_UNITS;
-        let radius = wanted.min(exact_width.min(f64::from(card)) / 2.0);
+        let (top_radius, radius) = self.radii(card, reference, around_capture.top);
         let strength = self.shadow.min(STRONGEST_SHADOW);
         DressedFrame {
             width: canvas.0,
             height: canvas.1,
             left: left + cards.first.0,
             top: top + cards.first.1,
-            bar,
-            radius: if bar == 0 {
-                radius
-            } else {
-                radius.min(f64::from(bar))
-            },
+            around: around_capture.edges(),
+            unit: reference / UNITS,
+            top_radius,
+            radius,
             shadow: (strength > 0).then(|| Shadow {
                 drop: reference * SHADOW_DROP_SHARE,
                 blur: reference * SHADOW_BLUR_SHARE,
@@ -319,6 +313,49 @@ impl Dressing {
                 top: top + second.top,
                 tilt: second.tilt,
             }),
+        }
+    }
+}
+
+struct Around {
+    left: u32,
+    top: u32,
+    right: u32,
+    bottom: u32,
+}
+
+impl Around {
+    fn of(frame: CaptureFrame, width: u32, height: u32) -> Self {
+        let unit = reference_side(f64::from(width), f64::from(height)) / UNITS;
+        let shares = frame.thickness(height > width);
+        let side = |share: f64| {
+            if frame.has_a_title_bar() {
+                whole(share * unit)
+            } else {
+                whole_above(share * unit)
+            }
+        };
+        Self {
+            left: side(shares.left),
+            top: side(shares.top),
+            right: side(shares.right),
+            bottom: side(shares.bottom),
+        }
+    }
+
+    fn card(&self, width: u32, height: u32) -> (u32, u32) {
+        (
+            width.saturating_add(self.left).saturating_add(self.right),
+            height.saturating_add(self.top).saturating_add(self.bottom),
+        )
+    }
+
+    fn edges(&self) -> Edges {
+        Edges {
+            left: f64::from(self.left),
+            top: f64::from(self.top),
+            right: f64::from(self.right),
+            bottom: f64::from(self.bottom),
         }
     }
 }
@@ -391,7 +428,12 @@ pub fn two_captures_fit(width: u32, height: u32) -> bool {
     let (exact_width, exact_height) = (f64::from(width), f64::from(height));
     let reference = reference_side(exact_width, exact_height);
     let around = reference * f64::from(LARGEST_MARGIN) / MARGIN_UNITS * 2.0;
-    let card = (width, whole(exact_height + reference * BAR_SHARE));
+    let thickest = CaptureFrame::thickest();
+    let unit = reference / UNITS;
+    let card = (
+        whole_above(exact_width + unit * (thickest.left + thickest.right)),
+        whole_above(exact_height + unit * (thickest.top + thickest.bottom)),
+    );
     [CaptureLayout::Side, CaptureLayout::Fan]
         .into_iter()
         .all(|layout| {

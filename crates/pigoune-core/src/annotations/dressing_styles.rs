@@ -12,12 +12,7 @@ const TRIES: usize = 8;
 const MARGINS: [u32; 4] = [6, 8, 10, 13];
 const CORNERS: [u32; 3] = [10, 20, 32];
 const SHADOWS: [u32; 3] = [35, 55, 75];
-const FRAMES: [CaptureFrame; 4] = [
-    CaptureFrame::None,
-    CaptureFrame::None,
-    CaptureFrame::Window,
-    CaptureFrame::Browser,
-];
+const ONE_FRAME_IN: usize = 3;
 const LAYOUTS: [CaptureLayout; 4] = [
     CaptureLayout::One,
     CaptureLayout::One,
@@ -77,12 +72,13 @@ pub fn surprising_dressing(
     current: &Dressing,
     gradients: &[Background],
     pictures: &[Background],
+    frames: &[CaptureFrame],
     takes_two: bool,
     mut pick: impl FnMut(usize) -> usize,
 ) -> Dressing {
     let mut drawn = current.clone();
     for _ in 0..TRIES {
-        drawn = drawn_at_random(current, gradients, pictures, takes_two, &mut pick);
+        drawn = drawn_at_random(current, gradients, pictures, frames, takes_two, &mut pick);
         if drawn != *current {
             break;
         }
@@ -94,6 +90,7 @@ fn drawn_at_random(
     current: &Dressing,
     gradients: &[Background],
     pictures: &[Background],
+    frames: &[CaptureFrame],
     takes_two: bool,
     pick: &mut impl FnMut(usize) -> usize,
 ) -> Dressing {
@@ -107,7 +104,11 @@ fn drawn_at_random(
     dressing.margin = one_of(&MARGINS, pick).unwrap_or(current.margin);
     dressing.corners = one_of(&CORNERS, pick).unwrap_or(current.corners);
     dressing.shadow = one_of(&SHADOWS, pick).unwrap_or(current.shadow);
-    dressing.frame = one_of(&FRAMES, pick).unwrap_or(current.frame);
+    dressing.frame = if pick(ONE_FRAME_IN) == 0 {
+        CaptureFrame::None
+    } else {
+        one_of(frames, pick).unwrap_or(current.frame)
+    };
     if takes_two && dressing.second.is_some() {
         dressing.layout = one_of(&LAYOUTS, pick).unwrap_or(current.layout);
     }
@@ -286,11 +287,13 @@ mod tests {
         let mut seed = 7_usize;
         let mut dressing = with_a_second_capture();
         let mut backgrounds = std::collections::HashSet::new();
+        let mut frames = std::collections::HashSet::new();
         for turn in 0..200 {
             let next = surprising_dressing(
                 &dressing,
                 &gradients,
                 &[picture()],
+                &CaptureFrame::suited_to(1600, 1000),
                 turn % 2 == 0,
                 |count| {
                     seed = seed
@@ -303,17 +306,19 @@ mod tests {
             assert!((6..=LARGEST_MARGIN).contains(&next.margin));
             assert_eq!(next.second, dressing.second);
             assert_ne!(next.background, Background::Transparent);
+            frames.insert(next.frame);
             backgrounds.insert(format!("{:?}", next.background));
             dressing = next;
         }
         assert_eq!(backgrounds.len(), 8, "every background is drawn some day");
+        assert!(frames.len() > 15 && !frames.contains(&CaptureFrame::Phone));
     }
 
     #[test]
     fn a_surprise_never_fails_even_with_a_stuck_dice_or_nothing_to_offer() {
         let current = Dressing::new(Background::Transparent, 6, 10, 35);
         for face in [0, 1, 2, 3, usize::MAX] {
-            let _ = surprising_dressing(&current, &[], &[], true, |_| face);
+            let _ = surprising_dressing(&current, &[], &[], &[], true, |_| face);
         }
     }
 

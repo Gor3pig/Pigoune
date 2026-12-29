@@ -1173,6 +1173,70 @@ fn a_frame_sits_above_the_capture_and_leaves_it_alone(rig: &Rig) {
     ));
 }
 
+fn every_frame_leaves_the_capture_whole_and_stays_in_its_place(rig: &Rig) {
+    let plain = rig.export(&masked_and_annotated());
+    let (rig, file) = rig_with_a_second_capture(rig, [200, 40, 60, 255]);
+    for frame in CaptureFrame::ALL {
+        let dressing = Dressing::new(Background::Transparent, 10, 0, 0).with_frame(frame);
+        let placed = dressing.frame(200, 120);
+        let whole = |length: u32| i32::try_from(length).expect("small");
+        let edge = |length: f64| i32::try_from(whole_length(length)).expect("small");
+        let (left, top) = (whole(placed.left), whole(placed.top));
+        let result = rig.export(&dressed(masked_and_annotated(), dressing.clone()));
+        let rounded = edge(placed.radius) + 1;
+        let near_a_corner =
+            |x: i32, y: i32| x.min(WIDTH - 1 - x) < rounded && y.min(HEIGHT - 1 - y) < rounded;
+        for y in 0..HEIGHT {
+            for x in 0..WIDTH {
+                if placed.radius == 0.0 || !near_a_corner(x, y) {
+                    assert_eq!(
+                        result.at(x + left, y + top),
+                        plain.at(x, y),
+                        "{frame:?} at {x} {y}"
+                    );
+                }
+            }
+        }
+        let around = placed.around;
+        let (across, down) = (
+            left - edge(around.left) - 1..=left + WIDTH + edge(around.right),
+            top - edge(around.top) - 1..=top + HEIGHT + edge(around.bottom),
+        );
+        let mut painted = 0;
+        for y in 0..result.height {
+            for x in 0..result.width {
+                if !(across.contains(&x) && down.contains(&y)) {
+                    assert_eq!(result.at(x, y)[3], 0, "{frame:?} spills at {x} {y}");
+                } else if result.at(x, y)[3] > 0 {
+                    painted += 1;
+                }
+            }
+        }
+        assert!(
+            frame == CaptureFrame::None || painted > WIDTH * HEIGHT + 100,
+            "{frame:?} is drawn"
+        );
+        for layout in [CaptureLayout::Side, CaptureLayout::Fan] {
+            let pair = dressing.clone().with_second(Some(file)).with_layout(layout);
+            let size = pair.frame(200, 120);
+            let result = rig.export(&dressed(masked_and_annotated(), pair));
+            assert_eq!(
+                (result.width, result.height),
+                (whole(size.width), whole(size.height))
+            );
+        }
+    }
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a small positive length"
+)]
+fn whole_length(length: f64) -> u32 {
+    length.ceil() as u32
+}
+
 fn rig_with_a_second_capture(rig: &Rig, color: [u8; 4]) -> (Rig, Companion) {
     let mut with_second = rig_with(rig, rig.texture.clone());
     let second = glib::MainContext::default()
@@ -2262,6 +2326,7 @@ fn dressed_pictures(rig: &Rig) {
     the_three_drawings_of_a_dressed_image_agree(rig);
     a_format_adds_background_and_leaves_the_capture_alone(rig);
     a_frame_sits_above_the_capture_and_leaves_it_alone(rig);
+    every_frame_leaves_the_capture_whole_and_stays_in_its_place(rig);
     a_second_capture_stands_beside_the_first_without_touching_it(rig);
     a_fan_turns_both_captures_and_never_shows_what_is_masked(rig);
     a_missing_second_capture_leaves_an_empty_card(rig);

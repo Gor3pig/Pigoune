@@ -1,4 +1,5 @@
 mod bubble;
+mod capture_frames;
 mod companion;
 mod crop;
 mod dressing;
@@ -23,11 +24,12 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Map;
 
 pub use bubble::{bubble_hit, bubble_outline, bubble_parts, bubble_tail, bubble_text_box};
+pub use capture_frames::{CaptureFrame, FrameFamily};
 pub use companion::{Companion, CompanionFormat};
 pub use crop::{CropEditor, CropRatio, SMALLEST_SIDE};
 pub use dressing::{
-    Background, CanvasFormat, CaptureFrame, CaptureLayout, DressedFrame, Dressing, Edges,
-    LARGEST_CORNERS, LARGEST_MARGIN, STRONGEST_SHADOW, SecondCapture, Shadow, two_captures_fit,
+    Background, CanvasFormat, CaptureLayout, DressedFrame, Dressing, Edges, LARGEST_CORNERS,
+    LARGEST_MARGIN, STRONGEST_SHADOW, SecondCapture, Shadow, two_captures_fit,
 };
 pub use dressing_memory::DressingMemory;
 pub use dressing_styles::{

@@ -87,6 +87,7 @@ pub fn every_backdrop_test() {
     a_style_or_a_surprise_changes_everything_at_once_and_one_undo_takes_it_back();
     a_kept_style_is_offered_again_until_it_is_deleted();
     a_fan_lies_flat_while_annotating();
+    every_frame_is_offered_and_can_be_undone();
     the_last_chosen_picture_wins_even_when_an_earlier_one_is_slower();
     saving_waits_for_a_picture_being_prepared();
     a_slider_left_without_a_word_does_not_swallow_the_next_change();
@@ -103,6 +104,11 @@ fn panel_does<Outcome>(
 ) -> Outcome {
     let panel = editor.imp().backdrop_panel.borrow();
     work(panel.as_ref().expect("a panel"))
+}
+
+fn choose_frame(editor: &PigouneEditor, frame: CaptureFrame) {
+    let tile = panel_does(editor, |panel| panel.frames().tile_of(frame));
+    tile.set_active(true);
 }
 
 fn settle() {
@@ -152,19 +158,21 @@ fn a_frame_chosen_in_the_panel_makes_room_for_its_bar() {
     let editor = editor();
     editor.choose_tool(EditorTool::Backdrop);
     let before = editor.imp().zoom_view.framing().expect("a frame");
-    let frames = panel_does(&editor, |panel| panel.frames().clone());
-    frames.set_active_name(Some("browser"));
+    choose_frame(&editor, CaptureFrame::Browser);
     assert_eq!(
         dressing(&editor).map(|dressing| dressing.frame),
         Some(CaptureFrame::Browser)
     );
     let after = editor.imp().zoom_view.framing().expect("a frame");
-    assert!(after.bar > 1.0, "{after:?}");
+    assert!(after.around.top > 1.0, "{after:?}");
     assert_eq!(after.shown, before.shown, "the capture itself stays put");
-    assert!((after.canvas.height - before.canvas.height - after.bar).abs() < 0.01);
-    assert!((before.canvas.y - after.canvas.y - after.bar).abs() < 0.01);
+    assert!((after.canvas.height - before.canvas.height - after.around.top).abs() < 0.01);
+    assert!((before.canvas.y - after.canvas.y - after.around.top).abs() < 0.01);
     assert!(editor.undo());
-    assert_eq!(frames.active_name().as_deref(), Some("none"));
+    assert_eq!(
+        panel_does(&editor, |panel| panel.frames().shown()),
+        crate::frame_menu::name_of(CaptureFrame::None)
+    );
     assert_eq!(editor.imp().zoom_view.framing(), Some(before));
 }
 
@@ -226,8 +234,10 @@ fn a_style_or_a_surprise_changes_everything_at_once_and_one_undo_takes_it_back()
     let tutorial = dressing(&editor).expect("a backdrop");
     assert_eq!(tutorial.frame, CaptureFrame::Browser);
     assert_eq!(tutorial.format, CanvasFormat::Wide);
-    let frames = panel_does(&editor, |panel| panel.frames().clone());
-    assert_eq!(frames.active_name().as_deref(), Some("browser"));
+    assert_eq!(
+        panel_does(&editor, |panel| panel.frames().shown()),
+        crate::frame_menu::name_of(CaptureFrame::Browser)
+    );
     assert!(editor.undo());
     assert_eq!(dressing(&editor), before);
     for _ in 0..20 {
@@ -246,8 +256,7 @@ fn a_kept_style_is_offered_again_until_it_is_deleted() {
     let editor = editor();
     editor.bind_settings(&settings);
     editor.choose_tool(EditorTool::Backdrop);
-    let frames = panel_does(&editor, |panel| panel.frames().clone());
-    frames.set_active_name(Some("window"));
+    choose_frame(&editor, CaptureFrame::Window);
     let kept = dressing(&editor);
     editor.keep_style("My blog");
     let offered = || panel_does(&editor, |panel| panel.styles().buttons());
@@ -290,6 +299,28 @@ fn a_fan_lies_flat_while_annotating() {
         beside,
         "nothing to flatten"
     );
+}
+
+fn every_frame_is_offered_and_can_be_undone() {
+    let editor = editor();
+    editor.choose_tool(EditorTool::Backdrop);
+    let mut names = std::collections::HashSet::new();
+    for frame in CaptureFrame::ALL {
+        let before = dressing(&editor);
+        choose_frame(&editor, frame);
+        assert_eq!(
+            dressing(&editor).map(|dressing| dressing.frame),
+            Some(frame)
+        );
+        assert!(names.insert(panel_does(&editor, |panel| panel.frames().shown())));
+        let corners = panel_does(&editor, |panel| panel.sliders()[1].is_sensitive());
+        assert_eq!(corners, frame.follows_the_corners(), "{frame:?}");
+        if frame != CaptureFrame::None {
+            assert!(editor.undo());
+            assert_eq!(dressing(&editor), before);
+            assert!(editor.redo());
+        }
+    }
 }
 
 fn the_last_chosen_picture_wins_even_when_an_earlier_one_is_slower() {

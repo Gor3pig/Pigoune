@@ -1,7 +1,7 @@
 use pigoune_core::annotations::{
     AnnotationDocument, Background, CanvasFormat, CaptureFrame, CaptureLayout, Color, Companion,
-    CompanionFormat, Crop, DressedFrame, Dressing, EditSession, LARGEST_CORNERS, LARGEST_MARGIN,
-    STRONGEST_SHADOW, Value, two_captures_fit,
+    CompanionFormat, Crop, DressedFrame, Dressing, Edges, EditSession, LARGEST_CORNERS,
+    LARGEST_MARGIN, STRONGEST_SHADOW, Value, two_captures_fit,
 };
 
 const NAVY: Color = Color {
@@ -269,7 +269,9 @@ fn a_frame_adds_its_bar_above_the_capture_and_both_stay_centered() {
         let framed = Dressing::new(gradient(), 10, 16, 0).with_frame(frame);
         let placed = framed.frame(1000, 800);
         assert_eq!((placed.width, placed.height), (1200, 1050));
-        assert_eq!((placed.left, placed.top, placed.bar), (100, 150, 50));
+        assert_eq!((placed.left, placed.top), (100, 150));
+        assert_eq!((placed.around.top, placed.unit), (50.0, 10.0));
+        assert_eq!((placed.top_radius, placed.radius), (0.0, 16.0));
         let edges = framed.edge_shares(1000.0, 800.0);
         assert!((edges.top - 150.0 / 1050.0).abs() < 1e-9);
         assert!((edges.bottom - 100.0 / 1050.0).abs() < 1e-9);
@@ -277,7 +279,8 @@ fn a_frame_adds_its_bar_above_the_capture_and_both_stay_centered() {
         assert_eq!((square.width, square.height, square.top), (1200, 1200, 225));
     }
     let alone = Dressing::new(gradient(), 10, 16, 0).frame(1000, 800);
-    assert_eq!((alone.top, alone.bar), (100, 0));
+    assert_eq!((alone.top, alone.around), (100, Edges::default()));
+    assert_eq!((alone.top_radius, alone.radius), (16.0, 16.0));
 }
 
 #[test]
@@ -286,7 +289,7 @@ fn the_corners_of_a_frame_never_reach_the_capture() {
         let placed = Dressing::new(gradient(), 8, LARGEST_CORNERS, 0)
             .with_frame(CaptureFrame::Window)
             .frame(width, height);
-        assert!(placed.radius <= f64::from(placed.bar.max(1)) || placed.bar == 0);
+        assert!(placed.radius <= placed.around.top.max(1.0) || placed.around.top == 0.0);
         assert!(placed.radius <= f64::from(width) / 2.0);
     }
 }
@@ -322,20 +325,57 @@ fn a_second_capture_stands_beside_the_first_one() {
 }
 
 #[test]
+fn every_frame_keeps_the_same_margin_on_all_sides() {
+    for frame in CaptureFrame::ALL {
+        for (width, height) in [(1600, 1000), (900, 1800), (300, 8000), (8000, 300), (1, 1)] {
+            let placed = Dressing::new(gradient(), 10, 16, 55)
+                .with_frame(frame)
+                .frame(width, height);
+            let around = placed.around;
+            let left = f64::from(placed.left) - around.left;
+            let top = f64::from(placed.top) - around.top;
+            let right = f64::from(placed.width - placed.left - width) - around.right;
+            let bottom = f64::from(placed.height - placed.top - height) - around.bottom;
+            assert!((left - right).abs() < 1.5 && (top - bottom).abs() < 1.5);
+            assert!((left - top).abs() < 1.5 && left >= 0.0, "{frame:?}");
+        }
+    }
+}
+
+#[test]
+fn only_some_frames_follow_the_rounded_corners() {
+    for frame in CaptureFrame::ALL {
+        let corners = |corners| {
+            let placed = Dressing::new(gradient(), 10, corners, 0)
+                .with_frame(frame)
+                .frame(1600, 1000);
+            (placed.top_radius, placed.radius)
+        };
+        assert_eq!(
+            corners(10) != corners(30),
+            frame.follows_the_corners(),
+            "{frame:?}"
+        );
+    }
+}
+
+#[test]
 fn a_fan_keeps_both_tilted_captures_inside_their_margin() {
     for (width, height) in [(1400, 868), (600, 2400), (3000, 200), (800, 800)] {
         for frame in CaptureFrame::ALL {
             let dressing = two_captures(CaptureLayout::Fan).with_frame(frame);
-            let margin = f64::from(
-                dressing
-                    .clone()
-                    .with_layout(CaptureLayout::One)
-                    .frame(width, height)
-                    .left,
-            );
+            let alone = dressing
+                .clone()
+                .with_layout(CaptureLayout::One)
+                .frame(width, height);
+            let margin = f64::from(alone.left) - alone.around.left;
             let placed = dressing.frame(width, height);
             let second = placed.second.expect("a second capture");
-            let card = (f64::from(width), f64::from(height + placed.bar));
+            let around = placed.around;
+            let card = (
+                f64::from(width) + around.left + around.right,
+                f64::from(height) + around.top + around.bottom,
+            );
             let mut extent = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
             for (left, top, tilt) in [
                 (placed.left, placed.top, placed.tilt),
@@ -343,8 +383,8 @@ fn a_fan_keeps_both_tilted_captures_inside_their_margin() {
             ] {
                 assert!(tilt.abs() > 1.0);
                 let middle = (
-                    f64::from(left) + card.0 / 2.0,
-                    f64::from(top) - f64::from(placed.bar) + card.1 / 2.0,
+                    f64::from(left) - around.left + card.0 / 2.0,
+                    f64::from(top) - around.top + card.1 / 2.0,
                 );
                 let (sine, cosine) = tilt.to_radians().sin_cos();
                 for (x, y) in [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)] {

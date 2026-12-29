@@ -215,8 +215,12 @@ to change it.
     that no longer names it; it follows the asset in the backups, the trash and the drafts, and the
     library check does not report it. The blurred background is drawn from the annotated image,
     never from the original, so what is masked cannot come back. A format (square, 16:9, banner)
-    only adds background, up to a size that can be drawn. The frame of a window or of a browser
-    (`capture_frame.rs`) is a bar drawn above the image, which stays whole. A second capture is another companion,
+    only adds background, up to a size that can be drawn. The frames (`annotations/capture_frames.rs`)
+    are grouped in four families; each one only declares the room it takes around the image, in
+    hundredths of its reference side, and whether it follows the rounded corners. `capture_frame.rs` draws
+    them under the image, which they never cover, with one file per family (`frame_windows.rs`,
+    `frame_devices.rs`, `frame_paper.rs`, `frame_effects.rs`) and the tools of `frame_pen.rs`;
+    `frame_menu.rs` offers them with previews made by the same code. A second capture is another companion,
     shown beside the image or fanned out with it; the image is then flattened before it is turned,
     and the editor lays it flat again whenever another tool is chosen. Ready-made and saved styles
     (`dressing_styles.rs`, kept in the `editor-backdrop-styles` setting) never contain a picture:

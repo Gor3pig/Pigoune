@@ -775,8 +775,8 @@ An image always opens without a backdrop. Choose **Backdrop**, or click its row 
 
 - **Styles**: **Plain**, **Tutorial** and **Announcement** set everything at once. The **+** button saves the current settings under a name of your choice, and the cross next to it deletes the style. **Surprise Me** tries another look; **Undo** brings the previous one back.
 - **Background**: **Matched** offers six gradients made from the colors of your image, **Image** uses a picture of your library, **Color** offers plain colors or a transparent background, and **Blur** uses your own image, enlarged and blurred. What you masked in it stays masked.
-- **Margin**, **Rounded Corners** and **Shadow** follow the size of the image, so a small and a large screenshot get the same look.
-- **Frame** draws the title bar of a window, or the bar of a browser with an empty address, above the image. Nothing on the image is covered.
+- **Frame** opens a menu of 22 frames with a preview of each: **Windows** (window, browser, terminal…), **Devices** (laptop, display, tablet, phone), **Paper and Objects** (instant photo, picture frame, notebook…) and **Effects** (glass, double outline, stack of cards, viewfinder). The menu stays open while you try them. The frame goes around the image and does not cover it; the tablet and the phone only round its corners.
+- **Margin**, **Rounded Corners** and **Shadow** follow the size of the image, so a small and a large screenshot get the same look. Some frames, such as the phone or the stamp, set the corners themselves: **Rounded Corners** is then grayed out.
 - **Captures** shows a second image of your library with yours, **Side by Side** or as a **Fan**. While you annotate, a fan lies flat, then comes back when you return to the backdrop.
 - **Format** adds background around the image to make it square, 16:9 or a wide banner. The image itself is never cut.
 - **Final Size** gives the size of the saved image, margin included.
