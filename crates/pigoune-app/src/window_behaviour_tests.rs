@@ -2587,6 +2587,49 @@ fn the_other_sizes_of_a_masked_icon_are_not_offered() {
     assert!(!offered(), "each size shows the original");
 }
 
+fn each_size_of_a_macos_icon_is_shown_when_it_is_chosen() {
+    let folder = Folder::new("macos-icon");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    for (name, sides) in [
+        ("modern.icns", vec![16, 32, 128, 256]),
+        ("legacy-rgb.icns", vec![16, 32, 128]),
+    ] {
+        let outcome = {
+            let mut library = window.imp().library.borrow_mut();
+            let library = library.as_mut().expect("open");
+            library.import_file(&fixture(name), None).expect("imported")
+        };
+        let pigoune_core::ImportOutcome::Imported(id) = outcome else {
+            panic!("{outcome:?}");
+        };
+        window.refresh_grid();
+        window.imp().asset_grid.select_asset(id);
+        window.open_preview(None);
+        pump(LONG);
+        let preview = window.imp().asset_preview.get();
+        let shown_side = || preview.imp().zoom_view.texture().map(|shown| shown.width());
+        assert_eq!(shown_side(), sides.last().copied(), "{name}");
+
+        let mut button = preview.imp().icon_sizes.first_child();
+        for side in &sides {
+            let toggle = button
+                .and_downcast::<gtk::ToggleButton>()
+                .expect("a button for each size");
+            toggle.set_active(true);
+            let started = std::time::Instant::now();
+            while shown_side() != Some(*side) && started.elapsed() < Duration::from_secs(10) {
+                pump(SHORT);
+            }
+            assert_eq!(shown_side(), Some(*side), "{name}");
+            button = toggle.next_sibling();
+        }
+        preview.close();
+        pump(SHORT);
+    }
+}
+
 fn a_late_thumbnail_of_older_annotations_is_never_shown_again() {
     use pigoune_core::annotations::{AnnotationDocument, Crop};
     let folder = Folder::new("late-thumbnail");
@@ -5756,7 +5799,7 @@ fn files_that_cannot_be_deleted_are_told_even_in_another_library() {
     assert!(last_toast().starts_with(&name), "{}", last_toast());
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 177] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 178] = [
     (
         "what_is_copied_after_images_is_never_replaced_by_them",
         what_is_copied_after_images_is_never_replaced_by_them,
@@ -6256,6 +6299,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 177] = [
     (
         "a_typed_tag_reuses_the_one_that_exists_in_a_branch",
         a_typed_tag_reuses_the_one_that_exists_in_a_branch,
+    ),
+    (
+        "each_size_of_a_macos_icon_is_shown_when_it_is_chosen",
+        each_size_of_a_macos_icon_is_shown_when_it_is_chosen,
     ),
     (
         "the_tag_editor_stays_short_whatever_the_number_of_tags",

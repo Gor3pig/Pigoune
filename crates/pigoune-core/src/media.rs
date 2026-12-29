@@ -59,6 +59,16 @@ pub fn container_format_of(path: &Path) -> Option<AssetFormat> {
 }
 
 #[must_use]
+pub fn icon_picture_of_size(bytes: &[u8], size: Dimensions) -> Option<Vec<u8>> {
+    if icns::is_icns(bytes) {
+        return icns::image_of_size(bytes, size);
+    }
+    let icon = ico::single_size_icon(bytes, size)?;
+    let picture = ico::picture_to_unwrap(&icon).map(<[u8]>::to_vec);
+    Some(picture.unwrap_or(icon))
+}
+
+#[must_use]
 pub fn container_preview(path: &Path) -> Option<Vec<u8>> {
     match container_format_of(path)? {
         AssetFormat::Icns => icns::largest_image(path),

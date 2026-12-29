@@ -469,12 +469,8 @@ pub async fn load_icon_size(file: &Path, size: Dimensions) -> Option<DetailedIma
         .load_contents_future()
         .await
         .ok()?;
-    let icon = pigoune_core::single_size_icon(&bytes, size)?;
-    let picture = pigoune_core::icon_picture_to_unwrap(&icon).map(<[u8]>::to_vec);
-    let mut image = glycin::Loader::new_vec(picture.unwrap_or(icon))
-        .load()
-        .await
-        .ok()?;
+    let picture = pigoune_core::icon_picture_of_size(&bytes, size)?;
+    let mut image = glycin::Loader::new_vec(picture).load().await.ok()?;
     let frame = image.next_frame().await.ok()?;
     Some(DetailedImage {
         texture: frame.texture(),

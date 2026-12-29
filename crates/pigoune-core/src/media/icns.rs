@@ -1,5 +1,5 @@
 use std::fs::File;
-use std::io::{Read, Seek, SeekFrom};
+use std::io::{Cursor, Read, Seek, SeekFrom};
 use std::path::Path;
 
 use super::archive::crc32;
@@ -39,6 +39,7 @@ const LEGACY_IMAGES: [([u8; 4], [u8; 4], u32); 4] = [
     (*b"ih32", *b"h8mk", 48),
     (*b"it32", *b"t8mk", 128),
 ];
+const PACKED_WITH_ALPHA: &[u8] = b"ARGB";
 const LEGACY_LARGE_HEADER: usize = 4;
 const LEGACY_LARGEST_SIDE: u32 = 128;
 const MOST_LEGACY_BYTES: u64 = 4 * 1024 * 1024;
@@ -101,15 +102,76 @@ pub fn largest_image(path: &Path) -> Option<Vec<u8>> {
     }
 }
 
-fn bytes_of(file: &mut File, entry: &Entry) -> Option<Vec<u8>> {
+#[must_use]
+pub fn is_icns(bytes: &[u8]) -> bool {
+    bytes.starts_with(SIGNATURE)
+}
+
+#[must_use]
+pub fn image_of_size(bytes: &[u8], size: Dimensions) -> Option<Vec<u8>> {
+    let wanted = size.width();
+    if size.height() != wanted {
+        return None;
+    }
+    let mut file = Cursor::new(bytes);
+    let entries = read_entries(&mut file).ok()?;
+    let (modern, older): (Vec<&Entry>, Vec<&Entry>) = entries
+        .iter()
+        .filter(|entry| entry.side == wanted)
+        .partition(|entry| entry.is_modern_image);
+    let images: Vec<Vec<u8>> = modern
+        .into_iter()
+        .rev()
+        .filter(|entry| entry.data_length <= MOST_IMAGE_BYTES)
+        .filter_map(|entry| bytes_of(&mut file, entry))
+        .collect();
+    if let Some(png) = images.iter().find(|image| image.starts_with(PNG_SIGNATURE)) {
+        return Some(png.clone());
+    }
+    older
+        .into_iter()
+        .find_map(|entry| packed_png(&mut file, entry))
+        .or_else(|| {
+            let legacy = LEGACY_IMAGES.iter().find(|legacy| legacy.2 == wanted)?;
+            legacy_png(&mut file, &entries, legacy)
+        })
+        .or_else(|| images.into_iter().next())
+}
+
+fn packed_png<R: Read + Seek>(file: &mut R, entry: &Entry) -> Option<Vec<u8>> {
+    if entry.data_length > MOST_LEGACY_BYTES {
+        return None;
+    }
+    let data = bytes_of(file, entry)?;
+    let packed = data.strip_prefix(PACKED_WITH_ALPHA)?;
+    let side = usize::try_from(entry.side).ok()?;
+    let [alpha, red, green, blue] = unpack_planes(packed, side * side)?;
+    let rgba = interleaved([&red, &green, &blue, &alpha]);
+    Some(encode_png(entry.side, entry.side, &rgba))
+}
+
+fn interleaved(planes: [&[u8]; 4]) -> Vec<u8> {
+    let [red, green, blue, alpha] = planes;
+    red.iter()
+        .zip(green)
+        .zip(blue)
+        .zip(alpha)
+        .flat_map(|(((red, green), blue), alpha)| [*red, *green, *blue, *alpha])
+        .collect()
+}
+
+fn bytes_of<R: Read + Seek>(file: &mut R, entry: &Entry) -> Option<Vec<u8>> {
     file.seek(SeekFrom::Start(entry.data_offset)).ok()?;
     let mut data = Vec::new();
-    file.take(entry.data_length).read_to_end(&mut data).ok()?;
+    file.by_ref()
+        .take(entry.data_length)
+        .read_to_end(&mut data)
+        .ok()?;
     (u64::try_from(data.len()).ok()? == entry.data_length).then_some(data)
 }
 
-fn legacy_png(
-    file: &mut File,
+fn legacy_png<R: Read + Seek>(
+    file: &mut R,
     entries: &[Entry],
     legacy: &([u8; 4], [u8; 4], u32),
 ) -> Option<Vec<u8>> {
@@ -117,8 +179,8 @@ fn legacy_png(
     Some(encode_png(legacy.2, legacy.2, &rgba))
 }
 
-fn legacy_rgba(
-    file: &mut File,
+fn legacy_rgba<R: Read + Seek>(
+    file: &mut R,
     entries: &[Entry],
     legacy: &([u8; 4], [u8; 4], u32),
 ) -> Option<Vec<u8>> {
@@ -134,25 +196,16 @@ fn legacy_rgba(
     } else {
         0
     };
-    let planes = unpack_planes(packed.get(skipped..)?, pixels)?;
+    let [red, green, blue] = unpack_planes(packed.get(skipped..)?, pixels)?;
     let alpha = match entries.iter().find(|entry| entry.kind == legacy.1) {
         Some(mask) if mask.data_length == u64::try_from(pixels).ok()? => bytes_of(file, mask)?,
         _ => vec![255; pixels],
     };
-    let mut rgba = Vec::with_capacity(pixels * 4);
-    for index in 0..pixels {
-        rgba.extend([
-            planes[0][index],
-            planes[1][index],
-            planes[2][index],
-            alpha[index],
-        ]);
-    }
-    Some(rgba)
+    Some(interleaved([&red, &green, &blue, &alpha]))
 }
 
-fn unpack_planes(data: &[u8], pixels: usize) -> Option<[Vec<u8>; 3]> {
-    let mut planes = [Vec::new(), Vec::new(), Vec::new()];
+fn unpack_planes<const PLANES: usize>(data: &[u8], pixels: usize) -> Option<[Vec<u8>; PLANES]> {
+    let mut planes = [const { Vec::new() }; PLANES];
     let mut position = 0;
     for plane in &mut planes {
         while plane.len() < pixels {
@@ -292,8 +345,8 @@ fn starts_like_an_image<R: Read>(reader: &mut R, data_length: u64) -> Result<boo
 mod tests {
     use std::path::{Path, PathBuf};
 
-    use super::{embedded_sizes, is_icns_file, largest_image};
-    use crate::media::InspectError;
+    use super::{embedded_sizes, image_of_size, is_icns_file, largest_image};
+    use crate::media::{Dimensions, InspectError};
 
     fn fixture(name: &str) -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -359,6 +412,112 @@ mod tests {
         assert_eq!((size.width, size.height), (256, 256));
     }
 
+    fn square(side: u32) -> Dimensions {
+        Dimensions::new(side, side).expect("valid dimensions")
+    }
+
+    fn drawn_side(bytes: &[u8], side: u32) -> Option<usize> {
+        let image = image_of_size(bytes, square(side))?;
+        let drawn = imagesize::blob_size(&image).expect("a png");
+        assert_eq!(drawn.width, drawn.height);
+        Some(drawn.width)
+    }
+
+    fn icon_file(entries: &[([u8; 4], Vec<u8>)]) -> Vec<u8> {
+        let length = 8 + entries
+            .iter()
+            .map(|(_, data)| 8 + data.len())
+            .sum::<usize>();
+        let mut bytes = b"icns".to_vec();
+        bytes.extend(u32::try_from(length).expect("small").to_be_bytes());
+        for (kind, data) in entries {
+            bytes.extend(kind);
+            bytes.extend(u32::try_from(8 + data.len()).expect("small").to_be_bytes());
+            bytes.extend(data);
+        }
+        bytes
+    }
+
+    fn plain_planes(values: &[u8], pixels: usize) -> Vec<u8> {
+        let mut packed = Vec::new();
+        for value in values {
+            let mut left = pixels;
+            while left > 0 {
+                let count = left.min(130);
+                packed.extend([u8::try_from(count + 125).expect("a run"), *value]);
+                left -= count;
+            }
+        }
+        packed
+    }
+
+    #[test]
+    fn every_listed_size_has_its_own_image() {
+        for name in ["modern.icns", "legacy-rgb.icns"] {
+            let bytes = std::fs::read(fixture(name)).expect("fixture");
+            for side in sides(&fixture(name)) {
+                let expected = usize::try_from(side).expect("small");
+                assert_eq!(drawn_side(&bytes, side), Some(expected), "{name} {side}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_largest_size_is_the_image_shown_first() {
+        for name in ["modern.icns", "legacy-rgb.icns"] {
+            let path = fixture(name);
+            let bytes = std::fs::read(&path).expect("fixture");
+            let largest = sides(&path).last().copied().expect("a size");
+            assert_eq!(image_of_size(&bytes, square(largest)), largest_image(&path));
+        }
+    }
+
+    #[test]
+    fn a_small_image_packed_with_its_transparency_is_drawn() {
+        let mut data = b"ARGB".to_vec();
+        data.extend(plain_planes(&[128, 200, 40, 10], 16 * 16));
+        let bytes = icon_file(&[(*b"ic04", data)]);
+
+        let image = image_of_size(&bytes, square(16)).expect("an image");
+
+        let expected = super::encode_png(16, 16, &[200, 40, 10, 128].repeat(16 * 16));
+        assert_eq!(image, expected);
+    }
+
+    #[test]
+    fn an_old_style_image_is_preferred_to_one_that_no_loader_reads() {
+        let legacy = std::fs::read(fixture("legacy-rgb.icns")).expect("fixture");
+        let mut jpeg_2000 = super::JPEG_2000_SIGNATURES[0].to_vec();
+        jpeg_2000.extend([0; 20]);
+        let mut bytes = legacy.clone();
+        bytes.extend(b"ic07");
+        bytes.extend(40_u32.to_be_bytes());
+        bytes.extend(&jpeg_2000);
+        let length = u32::try_from(bytes.len()).expect("small");
+        bytes[4..8].copy_from_slice(&length.to_be_bytes());
+
+        assert_eq!(
+            image_of_size(&bytes, square(128)),
+            image_of_size(&legacy, square(128))
+        );
+        let alone = icon_file(&[(*b"ic07", jpeg_2000.clone())]);
+        assert_eq!(image_of_size(&alone, square(128)), Some(jpeg_2000));
+    }
+
+    #[test]
+    fn a_size_that_is_absent_or_cannot_be_read_gives_no_image() {
+        let modern = std::fs::read(fixture("modern.icns")).expect("fixture");
+        let broken = std::fs::read(fixture("broken-legacy.icns")).expect("fixture");
+
+        assert_eq!(drawn_side(&modern, 512), None);
+        assert_eq!(drawn_side(&broken, 16), None);
+        assert_eq!(
+            image_of_size(&modern, Dimensions::new(16, 32).expect("valid")),
+            None
+        );
+        assert_eq!(drawn_side(b"not an icon", 16), None);
+    }
+
     #[test]
     fn other_files_are_not_icon_files() {
         assert!(is_icns_file(&fixture("modern.icns")));
@@ -389,6 +548,8 @@ mod tests {
                     std::fs::write(&path, &damaged).expect("file");
                     let _ = embedded_sizes(&path);
                     let _ = largest_image(&path);
+                    let _ = image_of_size(&damaged, square(16));
+                    let _ = image_of_size(&damaged, square(128));
                 }
             }
         }
