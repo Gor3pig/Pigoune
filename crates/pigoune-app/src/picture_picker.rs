@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -99,6 +100,10 @@ pub fn present(
     picker.look_for("");
     dialog.present(Some(parent));
     picker.entry.grab_focus();
+    let kept_while_open = RefCell::new(Some(picker));
+    dialog.connect_closed(move |_| {
+        kept_while_open.take();
+    });
     dialog
 }
 
@@ -131,9 +136,12 @@ impl Picker {
             choose_first(0);
         });
         grid.connect_activate(move |_, position| choose(position));
-        let picker = self.clone();
-        self.entry
-            .connect_search_changed(move |entry| picker.look_for(&entry.text()));
+        let picker = Rc::downgrade(self);
+        self.entry.connect_search_changed(move |entry| {
+            if let Some(picker) = picker.upgrade() {
+                picker.look_for(&entry.text());
+            }
+        });
         self.entry.connect_stop_search(glib::clone!(
             #[weak(rename_to = dialog)]
             self.dialog,

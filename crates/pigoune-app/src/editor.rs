@@ -232,6 +232,9 @@ mod imp {
         pub offered_pictures: RefCell<Vec<Background>>,
         pub blurred_capture: RefCell<Option<(AnnotationDocument, gtk::gdk::Texture)>>,
         pub blur_pending: Cell<bool>,
+        pub pending_pictures: Cell<u32>,
+        pub background_request: Cell<u32>,
+        pub second_request: Cell<u32>,
         pub on_picture_wanted: RefCell<Option<PictureCallback>>,
     }
 
@@ -1586,6 +1589,9 @@ impl PigouneEditor {
     }
 
     fn choose_tool(&self, tool: EditorTool) {
+        if tool == EditorTool::Backdrop && self.imp().active_tool.get() == tool {
+            self.open_backdrop();
+        }
         let buttons = self.imp().tool_buttons.borrow().clone();
         if let Some((_, button)) = buttons.iter().find(|(candidate, _)| *candidate == tool) {
             button.set_active(true);
@@ -2289,6 +2295,10 @@ impl PigouneEditor {
         let failure = gettext("Unable to Save the Image");
         let item = imp.replaced_asset.get();
         let generation = imp.draft_generation.get();
+        self.wait_for_pictures().await;
+        if imp.draft_generation.get() != generation {
+            return false;
+        }
         let source_png = match (item, imp.zoom_view.texture()) {
             (Some(_), _) => Some(Vec::new()),
             (None, Some(texture)) => self.original_png(&texture).await.map(|png| png.to_vec()),
@@ -2475,6 +2485,9 @@ impl PigouneEditor {
             self.reload_crop_editor();
         } else if crop_changed {
             self.show_session_crop();
+        }
+        if self.imp().active_tool.get() == EditorTool::Backdrop {
+            self.imp().drawing.borrow_mut().session.select(None);
         }
         self.after_edit();
         if self.imp().active_tool.get() == EditorTool::Backdrop

@@ -83,6 +83,21 @@ pub enum BackdropEvent {
     Removed,
 }
 
+impl BackdropEvent {
+    pub fn belongs_to_a_series(&self) -> bool {
+        matches!(
+            self,
+            Self::SeriesBegin
+                | Self::SeriesEnd
+                | Self::Changed(
+                    BackdropChange::Margin(_)
+                        | BackdropChange::Corners(_)
+                        | BackdropChange::Shadow(_)
+                )
+        )
+    }
+}
+
 pub type Notify = Rc<dyn Fn(BackdropEvent)>;
 
 pub struct Offered<'offered> {
@@ -113,6 +128,7 @@ pub struct BackdropPanel {
     corners: GestureSlider,
     shadow: GestureSlider,
     size: adw::ActionRow,
+    busy: adw::Spinner,
     showing: Rc<Cell<bool>>,
 }
 
@@ -365,7 +381,17 @@ impl BackdropPanel {
         Self::follow_families(&families, (&gradients, &pictures, &colors), &guarded);
         let group = adw::PreferencesGroup::new();
         group.set_title(&gettext("Backdrop"));
-        group.set_header_suffix(Some(&Self::surprise_button(&guarded)));
+        let busy = adw::Spinner::new();
+        busy.set_visible(false);
+        busy.set_tooltip_text(Some(&gettext("Preparing the picture…")));
+        busy.upcast_ref::<gtk::Widget>()
+            .update_property(&[gtk::accessible::Property::Label(&gettext(
+                "Preparing the picture…",
+            ))]);
+        let beside_the_title = gtk::Box::new(gtk::Orientation::Horizontal, SPACING);
+        beside_the_title.append(&busy);
+        beside_the_title.append(&Self::surprise_button(&guarded));
+        group.set_header_suffix(Some(&beside_the_title));
         let styles = Self::styles_offered(&guarded);
         group.add(&plain_row(&titled_box(
             &gettext("Styles"),
@@ -375,24 +401,7 @@ impl BackdropPanel {
             &gettext("Background"),
             &[families.upcast_ref(), stack.upcast_ref()],
         )));
-        let margin = slider(
-            &gettext("Margin"),
-            LARGEST_MARGIN,
-            &guarded,
-            BackdropChange::Margin,
-        );
-        let corners = slider(
-            &gettext("Rounded Corners"),
-            LARGEST_CORNERS,
-            &guarded,
-            BackdropChange::Corners,
-        );
-        let shadow = slider(
-            &gettext("Shadow"),
-            STRONGEST_SHADOW,
-            &guarded,
-            BackdropChange::Shadow,
-        );
+        let [margin, corners, shadow] = Self::sliders_offered(&guarded);
         for slider in [&margin, &corners, &shadow] {
             group.add(&slider.row);
         }
@@ -431,6 +440,7 @@ impl BackdropPanel {
             corners,
             shadow,
             size,
+            busy,
             showing,
         }
     }
@@ -450,6 +460,29 @@ impl BackdropPanel {
     fn styles_offered(notify: &Notify) -> BackdropStyles {
         let notify = notify.clone();
         BackdropStyles::new(&(Rc::new(move |event| notify(BackdropEvent::Style(event))) as _))
+    }
+
+    fn sliders_offered(notify: &Notify) -> [GestureSlider; 3] {
+        [
+            slider(
+                &gettext("Margin"),
+                LARGEST_MARGIN,
+                notify,
+                BackdropChange::Margin,
+            ),
+            slider(
+                &gettext("Rounded Corners"),
+                LARGEST_CORNERS,
+                notify,
+                BackdropChange::Corners,
+            ),
+            slider(
+                &gettext("Shadow"),
+                STRONGEST_SHADOW,
+                notify,
+                BackdropChange::Shadow,
+            ),
+        ]
     }
 
     fn surprise_button(notify: &Notify) -> gtk::Button {
@@ -518,6 +551,15 @@ impl BackdropPanel {
                 BackdropEvent::Changed(BackdropChange::Background(background))
             }));
         });
+    }
+
+    pub fn show_busy(&self, is_busy: bool) {
+        self.busy.set_visible(is_busy);
+    }
+
+    #[cfg(test)]
+    pub fn is_busy(&self) -> bool {
+        self.busy.get_visible()
     }
 
     pub fn widget(&self) -> &adw::PreferencesGroup {

@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -36,13 +37,17 @@ pub fn new(
     scale.connect_value_changed(move |scale| changed(SliderEvent::Value(scale.value())));
     let bracket = gtk::EventControllerLegacy::new();
     bracket.set_propagation_phase(gtk::PropagationPhase::Capture);
-    let bracketed = notify.clone();
+    let is_open = Rc::new(Cell::new(false));
+    let (bracketed, opened) = (notify.clone(), is_open.clone());
     bracket.connect_event(move |_, event| {
         match event.event_type() {
             gdk::EventType::ButtonPress | gdk::EventType::KeyPress => {
-                bracketed(SliderEvent::Begin);
+                if !opened.replace(true) {
+                    bracketed(SliderEvent::Begin);
+                }
             }
             gdk::EventType::ButtonRelease | gdk::EventType::KeyRelease => {
+                opened.set(false);
                 bracketed(SliderEvent::End);
             }
             _ => {}
@@ -50,7 +55,15 @@ pub fn new(
         glib::Propagation::Proceed
     });
     scale.add_controller(bracket);
-    scale.connect_unmap(move |_| notify(SliderEvent::End));
+    let end: Rc<dyn Fn()> = Rc::new(move || {
+        is_open.set(false);
+        notify(SliderEvent::End);
+    });
+    let focus = gtk::EventControllerFocus::new();
+    let left = end.clone();
+    focus.connect_leave(move |_| left());
+    scale.add_controller(focus);
+    scale.connect_unmap(move |_| end());
     row.add_suffix(&scale);
     GestureSlider { row, scale }
 }

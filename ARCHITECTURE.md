@@ -220,7 +220,9 @@ to change it.
     shown beside the image or fanned out with it; the image is then flattened before it is turned,
     and the editor lays it flat again whenever another tool is chosen. Ready-made and saved styles
     (`dressing_styles.rs`, kept in the `editor-backdrop-styles` setting) never contain a picture:
-    it belongs to one image. A whole slider gesture
+    it belongs to one image. A picture whose blur or pixelation is hidden is only used after the
+    same question as an export, saving waits for a picture being prepared, and a result is not
+    cached while a companion that exists cannot be read. A whole slider gesture
     is one change of the history. The canvas (`PigouneZoomView`) takes a `Framing`: the area it
     shows, the part of it that is the image and the radius of its corners; the editor draws the
     background and the shadow under the image with the code of the final image. The final image draws the

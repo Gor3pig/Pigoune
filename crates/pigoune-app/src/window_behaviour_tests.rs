@@ -5531,6 +5531,10 @@ fn a_background_from_the_library_outlives_the_image_it_came_from() {
     };
     pump_until(has_picture);
     assert!(has_picture(), "the picture is used");
+    let left = dialog.downgrade();
+    drop((dialog, search));
+    pump_until(|| left.upgrade().is_none());
+    assert!(left.upgrade().is_none(), "the list is not kept in memory");
     {
         let editor = editor.clone();
         gtk::glib::spawn_future_local(async move { editor.request_save().await });
@@ -5585,6 +5589,75 @@ fn a_background_from_the_library_outlives_the_image_it_came_from() {
     );
 }
 
+fn a_picture_with_a_hidden_blur_is_used_only_after_a_question() {
+    let folder = Folder::new("hidden-blur-background");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let (edited, chosen) = (ids(window)[0], ids(window)[1]);
+    let kind = pigoune_core::annotations::definition("blur").expect("a tool");
+    let mut session = pigoune_core::annotations::EditSession::new(
+        pigoune_core::annotations::AnnotationDocument::default(),
+    );
+    session.add(pigoune_core::annotations::Shape::new(
+        "blur",
+        pigoune_core::annotations::Geometry::Box(pigoune_core::annotations::Rect {
+            x: 0.0,
+            y: 0.0,
+            width: 10.0,
+            height: 10.0,
+        }),
+        pigoune_core::annotations::Options::defaults(kind.options),
+    ));
+    let mut document = session.document().clone();
+    document.objects[0].state.hidden = true;
+    window
+        .imp()
+        .library
+        .borrow_mut()
+        .as_mut()
+        .expect("open")
+        .save_annotations(chosen, &document)
+        .expect("saved");
+    window.refresh_grid();
+    window.imp().asset_grid.select_asset(edited);
+    annotate_the_selected_image(window);
+    let editor = window.imp().editor.get();
+    pump_until(|| window.is_editing());
+    editor.handle_key(gtk::gdk::Key::d, gtk::gdk::ModifierType::empty());
+    let asset = window
+        .still_images_found("")
+        .into_iter()
+        .find(|asset| asset.id() == chosen)
+        .expect("offered");
+    let has_picture = || {
+        let drawing = editor.imp().drawing.borrow();
+        !drawing.session.document().companions().is_empty()
+    };
+    for (answer, is_used) in [("cancel", false), ("anyway", true)] {
+        let (asker, asset) = (window.clone(), asset.clone());
+        gtk::glib::spawn_future_local(async move {
+            asker
+                .use_backdrop_picture(&asset, PictureUse::Background)
+                .await;
+        });
+        pump_until(|| window.visible_dialog().is_some());
+        let question = window
+            .visible_dialog()
+            .and_downcast::<adw::AlertDialog>()
+            .expect("a question");
+        assert!(!has_picture(), "nothing is used before the answer");
+        question.emit_by_name::<()>("response", &[&answer]);
+        question.force_close();
+        if is_used {
+            pump_until(has_picture);
+        } else {
+            pump(SHORT);
+        }
+        assert_eq!(has_picture(), is_used, "{answer}");
+    }
+}
+
 fn a_draft_comes_back_with_its_background_picture() {
     let folder = Folder::new("draft-picture");
     let rig = opened(&folder);
@@ -5595,10 +5668,9 @@ fn a_draft_comes_back_with_its_background_picture() {
     editor.open_texture(&stripes());
     window.show_editor();
     editor.handle_key(gtk::gdk::Key::d, gtk::gdk::ModifierType::empty());
-    assert!(
-        gtk::glib::MainContext::default()
-            .block_on(editor.use_picture(&picture(), PictureUse::Background))
-    );
+    let expected = editor.expect_picture(PictureUse::Background);
+    assert!(gtk::glib::MainContext::default().block_on(editor.use_picture(&picture(), &expected)));
+    editor.picture_settled();
     assert!(editor.finish_draft());
     let (original, document) = draft.load().expect("a draft");
     let companion = document.companions()[0];
@@ -5977,10 +6049,14 @@ fn files_that_cannot_be_deleted_are_told_even_in_another_library() {
     assert!(last_toast().starts_with(&name), "{}", last_toast());
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 181] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 182] = [
     (
         "a_background_from_the_library_outlives_the_image_it_came_from",
         a_background_from_the_library_outlives_the_image_it_came_from,
+    ),
+    (
+        "a_picture_with_a_hidden_blur_is_used_only_after_a_question",
+        a_picture_with_a_hidden_blur_is_used_only_after_a_question,
     ),
     (
         "a_draft_comes_back_with_its_background_picture",

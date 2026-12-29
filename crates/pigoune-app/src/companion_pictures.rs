@@ -17,6 +17,7 @@ pub struct HeldPicture {
 #[derive(Debug, Clone, Default)]
 pub struct CompanionPictures {
     held: Vec<HeldPicture>,
+    is_unsettled: bool,
 }
 
 impl CompanionPictures {
@@ -27,16 +28,20 @@ impl CompanionPictures {
             if cache_file(&file) != CacheFile::Plain {
                 continue;
             }
-            if let Some(image) = thumbnails::load_shown(&file, image_conversion::SECOND_SIDE).await
-            {
-                pictures.hold(HeldPicture {
+            match thumbnails::load_shown(&file, image_conversion::SECOND_SIDE).await {
+                Some(image) => pictures.hold(HeldPicture {
                     companion,
                     texture: image.texture,
                     content: None,
-                });
+                }),
+                None => pictures.is_unsettled |= may_be_read_later(&file, companion),
             }
         }
         pictures
+    }
+
+    pub fn is_settled(&self) -> bool {
+        !self.is_unsettled
     }
 
     pub fn of_a_draft(folder: &Path, document: &AnnotationDocument) -> Self {
@@ -84,6 +89,16 @@ impl CompanionPictures {
     }
 }
 
+fn may_be_read_later(file: &Path, companion: Companion) -> bool {
+    let mut content = Vec::new();
+    let read = open_plain_file(file)
+        .and_then(|mut file| std::io::Read::read_to_end(&mut file, &mut content));
+    match read {
+        Ok(_) => companion.describes(&content),
+        Err(error) => error.kind() != std::io::ErrorKind::NotFound,
+    }
+}
+
 impl HeldPicture {
     fn decoded(companion: Companion, content: Vec<u8>) -> Option<Self> {
         let content = glib::Bytes::from_owned(content);
@@ -110,5 +125,24 @@ impl HeldPicture {
             CompanionFormat::Jpeg
         };
         Self::decoded(Companion::of(&content, format), content)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_whole_copy_that_could_not_be_read_is_worth_another_try() {
+        let folder = std::env::temp_dir().join(format!("pigoune-companion-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("workspace");
+        let companion = Companion::of(b"pixels", CompanionFormat::Png);
+        let file = companion_path(&folder, companion);
+        assert!(!may_be_read_later(&file, companion), "it is gone");
+        std::fs::write(&file, b"damaged").expect("written");
+        assert!(!may_be_read_later(&file, companion), "it is damaged");
+        std::fs::write(&file, b"pixels").expect("written");
+        assert!(may_be_read_later(&file, companion), "it is whole");
+        std::fs::remove_dir_all(&folder).expect("cleaned");
     }
 }

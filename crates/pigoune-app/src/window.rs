@@ -7517,17 +7517,27 @@ impl PigouneWindow {
     async fn use_backdrop_picture(&self, asset: &PigouneAssetObject, usage: PictureUse) {
         let editor = self.imp().editor.get();
         let asked_for = editor.shown_picture();
+        if !self
+            .output_is_allowed(&[asset.id()], Operation::Backdrop)
+            .await
+            || !self.is_editing()
+            || editor.shown_picture() != asked_for
+        {
+            return;
+        }
+        let expected = editor.expect_picture(usage);
         let loaded = match asset.display_file(self).await {
             Some(file) => thumbnails::load_shown(&file, image_conversion::SECOND_SIDE).await,
             None => None,
         };
+        let is_used = match loaded {
+            Some(image) => editor.use_picture(&image.texture, &expected).await,
+            None => false,
+        };
+        editor.picture_settled();
         if !self.is_editing() || editor.shown_picture() != asked_for {
             return;
         }
-        let is_used = match loaded {
-            Some(image) => editor.use_picture(&image.texture, usage).await,
-            None => false,
-        };
         if !is_used {
             self.show_toast(
                 &gettext("“{name}” could not be read").replace("{name}", &asset.display_name()),

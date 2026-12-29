@@ -57,7 +57,7 @@ Your original files are never touched.
 </td>
 <td width="33%" valign="top">
 
-**Annotate**<br>Take a screenshot or open any image, then add arrows, text, speech bubbles and blur; the original is never touched.
+**Annotate**<br>Take a screenshot or open any image, add arrows, text, speech bubbles and blur, then give it a backdrop ready to share; the original is never touched.
 
 </td>
 <td width="33%" valign="top">

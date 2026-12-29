@@ -1,4 +1,5 @@
 use std::borrow::Cow;
+use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -10,7 +11,7 @@ use pigoune_core::annotations::{
     Background, CaptureLayout, Color, Dressing, DressingMemory, EditSession, MATCHED_GRADIENTS,
     SavedStyles, matched_gradients, surprising_dressing, two_captures_fit,
 };
-use pigoune_core::dominant_colors;
+use pigoune_core::{AssetId, dominant_colors};
 
 use super::{PigouneEditor, image_point, point_to_f32, visible_area};
 use crate::annotation_export::{self, Dressed, Paint};
@@ -24,6 +25,7 @@ use crate::settings;
 use crate::zoom_view::{Area, Framing, PointerEvent};
 
 const BLUR_DELAY: Duration = Duration::from_millis(120);
+const PICTURE_CHECK: Duration = Duration::from_millis(30);
 const MOST_OFFERED_PICTURES: usize = 5;
 const PENDING_BLUR: Color = Color {
     r: 128,
@@ -41,6 +43,13 @@ const DARK_CHECK: gdk::RGBA = gdk::RGBA::new(0.835, 0.835, 0.855, 1.0);
 pub enum PictureUse {
     Background,
     Second(CaptureLayout),
+}
+
+#[derive(Debug)]
+pub struct ExpectedPicture {
+    usage: PictureUse,
+    number: u32,
+    image: (u64, Option<AssetId>),
 }
 
 type Gradients = [Background; MATCHED_GRADIENTS];
@@ -335,6 +344,9 @@ impl PigouneEditor {
         let session_of = |work: fn(&mut EditSession)| {
             work(&mut self.imp().drawing.borrow_mut().session);
         };
+        if !event.belongs_to_a_series() {
+            session_of(EditSession::end_option_series);
+        }
         match event {
             BackdropEvent::Changed(BackdropChange::Layout(layout))
                 if layout != CaptureLayout::One && !self.has_a_second_capture() =>
@@ -386,19 +398,71 @@ impl PigouneEditor {
         ));
     }
 
-    pub async fn use_picture(&self, texture: &gdk::Texture, usage: PictureUse) -> bool {
-        match usage {
-            PictureUse::Background => self.use_as_background(texture).await,
-            PictureUse::Second(layout) => self.use_as_second(texture, layout).await,
+    pub fn expect_picture(&self, usage: PictureUse) -> ExpectedPicture {
+        let imp = self.imp();
+        imp.pending_pictures.set(imp.pending_pictures.get() + 1);
+        self.show_pending_pictures();
+        let last = self.last_request(usage);
+        last.set(last.get().wrapping_add(1));
+        ExpectedPicture {
+            usage,
+            number: last.get(),
+            image: self.shown_picture(),
         }
     }
 
-    async fn use_as_second(&self, texture: &gdk::Texture, layout: CaptureLayout) -> bool {
-        let asked_for = self.shown_picture();
+    pub fn picture_settled(&self) {
+        let imp = self.imp();
+        imp.pending_pictures
+            .set(imp.pending_pictures.get().saturating_sub(1));
+        self.show_pending_pictures();
+    }
+
+    pub(super) async fn wait_for_pictures(&self) {
+        while self.imp().pending_pictures.get() > 0 {
+            glib::timeout_future(PICTURE_CHECK).await;
+        }
+    }
+
+    fn show_pending_pictures(&self) {
+        if let Some(panel) = self.imp().backdrop_panel.borrow().as_ref() {
+            panel.show_busy(self.imp().pending_pictures.get() > 0);
+        }
+    }
+
+    fn last_request(&self, usage: PictureUse) -> &Cell<u32> {
+        match usage {
+            PictureUse::Background => &self.imp().background_request,
+            PictureUse::Second(_) => &self.imp().second_request,
+        }
+    }
+
+    fn is_still_expected(&self, expected: &ExpectedPicture) -> bool {
+        self.shown_picture() == expected.image
+            && self.last_request(expected.usage).get() == expected.number
+    }
+
+    pub async fn use_picture(&self, texture: &gdk::Texture, expected: &ExpectedPicture) -> bool {
+        match expected.usage {
+            PictureUse::Background => self.use_as_background(texture, expected).await,
+            PictureUse::Second(layout) => self.use_as_second(texture, layout, expected).await,
+        }
+    }
+
+    async fn use_as_second(
+        &self,
+        texture: &gdk::Texture,
+        layout: CaptureLayout,
+        expected: &ExpectedPicture,
+    ) -> bool {
         let Some(picture) = HeldPicture::second_from(texture).await else {
             return false;
         };
-        if self.shown_picture() == asked_for {
+        if self.is_still_expected(expected) {
+            let current = self.imp().drawing.borrow().session.dressing().cloned();
+            let layout = current
+                .filter(|dressing| dressing.second.is_some())
+                .map_or(layout, |dressing| dressing.layout);
             let file = picture.companion;
             self.imp().companions.borrow_mut().hold(picture);
             self.change_backdrop(BackdropChange::Second { file, layout });
@@ -406,21 +470,19 @@ impl PigouneEditor {
         true
     }
 
-    async fn use_as_background(&self, texture: &gdk::Texture) -> bool {
-        let asked_for = self.shown_picture();
+    async fn use_as_background(&self, texture: &gdk::Texture, expected: &ExpectedPicture) -> bool {
         let Some((picture, tint)) = HeldPicture::background_from(texture).await else {
             return false;
         };
-        if self.shown_picture() != asked_for {
-            return true;
+        if self.is_still_expected(expected) {
+            let background = Background::Picture {
+                file: picture.companion,
+                tint,
+            };
+            self.imp().companions.borrow_mut().hold(picture);
+            self.offer_picture(background);
+            self.change_backdrop(BackdropChange::Background(background));
         }
-        let background = Background::Picture {
-            file: picture.companion,
-            tint,
-        };
-        self.imp().companions.borrow_mut().hold(picture);
-        self.offer_picture(background);
-        self.change_backdrop(BackdropChange::Background(background));
         true
     }
 

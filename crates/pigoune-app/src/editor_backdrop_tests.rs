@@ -8,7 +8,7 @@ use pigoune_core::annotations::{
 };
 
 use super::{PictureUse, PigouneEditor};
-use crate::backdrop_panel::{BackdropEvent, BackdropPanel, COLORS};
+use crate::backdrop_panel::{BackdropChange, BackdropEvent, BackdropPanel, COLORS};
 use crate::editor_tool::EditorTool;
 use crate::layers_panel::{BackdropState, LayerAction};
 use crate::zoom_view::PointerEvent;
@@ -87,6 +87,11 @@ pub fn every_backdrop_test() {
     a_style_or_a_surprise_changes_everything_at_once_and_one_undo_takes_it_back();
     a_kept_style_is_offered_again_until_it_is_deleted();
     a_fan_lies_flat_while_annotating();
+    the_last_chosen_picture_wins_even_when_an_earlier_one_is_slower();
+    saving_waits_for_a_picture_being_prepared();
+    a_slider_left_without_a_word_does_not_swallow_the_next_change();
+    nothing_is_selected_after_undoing_in_the_backdrop_tool();
+    the_tool_shows_a_hidden_backdrop_again_even_when_it_is_already_open();
     a_click_on_a_tilted_annotation_selects_it_without_moving_it();
     the_image_family_asks_for_a_picture_then_offers_it_again();
     a_picture_leaves_with_its_image_and_is_handed_over_to_be_saved();
@@ -107,9 +112,16 @@ fn settle() {
     }
 }
 
+async fn use_a_picture(editor: &PigouneEditor, color: [u8; 3], usage: PictureUse) -> bool {
+    let expected = editor.expect_picture(usage);
+    let is_used = editor.use_picture(&picture(color), &expected).await;
+    editor.picture_settled();
+    is_used
+}
+
 fn give_a_picture(editor: &PigouneEditor, color: [u8; 3]) -> Background {
-    let given = glib::MainContext::default()
-        .block_on(editor.use_picture(&picture(color), PictureUse::Background));
+    let given =
+        glib::MainContext::default().block_on(use_a_picture(editor, color, PictureUse::Background));
     assert!(given, "the picture is readable");
     dressing(editor).expect("a backdrop").background
 }
@@ -157,8 +169,11 @@ fn a_frame_chosen_in_the_panel_makes_room_for_its_bar() {
 }
 
 fn give_a_second_capture(editor: &PigouneEditor, layout: CaptureLayout) {
-    let given = glib::MainContext::default()
-        .block_on(editor.use_picture(&picture([200, 30, 30]), PictureUse::Second(layout)));
+    let given = glib::MainContext::default().block_on(use_a_picture(
+        editor,
+        [200, 30, 30],
+        PictureUse::Second(layout),
+    ));
     assert!(given, "the second capture is readable");
 }
 
@@ -265,7 +280,9 @@ fn a_fan_lies_flat_while_annotating() {
     assert_eq!(editor.imp().zoom_view.framing(), alone, "flat to annotate");
     editor.choose_tool(EditorTool::Backdrop);
     assert_eq!(editor.imp().zoom_view.framing(), Some(fanned));
-    give_a_second_capture(&editor, CaptureLayout::Side);
+    editor.backdrop_event(BackdropEvent::Changed(BackdropChange::Layout(
+        CaptureLayout::Side,
+    )));
     let beside = editor.imp().zoom_view.framing();
     editor.choose_tool(EditorTool::Arrow);
     assert_eq!(
@@ -273,6 +290,115 @@ fn a_fan_lies_flat_while_annotating() {
         beside,
         "nothing to flatten"
     );
+}
+
+fn the_last_chosen_picture_wins_even_when_an_earlier_one_is_slower() {
+    let editor = editor();
+    editor.choose_tool(EditorTool::Backdrop);
+    let context = glib::MainContext::default();
+    let slow = editor.expect_picture(PictureUse::Background);
+    let quick = editor.expect_picture(PictureUse::Background);
+    assert!(context.block_on(editor.use_picture(&picture([10, 200, 10]), &quick)));
+    editor.picture_settled();
+    let wanted = dressing(&editor);
+    assert!(context.block_on(editor.use_picture(&picture([200, 10, 10]), &slow)));
+    editor.picture_settled();
+    assert_eq!(dressing(&editor), wanted);
+
+    give_a_second_capture(&editor, CaptureLayout::Side);
+    let another = editor.expect_picture(PictureUse::Second(CaptureLayout::Side));
+    editor.backdrop_event(BackdropEvent::Changed(BackdropChange::Layout(
+        CaptureLayout::Fan,
+    )));
+    assert!(context.block_on(editor.use_picture(&picture([1, 2, 200]), &another)));
+    editor.picture_settled();
+    assert_eq!(
+        dressing(&editor).map(|dressing| dressing.layout),
+        Some(CaptureLayout::Fan),
+        "the layout chosen meanwhile stays"
+    );
+}
+
+fn saving_waits_for_a_picture_being_prepared() {
+    let editor = editor();
+    editor.choose_tool(EditorTool::Backdrop);
+    let saved = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let kept = saved.clone();
+    editor.connect_save(move |capture| {
+        kept.replace(Some((capture.document.clone(), capture.pictures.len())));
+        true
+    });
+    let expected = editor.expect_picture(PictureUse::Background);
+    assert!(panel_does(&editor, BackdropPanel::is_busy));
+    let saving = editor.clone();
+    glib::spawn_future_local(async move { saving.request_save().await });
+    let context = glib::MainContext::default();
+    let started = std::time::Instant::now();
+    while started.elapsed() < std::time::Duration::from_millis(120) {
+        context.iteration(false);
+    }
+    assert!(saved.borrow().is_none(), "the picture is not there yet");
+    assert!(context.block_on(editor.use_picture(&picture([10, 200, 10]), &expected)));
+    editor.picture_settled();
+    assert!(!panel_does(&editor, BackdropPanel::is_busy));
+    while saved.borrow().is_none() && started.elapsed() < std::time::Duration::from_secs(10) {
+        context.iteration(false);
+    }
+    let (document, pictures) = saved.take().expect("saved");
+    assert_eq!(pictures, 1);
+    assert_eq!(document.companions().len(), 1);
+}
+
+fn a_slider_left_without_a_word_does_not_swallow_the_next_change() {
+    let editor = editor();
+    editor.choose_tool(EditorTool::Backdrop);
+    editor.backdrop_event(BackdropEvent::SeriesBegin);
+    editor.backdrop_event(BackdropEvent::Changed(BackdropChange::Shadow(10)));
+    editor.backdrop_event(BackdropEvent::Changed(BackdropChange::Shadow(20)));
+    let after_the_slider = dressing(&editor);
+    editor.backdrop_event(BackdropEvent::Changed(BackdropChange::Frame(
+        CaptureFrame::Window,
+    )));
+    editor.backdrop_event(BackdropEvent::Changed(BackdropChange::Format(
+        CanvasFormat::Square,
+    )));
+    assert!(editor.undo() && editor.undo());
+    assert_eq!(dressing(&editor), after_the_slider);
+    assert!(editor.undo());
+    assert_eq!(dressing(&editor).map(|dressing| dressing.shadow), Some(55));
+}
+
+fn nothing_is_selected_after_undoing_in_the_backdrop_tool() {
+    let mut document = AnnotationDocument::default();
+    document.dressing = Some(Dressing::new(Background::Transparent, 5, 5, 5));
+    let editor = editor_with(document);
+    let area = Rect {
+        x: 50.0,
+        y: 30.0,
+        width: 60.0,
+        height: 40.0,
+    };
+    let kind = definition("rectangle").expect("a tool");
+    let shape = Shape::new(
+        "rectangle",
+        Geometry::Box(area),
+        Options::defaults(kind.options),
+    );
+    editor.imp().drawing.borrow_mut().session.add(shape);
+    editor.after_edit();
+    editor.choose_tool(EditorTool::Backdrop);
+    assert!(editor.undo() && editor.redo());
+    assert_eq!(tool(&editor), EditorTool::Backdrop);
+    assert_eq!(editor.imp().drawing.borrow().session.selected(), None);
+}
+
+fn the_tool_shows_a_hidden_backdrop_again_even_when_it_is_already_open() {
+    let editor = editor();
+    editor.choose_tool(EditorTool::Backdrop);
+    editor.hide_backdrop(true);
+    assert_eq!(editor.backdrop_state(), BackdropState::Hidden);
+    editor.choose_tool(EditorTool::Backdrop);
+    assert_eq!(editor.backdrop_state(), BackdropState::Shown);
 }
 
 fn a_click_on_a_tilted_annotation_selects_it_without_moving_it() {

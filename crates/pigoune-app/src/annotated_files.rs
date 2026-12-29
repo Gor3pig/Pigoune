@@ -61,6 +61,9 @@ async fn flattened(
     let document = AnnotationDocument::from_json(&render.document).ok()?;
     let texture = load_source(source).await?;
     let companions = CompanionPictures::load(&render.folder, &document).await;
+    if !companions.is_settled() {
+        return None;
+    }
     let flat = render_flat_yielding(&texture, &document, &companions, widget).await?;
     let png = image_conversion::quick_png_bytes(&flat).await.ok()?;
     pigoune_core::write_render_file(&render.file, &png).ok()?;
@@ -105,6 +108,9 @@ pub async fn reduced(
     let document = AnnotationDocument::from_json(&render.document).ok()?;
     let texture = load_source(source).await?;
     let companions = CompanionPictures::load(&render.folder, &document).await;
+    if !companions.is_settled() {
+        return None;
+    }
     let renderer = widget.native()?.renderer()?;
     let cache = PixelCache::default();
     let backdrop = Backdrop {
