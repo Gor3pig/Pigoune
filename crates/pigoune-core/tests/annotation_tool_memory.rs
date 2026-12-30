@@ -1,5 +1,5 @@
 use pigoune_core::annotations::{
-    ARROW, BLUR, Options, PIXELATE, RECTANGLE, TEXT, ToolDefinition, ToolMemory, Value,
+    ARROW, BLUR, Options, PIXELATE, RECTANGLE, TEXT, ToolDefinition, ToolMemory, Value, definitions,
 };
 use serde_json::json;
 
@@ -117,4 +117,67 @@ fn an_unknown_or_impossible_setting_is_ignored() {
         memory.options(&RECTANGLE),
         Options::defaults(RECTANGLE.options)
     );
+}
+
+#[test]
+fn the_settings_come_back_after_a_restart() {
+    let mut before = memory(600);
+    before.choose(&RECTANGLE, "width", &json!(14.0));
+    before.choose(&RECTANGLE, "color", &json!([1, 2, 3, 255]));
+    before.choose(&TEXT, "bold", &json!(true));
+
+    let mut after = ToolMemory::from_text(&before.to_text());
+    after.start_an_image(600);
+    for tool in definitions() {
+        assert_eq!(after.options(tool), before.options(tool), "{}", tool.kind);
+    }
+    assert_eq!(after.to_text(), before.to_text());
+}
+
+#[test]
+fn a_mask_and_what_belongs_to_one_annotation_never_survive_a_restart() {
+    let mut memory = memory(600);
+    memory.choose(&BLUR, "radius", &json!(40.0));
+    memory.choose(&PIXELATE, "cell", &json!(4.0));
+    memory.choose(&RECTANGLE, "rotation", &json!(30.0));
+    memory.choose(&ARROW, "curve", &json!(30.0));
+    memory.choose(&TEXT, "content", &json!("Hello"));
+    assert_eq!(memory.to_text(), "");
+
+    let mut forged = ToolMemory::from_text(
+        r#"{"blur":{"radius":2.0},"pixelate":{"cell":2.0},"rectangle":{"rotation":30.0}}"#,
+    );
+    forged.start_an_image(600);
+    for tool in definitions() {
+        assert_eq!(forged.options(tool), tool.starting_options(600));
+    }
+}
+
+#[test]
+fn damaged_or_unknown_settings_are_left_out() {
+    for text in ["", "damaged", "[]", "{\"rectangle\":3}", "null"] {
+        assert_eq!(ToolMemory::from_text(text).to_text(), "", "{text}");
+    }
+    let mut memory = ToolMemory::from_text(
+        r#"{"wings":{"width":3.0},"rectangle":{"width":9000.0,"dash":"wavy","wings":1,"fill":true}}"#,
+    );
+    memory.start_an_image(600);
+    let options = memory.options(&RECTANGLE);
+    assert_eq!(options.get("fill"), Some(&json!(true)));
+    assert!(near(number(&memory, &RECTANGLE, "width"), 6.0));
+}
+
+#[test]
+fn one_tool_can_go_back_to_its_original_settings() {
+    let mut memory = memory(2160);
+    assert!(!memory.differs_from_the_start(&RECTANGLE));
+    memory.choose(&RECTANGLE, "width", &json!(14.0));
+    memory.choose(&ARROW, "width", &json!(14.0));
+    assert!(memory.differs_from_the_start(&RECTANGLE));
+
+    memory.forget(&RECTANGLE);
+
+    assert_eq!(memory.options(&RECTANGLE), RECTANGLE.starting_options(2160));
+    assert!(!memory.differs_from_the_start(&RECTANGLE));
+    assert!(near(number(&memory, &ARROW, "width"), 14.0));
 }

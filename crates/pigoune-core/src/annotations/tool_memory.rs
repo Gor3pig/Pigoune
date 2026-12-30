@@ -1,9 +1,9 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde_json::Value;
 
 use super::options::{OptionKind, Options};
-use super::tools::{CELL, CURVE, RADIUS, ROTATION, ToolDefinition};
+use super::tools::{CELL, CURVE, RADIUS, ROTATION, ToolDefinition, definition};
 
 type OptionKey = (&'static str, &'static str);
 
@@ -15,6 +15,51 @@ pub struct ToolMemory {
 }
 
 impl ToolMemory {
+    #[must_use]
+    pub fn from_text(text: &str) -> Self {
+        let mut memory = Self::default();
+        let known: BTreeMap<String, BTreeMap<String, Value>> =
+            serde_json::from_str(text).unwrap_or_default();
+        for (kind, options) in known {
+            let Some(tool) = definition(&kind) else {
+                continue;
+            };
+            for (id, value) in options {
+                if let Some(spec) = tool.spec(&id).filter(|spec| spec.accepts(&value))
+                    && !belongs_to_one_annotation(tool, spec.id)
+                {
+                    memory.chosen.insert((tool.kind, spec.id), value);
+                }
+            }
+        }
+        memory
+    }
+
+    #[must_use]
+    pub fn to_text(&self) -> String {
+        let mut kept: BTreeMap<&str, BTreeMap<&str, &Value>> = BTreeMap::new();
+        for ((kind, id), value) in &self.chosen {
+            if definition(kind).is_some_and(|tool| !belongs_to_one_annotation(tool, id)) {
+                kept.entry(kind).or_default().insert(id, value);
+            }
+        }
+        if kept.is_empty() {
+            return String::new();
+        }
+        serde_json::to_string(&kept).unwrap_or_default()
+    }
+
+    #[must_use]
+    pub fn differs_from_the_start(&self, tool: &ToolDefinition) -> bool {
+        self.options(tool) != tool.starting_options(self.shortest_side)
+    }
+
+    pub fn forget(&mut self, tool: &ToolDefinition) {
+        self.chosen.retain(|(kind, _), _| *kind != tool.kind);
+        self.chosen_for_this_image
+            .retain(|(kind, _)| *kind != tool.kind);
+    }
+
     pub fn start_an_image(&mut self, shortest_side: u32) {
         self.shortest_side = shortest_side;
         self.chosen_for_this_image.clear();

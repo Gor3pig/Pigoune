@@ -198,6 +198,16 @@
       <summary>Saved backdrop styles</summary>
       <description>The backdrop styles saved under a name in the annotation editor. Empty when there are none.</description>
     </key>
+    <key name="editor-tools" type="s">
+      <default>''</default>
+      <summary>Last settings of the annotation tools</summary>
+      <description>The last color, thickness and other settings chosen for each annotation tool. The strength of a blur or a pixelation is never kept. Empty when every tool has its original settings.</description>
+    </key>
+    <key name="editor-properties-height" type="i">
+      <default>0</default>
+      <summary>Height of the annotation properties</summary>
+      <description>The height given by hand to the properties of the annotation editor, above the layers. 0 when it follows the window.</description>
+    </key>
     <key name="sidebar-collections-expanded" type="b">
       <default>true</default>
       <summary>Collections section expanded</summary>

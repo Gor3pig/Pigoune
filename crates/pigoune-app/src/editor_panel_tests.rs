@@ -11,6 +11,7 @@ use pigoune_core::annotations::{
 };
 
 use super::PigouneEditor;
+use crate::editor_options::OptionEvent;
 use crate::editor_tool::EditorTool;
 use crate::layers_panel::LayerAction;
 use crate::zoom_view::PointerEvent;
@@ -933,5 +934,92 @@ pub fn the_zoom_keys_are_those_of_the_preview() {
     editor.handle_pointer(PointerEvent::Release(at));
     assert!(!press(gdk::Key::plus, none), "a plus is typed in the text");
     assert!((zoom() - whole).abs() < 1e-6);
+    window.close();
+}
+
+fn reset_button(editor: &PigouneEditor) -> gtk::Button {
+    let button = editor.imp().reset_tool_button.borrow();
+    button.clone().expect("a button")
+}
+
+pub fn the_settings_of_the_tools_survive_a_restart_until_they_are_reset() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let settings = crate::settings::load_in_memory();
+    let opened = || {
+        let editor: PigouneEditor = glib::Object::new();
+        editor.bind_settings(&settings);
+        editor.open_texture(&texture());
+        editor
+    };
+    let first = opened();
+    first.choose_tool(EditorTool::Rectangle);
+    assert!(!reset_button(&first).is_visible());
+    first.option_event(OptionEvent::SeriesBegin);
+    for width in [8.0, 12.0, 11.0] {
+        first.option_event(OptionEvent::Changed("width", Value::from(width)));
+    }
+    assert_eq!(settings.string("editor-tools"), "", "not at every step");
+    first.option_event(OptionEvent::SeriesEnd);
+    first.option_event(OptionEvent::Changed("fill", Value::from(true)));
+    first.choose_tool(EditorTool::Blur);
+    first.option_event(OptionEvent::Changed("radius", Value::from(3.0)));
+    assert!(reset_button(&first).is_visible());
+
+    let next = opened();
+    next.choose_tool(EditorTool::Rectangle);
+    assert_eq!(chosen(&next, "rectangle", "width"), Value::from(11.0));
+    assert_eq!(chosen(&next, "rectangle", "fill"), Value::from(true));
+    assert_eq!(chosen(&next, "blur", "radius"), Value::from(12.0));
+
+    assert!(reset_button(&next).is_visible());
+    reset_button(&next).emit_clicked();
+    assert!(!reset_button(&next).is_visible());
+    assert_eq!(chosen(&next, "rectangle", "width"), Value::from(6.0));
+    assert_eq!(settings.string("editor-tools"), "");
+
+    next.option_event(OptionEvent::Changed("width", Value::from(9.0)));
+    draw_a_rectangle(&next);
+    assert!(
+        !reset_button(&next).is_visible(),
+        "a selected annotation keeps its own settings"
+    );
+}
+
+pub fn the_height_given_to_the_properties_survives_a_restart() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let settings = crate::settings::load_in_memory();
+    let opened = |height: i32| {
+        let window = gtk::Window::new();
+        window.set_default_size(1200, height);
+        let editor: PigouneEditor = glib::Object::new();
+        editor.bind_settings(&settings);
+        window.set_child(Some(&editor));
+        editor.open_texture(&texture());
+        window.present();
+        settle(600);
+        (window, editor)
+    };
+    let (window, editor) = opened(1000);
+    let usual = options_and_whole_heights(&editor).0;
+    let wanted = usual - 90;
+    editor.imp().divider_dragged.set(true);
+    editor.imp().sections_paned.set_position(wanted);
+    editor.finish_dragging_the_divider();
+    settle(100);
+    assert_eq!(settings.int("editor-properties-height"), wanted);
+    window.close();
+
+    let (window, editor) = opened(1000);
+    assert_eq!(options_and_whole_heights(&editor).0, wanted);
+    window.close();
+
+    settings
+        .set_int("editor-properties-height", 5000)
+        .expect("written");
+    let (window, editor) = opened(700);
+    let (position, height) = options_and_whole_heights(&editor);
+    assert!(position < height - 100, "the layers stay within reach");
     window.close();
 }

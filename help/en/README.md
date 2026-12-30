@@ -761,7 +761,7 @@ The tools are in the editor panel, on the right (in a narrow window, in the pane
 
 #### Settings of a tool
 
-Every drawing tool keeps the last settings you used, from one image to the next, until you close Pigoune: color (with an eyedropper to take one from the image), opacity, thickness, shadow and more. A setting changed while an annotation is selected applies to that annotation, and the next one you draw with the same tool starts with it. The rotation, the curve of an arrow and the strength of a blur or a pixelation stay with their annotation, and a new image never starts with a weaker blur or pixelation than usual. On an image larger than Full HD, strokes, texts and step badges start larger so that they stay readable. The text tool also has font, size, bold, italic, background, bubble and outline.
+Every drawing tool keeps the last settings you used, from one image to the next, even after you close Pigoune: color (with an eyedropper to take one from the image), opacity, thickness, shadow and more. A setting changed while an annotation is selected applies to that annotation, and the next one you draw with the same tool starts with it. The rotation, the curve of an arrow and the strength of a blur or a pixelation stay with their annotation, and a new image never starts with a weaker blur or pixelation than usual. On an image larger than Full HD, strokes, texts and step badges start larger so that they stay readable. When a tool is chosen and no annotation is selected, **Reset** brings back its original settings. The text tool also has font, size, bold, italic, background, bubble and outline.
 
 - **Line Type** chooses a solid, dashed or dotted stroke, for rectangles, ellipses, lines, bubbles, the pen and arrows with an even shaft.
 - **Hand-Drawn Look** (Precise, Sketchy or Very Sketchy) gives rectangles, ellipses, lines, arrows and speech bubbles the look of a drawing made by hand. Rectangles, ellipses, lines and bubbles are drawn as if with a felt-tip pen: a stroke that swells and thins out, with a finer second one when the line is solid; an arrow only trembles slightly.
@@ -844,7 +844,7 @@ A hidden layer disappears from the editor and from the result, but it is not del
 
 ### Your workspace
 
-**Tools**, **Properties** and **Layers** share the panel on the right, one under the other. In a narrow window, this panel opens from the bottom, and **Properties** and **Layers** become two tabs. The tools are a small grid of icons: hover over one to see its name and its shortcut. Drag the handle between **Properties** and **Layers** to make one of them taller.
+**Tools**, **Properties** and **Layers** share the panel on the right, one under the other. In a narrow window, this panel opens from the bottom, and **Properties** and **Layers** become two tabs. The tools are a small grid of icons: hover over one to see its name and its shortcut. Drag the handle between **Properties** and **Layers** to make one of them taller: Pigoune remembers it.
 
 The button next to **Redo** in the header, or <kbd>F9</kbd>, hides the whole editor panel to give the image more room. **Save** and the copy, export and capture buttons then move to the header.
 

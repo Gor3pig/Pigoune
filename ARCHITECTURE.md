@@ -204,6 +204,11 @@ to change it.
     because the Cairo renderer forgets a shadow when the card that casts it lies outside the tile: the
     shadow is then drawn as a blur. The output button of the editor copies it to the
     clipboard or exports it as a PNG through the file chooser of the system.
+  - **Settings of the tools.** `annotations::ToolMemory` keeps the last settings of each tool.
+    Strokes, texts and badges start larger on an image over 1080 pixels, a mask over 800
+    (`ToolDefinition::starting_options`). The settings are written as JSON in the `editor-tools`
+    setting at the end of a gesture, except those of a mask and those that belong to one annotation
+    (rotation, curve, words), and a value the option refuses is left out when they are read back.
   - **Dressing.** A document can also hold a dressing (`annotations/dressing.rs`): a background
     (gradient, plain color or transparent), a margin, rounded corners and a shadow, kept as shares
     of the capture so that they suit any size. It is edited by the Backdrop tool:

@@ -9,8 +9,8 @@ use gettextrs::gettext;
 use gtk::{gdk, gio, glib, graphene, gsk, pango};
 use pigoune_core::annotations::{
     AnnotationDocument, Crop, CropEditor, CropRatio, CursorKind, EditSession, Geometry, Handle,
-    LayerMove, Options, Point, Rect, Shape, Snapping, Tool, ToolDefinition, Value, bubble_text_box,
-    layer_entries,
+    LayerMove, Options, Point, Rect, Shape, Snapping, Tool, ToolDefinition, ToolMemory, Value,
+    bubble_text_box, layer_entries,
 };
 use pigoune_core::{AssetId, CompanionPicture, write_new_file};
 
@@ -159,6 +159,8 @@ mod imp {
         pub layers: RefCell<Option<Rc<LayersPanel>>>,
         pub canvas_menu: RefCell<Option<gtk::PopoverMenu>>,
         pub chosen_position: Cell<Option<i32>>,
+        pub divider_to_restore: Cell<bool>,
+        pub reset_tool_button: RefCell<Option<gtk::Button>>,
         pub divider_dragged: Cell<bool>,
         pub had_room_for_backdrop: Cell<bool>,
         pub layer_edit_buttons: RefCell<Vec<gtk::Button>>,
@@ -339,6 +341,33 @@ impl PigouneEditor {
             .bind("editor-tools-expanded", &*imp.tools_toggle, "active")
             .build();
         self.remember_backdrops_in(settings);
+        let known = ToolMemory::from_text(&settings.string(settings::EDITOR_TOOLS));
+        imp.tool_memory.replace(known);
+        let height = settings.int(settings::EDITOR_PROPERTIES_HEIGHT);
+        if height > 0 {
+            imp.chosen_position.set(Some(height));
+            imp.divider_to_restore.set(true);
+        }
+    }
+
+    fn keep_tool_settings(&self) {
+        let imp = self.imp();
+        if let Some(settings) = imp.backdrop_settings.borrow().as_ref() {
+            let text = imp.tool_memory.borrow().to_text();
+            if settings.string(settings::EDITOR_TOOLS) != text {
+                settings::store_string(settings, settings::EDITOR_TOOLS, &text);
+            }
+        }
+    }
+
+    fn keep_divider(&self) {
+        let imp = self.imp();
+        if let Some(settings) = imp.backdrop_settings.borrow().as_ref()
+            && let Some(position) = imp.chosen_position.get()
+            && settings.int(settings::EDITOR_PROPERTIES_HEIGHT) != position
+        {
+            settings::store_int(settings, settings::EDITOR_PROPERTIES_HEIGHT, position);
+        }
     }
 
     pub fn connect_closed(&self, callback: impl Fn() + 'static) {
@@ -746,6 +775,7 @@ impl PigouneEditor {
         self.fill_layer_buttons();
         self.setup_layers();
         self.setup_sections();
+        self.offer_to_reset_the_tool();
         self.setup_backdrop();
         imp.text_view.buffer().connect_changed(glib::clone!(
             #[weak(rename_to = editor)]
@@ -1139,12 +1169,12 @@ impl PigouneEditor {
         press.connect_released(glib::clone!(
             #[weak(rename_to = editor)]
             self,
-            move |_, _, _, _| editor.imp().divider_dragged.set(false)
+            move |_, _, _, _| editor.finish_dragging_the_divider()
         ));
         press.connect_cancel(glib::clone!(
             #[weak(rename_to = editor)]
             self,
-            move |_, _| editor.imp().divider_dragged.set(false)
+            move |_, _| editor.finish_dragging_the_divider()
         ));
         imp.sections_paned.add_controller(press);
         imp.sections_paned.connect_position_notify(glib::clone!(
@@ -1164,9 +1194,24 @@ impl PigouneEditor {
             #[weak(rename_to = editor)]
             self,
             move || {
-                if editor.imp().chosen_position.get().is_none() {
+                let imp = editor.imp();
+                if imp.chosen_position.get().is_none() || imp.divider_to_restore.get() {
                     editor.place_paned();
                 }
+                if imp.sections_paned.height() > 0 && imp.sections_paned.end_child().is_some() {
+                    imp.divider_to_restore.set(false);
+                }
+            }
+        ));
+    }
+
+    fn finish_dragging_the_divider(&self) {
+        glib::idle_add_local_once(glib::clone!(
+            #[weak(rename_to = editor)]
+            self,
+            move || {
+                editor.imp().divider_dragged.set(false);
+                editor.keep_divider();
             }
         ));
     }
@@ -2849,6 +2894,52 @@ impl PigouneEditor {
         imp.updating_controls.set(true);
         editor_options::show_values(definition, &imp.option_rows.borrow(), &options);
         imp.updating_controls.set(false);
+        self.show_reset_button(definition);
+    }
+
+    fn offer_to_reset_the_tool(&self) {
+        let button = gtk::Button::with_label(&gettext("Reset"));
+        button.add_css_class("flat");
+        button.set_valign(gtk::Align::Center);
+        button.set_focus_on_click(false);
+        button.set_visible(false);
+        button.set_tooltip_text(Some(&gettext("Restore the Original Settings of This Tool")));
+        button.connect_clicked(glib::clone!(
+            #[weak(rename_to = editor)]
+            self,
+            move |_| editor.reset_the_tool()
+        ));
+        self.imp().style_group.set_header_suffix(Some(&button));
+        self.imp().reset_tool_button.replace(Some(button));
+    }
+
+    fn show_reset_button(&self, definition: &ToolDefinition) {
+        let imp = self.imp();
+        if let Some(button) = imp.reset_tool_button.borrow().as_ref() {
+            let is_offered = imp.drawing.borrow().session.selected().is_none()
+                && imp.tool_memory.borrow().differs_from_the_start(definition);
+            button.set_visible(is_offered);
+        }
+    }
+
+    fn reset_the_tool(&self) {
+        let imp = self.imp();
+        let Some(definition) = imp
+            .panel_kind
+            .get()
+            .and_then(pigoune_core::annotations::definition)
+        else {
+            return;
+        };
+        imp.tool_memory.borrow_mut().forget(definition);
+        self.keep_tool_settings();
+        self.update_panel();
+        if imp.text_edit.get().is_some() {
+            self.sync_text_view();
+            imp.text_view.grab_focus();
+        }
+        self.keep_keyboard_focus();
+        imp.zoom_view.queue_draw();
     }
 
     fn option_event(&self, event: OptionEvent) {
@@ -2864,8 +2955,11 @@ impl PigouneEditor {
             OptionEvent::SeriesEnd => {
                 imp.option_interaction.set(false);
                 imp.drawing.borrow_mut().session.end_option_series();
+                self.keep_tool_settings();
             }
-            OptionEvent::Changed(id, value) => self.apply_option(id, &value),
+            OptionEvent::Changed(id, value) => {
+                self.apply_option(id, &value);
+            }
             OptionEvent::PickColor(id) => self.start_picking(id),
         }
     }
@@ -2894,6 +2988,10 @@ impl PigouneEditor {
         }
         let options = self.target_options(definition);
         editor_options::update_visibility(definition, &imp.option_rows.borrow(), &options);
+        self.show_reset_button(definition);
+        if !imp.option_interaction.get() {
+            self.keep_tool_settings();
+        }
         self.refresh();
         if imp.text_edit.get().is_some() {
             self.sync_text_view();
