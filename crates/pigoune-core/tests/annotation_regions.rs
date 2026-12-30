@@ -1,6 +1,7 @@
 use pigoune_core::annotations::{
     AnnotationDocument, Crop, CursorKind, EditSession, Geometry, Handle, Interaction, LayerMove,
-    Options, Point, Rect, Shape, Tool, definition, handles, number_to_value, shape_bounds,
+    Options, Point, Rect, Shape, Tool, definition, definitions, handles, number_to_value,
+    shape_bounds,
 };
 
 const REACH: f32 = 9.0;
@@ -566,13 +567,59 @@ fn a_new_mask_hides_as_much_on_a_large_photo_as_on_a_small_image() {
 }
 
 #[test]
-fn a_tool_that_hides_nothing_starts_with_its_usual_options() {
-    for kind in ["rectangle", "arrow", "text", "highlight"] {
-        let Some(tool) = definition(kind) else {
-            continue;
-        };
-        assert_eq!(tool.starting_options(6000), Options::defaults(tool.options));
+fn a_tool_that_hides_nothing_starts_with_its_usual_options_up_to_full_hd() {
+    for tool in definitions().iter().filter(|tool| !tool.hides_content) {
+        for shortest_side in [0, 1, 600, 1080] {
+            assert_eq!(
+                tool.starting_options(shortest_side),
+                Options::defaults(tool.options),
+                "{} {shortest_side}",
+                tool.kind
+            );
+        }
     }
+}
+
+#[test]
+fn strokes_texts_and_badges_start_larger_on_a_large_image() {
+    let starts_at = |shortest_side: u32, width: f32, highlight: f32, badge: f32, font: f32| {
+        for (kind, option, expected) in [
+            ("rectangle", "width", width),
+            ("ellipse", "width", width),
+            ("line", "width", width),
+            ("pen", "width", width),
+            ("bubble", "width", width),
+            ("bubble", "font_size", font),
+            ("text", "font_size", font),
+            ("step", "size", badge),
+            ("highlighter", "width", highlight),
+            ("arrow", "width", 6.0),
+        ] {
+            let tool = definition(kind).expect("tool");
+            let options = tool.starting_options(shortest_side);
+            let found = options.number(tool.spec(option).expect("option"));
+            assert!(
+                near(found, expected),
+                "{kind} {option} {shortest_side}: {found}"
+            );
+            for spec in tool.options {
+                let value = options.get(spec.id).expect("every option has a value");
+                assert!(spec.accepts(value), "{kind} {}", spec.id);
+                assert!(
+                    spec.id == option
+                        || ["width", "font_size"].contains(&spec.id)
+                        || *value == spec.default_value(),
+                    "{kind} {}",
+                    spec.id
+                );
+            }
+        }
+    };
+
+    starts_at(1440, 8.0, 32.0, 32.0, 43.0);
+    starts_at(2160, 12.0, 48.0, 48.0, 64.0);
+    starts_at(4320, 24.0, 80.0, 96.0, 128.0);
+    starts_at(u32::MAX, 60.0, 80.0, 120.0, 200.0);
 }
 
 #[test]
