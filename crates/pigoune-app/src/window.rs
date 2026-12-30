@@ -9122,7 +9122,9 @@ impl PigouneWindow {
                 };
                 let imports = is_shortcut_of(IMPORT_FILES_ACTION)
                     || is_shortcut_of(IMPORT_FOLDER_ACTION)
-                    || (is_shortcut_of(PASTE_ACTION) && !window.text_has_focus());
+                    || (is_shortcut_of(PASTE_ACTION)
+                        && !window.text_has_focus()
+                        && !window.imp().editor.pastes_an_annotation(key, modifiers));
                 let refused = (window.imp().library.borrow().is_some()
                     || window.imp().importing.get())
                     && !window.import_is_possible_here();

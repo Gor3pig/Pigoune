@@ -5,7 +5,7 @@ use super::ink::Nib;
 use super::options::{Options, number_to_value};
 use super::sketch::{Hand, Roughness, SEED_OPTION};
 use super::tools::{
-    CELL, COVER, GeometryKind, LARGEST_CELL, STEP_NUMBER, ToolDefinition, definition,
+    CELL, COVER, GeometryKind, LARGEST_CELL, RADIUS, STEP_NUMBER, ToolDefinition, definition,
 };
 use super::{Color, Point, Rect};
 
@@ -158,6 +158,22 @@ impl Shape {
     pub fn with_option(&self, id: &str, value: Value) -> Self {
         let mut shape = self.clone();
         shape.options.set(id, value);
+        shape
+    }
+
+    #[must_use]
+    pub fn hiding_as_much_as_a_new_one(&self, shortest_side: u32) -> Self {
+        let Some(tool) = self.definition().filter(|tool| tool.hides_content) else {
+            return self.clone();
+        };
+        let start = tool.starting_options(shortest_side);
+        let mut shape = self.clone();
+        for spec in [RADIUS, CELL] {
+            if tool.spec(spec.id).is_some() {
+                let strength = self.number(spec.id).max(start.number(&spec));
+                shape.options.set(spec.id, number_to_value(strength));
+            }
+        }
         shape
     }
 

@@ -491,6 +491,46 @@ impl EditSession {
         Some(new_id)
     }
 
+    pub fn paste(&mut self, copied: &Shape, area: Rect, step: f32) -> Option<u32> {
+        if self.gesture.is_some() {
+            return None;
+        }
+        let mut shape = self.brought_into(&copied.without_a_chosen_number(), area);
+        while self.document.objects.iter().any(|object| {
+            object
+                .shape()
+                .is_some_and(|other| other.kind == shape.kind && other.geometry == shape.geometry)
+        }) {
+            shape = geometry::translated(&shape, step, step);
+        }
+        let new_id = self.document.reserve_id();
+        let object = AnnotationObject::new(new_id, shape);
+        let index = self.document.objects.len();
+        self.document.objects.push(object.clone());
+        self.record(Edit::Added { index, object });
+        self.selected = Some(new_id);
+        Some(new_id)
+    }
+
+    fn brought_into(&self, shape: &Shape, area: Rect) -> Shape {
+        let Some(bounds) = self.bounds_of(shape) else {
+            return shape.clone();
+        };
+        let along = |start: f32, length: f32, from: f32, room: f32| {
+            let middle = start + length / 2.0;
+            if (from..=from + room).contains(&middle) {
+                0.0
+            } else if length >= room {
+                from + room / 2.0 - middle
+            } else {
+                start.clamp(from, from + room - length) - start
+            }
+        };
+        let dx = along(bounds.x, bounds.width, area.x, area.width);
+        let dy = along(bounds.y, bounds.height, area.y, area.height);
+        geometry::translated(shape, dx, dy)
+    }
+
     pub fn duplicate_selected(&mut self, offset: f32) -> Option<u32> {
         let id = self.selected?;
         self.duplicate_object(id, offset)

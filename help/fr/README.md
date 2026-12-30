@@ -1236,6 +1236,7 @@ Appuyez sur <kbd>Ctrl</kbd>+<kbd>?</kbd> pour voir les raccourcis de Pigoune. La
 | Copier l’image annotée | <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>C</kbd> |
 | Exporter l’image annotée | <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>E</kbd> |
 | Modifier le texte sélectionné | <kbd>Entrée</kbd> ou <kbd>F2</kbd> |
+| Copier l’annotation sélectionnée, puis la coller, même sur une autre image | <kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>V</kbd> |
 | Dupliquer l’annotation sélectionnée | <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>D</kbd> |
 | Supprimer l’annotation sélectionnée | <kbd>Suppr</kbd> |
 | Déplacer l’annotation sélectionnée | Touches fléchées |

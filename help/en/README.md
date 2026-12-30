@@ -1236,6 +1236,7 @@ Press <kbd>Ctrl</kbd>+<kbd>?</kbd> to see the shortcuts of Pigoune. Most of them
 | Copy the annotated image | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> |
 | Export the annotated image | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> |
 | Edit the selected text | <kbd>Enter</kbd> or <kbd>F2</kbd> |
+| Copy the selected annotation, then paste it, even on another image | <kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>V</kbd> |
 | Duplicate the selected annotation | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> |
 | Delete the selected annotation | <kbd>Delete</kbd> |
 | Move the selected annotation | Arrow keys |

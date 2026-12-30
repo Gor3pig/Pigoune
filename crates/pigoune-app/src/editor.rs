@@ -164,6 +164,7 @@ mod imp {
         pub divider_to_restore: Cell<bool>,
         pub last_refusal: Cell<Option<Instant>>,
         pub canvas_description: RefCell<String>,
+        pub copied_annotation: RefCell<Option<(super::Shape, u64)>>,
         pub reset_tool_button: RefCell<Option<gtk::Button>>,
         pub divider_dragged: Cell<bool>,
         pub had_room_for_backdrop: Cell<bool>,
@@ -2617,6 +2618,16 @@ impl PigouneEditor {
                 self.duplicate_selection();
                 true
             }
+            gdk::Key::c | gdk::Key::C if held(modifiers) == gdk::ModifierType::CONTROL_MASK => {
+                self.copy_the_selected_annotation();
+                true
+            }
+            gdk::Key::v | gdk::Key::V if self.pastes_an_annotation(key, modifiers) => {
+                if !self.is_repeated(key) {
+                    self.paste_the_annotation();
+                }
+                true
+            }
             gdk::Key::Left | gdk::Key::Right | gdk::Key::Up | gdk::Key::Down
                 if !self.is_cropping() && !self.panel_has_focus() =>
             {
@@ -2679,16 +2690,60 @@ impl PigouneEditor {
         if is_typing_elsewhere {
             return false;
         }
-        let now = Instant::now();
-        let is_a_repeat = self
-            .imp()
-            .last_output_key
-            .replace(Some((key, now)))
-            .is_some_and(|(last, at)| last == key && now.duration_since(at) < KEY_REPEAT_DELAY);
-        if !is_a_repeat {
+        if !self.is_repeated(key) {
             let _ = self.activate_action(action, None);
         }
         true
+    }
+
+    fn is_repeated(&self, key: gdk::Key) -> bool {
+        let now = Instant::now();
+        self.imp()
+            .last_output_key
+            .replace(Some((key, now)))
+            .is_some_and(|(last, at)| last == key && now.duration_since(at) < KEY_REPEAT_DELAY)
+    }
+
+    pub fn pastes_an_annotation(&self, key: gdk::Key, modifiers: gdk::ModifierType) -> bool {
+        self.is_mapped()
+            && key.to_lower() == gdk::Key::v
+            && held(modifiers) == gdk::ModifierType::CONTROL_MASK
+            && self.imp().copied_annotation.borrow().is_some()
+    }
+
+    fn copy_the_selected_annotation(&self) {
+        let imp = self.imp();
+        let selected = imp.drawing.borrow().session.selected_shape().cloned();
+        if let Some(shape) = selected {
+            let image = imp.draft_generation.get();
+            imp.copied_annotation.replace(Some((shape, image)));
+            self.notice(&gettext("Annotation copied"));
+        } else {
+            self.notice(&gettext("Select the annotation to copy first"));
+        }
+    }
+
+    fn paste_the_annotation(&self) {
+        let imp = self.imp();
+        let Some((mut shape, image)) = imp.copied_annotation.borrow().clone() else {
+            return;
+        };
+        if self.is_cropping() {
+            return;
+        }
+        if imp.active_tool.get() != EditorTool::Select {
+            self.choose_tool(EditorTool::Select);
+        }
+        let (width, height) = imp.image_size.get();
+        if image != imp.draft_generation.get() {
+            shape = shape.hiding_as_much_as_a_new_one(width.min(height));
+        }
+        {
+            let mut drawing = imp.drawing.borrow_mut();
+            let area = visible_area((width, height), drawing.session.crop());
+            drawing.session.paste(&shape, area, DUPLICATE_OFFSET);
+        }
+        self.after_edit();
     }
 
     fn choose_tool_by_letter(&self, key: gdk::Key, modifiers: gdk::ModifierType) -> bool {

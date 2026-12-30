@@ -1300,3 +1300,54 @@ pub fn the_number_of_a_badge_is_shown_and_can_be_chosen() {
     assert_eq!(shown(), "1", "another image starts again");
     window.close();
 }
+
+pub fn an_annotation_is_copied_and_pasted_with_the_keyboard() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let (window, editor) = shown_editor();
+    let notices = Rc::new(RefCell::new(Vec::new()));
+    let told = notices.clone();
+    editor.connect_notice(move |text| told.borrow_mut().push(text.to_owned()));
+    let control = gdk::ModifierType::CONTROL_MASK;
+    let press = |key| {
+        editor.imp().last_output_key.set(None);
+        editor.handle_key(key, control)
+    };
+    let count = || editor.imp().drawing.borrow().session.count();
+    let ready = || editor.pastes_an_annotation(gdk::Key::v, control);
+
+    assert!(!ready());
+    assert_eq!(press(gdk::Key::v), glib::Propagation::Proceed);
+    press(gdk::Key::c);
+    assert!(!ready());
+    draw_a_rectangle(&editor);
+    press(gdk::Key::c);
+    assert!(ready());
+    assert_eq!(
+        *notices.borrow(),
+        ["Select the annotation to copy first", "Annotation copied"]
+    );
+    assert_eq!(press(gdk::Key::v), glib::Propagation::Stop);
+    editor.handle_key(gdk::Key::v, control);
+    assert_eq!(count(), 2, "once, even when the keys are held");
+    assert!(!editor.pastes_an_annotation(gdk::Key::v, control | gdk::ModifierType::SHIFT_MASK));
+
+    editor.open_texture(&texture());
+    assert!(ready(), "the copy follows to another image");
+    editor.choose_tool(EditorTool::Crop);
+    press(gdk::Key::v);
+    assert_eq!(count(), 0, "not in the middle of a crop");
+    editor.choose_tool(EditorTool::Arrow);
+    press(gdk::Key::v);
+    assert_eq!(count(), 1);
+    assert_eq!(state(&editor).tool, EditorTool::Select);
+    assert!(state(&editor).selected.is_some());
+
+    type_a_text(&editor);
+    let before = count();
+    for key in [gdk::Key::c, gdk::Key::v] {
+        assert_eq!(press(key), glib::Propagation::Proceed, "left to the text");
+    }
+    assert_eq!(count(), before);
+    window.close();
+}
