@@ -1,6 +1,8 @@
+use super::bubble::bubble_words_box;
 use super::{
-    AnnotationDocument, AnnotationObject, BUBBLE_FILL, CONTENT, DIMMING, FONT_SIZE, Geometry,
-    OPACITY, Rect, Shape, TEXT_BACKGROUND, WIDTH, estimated_text_extent, rotated_bounds,
+    AnnotationDocument, AnnotationObject, BUBBLE_FILL, CONTENT, Crop, DIMMING, FONT_SIZE, Geometry,
+    OPACITY, Overflow, Rect, Shape, TEXT_BACKGROUND, WIDTH, estimated_text_extent, rotated_bounds,
+    shape_bounds,
 };
 
 const OPAQUE: u8 = 255;
@@ -10,15 +12,17 @@ const FIRST_WIDE_LETTER: char = '\u{1100}';
 const WIDE_LETTER: f32 = 1.15;
 const CAPITAL_LETTER: f32 = 0.85;
 const SMALL_LETTER: f32 = 0.7;
+const ROW_HEIGHT: f32 = 1.25;
+const ROOMY_ROW: f32 = 1.2;
 
 impl AnnotationDocument {
     #[must_use]
     pub fn visible_typed_texts(&self, picture_width: u32, picture_height: u32) -> Vec<&str> {
-        let picture = Rect {
-            x: 0.0,
-            y: 0.0,
-            width: length(picture_width),
-            height: length(picture_height),
+        let picture = Crop {
+            x: 0,
+            y: 0,
+            width: picture_width,
+            height: picture_height,
         };
         self.objects
             .iter()
@@ -26,35 +30,57 @@ impl AnnotationDocument {
             .filter(|(_, object)| object.is_rendered())
             .filter_map(|(index, object)| Some((index, object.shape()?)))
             .filter(|(_, shape)| shape.number(OPACITY.id) > FAINTEST_OPACITY)
-            .filter(|(index, shape)| self.shows(shape, &self.objects[index + 1..], picture))
+            .filter(|(index, shape)| self.shows(*index, shape, picture))
             .map(|(_, shape)| shape.text(CONTENT.id).trim())
             .filter(|text| !text.is_empty())
             .collect()
     }
 
-    fn shows(&self, shape: &Shape, above: &[AnnotationObject], picture: Rect) -> bool {
-        let Some(area) = bounds_of(shape, roomy_extent(shape)) else {
+    fn shows(&self, index: usize, shape: &Shape, picture: Crop) -> bool {
+        let Some(area) = area_of_the_words(shape) else {
             return false;
         };
         let is_in_the_picture = match self.crop {
-            Some(crop) => is_inside(
-                area,
-                Rect {
-                    x: length(crop.x),
-                    y: length(crop.y),
-                    width: length(crop.width),
-                    height: length(crop.height),
-                },
-            ),
+            Some(crop) => is_inside(area, place_of(crop)),
             None => bounds_of(shape, estimated_text_extent(shape))
-                .is_some_and(|area| overlap(area, picture)),
+                .is_some_and(|area| overlap(area, place_of(picture))),
         };
-        is_in_the_picture
-            && !above
+        (is_in_the_picture || self.shows_on_the_backdrop(index, area, picture))
+            && !self.objects[index + 1..]
                 .iter()
                 .filter(|object| object.is_rendered())
                 .filter_map(AnnotationObject::shape)
                 .any(|cover| hides(cover, shape, area))
+    }
+
+    fn shows_on_the_backdrop(&self, index: usize, area: Rect, picture: Crop) -> bool {
+        let Some(dressing) = self.shown_dressing() else {
+            return false;
+        };
+        let capture = self.crop.unwrap_or(picture);
+        let frame = dressing.frame(capture.width, capture.height);
+        let canvas = Rect {
+            x: length(capture.x) - length(frame.left),
+            y: length(capture.y) - length(frame.top),
+            width: length(frame.width),
+            height: length(frame.height),
+        };
+        let overflow = Overflow {
+            document: self,
+            picture: Some((picture.width, picture.height)),
+            measure: &roomy_extent,
+            being_drawn: None,
+        };
+        is_inside(area, canvas) && overflow.allows(index)
+    }
+}
+
+fn place_of(area: Crop) -> Rect {
+    Rect {
+        x: length(area.x),
+        y: length(area.y),
+        width: length(area.width),
+        height: length(area.height),
     }
 }
 
@@ -63,13 +89,42 @@ fn length(pixels: u32) -> f32 {
 }
 
 fn roomy_extent(shape: &Shape) -> (f32, f32) {
+    if shape.kind == "bubble" {
+        return roomy_extent_in_a_bubble(shape);
+    }
     let (_, height) = estimated_text_extent(shape);
     let widest = shape
         .text(CONTENT.id)
         .lines()
         .map(|line| line.chars().map(width_of_letter).sum::<f32>())
         .fold(0.0, f32::max);
-    (widest * shape.number(FONT_SIZE.id), height * 1.2)
+    (widest * shape.number(FONT_SIZE.id), height * ROOMY_ROW)
+}
+
+fn roomy_extent_in_a_bubble(shape: &Shape) -> (f32, f32) {
+    let size = shape.number(FONT_SIZE.id);
+    let (place, height) = estimated_text_extent(shape);
+    let content = shape.text(CONTENT.id);
+    let widest = content.chars().map(width_of_letter).fold(0.0, f32::max);
+    let room = (place / size.max(1.0)).max(widest).max(1.0);
+    let rows: f32 = content.split('\n').map(|line| rows_of(line, room)).sum();
+    (
+        widest * size,
+        height.max(rows * size * ROW_HEIGHT) * ROOMY_ROW,
+    )
+}
+
+fn rows_of(line: &str, room: f32) -> f32 {
+    let mut rows = 1.0;
+    let mut filled = 0.0;
+    for width in line.chars().map(width_of_letter) {
+        if filled + width > room {
+            rows += 1.0;
+            filled = 0.0;
+        }
+        filled += width;
+    }
+    rows
 }
 
 fn width_of_letter(letter: char) -> f32 {
@@ -79,6 +134,29 @@ fn width_of_letter(letter: char) -> f32 {
         CAPITAL_LETTER
     } else {
         SMALL_LETTER
+    }
+}
+
+fn area_of_the_words(shape: &Shape) -> Option<Rect> {
+    let extent = roomy_extent(shape);
+    let mut whole = shape.clone();
+    if let Some(words) = bubble_words_box(shape, extent)
+        && let Some(bounds) = shape_bounds(shape)
+    {
+        whole.geometry = Geometry::Box(around(bounds, words));
+    }
+    bounds_of(&whole, extent)
+}
+
+fn around(first: Rect, second: Rect) -> Rect {
+    let (x, y) = (first.x.min(second.x), first.y.min(second.y));
+    let right = (first.x + first.width).max(second.x + second.width);
+    let bottom = (first.y + first.height).max(second.y + second.height);
+    Rect {
+        x,
+        y,
+        width: right - x,
+        height: bottom - y,
     }
 }
 

@@ -19,6 +19,7 @@ use crate::annotation_export;
 use crate::annotation_render::{self, HANDLE_REACH_PIXELS};
 use crate::asset_preview::zoom_text;
 use crate::capture_draft;
+use crate::capture_frame::capture_outline;
 use crate::color_sampler;
 use crate::companion_pictures::{CompanionPictures, HeldPicture};
 use crate::custom_color_swatch::ask_for_a_color;
@@ -450,6 +451,8 @@ impl PigouneEditor {
             let mut session = EditSession::restored(document);
             session
                 .set_text_measurer(move |shape| annotation_render::measure_text(&context, shape));
+            let (width, height) = self.imp().image_size.get();
+            session.set_picture_size(width, height);
             self.imp().drawing.borrow_mut().session = session;
             self.show_session_crop();
             self.after_edit();
@@ -695,6 +698,7 @@ impl PigouneEditor {
         drawing
             .session
             .set_text_measurer(move |shape| annotation_render::measure_text(&context, shape));
+        drawing.session.set_picture_size(width, height);
         imp.drawing.replace(drawing);
         imp.image_size.set((width, height));
         imp.zoom_view
@@ -1530,10 +1534,6 @@ impl PigouneEditor {
         if editing.is_some() {
             self.follow_text_origin([whole.x(), whole.y(), scale]);
         }
-        snapshot.save();
-        push_outline(snapshot, shown);
-        snapshot.translate(&graphene::Point::new(whole.x(), whole.y()));
-        snapshot.scale(scale, scale);
         let context = self.pango_context();
         let texture = imp.zoom_view.texture();
         let renderer = self.native().and_then(|native| native.renderer());
@@ -1547,32 +1547,14 @@ impl PigouneEditor {
                 cache: &imp.pixel_cache,
                 companions: &companions,
             });
-        annotation_render::append_document(
-            snapshot,
-            drawing.session.document(),
-            &context,
-            backdrop.as_ref(),
-            editing.and_then(|edit| edit.id),
-        );
-        if let Some(pending) = drawing.interaction.pending() {
-            let ordinal = drawing.session.document().ordinal_of_a_new(pending);
-            annotation_render::append_shape(
-                snapshot,
-                pending,
-                ordinal,
-                &context,
-                backdrop
-                    .as_ref()
-                    .map(|backdrop| annotation_render::Scene {
-                        backdrop,
-                        document: drawing.session.document(),
-                        upto: drawing.session.document().objects.len(),
-                    })
-                    .as_ref(),
-            );
-        }
-        snapshot.pop();
-        snapshot.restore();
+        let page = annotation_render::Page {
+            document: drawing.session.document(),
+            context: &context,
+            backdrop: backdrop.as_ref(),
+            skipped: editing.and_then(|edit| edit.id),
+            being_drawn: drawing.interaction.pending(),
+        };
+        self.draw_page(snapshot, &page, shown, whole, scale);
         annotation_render::append_guides(
             snapshot,
             drawing.interaction.guides(),
@@ -1611,6 +1593,43 @@ impl PigouneEditor {
                 );
             }
         }
+    }
+
+    fn draw_page(
+        &self,
+        snapshot: &gtk::Snapshot,
+        page: &annotation_render::Page,
+        shown: &gsk::RoundedRect,
+        whole: &graphene::Rect,
+        scale: f32,
+    ) {
+        let imp = self.imp();
+        let enter = |snapshot: &gtk::Snapshot| {
+            snapshot.translate(&graphene::Point::new(whole.x(), whole.y()));
+            snapshot.scale(scale, scale);
+        };
+        let is_dressed =
+            imp.zoom_view.framing().is_some() && page.document.shown_dressing().is_some();
+        if !is_dressed {
+            snapshot.save();
+            push_outline(snapshot, shown);
+            enter(snapshot);
+            page.append(snapshot);
+            snapshot.pop();
+            snapshot.restore();
+            return;
+        }
+        let edge = annotation_render::Edge {
+            shown,
+            on_the_image: seen_on_the_image(shown, whole, scale),
+            picture: imp.image_size.get(),
+            enter: &enter,
+        };
+        snapshot.save();
+        imp.zoom_view.push_canvas(snapshot, shown);
+        page.append_around(snapshot, &edge, |_| {});
+        snapshot.pop();
+        snapshot.restore();
     }
 
     fn start_picking(&self, id: &'static str) {
@@ -3465,6 +3484,22 @@ fn image_point(point: crate::zoom_math::Point) -> Point {
     }
 }
 
+fn seen_on_the_image(
+    shown: &gsk::RoundedRect,
+    whole: &graphene::Rect,
+    scale: f32,
+) -> gsk::RoundedRect {
+    let area = shown.bounds();
+    let radius = |corner: &graphene::Size| corner.width() / scale;
+    let area = graphene::Rect::new(
+        (area.x() - whole.x()) / scale,
+        (area.y() - whole.y()) / scale,
+        area.width() / scale,
+        area.height() / scale,
+    );
+    capture_outline(area, radius(&shown.corner()[0]), radius(&shown.corner()[2]))
+}
+
 fn visible_area(image: (u32, u32), crop: Option<Crop>) -> Rect {
     let (x, y, width, height) = crop.map_or((0, 0, image.0, image.1), |crop| {
         (crop.x, crop.y, crop.width, crop.height)
@@ -3552,6 +3587,10 @@ pub use backdrop::PictureUse;
 #[cfg(test)]
 #[path = "editor_panel_tests.rs"]
 pub mod panel_tests;
+
+#[cfg(test)]
+#[path = "editor_overflow_tests.rs"]
+pub mod overflow_tests;
 
 #[cfg(test)]
 #[path = "editor_backdrop_tests.rs"]

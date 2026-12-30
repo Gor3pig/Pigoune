@@ -320,7 +320,6 @@ impl PigouneZoomView {
         }
     }
 
-    #[cfg(test)]
     pub fn framing(&self) -> Option<Framing> {
         self.imp().framing.get()
     }
@@ -650,17 +649,33 @@ impl PigouneZoomView {
     }
 
     fn tilt_as_framed(&self, snapshot: &gtk::Snapshot, shown: &gsk::RoundedRect, zoom: f64) {
-        if let Some(framing) = self.imp().framing.get() {
-            let around = framing.around;
-            let side = |length: f64| point_to_f32(length * zoom);
-            let capture = shown.bounds();
-            let card = graphene::Rect::new(
-                capture.x() - side(around.left),
-                capture.y() - side(around.top),
-                capture.width() + side(around.left + around.right),
-                capture.height() + side(around.top + around.bottom),
-            );
-            turn(snapshot, &card, point_to_f32(framing.tilt));
+        if let Some((card, tilt)) = self.tilted_card(shown, zoom) {
+            turn(snapshot, &card, tilt);
+        }
+    }
+
+    fn tilted_card(&self, shown: &gsk::RoundedRect, zoom: f64) -> Option<(graphene::Rect, f32)> {
+        let framing = self.imp().framing.get()?;
+        let around = framing.around;
+        let side = |length: f64| point_to_f32(length * zoom);
+        let capture = shown.bounds();
+        let card = graphene::Rect::new(
+            capture.x() - side(around.left),
+            capture.y() - side(around.top),
+            capture.width() + side(around.left + around.right),
+            capture.height() + side(around.top + around.bottom),
+        );
+        Some((card, point_to_f32(framing.tilt)))
+    }
+
+    pub fn push_canvas(&self, snapshot: &gtk::Snapshot, shown: &gsk::RoundedRect) {
+        let turned = self.tilted_card(shown, self.imp().zoom.get());
+        if let Some((card, tilt)) = &turned {
+            turn(snapshot, card, -tilt);
+        }
+        snapshot.push_clip(&self.image_bounds());
+        if let Some((card, tilt)) = &turned {
+            turn(snapshot, card, *tilt);
         }
     }
 

@@ -790,6 +790,7 @@ A new image opens without a backdrop, and an image saved with one opens with it.
 - **Captures** shows a second image of your library with yours, **Side by Side** or as a **Fan**. It takes the shape of yours: what does not fit at the right or at the bottom is not shown. While you annotate, a fan lies flat, then comes back when you return to the backdrop.
 - **Format** adds background around the image to make it square, 16:9 or a wide banner. The image itself is never cut.
 - **Final Size** gives the size of the saved image, margin included.
+- Annotations can go over the margin, the frame and the second capture: drag one there, or draw it there directly. Only what goes past the edge of the final image is cut. **Blur**, **Pixelate** and **Spotlight** stay on the image. An annotation partly covered by a blur or a pixelation is cut at the edge of the image, so that nothing you masked comes back in the margin, and so is one left outside by a crop, until you move it.
 - The eye of the **Backdrop** row hides the backdrop without losing its settings, and **Remove the Backdrop** takes it away. Both can be undone.
 
 With **Image** or a second capture, Pigoune keeps a reduced copy of the picture with your image, also in the backups: the result stays the same even if you delete that picture from the library.

@@ -5,7 +5,7 @@ use super::ink::Nib;
 use super::options::{Options, number_to_value};
 use super::sketch::{Hand, Roughness, SEED_OPTION};
 use super::tools::{
-    CELL, COVER, GeometryKind, LARGEST_CELL, PICTURE, PICTURE_FILE, RADIUS, STEP_NUMBER,
+    CELL, COVER, GeometryKind, LARGEST_CELL, Outline, PICTURE, PICTURE_FILE, RADIUS, STEP_NUMBER,
     ToolDefinition, definition,
 };
 use super::{Color, Companion, Point, Rect};
@@ -57,6 +57,12 @@ impl Shape {
         self.is_a_picture()
             .then(|| Companion::parse(self.text(PICTURE_FILE.id)))
             .flatten()
+    }
+
+    #[must_use]
+    pub fn belongs_to_the_image(&self) -> bool {
+        self.definition()
+            .is_none_or(|definition| definition.outline == Outline::Region)
     }
 
     #[must_use]

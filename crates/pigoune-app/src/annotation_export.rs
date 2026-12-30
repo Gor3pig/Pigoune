@@ -4,7 +4,7 @@ use pigoune_core::annotations::{
     AnnotationDocument, Background, CaptureFrame, Color, DressedFrame, Dressing, Shadow,
 };
 
-use crate::annotation_render::{self, Backdrop};
+use crate::annotation_render::{Backdrop, Edge, Page};
 use crate::capture_frame::{Placement, append_filled, append_frame, turn};
 use crate::companion_pictures::CompanionPictures;
 use crate::image_conversion;
@@ -34,7 +34,12 @@ struct Composition {
     capture: (i32, i32),
     size: (i32, i32),
     dressed: Option<Dressed>,
-    flat: Option<gdk::Texture>,
+    flat: Option<Flat>,
+}
+
+struct Flat {
+    texture: gdk::Texture,
+    beyond: Option<graphene::Rect>,
 }
 
 fn pixels(value: i32) -> f32 {
@@ -49,19 +54,26 @@ fn length(value: f64) -> f32 {
     value as f32
 }
 
-fn paint_image(
-    snapshot: &gtk::Snapshot,
-    backdrop: &Backdrop,
-    document: &AnnotationDocument,
-    context: &pango::Context,
-) {
-    let texture = backdrop.texture;
+fn page<'a>(
+    backdrop: &'a Backdrop<'a>,
+    document: &'a AnnotationDocument,
+    context: &'a pango::Context,
+) -> Page<'a> {
+    Page {
+        document,
+        context,
+        backdrop: Some(backdrop),
+        skipped: None,
+        being_drawn: None,
+    }
+}
+
+fn paint_picture_itself(snapshot: &gtk::Snapshot, texture: &gdk::Texture) {
     snapshot.append_scaled_texture(
         texture,
         gsk::ScalingFilter::Nearest,
         &graphene::Rect::new(0.0, 0.0, pixels(texture.width()), pixels(texture.height())),
     );
-    annotation_render::append_document(snapshot, document, context, Some(backdrop), None);
 }
 
 pub fn blurred_capture(
@@ -154,22 +166,126 @@ impl Composition {
             self.paint_dressing(snapshot, scale, dressed, shown);
         }
         if let Some(flat) = &self.flat {
-            snapshot.append_scaled_texture(
-                flat,
-                gsk::ScalingFilter::Trilinear,
-                &self.capture_area(scale),
-            );
-            snapshot.pop();
+            self.paint_flat(snapshot, scale, flat);
             return;
         }
-        if scale < 1.0 {
-            snapshot.scale(scale, scale);
+        let whole = self.capture_on_the_image();
+        self.paint_page(snapshot, scale, &whole, &page(backdrop, document, context));
+    }
+
+    fn paint_flat(&self, snapshot: &gtk::Snapshot, scale: f32, flat: &Flat) {
+        let capture = self.capture_on_the_image();
+        let area = flat.beyond.unwrap_or(capture);
+        let place = seen_at(&area, &capture, scale);
+        let outline = self
+            .outline(&self.capture_area(scale), scale)
+            .filter(|_| flat.beyond.is_none());
+        if let Some(outline) = &outline {
+            push_outline(snapshot, outline);
         }
-        snapshot.translate(&graphene::Point::new(-pixels(self.left), -pixels(self.top)));
-        paint_image(snapshot, backdrop, document, context);
-        if self.dressed.is_some() {
+        snapshot.append_scaled_texture(&flat.texture, gsk::ScalingFilter::Trilinear, &place);
+        if outline.is_some() {
             snapshot.pop();
         }
+    }
+
+    fn paint_page(
+        &self,
+        snapshot: &gtk::Snapshot,
+        scale: f32,
+        shown: &graphene::Rect,
+        page: &Page,
+    ) {
+        let Some(texture) = page.backdrop.map(|backdrop| backdrop.texture) else {
+            return;
+        };
+        let enter = |snapshot: &gtk::Snapshot| {
+            if scale < 1.0 {
+                snapshot.scale(scale, scale);
+            }
+            snapshot.translate(&graphene::Point::new(-shown.x(), -shown.y()));
+        };
+        let capture = seen_at(&self.capture_on_the_image(), shown, scale);
+        let Some(outline) = self.outline(&capture, scale) else {
+            enter(snapshot);
+            paint_picture_itself(snapshot, texture);
+            page.append(snapshot);
+            return;
+        };
+        let Some(edge) = self.edge(&outline, texture, &enter) else {
+            return;
+        };
+        page.append_around(snapshot, &edge, |snapshot| {
+            paint_picture_itself(snapshot, texture);
+        });
+    }
+
+    fn outline(&self, capture: &graphene::Rect, scale: f32) -> Option<gsk::RoundedRect> {
+        let frame = &self.dressed.as_ref()?.frame;
+        Some(Placement::new(frame, capture, scale).outline())
+    }
+
+    fn edge<'a>(
+        &self,
+        shown: &'a gsk::RoundedRect,
+        texture: &gdk::Texture,
+        enter: &'a dyn Fn(&gtk::Snapshot),
+    ) -> Option<Edge<'a>> {
+        Some(Edge {
+            shown,
+            on_the_image: self.outline(&self.capture_on_the_image(), 1.0)?,
+            picture: (
+                u32::try_from(texture.width()).ok()?,
+                u32::try_from(texture.height()).ok()?,
+            ),
+            enter,
+        })
+    }
+
+    fn capture_on_the_image(&self) -> graphene::Rect {
+        let (width, height) = self.capture;
+        graphene::Rect::new(
+            pixels(self.left),
+            pixels(self.top),
+            pixels(width),
+            pixels(height),
+        )
+    }
+
+    fn reach_beyond(&self, page: &Page) -> Option<graphene::Rect> {
+        let frame = &self.dressed.as_ref()?.frame;
+        let capture = self.capture_on_the_image();
+        let outline = self.outline(&capture, 1.0)?;
+        let edge = self.edge(&outline, page.backdrop?.texture, &|_| {})?;
+        let side = |side: u32| pixels(i32::try_from(side).unwrap_or(0));
+        let (width, height) = self.size;
+        let canvas = graphene::Rect::new(
+            capture.x() - side(frame.left),
+            capture.y() - side(frame.top),
+            pixels(width),
+            pixels(height),
+        );
+        let card = Placement::new(frame, &capture, 1.0).card().rect();
+        let room = seen_from(&card, length(frame.tilt), &canvas);
+        let drawn = page.bounds_beyond(&edge)?.intersection(&room)?;
+        Some(drawn.union(&capture).round_extents())
+    }
+
+    fn flat_beyond(
+        &self,
+        page: &Page,
+        area: graphene::Rect,
+        longest_side: i32,
+    ) -> Option<gdk::Texture> {
+        let longest = self.capture.0.max(self.capture.1);
+        let scale = pixels(longest_side.min(longest)) / pixels(longest);
+        let side = |length: f32| side_of(length * scale).max(1);
+        tiled_render::render(
+            page.backdrop?.renderer,
+            side(area.width()),
+            side(area.height()),
+            &|snapshot, _| self.paint_page(snapshot, scale, &area, page),
+        )
     }
 
     fn capture_area(&self, scale: f32) -> graphene::Rect {
@@ -199,8 +315,24 @@ impl Composition {
         append_backdrop(snapshot, dressed, &canvas, &capture, scale, shown.as_ref());
         let placement = Placement::new(frame, &capture, scale);
         turn(snapshot, &placement.card().rect(), length(frame.tilt));
-        push_outline(snapshot, &placement.outline());
     }
+}
+
+fn seen_at(area: &graphene::Rect, shown: &graphene::Rect, scale: f32) -> graphene::Rect {
+    graphene::Rect::new(
+        (area.x() - shown.x()) * scale,
+        (area.y() - shown.y()) * scale,
+        area.width() * scale,
+        area.height() * scale,
+    )
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "the sides of an image fit easily in i32"
+)]
+fn side_of(side: f32) -> i32 {
+    side.round() as i32
 }
 
 pub fn append_backdrop(
@@ -392,9 +524,20 @@ pub async fn final_texture_yielding(
 ) -> Option<gdk::Texture> {
     let mut whole = composition(backdrop, document, context)?;
     if whole.is_tilted() {
-        let plain = document.undressed();
-        let flat = composition(backdrop, &plain, context)?;
-        whole.flat = Some(drawn_yielding(&flat, backdrop, &plain, context).await?);
+        let page = page(backdrop, document, context);
+        let beyond = whole.reach_beyond(&page);
+        let texture = if let Some(area) = beyond {
+            let (width, height) = (side_of(area.width()), side_of(area.height()));
+            tiled_render::render_yielding(backdrop.renderer, width, height, &|snapshot, _| {
+                whole.paint_page(snapshot, 1.0, &area, &page);
+            })
+            .await?
+        } else {
+            let plain = document.undressed();
+            let flat = composition(backdrop, &plain, context)?;
+            drawn_yielding(&flat, backdrop, &plain, context).await?
+        };
+        whole.flat = Some(Flat { texture, beyond });
     }
     drawn_yielding(&whole, backdrop, document, context).await
 }
@@ -407,8 +550,13 @@ pub fn reduced_texture(
 ) -> Option<gdk::Texture> {
     let mut composition = composition(backdrop, document, context)?;
     if composition.is_tilted() {
-        let plain = document.undressed();
-        composition.flat = Some(reduced_texture(backdrop, &plain, context, longest_side)?);
+        let page = page(backdrop, document, context);
+        let beyond = composition.reach_beyond(&page);
+        let texture = match beyond {
+            Some(area) => composition.flat_beyond(&page, area, longest_side)?,
+            None => reduced_texture(backdrop, &document.undressed(), context, longest_side)?,
+        };
+        composition.flat = Some(Flat { texture, beyond });
     }
     let (width, height) = composition.size;
     let longest = width.max(height);
@@ -432,7 +580,13 @@ pub fn final_texture(
 ) -> Option<gdk::Texture> {
     let mut composition = composition(backdrop, document, context)?;
     if composition.is_tilted() {
-        composition.flat = Some(final_texture(backdrop, &document.undressed(), context)?);
+        let page = page(backdrop, document, context);
+        let beyond = composition.reach_beyond(&page);
+        let texture = match beyond {
+            Some(area) => composition.flat_beyond(&page, area, i32::MAX)?,
+            None => final_texture(backdrop, &document.undressed(), context)?,
+        };
+        composition.flat = Some(Flat { texture, beyond });
     }
     let (width, height) = composition.size;
     tiled_render::render(backdrop.renderer, width, height, &|snapshot, shown| {

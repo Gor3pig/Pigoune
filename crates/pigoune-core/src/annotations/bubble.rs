@@ -37,6 +37,20 @@ pub fn bubble_tail(shape: &Shape) -> Option<Point> {
     })
 }
 
+pub(super) fn bubble_words_box(shape: &Shape, extent: (f32, f32)) -> Option<Rect> {
+    if shape.kind != "bubble" || shape.text("content").is_empty() {
+        return None;
+    }
+    let place = bubble_text_box(shape)?;
+    let (width, height) = (place.width.max(extent.0), extent.1);
+    Some(Rect {
+        x: place.x + (place.width - width) / 2.0,
+        y: place.y + (place.height - height) / 2.0,
+        width,
+        height,
+    })
+}
+
 #[must_use]
 pub fn bubble_text_box(shape: &Shape) -> Option<Rect> {
     let rect = shape_bounds(shape)?;
@@ -415,7 +429,7 @@ fn with_tail(body: &[Point], centre: Point, tip: Point, curved: bool) -> Vec<Poi
     outline
 }
 
-fn inside(polygon: &[Point], point: Point) -> bool {
+pub(super) fn inside(polygon: &[Point], point: Point) -> bool {
     let mut crossings = false;
     for (index, from) in polygon.iter().enumerate() {
         let to = polygon[(index + 1) % polygon.len()];
@@ -428,7 +442,7 @@ fn inside(polygon: &[Point], point: Point) -> bool {
     crossings
 }
 
-fn distance_to_segment(point: Point, from: Point, to: Point) -> f32 {
+pub(super) fn distance_to_segment(point: Point, from: Point, to: Point) -> f32 {
     let (dx, dy) = (to.x - from.x, to.y - from.y);
     let length_squared = dx * dx + dy * dy;
     let along = if length_squared == 0.0 {

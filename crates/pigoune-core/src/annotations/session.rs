@@ -6,7 +6,7 @@ use serde_json::Value;
 use super::geometry::{self, HitMode};
 use super::{
     AnnotationDocument, AnnotationObject, Crop, Dressing, Geometry, ObjectContent, ObjectState,
-    Point, Rect, SEED_OPTION, Shape, seed_for_object,
+    Overflow, Point, Rect, SEED_OPTION, Shape, seed_for_object,
 };
 
 mod group;
@@ -31,6 +31,7 @@ enum Edit {
     Cropped {
         before: Option<Crop>,
         after: Option<Crop>,
+        shapes: Vec<(u32, Shape, Shape)>,
     },
     Dressed {
         before: Option<Dressing>,
@@ -96,6 +97,7 @@ pub struct EditSession {
     gesture: Option<Gesture>,
     saved_at: Option<usize>,
     measurer: Option<Measurer>,
+    picture: Option<(u32, u32)>,
     nudging: Option<u32>,
     option_series_open: bool,
     option_series: Option<Series>,
@@ -113,6 +115,7 @@ impl EditSession {
             gesture: None,
             saved_at: Some(0),
             measurer: None,
+            picture: None,
             nudging: None,
             option_series_open: false,
             option_series: None,
@@ -125,6 +128,10 @@ impl EditSession {
             saved_at: None,
             ..Self::new(document)
         }
+    }
+
+    pub fn set_picture_size(&mut self, width: u32, height: u32) {
+        self.picture = Some((width, height));
     }
 
     pub fn set_text_measurer(&mut self, measurer: impl Fn(&Shape) -> (f32, f32) + 'static) {
@@ -213,10 +220,12 @@ impl EditSession {
         self.document
             .objects
             .iter()
+            .enumerate()
             .rev()
-            .filter(|object| object.is_pickable() && self.is_visible(object))
-            .filter(|object| self.is_hit(object, point, tolerance))
-            .map(|object| object.id)
+            .filter(|(_, object)| object.is_pickable())
+            .filter(|(_, object)| self.is_hit(object, point, tolerance))
+            .filter(|(index, object)| self.is_seen_at(*index, object, point, tolerance))
+            .map(|(_, object)| object.id)
             .collect()
     }
 
@@ -224,8 +233,7 @@ impl EditSession {
         let Some(shape) = object.shape() else {
             return false;
         };
-        let is_chosen = self.selected == Some(object.id) || self.others.contains(&object.id);
-        let mode = if is_chosen {
+        let mode = if self.is_chosen(object.id) {
             HitMode::Body
         } else {
             HitMode::Outline
@@ -259,7 +267,86 @@ impl EditSession {
             .any(|object| object.id == id && object.is_editable())
     }
 
-    fn is_visible(&self, object: &AnnotationObject) -> bool {
+    fn is_chosen(&self, id: u32) -> bool {
+        self.selected == Some(id) || self.others.contains(&id)
+    }
+
+    fn with_overflow<Answer>(&self, ask: impl FnOnce(&Overflow) -> Answer) -> Answer {
+        ask(&Overflow {
+            document: &self.document,
+            picture: self.picture,
+            measure: &|shape| self.text_extent(shape),
+            being_drawn: None,
+        })
+    }
+
+    fn is_seen_at(
+        &self,
+        index: usize,
+        object: &AnnotationObject,
+        point: Point,
+        tolerance: f32,
+    ) -> bool {
+        if self.document.shown_dressing().is_none() {
+            return self.is_in_the_crop(object);
+        }
+        if self.with_overflow(|overflow| overflow.allows(index)) {
+            return true;
+        }
+        self.is_in_the_crop(object)
+            && (self.is_chosen(object.id) || self.is_on_the_image(point, tolerance))
+    }
+
+    fn is_visible(&self, index: usize, object: &AnnotationObject) -> bool {
+        self.is_in_the_crop(object) || self.with_overflow(|overflow| overflow.allows(index))
+    }
+
+    fn is_on_the_image(&self, point: Point, tolerance: f32) -> bool {
+        let pixels = |value: u32| f32::from(u16::try_from(value).unwrap_or(u16::MAX));
+        let whole = self.picture.map(|(width, height)| Crop {
+            x: 0,
+            y: 0,
+            width,
+            height,
+        });
+        self.document.crop.or(whole).is_none_or(|area| {
+            point.x >= pixels(area.x) - tolerance
+                && point.y >= pixels(area.y) - tolerance
+                && point.x <= pixels(area.x) + pixels(area.width) + tolerance
+                && point.y <= pixels(area.y) + pixels(area.height) + tolerance
+        })
+    }
+
+    fn settled(&self, after: Shape, before: &Shape, is_alone: bool) -> Shape {
+        let Some(crop) = self.document.crop.filter(|_| after != *before) else {
+            return after;
+        };
+        self.with_overflow(|overflow| {
+            let bare = after.placed_nowhere();
+            if !overflow.is_cut_by_the_crop(&bare) {
+                return bare;
+            }
+            let is_freed = is_alone && self.document.shown_dressing().is_some();
+            if overflow.is_cut_by_the_crop(&after)
+                && (is_freed || !overflow.is_cut_by_the_crop(before))
+            {
+                after.placed_in(crop)
+            } else {
+                after
+            }
+        })
+    }
+
+    fn freshly_placed(&self, shape: &Shape) -> Shape {
+        let shape = shape.placed_nowhere();
+        let is_cut = self.with_overflow(|overflow| overflow.is_cut_by_the_crop(&shape));
+        match self.document.crop.filter(|_| is_cut) {
+            Some(crop) => shape.placed_in(crop),
+            None => shape,
+        }
+    }
+
+    fn is_in_the_crop(&self, object: &AnnotationObject) -> bool {
         let (Some(crop), Some(shape)) = (self.document.crop, object.shape()) else {
             return true;
         };
@@ -309,9 +396,26 @@ impl EditSession {
             return false;
         }
         self.document.crop = crop;
+        let shapes: Vec<(u32, Shape, Shape)> = self
+            .document
+            .objects
+            .iter()
+            .filter_map(|object| {
+                let shape = object.shape()?;
+                let placed = match before {
+                    Some(_) => shape.placed_under(crop),
+                    None => shape.placed_nowhere(),
+                };
+                (placed != *shape).then(|| (object.id, shape.clone(), placed))
+            })
+            .collect();
+        for (id, _, placed) in &shapes {
+            self.set_shape(*id, placed.clone());
+        }
         self.record(Edit::Cropped {
             before,
             after: crop,
+            shapes,
         });
         true
     }
@@ -354,7 +458,7 @@ impl EditSession {
         } else {
             shape.ready_for_an_older_version()
         };
-        let object = AnnotationObject::new(id, shape);
+        let object = AnnotationObject::new(id, self.freshly_placed(&shape));
         let index = self.document.objects.len();
         self.document.objects.push(object.clone());
         self.record(Edit::Added { index, object });
@@ -448,7 +552,7 @@ impl EditSession {
         let Some(before) = self.shape_of(selected).cloned() else {
             return false;
         };
-        let after = geometry::translated(&before, dx, dy);
+        let after = self.settled(geometry::translated(&before, dx, dy), &before, true);
         if after == before {
             return false;
         }
@@ -491,8 +595,9 @@ impl EditSession {
             return None;
         }
         let position = self.position_of(id)?;
-        let copy =
-            geometry::translated(self.shape_of(id)?, offset, offset).without_a_chosen_number();
+        let copied = self.shape_of(id)?;
+        let copy = geometry::translated(copied, offset, offset).without_a_chosen_number();
+        let copy = self.settled(copy, copied, false);
         let new_id = self.document.reserve_id();
         let object = AnnotationObject::new(new_id, copy);
         let index = position + 1;
@@ -584,6 +689,7 @@ impl EditSession {
             return;
         };
         let id = gesture.id;
+        let shape = self.settled(shape, &gesture.before, true);
         self.set_shape(id, shape);
     }
 
@@ -646,6 +752,7 @@ impl EditSession {
         if id == "roughness" && after.options.get(SEED_OPTION).is_none() {
             after = after.with_seed(seed_for_object(selected));
         }
+        after = self.settled(after, &before, false);
         self.set_shape(selected, after.clone());
         if self.continues_option_series(selected, id) {
             self.merge_into_last_change(after);
@@ -796,8 +903,19 @@ impl EditSession {
                     self.choose(Some(id));
                 }
             }
-            (Edit::Cropped { before, after }, _) => {
+            (
+                Edit::Cropped {
+                    before,
+                    after,
+                    shapes,
+                },
+                _,
+            ) => {
                 self.document.crop = if backwards { *before } else { *after };
+                for (id, before, after) in shapes {
+                    let wanted = if backwards { before } else { after };
+                    self.set_shape(*id, wanted.clone());
+                }
             }
             (Edit::Dressed { before, after }, _) => {
                 let wanted = if backwards { before } else { after };

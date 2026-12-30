@@ -11,6 +11,7 @@ mod interaction;
 mod layers;
 mod matched_gradients;
 mod options;
+mod overflow;
 mod session;
 mod shape;
 mod sketch;
@@ -53,6 +54,7 @@ pub use options::{
     Condition, DefaultValue, OptionKind, OptionSpec, Options, color_to_value, number_to_value,
     value_to_color,
 };
+pub use overflow::Overflow;
 pub use serde_json::Value;
 pub use session::{EditSession, LayerMove, Refusal};
 pub use shape::{Geometry, Shape};

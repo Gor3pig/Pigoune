@@ -100,6 +100,10 @@ impl Options {
         self.0.get(id)
     }
 
+    pub(super) fn forget(&mut self, id: &str) {
+        self.0.remove(id);
+    }
+
     pub fn set(&mut self, id: &str, value: Value) {
         self.0.insert(id.to_owned(), value);
     }

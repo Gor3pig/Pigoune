@@ -42,9 +42,10 @@ impl EditSession {
             .document
             .objects
             .iter()
-            .filter(|object| object.is_pickable() && object.shape().is_some())
-            .filter(|object| self.is_visible(object))
-            .map(|object| object.id)
+            .enumerate()
+            .filter(|(_, object)| object.is_pickable() && object.shape().is_some())
+            .filter(|(index, object)| self.is_visible(*index, object))
+            .map(|(_, object)| object.id)
             .collect();
         self.select_together(ids);
         self.selected.is_some()
@@ -132,9 +133,17 @@ impl EditSession {
         let Some(gesture) = self.gesture.clone() else {
             return;
         };
-        self.set_shape(gesture.id, geometry::translated(&gesture.before, dx, dy));
-        for (id, before) in &gesture.others {
-            self.set_shape(*id, geometry::translated(before, dx, dy));
+        let moved =
+            |before: &Shape| self.settled(geometry::translated(before, dx, dy), before, false);
+        let chosen = moved(&gesture.before);
+        let others: Vec<(u32, Shape)> = gesture
+            .others
+            .iter()
+            .map(|(id, before)| (*id, moved(before)))
+            .collect();
+        self.set_shape(gesture.id, chosen);
+        for (id, shape) in others {
+            self.set_shape(id, shape);
         }
     }
 
@@ -171,7 +180,7 @@ impl EditSession {
             .selected_with_shapes()
             .into_iter()
             .filter_map(|(id, before)| {
-                let after = change(id, &before);
+                let after = self.settled(change(id, &before), &before, false);
                 (after != before).then_some((id, before, after))
             })
             .collect();
@@ -296,7 +305,10 @@ impl EditSession {
         let copies: Vec<Shape> = self
             .selected_shapes()
             .into_iter()
-            .map(|shape| geometry::translated(shape, offset, offset))
+            .map(|shape| {
+                let copy = geometry::translated(shape, offset, offset);
+                self.settled(copy, shape, false)
+            })
             .collect();
         self.add_copies(&copies)
     }
@@ -314,6 +326,10 @@ impl EditSession {
                 *shape = geometry::translated(shape, step, step);
             }
         }
+        let shapes: Vec<Shape> = shapes
+            .iter()
+            .map(|shape| self.freshly_placed(shape))
+            .collect();
         self.add_copies(&shapes)
     }
 
@@ -326,7 +342,7 @@ impl EditSession {
             shape = geometry::translated(&shape, step, step);
         }
         let id = self.document.reserve_id();
-        let mut object = AnnotationObject::new(id, shape);
+        let mut object = AnnotationObject::new(id, self.freshly_placed(&shape));
         object.state.name = Some(name.trim().to_owned()).filter(|name| !name.is_empty());
         let index = self.document.objects.len();
         self.document.objects.push(object.clone());

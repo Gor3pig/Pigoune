@@ -1,4 +1,4 @@
-use super::bubble::{bubble_hit, bubble_tail};
+use super::bubble::{bubble_hit, bubble_tail, bubble_text_box};
 use super::options::number_to_value;
 use super::shape::{Geometry, Shape};
 use super::tools::{
@@ -8,6 +8,7 @@ use super::tools::{
 use super::{Options, Point, Rect};
 
 const SMALLEST_DRAG: f32 = 3.0;
+const WRAPPED_LETTER: f32 = 0.7;
 const SMALLEST_POINT_STEP: f32 = 1.0;
 const SIMPLIFY_TOLERANCE: f32 = 0.8;
 const SMALLEST_ARROW_HEAD: f32 = 12.0;
@@ -947,10 +948,22 @@ pub fn text_visual_bounds(shape: &Shape, extent: (f32, f32)) -> Option<Rect> {
     })
 }
 
+fn letters(line: &str) -> f32 {
+    f32::from(u16::try_from(line.chars().count()).unwrap_or(u16::MAX))
+}
+
 #[must_use]
 pub fn estimated_text_extent(shape: &Shape) -> (f32, f32) {
     let size = shape.number("font_size");
     let lines: Vec<&str> = shape.text("content").split('\n').collect();
+    if let Some(place) = bubble_text_box(shape).filter(|_| shape.kind == "bubble") {
+        let room = (place.width / size.max(1.0)).max(1.0);
+        let rows: f32 = lines
+            .iter()
+            .map(|line| (letters(line) * WRAPPED_LETTER / room).ceil().max(1.0))
+            .sum();
+        return (place.width, rows * size * 1.25);
+    }
     let longest = lines
         .iter()
         .map(|line| line.chars().count())
@@ -994,7 +1007,7 @@ pub fn hit_in_mode(
     hit_unturned(shape, point, tolerance, extent, mode)
 }
 
-fn ink_drift(shape: &Shape) -> f32 {
+pub(super) fn ink_drift(shape: &Shape) -> f32 {
     if shape.kind == "arrow" || shape.roughness().is_precise() {
         return 0.0;
     }

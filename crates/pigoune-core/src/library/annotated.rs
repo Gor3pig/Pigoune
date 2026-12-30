@@ -14,7 +14,7 @@ use super::{
 };
 use crate::annotations::AnnotationDocument;
 
-pub const RENDER_VERSION: u32 = 7;
+pub const RENDER_VERSION: u32 = 8;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AnnotationRender {

@@ -239,6 +239,7 @@ to change it.
     (lines that look drawn by hand, always the same for the same image);
     `frame_menu.rs` offers them with previews made by the same code. A second capture is another companion,
     shown beside the image or fanned out with it; the image is then flattened before it is turned,
+    with room for the annotations that stick out of it,
     and the editor lays it flat again whenever another tool is chosen. Ready-made and saved styles
     (`dressing_styles.rs`, kept in the `editor-backdrop-styles` setting) never contain a picture:
     it belongs to one image. A picture whose blur or pixelation is hidden is only used after the
@@ -247,8 +248,16 @@ to change it.
     is one change of the history. The canvas (`PigouneZoomView`) takes a `Framing`: the area it
     shows, the part of it that is the image and the radius of its corners; the editor draws the
     background and the shadow under the image with the code of the final image. The final image draws the
-    background and the shadow first, then the annotated image clipped to its corners, so a masked
-    region never reaches the margin; without a dressing the drawing is exactly the one above. The
+    background and the shadow first, then the image and its annotations. `annotations::Overflow`
+    is the only place that decides whether an annotation may go over the margin: never a mask nor
+    the spotlight, never an annotation whose ink touches a mask above it, and never one that a side
+    moved by the crop leaves outside. The crop an annotation was placed in is kept with it when it
+    goes past that crop (`placed_in`), so moving it shows it again and undoing hides it; a wider crop
+    widens that place, so that a narrower one leaves the annotation outside. The
+    drawing, the click and the text search all ask it. `Page::append_around` draws what stays on the
+    image under one clip at its corners, and only what goes past them outside of it: a masked region
+    never reaches the margin, and an image where nothing sticks out is drawn as if annotations could
+    not overflow; without a dressing the drawing is exactly the one above. The
     shadow is computed at the size of the result, because a blur does not follow the scale of a
     snapshot. `AnnotationDocument::final_size` is the only place that turns a crop and a dressing
     into the size of the result. A dressing that this version cannot read is kept untouched and not
@@ -377,7 +386,8 @@ to change it.
     handle), then at the topmost object under the pointer (`EditSession::pick`): an object that is
     not selected is taken by its outline, or by its inside when it is filled or has no outline of
     its own (`HitMode::Outline`), and the selected one by its whole inside (`HitMode::Body`).
-    Objects that lie entirely outside the crop, texts included, cannot be picked. The curve handle
+    Objects that lie entirely outside the crop, texts included, cannot be picked unless they show
+    over the backdrop. The curve handle
     sets the `curve` option from the distance of the pointer to the chord and a double press on it
     straightens the arrow; a stroke is scaled in its bounds and a badge changes its `size` within
     its limits (8 to 120), each as one undoable edit. A text has the eight handles of its measured

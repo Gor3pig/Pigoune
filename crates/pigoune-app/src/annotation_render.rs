@@ -7,18 +7,19 @@ use gtk::prelude::*;
 use gtk::{gdk, graphene, gsk, pango};
 use pigoune_core::annotations::Turning;
 use pigoune_core::annotations::{
-    AnnotationDocument, Color, CropEditor, Geometry, Guide, Handle, Ink, Outline, PathStep, Point,
-    Rect, Shape, Stroke, TEXT_BACKDROP_SHARE, TEXT_OUTLINE_SHARE, Value, arrow_curve_control,
-    arrow_head, bubble_parts, bubble_text_box, curve_point, curve_polyline, dash_pattern,
-    guide_extent, handles_with_extent, head_size_factor, ink_ellipse, ink_line, ink_outline,
-    ink_rectangle, points_bounds, rotate_point, rotated_bounds, rotation_handle, rotation_of,
-    rounded_spot_radius, shape_bounds, shape_pivot, shown_handles, sketch_curve, sketch_line,
-    sketch_outline, sketched_curve, step_label, text_visual_bounds,
+    AnnotationDocument, Color, CropEditor, Geometry, Guide, Handle, Ink, Outline, Overflow,
+    PathStep, Point, Rect, Shape, Stroke, TEXT_BACKDROP_SHARE, TEXT_OUTLINE_SHARE, Value,
+    arrow_curve_control, arrow_head, bubble_parts, bubble_text_box, curve_point, curve_polyline,
+    dash_pattern, guide_extent, handles_with_extent, head_size_factor, ink_ellipse, ink_line,
+    ink_outline, ink_rectangle, points_bounds, rotate_point, rotated_bounds, rotation_handle,
+    rotation_of, rounded_spot_radius, shape_bounds, shape_pivot, shown_handles, sketch_curve,
+    sketch_line, sketch_outline, sketched_curve, step_label, text_visual_bounds,
 };
 
 use crate::companion_pictures::CompanionPictures;
 use crate::fonts::CARTOON_FAMILY;
 use crate::tiled_render;
+use crate::zoom_view::push_outline;
 
 const SHADOW_OFFSET: (f32, f32) = (2.0, 3.0);
 const SHADOW_BLUR: f32 = 6.0;
@@ -207,36 +208,149 @@ fn ellipse_path(bounds: Rect) -> gsk::Path {
     builder.to_path()
 }
 
-pub fn append_document(
-    snapshot: &gtk::Snapshot,
-    document: &AnnotationDocument,
-    context: &pango::Context,
-    backdrop: Option<&Backdrop>,
-    skipped: Option<u32>,
-) {
-    for (index, object) in document.objects.iter().enumerate() {
-        if !object.is_rendered() {
-            continue;
+pub struct Page<'a> {
+    pub document: &'a AnnotationDocument,
+    pub context: &'a pango::Context,
+    pub backdrop: Option<&'a Backdrop<'a>>,
+    pub skipped: Option<u32>,
+    pub being_drawn: Option<&'a Shape>,
+}
+
+pub struct Edge<'a> {
+    pub shown: &'a gsk::RoundedRect,
+    pub on_the_image: gsk::RoundedRect,
+    pub picture: (u32, u32),
+    pub enter: &'a dyn Fn(&gtk::Snapshot),
+}
+
+impl Page<'_> {
+    pub fn append(&self, snapshot: &gtk::Snapshot) {
+        for index in 0..self.document.objects.len() {
+            self.append_object(snapshot, index);
         }
-        if let Some(shape) = object.shape() {
-            let emptied;
-            let shape = if Some(object.id) == skipped {
-                if shape.kind != "bubble" {
-                    continue;
+        self.append_what_is_being_drawn(snapshot);
+    }
+
+    pub fn append_around(
+        &self,
+        snapshot: &gtk::Snapshot,
+        edge: &Edge,
+        picture: impl Fn(&gtk::Snapshot),
+    ) {
+        let open = || {
+            push_outline(snapshot, edge.shown);
+            snapshot.save();
+            (edge.enter)(snapshot);
+        };
+        let close = || {
+            snapshot.restore();
+            snapshot.pop();
+        };
+        open();
+        picture(snapshot);
+        let mut is_open = true;
+        for index in 0..=self.document.objects.len() {
+            if let Some(node) = self.beyond(edge, index) {
+                if is_open {
+                    close();
+                    is_open = false;
                 }
-                emptied = shape.with_option("content", Value::from(""));
-                &emptied
-            } else {
-                shape
-            };
-            let ordinal = document.ordinal(object.id).unwrap_or(1);
-            let scene = backdrop.map(|backdrop| Scene {
-                backdrop,
-                document,
-                upto: index,
-            });
-            append_shape(snapshot, shape, ordinal, context, scene.as_ref());
+                snapshot.save();
+                (edge.enter)(snapshot);
+                snapshot.append_node(&node);
+                snapshot.restore();
+                continue;
+            }
+            if !is_open {
+                open();
+                is_open = true;
+            }
+            self.append_part(snapshot, index);
         }
+        if is_open {
+            close();
+        }
+    }
+
+    pub fn bounds_beyond(&self, edge: &Edge) -> Option<graphene::Rect> {
+        (0..=self.document.objects.len())
+            .filter_map(|index| self.beyond(edge, index))
+            .map(|node| node.bounds())
+            .reduce(|all, bounds| all.union(&bounds))
+    }
+
+    fn beyond(&self, edge: &Edge, index: usize) -> Option<gsk::RenderNode> {
+        let overflow = Overflow {
+            document: self.document,
+            picture: Some(edge.picture),
+            measure: &|shape| measure_text(self.context, shape),
+            being_drawn: self.being_drawn,
+        };
+        let may_overflow = if index < self.document.objects.len() {
+            overflow.allows(index)
+        } else {
+            self.document.shown_dressing().is_some()
+                && self
+                    .being_drawn
+                    .is_some_and(|shape| !shape.belongs_to_the_image())
+        };
+        if !may_overflow {
+            return None;
+        }
+        let alone = gtk::Snapshot::new();
+        self.append_part(&alone, index);
+        alone
+            .to_node()
+            .filter(|node| !edge.on_the_image.contains_rect(node.bounds()))
+    }
+
+    fn append_part(&self, snapshot: &gtk::Snapshot, index: usize) {
+        if index < self.document.objects.len() {
+            self.append_object(snapshot, index);
+        } else {
+            self.append_what_is_being_drawn(snapshot);
+        }
+    }
+
+    fn append_object(&self, snapshot: &gtk::Snapshot, index: usize) {
+        let object = &self.document.objects[index];
+        let Some(shape) = object.shape().filter(|_| object.is_rendered()) else {
+            return;
+        };
+        let emptied;
+        let shape = if Some(object.id) == self.skipped {
+            if shape.kind != "bubble" {
+                return;
+            }
+            emptied = shape.with_option("content", Value::from(""));
+            &emptied
+        } else {
+            shape
+        };
+        let ordinal = self.document.ordinal(object.id).unwrap_or(1);
+        append_shape(
+            snapshot,
+            shape,
+            ordinal,
+            self.context,
+            self.scene(index).as_ref(),
+        );
+    }
+
+    fn append_what_is_being_drawn(&self, snapshot: &gtk::Snapshot) {
+        if let Some(shape) = self.being_drawn {
+            let ordinal = self.document.ordinal_of_a_new(shape);
+            let scene = self.scene(self.document.objects.len());
+            append_shape(snapshot, shape, ordinal, self.context, scene.as_ref());
+        }
+    }
+
+    fn scene(&self, upto: usize) -> Option<Scene<'_>> {
+        self.backdrop.map(|backdrop| Scene {
+            backdrop,
+            document: self.document,
+            upto,
+        })
     }
 }
 
@@ -938,7 +1052,11 @@ fn pixels(value: i32) -> f32 {
 }
 
 pub fn measure_text(context: &pango::Context, shape: &Shape) -> (f32, f32) {
-    let (width, height) = text_layout(context, shape).pixel_size();
+    let layout = match bubble_text_box(shape).filter(|_| shape.kind == "bubble") {
+        Some(place) => bubble_layout(context, shape, place.width),
+        None => text_layout(context, shape),
+    };
+    let (width, height) = layout.pixel_size();
     (pixels(width), pixels(height))
 }
 

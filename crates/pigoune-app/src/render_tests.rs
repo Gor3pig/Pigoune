@@ -124,6 +124,20 @@ impl Rig {
         picture(&texture)
     }
 
+    fn page<'a>(
+        &'a self,
+        document: &'a AnnotationDocument,
+        backdrop: &'a Backdrop<'a>,
+    ) -> annotation_render::Page<'a> {
+        annotation_render::Page {
+            document,
+            context: &self.context,
+            backdrop: Some(backdrop),
+            skipped: None,
+            being_drawn: None,
+        }
+    }
+
     fn preview(&self, document: &AnnotationDocument) -> Picture {
         self.cache.clear();
         let snapshot = gtk::Snapshot::new();
@@ -132,13 +146,7 @@ impl Rig {
             gsk::ScalingFilter::Nearest,
             &graphene::Rect::new(0.0, 0.0, 200.0, 120.0),
         );
-        annotation_render::append_document(
-            &snapshot,
-            document,
-            &self.context,
-            Some(&self.backdrop()),
-            None,
-        );
+        self.page(document, &self.backdrop()).append(&snapshot);
         let node = snapshot.to_node().expect("node");
         let texture = self
             .renderer
@@ -2406,8 +2414,9 @@ fn mosaic_lists() {
     crate::asset_grid::mosaic_tests::a_range_still_starts_from_the_same_image_once_the_order_has_changed();
 }
 
-fn editor_panels() {
+fn editor_panels(renderer: &gsk::Renderer) {
     crate::editor::backdrop_tests::every_backdrop_test();
+    crate::editor::overflow_tests::every_overflow_test(renderer);
     crate::editor::panel_tests::the_panels_only_change_what_is_visible();
     crate::editor::panel_tests::hiding_an_effect_shows_nothing_and_leaves_the_canvas_alone();
     crate::editor::panel_tests::the_sidebar_button_stays_where_it_is();
@@ -2516,13 +2525,8 @@ fn each_new_blur_costs_as_much_as_the_previous_one(rig: &Rig) {
             .collect();
         rig.cache.clear();
         let snapshot = gtk::Snapshot::new();
-        annotation_render::append_document(
-            &snapshot,
-            &document(blurs),
-            &rig.context,
-            Some(&rig.backdrop()),
-            None,
-        );
+        rig.page(&document(blurs), &rig.backdrop())
+            .append(&snapshot);
         snapshot.to_node().expect("drawn").serialize().len()
     };
 
@@ -2699,6 +2703,222 @@ fn dressed_pictures(rig: &Rig) {
     a_picture_fills_the_whole_background_without_being_stretched(rig);
     the_blurred_background_is_opaque(rig);
     the_picture_and_the_blur_have_no_seam_between_the_pieces(rig);
+    annotations_over_the_backdrop(rig);
+}
+
+fn annotations_over_the_backdrop(rig: &Rig) {
+    an_annotation_shows_over_the_margin_in_every_drawing(rig);
+    what_a_mask_covers_never_reaches_the_margin(rig);
+    a_mask_hides_as_much_with_an_annotation_over_the_margin(rig);
+    a_crop_keeps_out_of_the_margin_what_it_left_outside(rig);
+    the_words_that_leave_a_bubble_are_masked_with_it(rig);
+    the_masks_and_the_spotlight_stay_on_the_image(rig);
+}
+
+fn is_plain_red([red, green, blue, _]: [u8; 4]) -> bool {
+    red > 200 && green < 60 && blue < 60
+}
+
+fn red_block(x: f32, y: f32, width: f32, height: f32) -> Shape {
+    let red = Color {
+        r: 235,
+        g: 10,
+        b: 10,
+        a: 255,
+    };
+    let options = [
+        ("fill", Value::Bool(true)),
+        ("color", color_to_value(red)),
+        ("fill_opacity", number_to_value(1.0)),
+        ("width", number_to_value(1.0)),
+    ];
+    boxed("rectangle", x, y, width, height, &options)
+}
+
+fn grey_rig(rig: &Rig) -> (Rig, Companion) {
+    let grey = plain_texture(200, 120, |_, _| [128, 128, 128, 255]);
+    rig_with_a_second_capture(&rig_with(rig, grey), [20, 200, 60, 255])
+}
+
+fn every_drawing(rig: &Rig, document: &AnnotationDocument) -> [Picture; 3] {
+    let backdrop = rig.backdrop();
+    let yielding = glib::MainContext::default()
+        .block_on(annotation_export::final_texture_yielding(
+            &backdrop,
+            document,
+            &rig.context,
+        ))
+        .expect("drawn");
+    let small = annotation_export::reduced_texture(&backdrop, document, &rig.context, 200);
+    [
+        rig.export(document),
+        picture(&yielding),
+        picture(&small.expect("drawn")),
+    ]
+}
+
+fn red_share(picture: &Picture) -> f64 {
+    let red = (0..picture.height)
+        .flat_map(|y| (0..picture.width).map(move |x| (x, y)))
+        .filter(|(x, y)| is_plain_red(picture.at(*x, *y)))
+        .count();
+    let red = u32::try_from(red).expect("small");
+    f64::from(red) / f64::from(picture.width) / f64::from(picture.height)
+}
+
+fn backdrops_to_try(second: Companion) -> Vec<Dressing> {
+    let navy = || Dressing::new(Background::Color { color: NAVY }, 25, 10, 0);
+    vec![
+        navy(),
+        navy().with_frame(CaptureFrame::Browser),
+        navy().with_format(CanvasFormat::Square),
+        navy()
+            .with_second(Some(second))
+            .with_layout(CaptureLayout::Side),
+        navy()
+            .with_second(Some(second))
+            .with_layout(CaptureLayout::Fan),
+    ]
+}
+
+fn an_annotation_shows_over_the_margin_in_every_drawing(rig: &Rig) {
+    let (rig, second) = grey_rig(rig);
+    for dressing in backdrops_to_try(second) {
+        let bare = dressed(document(vec![]), dressing.clone());
+        let over = dressed(document(vec![red_block(-20.0, 40.0, 60.0, 30.0)]), dressing);
+        let sizes = |all: &[Picture; 3]| all.each_ref().map(|one| (one.width, one.height));
+        let drawings = every_drawing(&rig, &over);
+        assert_eq!(sizes(&drawings), sizes(&every_drawing(&rig, &bare)));
+        let whole = &drawings[0];
+        let expected = 60.0 * 30.0 / f64::from(whole.width) / f64::from(whole.height);
+        for drawing in &drawings {
+            let share = red_share(drawing);
+            assert!(
+                (share - expected).abs() < expected * 0.12,
+                "{share} for {expected}: {:?}",
+                over.dressing
+            );
+        }
+    }
+}
+
+fn what_a_mask_covers_never_reaches_the_margin(rig: &Rig) {
+    let (rig, second) = grey_rig(rig);
+    let secret = red_block(-20.0, 40.0, 60.0, 30.0);
+    let solid = [("cover", Value::from("solid"))];
+    let cover = boxed("pixelate", 0.0, 30.0, 60.0, 50.0, &solid);
+    for dressing in backdrops_to_try(second) {
+        let shapes = vec![secret.clone(), cover.clone()];
+        let hidden = dressed(document(shapes), dressing.clone());
+        for drawing in every_drawing(&rig, &hidden) {
+            assert!(red_share(&drawing) < f64::EPSILON);
+        }
+        let above = dressed(document(vec![cover.clone(), secret.clone()]), dressing);
+        assert!(red_share(&rig.export(&above)) > 0.01);
+    }
+    let navy = Dressing::new(Background::Color { color: NAVY }, 25, 0, 0);
+    for kind in ["blur", "pixelate"] {
+        let mask = boxed(kind, 20.0, 30.0, 60.0, 50.0, &[]);
+        let shapes = vec![secret.clone(), mask];
+        let result = rig.export(&dressed(document(shapes), navy.clone()));
+        let margin = (result.width - 200) / 2;
+        for x in 0..margin {
+            for y in 0..result.height {
+                assert_eq!(result.at(x, y), [NAVY.r, NAVY.g, NAVY.b, 255], "{kind}");
+            }
+        }
+    }
+}
+
+fn a_mask_hides_as_much_with_an_annotation_over_the_margin(rig: &Rig) {
+    let navy = Dressing::new(Background::Color { color: NAVY }, 20, 0, 0);
+    let masks = vec![
+        boxed("blur", 60.0, 20.0, 50.0, 40.0, &[]),
+        boxed("pixelate", 120.0, 60.0, 80.0, 60.0, &[]),
+    ];
+    let mut busy = vec![red_block(-20.0, 90.0, 40.0, 40.0)];
+    busy.extend(masks.clone());
+    busy.push(red_block(20.0, -20.0, 10.0, 30.0));
+    let alone = rig.export(&dressed(document(masks), navy.clone()));
+    let with_others = rig.export(&dressed(document(busy), navy));
+    let margin = 24;
+    for (left, top, width, height) in [(60, 20, 50, 40), (120, 60, 80, 60)] {
+        for x in left..left + width {
+            for y in top..top + height {
+                let (x, y) = (x + margin, y + margin);
+                assert!(near(alone.at(x, y), with_others.at(x, y), 1), "{x} {y}");
+            }
+        }
+    }
+}
+
+fn a_crop_keeps_out_of_the_margin_what_it_left_outside(rig: &Rig) {
+    let (rig, second) = grey_rig(rig);
+    for dressing in backdrops_to_try(second) {
+        let mut cut = dressed(
+            document(vec![
+                red_block(150.0, 40.0, 40.0, 30.0),
+                red_block(120.0, 80.0, 60.0, 20.0),
+            ]),
+            dressing,
+        );
+        cut.crop = Some(Crop {
+            x: 0,
+            y: 0,
+            width: 140,
+            height: 120,
+        });
+        let whole = rig.export(&cut);
+        let expected = 20.0 * 20.0 / f64::from(whole.width) / f64::from(whole.height);
+        assert!((red_share(&whole) - expected).abs() < expected * 0.25);
+    }
+}
+
+fn the_words_that_leave_a_bubble_are_masked_with_it(rig: &Rig) {
+    let (rig, _) = grey_rig(rig);
+    let bubble = |words: &str| {
+        let red = Color {
+            r: 235,
+            g: 10,
+            b: 10,
+            a: 255,
+        };
+        let options = [
+            ("content", Value::from(words)),
+            ("font_size", number_to_value(14.0)),
+            ("fill_color", color_to_value(red)),
+        ];
+        boxed("bubble", -20.0, 30.0, 70.0, 30.0, &options)
+    };
+    let long = bubble("One two three four five six seven eight nine ten");
+    let (_, height) = annotation_render::measure_text(&rig.context, &long);
+    assert!(height > 60.0, "the words leave the bubble: {height}");
+    let mask = boxed("blur", 0.0, 75.0, 30.0, 6.0, &[]);
+    let navy = Dressing::new(Background::Color { color: NAVY }, 25, 0, 0);
+    let in_the_margin = |shape: Shape| {
+        let shapes = vec![shape, mask.clone()];
+        let result = rig.export(&dressed(document(shapes), navy.clone()));
+        let margin = (result.width - 200) / 2;
+        (0..margin - 1)
+            .flat_map(|x| (0..result.height).map(move |y| (x, y)))
+            .filter(|(x, y)| result.at(*x, *y) != [NAVY.r, NAVY.g, NAVY.b, 255])
+            .count()
+    };
+    assert_eq!(in_the_margin(long), 0);
+    assert!(in_the_margin(bubble("One")) > 100);
+}
+
+fn the_masks_and_the_spotlight_stay_on_the_image(rig: &Rig) {
+    let navy = Dressing::new(Background::Color { color: NAVY }, 20, 0, 0);
+    for kind in ["blur", "pixelate", "spotlight"] {
+        let region = boxed(kind, -20.0, -20.0, 120.0, 80.0, &[]);
+        let result = rig.export(&dressed(document(vec![region]), navy.clone()));
+        for place in 0..result.width {
+            for (x, y) in [(place, 5), (place, 22), (place, result.height - 3)] {
+                assert_eq!(result.at(x, y), [NAVY.r, NAVY.g, NAVY.b, 255], "{kind}");
+            }
+        }
+    }
 }
 
 fn what_only_the_editor_shows(rig: &Rig) {
@@ -2741,7 +2961,7 @@ fn rendering_suite() {
     hidden_objects_are_not_drawn_and_locked_ones_are(&rig);
     what_only_the_editor_shows(&rig);
     the_png_export_carries_pixels_and_nothing_else(&rig);
-    editor_panels();
+    editor_panels(&rig.renderer);
     crate::asset_grid::view_tests::the_list_is_built_only_when_asked_for_and_shares_the_grid_model(
     );
     crate::asset_grid::mosaic_tests::the_mosaic_is_built_only_when_asked_for_and_shares_the_grid_model();
