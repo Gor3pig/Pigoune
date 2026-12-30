@@ -292,6 +292,19 @@ template $PigouneEditor: Adw.Bin {
                     orientation: vertical;
                     spacing: 24;
 
+                    Label empty_hint {
+                      label: _("Choose a tool, then draw on the image. Click an annotation to change it.");
+                      wrap: true;
+                      xalign: 0;
+                      max-width-chars: 24;
+                      margin-start: 6;
+                      margin-end: 6;
+
+                      styles [
+                        "dim-label",
+                      ]
+                    }
+
                     Adw.PreferencesGroup style_group {}
 
                 Adw.PreferencesGroup crop_group {
@@ -313,7 +326,7 @@ template $PigouneEditor: Adw.Bin {
                   }
 
                   Adw.ActionRow crop_size_row {
-                    title: _("Crop Size");
+                    title: _("Size After Cropping");
 
                     styles [
                       "property",

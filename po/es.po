@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 11:47+0100\n"
+"POT-Creation-Date: 2026-12-30 11:53+0100\n"
 "PO-Revision-Date: 2026-10-06 10:06+0200\n"
 "Last-Translator: Gor3pig\n"
 "Language-Team: Spanish\n"
@@ -2325,7 +2325,7 @@ msgid "New Library"
 msgstr "Nueva biblioteca"
 
 #: crates/pigoune-app/ui/new-library-dialog.blp:17
-#: crates/pigoune-app/src/editor.rs:704
+#: crates/pigoune-app/src/editor.rs:708
 #: crates/pigoune-app/src/mask_alert.rs:107
 #: crates/pigoune-app/src/window.rs:4232 crates/pigoune-app/src/window.rs:4820
 #: crates/pigoune-app/src/window.rs:5181 crates/pigoune-app/src/window.rs:6908
@@ -2473,7 +2473,7 @@ msgstr "Auto"
 
 #: crates/pigoune-app/src/backdrop_panel.rs:195
 #: crates/pigoune-app/src/asset_facts.rs:16
-#: crates/pigoune-app/ui/editor.blp:308
+#: crates/pigoune-app/ui/editor.blp:321
 msgid "Square"
 msgstr "Cuadrado"
 
@@ -2560,6 +2560,7 @@ msgid "Margin"
 msgstr "Margen"
 
 #: crates/pigoune-app/src/backdrop_panel.rs:464
+#: crates/pigoune-app/src/editor_options.rs:58
 msgid "Rounded Corners"
 msgstr "Esquinas redondeadas"
 
@@ -2585,7 +2586,7 @@ msgid "Set by this frame"
 msgstr "Definidas por este marco"
 
 #: crates/pigoune-app/src/editor_backdrop.rs:692
-#: crates/pigoune-app/src/editor.rs:2052
+#: crates/pigoune-app/src/editor.rs:2054
 #, rust-format
 msgid "{width} × {height} px"
 msgstr "{width} × {height} px"
@@ -2855,13 +2856,13 @@ msgid_plural "{count} selected"
 msgstr[0] "{count} seleccionado"
 msgstr[1] "{count} seleccionados"
 
-#: crates/pigoune-app/src/editor.rs:289
+#: crates/pigoune-app/src/editor.rs:293
 msgid "Your desktop’s copy could not be identified for certain: it was kept"
 msgstr ""
 "No se pudo identificar con certeza la copia de su escritorio: se ha "
 "conservado"
 
-#: crates/pigoune-app/src/editor.rs:292
+#: crates/pigoune-app/src/editor.rs:296
 #, rust-format
 msgid ""
 "Your desktop’s copy stayed in “{folder}”: choose this folder in Preferences"
@@ -2869,50 +2870,50 @@ msgstr ""
 "La copia de su escritorio se quedó en «{folder}»: elija esta carpeta en las "
 "preferencias"
 
-#: crates/pigoune-app/src/editor.rs:296
+#: crates/pigoune-app/src/editor.rs:300
 #, rust-format
 msgid "“{folder}” is read-only for Pigoune: choose it again in Preferences"
 msgstr ""
 "«{folder}» es de solo lectura para Pigoune: vuelva a elegirla en las "
 "preferencias"
 
-#: crates/pigoune-app/src/editor.rs:300
+#: crates/pigoune-app/src/editor.rs:304
 msgid "This disk does not allow a safe deletion: your desktop’s copy was kept"
 msgstr ""
 "Este disco no permite una eliminación segura: se ha conservado la copia de "
 "su escritorio"
 
-#: crates/pigoune-app/src/editor.rs:303
+#: crates/pigoune-app/src/editor.rs:307
 msgid "This system does not say where your desktop’s copy is: it was kept"
 msgstr ""
 "Este sistema no indica dónde está la copia de su escritorio: se ha conservado"
 
-#: crates/pigoune-app/src/editor.rs:305
+#: crates/pigoune-app/src/editor.rs:309
 msgid "Screenshot not stored yet: your desktop’s copy was kept"
 msgstr "Captura aún no guardada: se ha conservado la copia de su escritorio"
 
-#: crates/pigoune-app/src/editor.rs:694
+#: crates/pigoune-app/src/editor.rs:698
 msgid "Discard the Changes?"
 msgstr "¿Descartar los cambios?"
 
-#: crates/pigoune-app/src/editor.rs:695
+#: crates/pigoune-app/src/editor.rs:699
 msgid "The annotations and changes made to this image will be lost."
 msgstr "Se perderán las anotaciones y los cambios hechos en esta imagen."
 
-#: crates/pigoune-app/src/editor.rs:699
+#: crates/pigoune-app/src/editor.rs:703
 msgid "Discard the Capture?"
 msgstr "¿Descartar la captura?"
 
-#: crates/pigoune-app/src/editor.rs:700 crates/pigoune-app/src/window.rs:7933
+#: crates/pigoune-app/src/editor.rs:704 crates/pigoune-app/src/window.rs:7933
 msgid "This capture is not saved in the library and will be lost."
 msgstr "Esta captura no está guardada en la biblioteca y se perderá."
 
-#: crates/pigoune-app/src/editor.rs:705 crates/pigoune-app/src/window.rs:7736
+#: crates/pigoune-app/src/editor.rs:709 crates/pigoune-app/src/window.rs:7736
 #: crates/pigoune-app/src/window.rs:7997
 msgid "_Discard"
 msgstr "_Descartar"
 
-#: crates/pigoune-app/src/editor.rs:706 crates/pigoune-app/src/window.rs:7025
+#: crates/pigoune-app/src/editor.rs:710 crates/pigoune-app/src/window.rs:7025
 #: crates/pigoune-app/src/window.rs:7998
 #: crates/pigoune-app/ui/collection-look-dialog.blp:23
 #: crates/pigoune-app/src/backdrop_styles.rs:165
@@ -2971,7 +2972,7 @@ msgstr "Selección"
 msgid "Properties"
 msgstr "Propiedades"
 
-#: crates/pigoune-app/src/editor.rs:1274 crates/pigoune-app/ui/editor.blp:378
+#: crates/pigoune-app/src/editor.rs:1274 crates/pigoune-app/ui/editor.blp:391
 msgid "Layers"
 msgstr "Capas"
 
@@ -2983,34 +2984,34 @@ msgstr "Mostrar la barra lateral (F9)"
 msgid "Hide the Sidebar (F9)"
 msgstr "Ocultar la barra lateral (F9)"
 
-#: crates/pigoune-app/src/editor.rs:1754
+#: crates/pigoune-app/src/editor.rs:1756
 msgid "This text is locked"
 msgstr "Este texto está bloqueado"
 
-#: crates/pigoune-app/src/editor.rs:2170
+#: crates/pigoune-app/src/editor.rs:2172
 #: crates/pigoune-app/src/layers_panel.rs:261
 #: crates/pigoune-app/ui/editor.blp:139
 msgid "No annotations"
 msgstr "Sin anotaciones"
 
-#: crates/pigoune-app/src/editor.rs:2172
+#: crates/pigoune-app/src/editor.rs:2174
 #, rust-format
 msgid "Annotations: {count}"
 msgstr "Anotaciones: {count}"
 
-#: crates/pigoune-app/src/editor.rs:2252
+#: crates/pigoune-app/src/editor.rs:2254
 msgid "Copy to Clipboard"
 msgstr "Copiar al portapapeles"
 
-#: crates/pigoune-app/src/editor.rs:2257
+#: crates/pigoune-app/src/editor.rs:2259
 msgid "Export as PNG…"
 msgstr "Exportar como PNG…"
 
-#: crates/pigoune-app/src/editor.rs:2287
+#: crates/pigoune-app/src/editor.rs:2289
 msgid "The image could not be created or saved."
 msgstr "No se pudo crear o guardar la imagen."
 
-#: crates/pigoune-app/src/editor.rs:2289 crates/pigoune-app/src/window.rs:2696
+#: crates/pigoune-app/src/editor.rs:2291 crates/pigoune-app/src/window.rs:2696
 #: crates/pigoune-app/src/window.rs:4118 crates/pigoune-app/src/window.rs:4530
 #: crates/pigoune-app/src/window.rs:4612 crates/pigoune-app/src/window.rs:4767
 #: crates/pigoune-app/src/window.rs:4858 crates/pigoune-app/src/window.rs:4897
@@ -3035,53 +3036,61 @@ msgstr "No se pudo crear o guardar la imagen."
 msgid "_Close"
 msgstr "_Cerrar"
 
-#: crates/pigoune-app/src/editor.rs:2359 crates/pigoune-app/src/editor.rs:2364
+#: crates/pigoune-app/src/editor.rs:2361 crates/pigoune-app/src/editor.rs:2366
 msgid "Unable to Copy the Image"
 msgstr "No se pudo copiar la imagen"
 
-#: crates/pigoune-app/src/editor.rs:2367
+#: crates/pigoune-app/src/editor.rs:2369
 msgid "Image copied to the clipboard"
 msgstr "Imagen copiada al portapapeles"
 
-#: crates/pigoune-app/src/editor.rs:2403 crates/pigoune-app/src/window.rs:7587
+#: crates/pigoune-app/src/editor.rs:2405 crates/pigoune-app/src/window.rs:7587
 msgid "Unable to Save the Image"
 msgstr "No se pudo guardar la imagen"
 
-#: crates/pigoune-app/src/editor.rs:2445
+#: crates/pigoune-app/src/editor.rs:2447
 msgid "Export Image As"
 msgstr "Exportar imagen como"
 
-#: crates/pigoune-app/src/editor.rs:2446 crates/pigoune-app/src/window.rs:5003
+#: crates/pigoune-app/src/editor.rs:2448 crates/pigoune-app/src/window.rs:5003
 #: crates/pigoune-app/src/window.rs:5111 crates/pigoune-app/src/window.rs:5182
 #: crates/pigoune-app/src/window.rs:5265
 msgid "_Export"
 msgstr "_Exportar"
 
-#: crates/pigoune-app/src/editor.rs:2455 crates/pigoune-app/src/editor.rs:2465
+#: crates/pigoune-app/src/editor.rs:2457 crates/pigoune-app/src/editor.rs:2467
 msgid "Unable to Export the Image"
 msgstr "No se pudo exportar la imagen"
 
-#: crates/pigoune-app/src/editor.rs:2463
+#: crates/pigoune-app/src/editor.rs:2465
 msgid "Image exported"
 msgstr "Imagen exportada"
 
-#: crates/pigoune-app/src/editor.rs:2890
-#, rust-format
-msgid "{tool}: Defaults"
-msgstr "{tool}: valores predeterminados"
+#: crates/pigoune-app/src/editor.rs:2646
+msgid "This annotation is locked. Unlock it in the layers."
+msgstr "Esta anotación está bloqueada. Desbloquéela en las capas."
 
-#: crates/pigoune-app/src/editor.rs:2901 crates/pigoune-app/ui/editor.blp:356
+#: crates/pigoune-app/src/editor.rs:2924
+#, rust-format
+msgid "{tool}: Settings"
+msgstr "{tool}: ajustes"
+
+#: crates/pigoune-app/src/editor.rs:2935 crates/pigoune-app/ui/editor.blp:369
 msgid "Reset"
 msgstr "Restablecer"
 
-#: crates/pigoune-app/src/editor.rs:2906
+#: crates/pigoune-app/src/editor.rs:2940
 msgid "Restore the Original Settings of This Tool"
 msgstr "Restaurar los ajustes originales de esta herramienta"
 
-#: crates/pigoune-app/src/editor.rs:3048
+#: crates/pigoune-app/src/editor.rs:3082
 #, rust-format
 msgid "{tool} (stays active)"
 msgstr "{tool} (permanece activa)"
+
+#: crates/pigoune-app/src/editor.rs:3162
+msgid "Stays active until you choose another tool"
+msgstr "Permanece activa hasta que elija otra herramienta"
 
 #: crates/pigoune-app/src/editor_options.rs:45
 msgid "Opacity"
@@ -3131,10 +3140,6 @@ msgstr "Punta de flecha"
 msgid "Arrowhead Size"
 msgstr "Tamaño de la punta"
 
-#: crates/pigoune-app/src/editor_options.rs:58
-msgid "Corner Radius"
-msgstr "Radio de las esquinas"
-
 #: crates/pigoune-app/src/editor_options.rs:59
 msgid "Fill Shape"
 msgstr "Rellenar la forma"
@@ -3180,8 +3185,8 @@ msgid "Text Background"
 msgstr "Fondo del texto"
 
 #: crates/pigoune-app/src/editor_options.rs:70
-msgid "Blur Radius"
-msgstr "Radio del desenfoque"
+msgid "Blur Strength"
+msgstr "Intensidad del desenfoque"
 
 #: crates/pigoune-app/src/editor_options.rs:71
 msgid "Cell Size"
@@ -3324,8 +3329,8 @@ msgid "Serif Font"
 msgstr "Fuente con serifa"
 
 #: crates/pigoune-app/src/editor_options.rs:112
-msgid "Monospace Font"
-msgstr "Fuente monoespaciada"
+msgid "Typewriter Font"
+msgstr "Máquina de escribir"
 
 #: crates/pigoune-app/src/editor_options.rs:113
 msgid "No Background"
@@ -3399,7 +3404,7 @@ msgstr "Blanco"
 
 #: crates/pigoune-app/src/editor_tool.rs:118
 #: crates/pigoune-app/src/layers_panel.rs:273
-#: crates/pigoune-app/ui/editor.blp:298
+#: crates/pigoune-app/ui/editor.blp:311
 msgid "Crop"
 msgstr "Recortar"
 
@@ -9270,31 +9275,38 @@ msgstr "Herramientas"
 msgid "Show or Hide the Tools"
 msgstr "Mostrar u ocultar las herramientas"
 
-#: crates/pigoune-app/ui/editor.blp:302
+#: crates/pigoune-app/ui/editor.blp:296
+msgid ""
+"Choose a tool, then draw on the image. Click an annotation to change it."
+msgstr ""
+"Elija una herramienta y dibuje sobre la imagen. Haga clic en una anotación "
+"para cambiarla."
+
+#: crates/pigoune-app/ui/editor.blp:315
 msgid "Aspect Ratio"
 msgstr "Proporción"
 
-#: crates/pigoune-app/ui/editor.blp:306
+#: crates/pigoune-app/ui/editor.blp:319
 msgid "Free"
 msgstr "Libre"
 
-#: crates/pigoune-app/ui/editor.blp:307
+#: crates/pigoune-app/ui/editor.blp:320
 msgid "Same as Image"
 msgstr "Igual que la imagen"
 
-#: crates/pigoune-app/ui/editor.blp:316
-msgid "Crop Size"
-msgstr "Tamaño del recorte"
+#: crates/pigoune-app/ui/editor.blp:329
+msgid "Size After Cropping"
+msgstr "Tamaño tras el recorte"
 
-#: crates/pigoune-app/ui/editor.blp:336
+#: crates/pigoune-app/ui/editor.blp:349
 msgid "Apply"
 msgstr "Aplicar"
 
-#: crates/pigoune-app/ui/editor.blp:350
+#: crates/pigoune-app/ui/editor.blp:363
 msgid "Cancel"
 msgstr "Cancelar"
 
-#: crates/pigoune-app/ui/editor.blp:452
+#: crates/pigoune-app/ui/editor.blp:465
 msgid "Tools and Settings"
 msgstr "Herramientas y ajustes"
 
@@ -11626,6 +11638,22 @@ msgstr "¿Eliminar el estilo «{name}»?"
 #: crates/pigoune-app/src/backdrop_styles.rs:207
 msgid "Your images do not change."
 msgstr "Sus imágenes no cambian."
+
+#, rust-format
+#~ msgid "{tool}: Defaults"
+#~ msgstr "{tool}: valores predeterminados"
+
+#~ msgid "Corner Radius"
+#~ msgstr "Radio de las esquinas"
+
+#~ msgid "Blur Radius"
+#~ msgstr "Radio del desenfoque"
+
+#~ msgid "Monospace Font"
+#~ msgstr "Fuente monoespaciada"
+
+#~ msgid "Crop Size"
+#~ msgstr "Tamaño del recorte"
 
 #~ msgid "The copy saved by your desktop could not be deleted"
 #~ msgstr "No se pudo eliminar la copia guardada por su escritorio"

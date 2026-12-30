@@ -60,6 +60,7 @@ const TEXT_VIEW_OFFSET: (f32, f32) = (4.0, 2.0);
 const TEXT_PROVIDER_PRIORITY: u32 = 800;
 const DRAFT_DELAY: Duration = Duration::from_millis(1500);
 const KEY_REPEAT_DELAY: Duration = Duration::from_millis(700);
+const REFUSAL_PAUSE: Duration = Duration::from_secs(4);
 const COPY_ACCELERATOR: &str = "<Control><Shift>c";
 const EXPORT_ACCELERATOR: &str = "<Control><Shift>e";
 
@@ -160,6 +161,7 @@ mod imp {
         pub canvas_menu: RefCell<Option<gtk::PopoverMenu>>,
         pub chosen_position: Cell<Option<i32>>,
         pub divider_to_restore: Cell<bool>,
+        pub last_refusal: Cell<Option<Instant>>,
         pub reset_tool_button: RefCell<Option<gtk::Button>>,
         pub divider_dragged: Cell<bool>,
         pub had_room_for_backdrop: Cell<bool>,
@@ -174,6 +176,8 @@ mod imp {
         pub canvas_overlay: TemplateChild<gtk::Overlay>,
         #[template_child]
         pub zoom_view: TemplateChild<PigouneZoomView>,
+        #[template_child]
+        pub empty_hint: TemplateChild<gtk::Label>,
         #[template_child]
         pub style_group: TemplateChild<adw::PreferencesGroup>,
         #[template_child]
@@ -820,11 +824,7 @@ impl PigouneEditor {
             label.set_visible(self.compact());
             content.append(&label);
             button.set_child(Some(&content));
-            button.set_tooltip_text(Some(&format!(
-                "{} ({})",
-                tool.label(),
-                tool.shortcut().to_ascii_uppercase()
-            )));
+            button.set_tooltip_text(Some(&tool_tooltip(tool, false)));
             match &first {
                 Some(first) => button.set_group(Some(first)),
                 None => first = Some(button.clone()),
@@ -1700,7 +1700,9 @@ impl PigouneEditor {
         let imp = self.imp();
         let persistent = imp.persistent_tool.get();
         for (tool, button) in imp.tool_buttons.borrow().iter() {
-            if persistent == Some(*tool) {
+            let stays = persistent == Some(*tool);
+            button.set_tooltip_text(Some(&tool_tooltip(*tool, stays)));
+            if stays {
                 button.add_css_class("suggested-action");
             } else {
                 button.remove_css_class("suggested-action");
@@ -2612,11 +2614,40 @@ impl PigouneEditor {
 
     fn handle_text_key(&self, key: gdk::Key, control: bool) -> glib::Propagation {
         match key {
+            gdk::Key::Escape if self.typed_something_new() => self.commit_text(),
             gdk::Key::Escape => self.cancel_text(),
             gdk::Key::Return | gdk::Key::KP_Enter if control => self.commit_text(),
             _ => return glib::Propagation::Proceed,
         }
         glib::Propagation::Stop
+    }
+
+    fn typed_something_new(&self) -> bool {
+        let was_empty = self
+            .edited_shape()
+            .is_some_and(|shape| shape.text("content").trim().is_empty());
+        was_empty && !self.typed_text().trim().is_empty()
+    }
+
+    fn explain_a_locked_selection(&self) -> bool {
+        let is_locked = self
+            .imp()
+            .drawing
+            .borrow()
+            .session
+            .selected_state()
+            .is_some_and(|state| state.locked);
+        if is_locked {
+            let now = Instant::now();
+            let last = self.imp().last_refusal.get();
+            if last.is_none_or(|at| now.duration_since(at) > REFUSAL_PAUSE) {
+                self.imp().last_refusal.set(Some(now));
+                self.notice(&gettext(
+                    "This annotation is locked. Unlock it in the layers.",
+                ));
+            }
+        }
+        is_locked
     }
 
     fn is_cropping(&self) -> bool {
@@ -2742,7 +2773,7 @@ impl PigouneEditor {
         if done {
             self.after_edit();
         }
-        done
+        done || self.explain_a_locked_selection()
     }
 
     fn duplicate_selection(&self) -> bool {
@@ -2764,7 +2795,7 @@ impl PigouneEditor {
         if done {
             self.after_edit();
         }
-        done
+        done || self.explain_a_locked_selection()
     }
 
     fn escape(&self) -> bool {
@@ -2867,6 +2898,9 @@ impl PigouneEditor {
         self.show_backdrop_settings();
         let cropping = imp.active_tool.get() == EditorTool::Crop;
         imp.crop_group.set_visible(cropping);
+        imp.empty_hint.set_visible(
+            definition.is_none() && !cropping && imp.active_tool.get() != EditorTool::Backdrop,
+        );
         imp.style_group
             .set_visible(definition.is_some() && !cropping);
         let frozen = imp
@@ -2887,7 +2921,7 @@ impl PigouneEditor {
             imp.style_group.set_title(&if for_selection {
                 tool.label()
             } else {
-                gettext("{tool}: Defaults").replace("{tool}", &tool.label())
+                gettext("{tool}: Settings").replace("{tool}", &tool.label())
             });
         }
         let options = self.target_options(definition);
@@ -3116,6 +3150,20 @@ fn point_to_f32(value: f64) -> f32 {
     )]
     let narrowed = value as f32;
     narrowed
+}
+
+fn tool_tooltip(tool: EditorTool, stays: bool) -> String {
+    let name = format!(
+        "{} ({})",
+        tool.label(),
+        tool.shortcut().to_ascii_uppercase()
+    );
+    if stays {
+        let explained = gettext("Stays active until you choose another tool");
+        format!("{name}\n{explained}")
+    } else {
+        name
+    }
 }
 
 fn cursor_name(kind: CursorKind) -> Option<&'static str> {

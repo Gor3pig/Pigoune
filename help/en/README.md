@@ -749,7 +749,7 @@ The tools are in the editor panel, on the right (in a narrow window, in the pane
 | Crop | <kbd>C</kbd> | Keep only a part of the image |
 | Rectangle, Ellipse | <kbd>R</kbd>, <kbd>O</kbd> | Shapes, filled or outline only; a rectangle can have rounded corners |
 | Line, Arrow | <kbd>L</kbd>, <kbd>A</kbd> | A straight line, or an arrow that can be curved, with a choice of heads |
-| Text | <kbd>T</kbd> | Add text: click, type, then click elsewhere or press <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to finish |
+| Text | <kbd>T</kbd> | Add text: click, type, then click elsewhere or press <kbd>Esc</kbd> or <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to finish. While you correct a text already there, <kbd>Esc</kbd> brings the old one back |
 | Bubble | <kbd>U</kbd> | A comic speech or thought bubble with a movable tail and centered text |
 | Steps | <kbd>N</kbd> | Numbered (or lettered) badges that renumber themselves |
 | Pen, Highlighter | <kbd>P</kbd>, <kbd>H</kbd> | Smoothed freehand strokes |

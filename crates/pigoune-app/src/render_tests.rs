@@ -2366,6 +2366,9 @@ fn editor_panels() {
     crate::editor::panel_tests::the_keyboard_copies_the_annotated_image_once();
     crate::editor::panel_tests::an_export_never_proposes_the_name_of_the_original();
     crate::editor::panel_tests::the_zoom_keys_are_those_of_the_preview();
+    crate::editor::panel_tests::a_locked_annotation_says_why_it_does_not_move();
+    crate::editor::panel_tests::escape_keeps_a_new_text_and_gives_up_a_correction();
+    crate::editor::panel_tests::the_empty_panel_and_the_kept_tool_explain_themselves();
     crate::editor::panel_tests::the_settings_of_the_tools_survive_a_restart_until_they_are_reset();
     crate::editor::panel_tests::the_height_given_to_the_properties_survives_a_restart();
     crate::editor::panel_tests::the_value_of_a_slider_stands_next_to_its_name();

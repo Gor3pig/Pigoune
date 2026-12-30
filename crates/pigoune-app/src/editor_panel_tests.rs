@@ -1023,3 +1023,118 @@ pub fn the_height_given_to_the_properties_survives_a_restart() {
     assert!(position < height - 100, "the layers stay within reach");
     window.close();
 }
+
+pub fn a_locked_annotation_says_why_it_does_not_move() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let (window, editor) = shown_editor();
+    let notices = Rc::new(RefCell::new(Vec::new()));
+    let told = notices.clone();
+    editor.connect_notice(move |text| told.borrow_mut().push(text.to_owned()));
+    draw_a_rectangle(&editor);
+    let id = state(&editor).selected.expect("a rectangle");
+    let press = |key| editor.handle_key(key, gdk::ModifierType::empty());
+
+    press(gdk::Key::Right);
+    editor.layer_action(LayerAction::SetLocked(id, true));
+    let before = state(&editor).document;
+    for key in [
+        gdk::Key::Left,
+        gdk::Key::Left,
+        gdk::Key::Delete,
+        gdk::Key::BackSpace,
+    ] {
+        assert_eq!(press(key), glib::Propagation::Stop);
+    }
+    assert_eq!(state(&editor).document, before);
+    assert_eq!(
+        *notices.borrow(),
+        ["This annotation is locked. Unlock it in the layers."],
+        "once, even when a key is held"
+    );
+
+    editor.layer_action(LayerAction::SetLocked(id, false));
+    press(gdk::Key::Delete);
+    assert_eq!(state(&editor).selected, None);
+    assert_eq!(press(gdk::Key::Delete), glib::Propagation::Proceed);
+    assert_eq!(notices.borrow().len(), 1);
+    window.close();
+}
+
+pub fn escape_keeps_a_new_text_and_gives_up_a_correction() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let (window, editor) = shown_editor();
+    let imp = editor.imp();
+    let escape = || editor.handle_key(gdk::Key::Escape, gdk::ModifierType::empty());
+    let type_in = |text: &str| imp.text_view.buffer().set_text(text);
+    let words = || {
+        let drawing = imp.drawing.borrow();
+        let shape = drawing.session.selected_shape();
+        shape.map(|shape| shape.text("content").to_owned())
+    };
+    let at = crate::zoom_math::Point { x: 20.0, y: 20.0 };
+    let start = || {
+        editor.choose_tool(EditorTool::Text);
+        editor.handle_pointer(PointerEvent::Press(at));
+        editor.handle_pointer(PointerEvent::Release(at));
+        assert!(imp.text_edit.get().is_some());
+    };
+
+    start();
+    type_in("  ");
+    escape();
+    assert!(!state(&editor).can_undo, "nothing was typed");
+
+    start();
+    type_in("Kept");
+    escape();
+    assert!(imp.text_edit.get().is_none());
+    assert_eq!(words().as_deref(), Some("Kept"));
+
+    editor.edit_selected_text();
+    type_in("Changed");
+    escape();
+    assert_eq!(words().as_deref(), Some("Kept"), "a correction is given up");
+
+    assert!(editor.undo());
+    assert_eq!(imp.drawing.borrow().session.count(), 0);
+
+    start();
+    type_in("Lost with the image");
+    editor.open_texture(&texture());
+    assert!(!state(&editor).can_undo, "another image never receives it");
+    window.close();
+}
+
+pub fn the_empty_panel_and_the_kept_tool_explain_themselves() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let (window, editor) = shown_editor();
+    let hint = || editor.imp().empty_hint.is_visible();
+    assert!(hint());
+    for tool in EditorTool::ALL {
+        editor.choose_tool(tool);
+        assert_eq!(hint(), tool == EditorTool::Select, "{}", tool.label());
+    }
+    editor.choose_tool(EditorTool::Rectangle);
+    draw_a_rectangle(&editor);
+    assert_eq!(hint(), state(&editor).selected.is_none());
+
+    let tooltip = |tool: EditorTool| {
+        let buttons = editor.imp().tool_buttons.borrow();
+        let button = buttons.iter().find(|(one, _)| *one == tool);
+        let text = button.and_then(|(_, button)| button.tooltip_text());
+        text.expect("a tooltip").to_string()
+    };
+    let usual = tooltip(EditorTool::Arrow);
+    editor.choose_tool(EditorTool::Arrow);
+    editor.toggle_persistent(EditorTool::Arrow);
+    assert_eq!(
+        tooltip(EditorTool::Arrow),
+        format!("{usual}\nStays active until you choose another tool")
+    );
+    editor.choose_tool(EditorTool::Select);
+    assert_eq!(tooltip(EditorTool::Arrow), usual);
+    window.close();
+}

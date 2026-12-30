@@ -749,7 +749,7 @@ Les outils sont dans le panneau de l’éditeur, à droite (dans une fenêtre é
 | Rogner | <kbd>C</kbd> | Ne garder qu’une partie de l’image |
 | Rectangle, Ellipse | <kbd>R</kbd>, <kbd>O</kbd> | Contours, remplis ou non ; un rectangle peut avoir des coins arrondis |
 | Ligne, Flèche | <kbd>L</kbd>, <kbd>A</kbd> | Une ligne droite, ou une flèche qui peut être courbe, avec plusieurs formes de pointe au choix |
-| Texte | <kbd>T</kbd> | Ajouter du texte : cliquez, tapez, puis cliquez ailleurs ou appuyez sur <kbd>Ctrl</kbd>+<kbd>Entrée</kbd> pour terminer |
+| Texte | <kbd>T</kbd> | Ajouter du texte : cliquez, tapez, puis cliquez ailleurs ou appuyez sur <kbd>Échap</kbd> ou <kbd>Ctrl</kbd>+<kbd>Entrée</kbd> pour terminer. Pendant la correction d’un texte déjà posé, <kbd>Échap</kbd> rend l’ancien |
 | Bulle | <kbd>U</kbd> | Une bulle de BD, de parole ou de pensée, avec une pointe déplaçable et un texte centré |
 | Étapes | <kbd>N</kbd> | Pastilles numérotées (ou lettrées) qui se renumérotent seules |
 | Crayon, Surligneur | <kbd>P</kbd>, <kbd>H</kbd> | Traits à main levée, lissés |
