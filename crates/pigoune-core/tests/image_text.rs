@@ -416,3 +416,52 @@ fn a_text_read_from_other_annotations_is_never_found() {
     assert_eq!(fixture.library.image_text(asset).expect("the text"), None);
     assert_eq!(fixture.waiting(), vec![asset]);
 }
+
+#[test]
+fn a_text_read_under_the_rules_of_an_earlier_version_is_never_found() {
+    let mut fixture = Fixture::new();
+    let annotated = fixture.import("blue-photo.jpg");
+    let plain = fixture.import("red-dot.png");
+    fixture
+        .library
+        .save_annotations(annotated, &note("lundi"))
+        .expect("the annotations are saved");
+    fixture.record(annotated, "secret");
+    fixture.record(plain, "secret");
+    let root = fixture.library.root().to_path_buf();
+    let saved_at: i64 = rusqlite::Connection::open(root.join("library.db"))
+        .and_then(|library| {
+            library.query_row(
+                "SELECT updated_at_unix_ms FROM asset_annotations",
+                [],
+                |row| row.get(0),
+            )
+        })
+        .expect("the date of the annotations");
+    let details = root.join("cache/visual-details.db");
+    let changed = rusqlite::Connection::open(details)
+        .and_then(|details| {
+            details.execute(
+                "UPDATE image_texts SET recipe = ?1 WHERE instr(recipe, 'typed-text') > 0",
+                [format!("{RECIPE}|typed-text@{saved_at}")],
+            )
+        })
+        .expect("the reading of version 4.3.3 is back");
+    assert_eq!(changed, 1);
+    let Fixture {
+        _workspace: workspace,
+        library,
+    } = fixture;
+    drop(library);
+    let mut fixture = Fixture {
+        _workspace: workspace,
+        library: Library::open(&root).expect("the library opens"),
+    };
+
+    assert_eq!(fixture.found("secret", true), vec![plain]);
+    assert_eq!(fixture.library.image_text(annotated).expect("a text"), None);
+    assert_eq!(fixture.waiting(), vec![annotated]);
+    fixture.record(annotated, "lundi");
+    assert_eq!(fixture.found("lundi", true), vec![annotated]);
+    assert!(fixture.waiting().is_empty());
+}

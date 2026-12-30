@@ -3,23 +3,41 @@ use std::sync::Arc;
 
 use rusqlite::{OptionalExtension, params};
 
+use super::annotated::RENDER_VERSION;
 use super::search::{comparable, query_groups};
 use super::{AssetId, Library, LibraryError};
 
 const LONGEST_STORED_TEXT: usize = 100_000;
 const SHORTEST_INNER_PART: usize = 4;
-const EXPECTED_RECIPE: &str = "(?1 || COALESCE((
-        SELECT '|typed-text@' || n.updated_at_unix_ms
-        FROM main.asset_annotations n WHERE n.asset_id = a.id
-    ), ''))";
-const ANNOTATIONS_OF_THE_READING: &str = "CASE WHEN instr(recipe, '|typed-text@') > 0
-    THEN substr(recipe, instr(recipe, '|typed-text@')) ELSE '' END";
-const READ_WITH_THESE_ANNOTATIONS: &str = "(CASE WHEN instr(t.recipe, '|typed-text@') > 0
-        THEN substr(t.recipe, instr(t.recipe, '|typed-text@')) ELSE '' END) = COALESCE((
-        SELECT '|typed-text@' || n.updated_at_unix_ms
-        FROM main.asset_annotations n WHERE n.asset_id = a.id
-    ), '')";
 const LINE_BREAK_HYPHENS: [char; 3] = ['-', '\u{2010}', '\u{ad}'];
+
+fn mark_of_the_annotations() -> String {
+    format!(
+        "COALESCE((
+        SELECT '|typed-text-{RENDER_VERSION}@' || n.updated_at_unix_ms
+        FROM main.asset_annotations n WHERE n.asset_id = a.id
+    ), '')"
+    )
+}
+
+fn expected_recipe() -> String {
+    format!("(?1 || {})", mark_of_the_annotations())
+}
+
+fn mark_of_the_reading(recipe: &str) -> String {
+    format!(
+        "CASE WHEN instr({recipe}, '|typed-text') > 0
+    THEN substr({recipe}, instr({recipe}, '|typed-text')) ELSE '' END"
+    )
+}
+
+fn read_with_these_annotations() -> String {
+    format!(
+        "({}) = {}",
+        mark_of_the_reading("t.recipe"),
+        mark_of_the_annotations()
+    )
+}
 
 pub(super) struct ImageWord(Vec<String>);
 
@@ -112,10 +130,11 @@ impl Library {
             "SELECT a.id FROM main.assets a
              LEFT JOIN details.image_texts t ON t.asset_id = a.id
              WHERE a.trashed_at_unix_ms IS NULL
-               AND (t.asset_id IS NULL OR t.recipe <> {EXPECTED_RECIPE}
+               AND (t.asset_id IS NULL OR t.recipe <> {}
                     OR t.content_hash <> a.content_hash)
              ORDER BY t.asset_id IS NOT NULL, t.text = '',
-                      a.added_at_unix_ms DESC, a.id DESC LIMIT ?2"
+                      a.added_at_unix_ms DESC, a.id DESC LIMIT ?2",
+            expected_recipe()
         ))?;
         let ids = statement
             .query_map(
@@ -129,12 +148,13 @@ impl Library {
     pub fn count_awaiting_image_text(&self, recipe: &str) -> Result<(u64, u64), LibraryError> {
         Ok(self.connection.query_row(
             &format!(
-                "SELECT COUNT(CASE WHEN t.asset_id IS NULL OR t.recipe <> {EXPECTED_RECIPE}
+                "SELECT COUNT(CASE WHEN t.asset_id IS NULL OR t.recipe <> {}
                                  OR t.content_hash <> a.content_hash THEN 1 END),
                     COUNT(*)
              FROM main.assets a
              LEFT JOIN details.image_texts t ON t.asset_id = a.id
-             WHERE a.trashed_at_unix_ms IS NULL"
+             WHERE a.trashed_at_unix_ms IS NULL",
+                expected_recipe()
             ),
             [recipe],
             |row| Ok((row.get(0)?, row.get(1)?)),
@@ -152,12 +172,13 @@ impl Library {
         Ok(self.connection.query_row(
             &format!(
                 "SELECT COUNT(CASE WHEN a.colors IS NULL OR a.visual_hash IS NULL
-                                 OR t.asset_id IS NULL OR t.recipe <> {EXPECTED_RECIPE}
+                                 OR t.asset_id IS NULL OR t.recipe <> {}
                                  OR t.content_hash <> a.content_hash THEN 1 END),
                     COUNT(*)
              FROM main.assets a
              LEFT JOIN details.image_texts t ON t.asset_id = a.id
-             WHERE a.trashed_at_unix_ms IS NULL"
+             WHERE a.trashed_at_unix_ms IS NULL",
+                expected_recipe()
             ),
             [recipe],
             |row| Ok((row.get(0)?, row.get(1)?)),
@@ -188,7 +209,10 @@ impl Library {
     pub fn read_image_texts_again(&mut self) -> Result<(), LibraryError> {
         self.keeping_queries_cached(|library| {
             library.connection.execute(
-                &format!("UPDATE details.image_texts SET recipe = {ANNOTATIONS_OF_THE_READING}"),
+                &format!(
+                    "UPDATE details.image_texts SET recipe = {}",
+                    mark_of_the_reading("recipe")
+                ),
                 [],
             )
         })?;
@@ -224,8 +248,9 @@ impl Library {
             let mut statement = transaction.prepare_cached(&format!(
                 "INSERT OR REPLACE INTO details.image_texts
                      (asset_id, recipe, content_hash, text, words)
-                 SELECT a.id, {EXPECTED_RECIPE}, a.content_hash, ?3, ?4
-                 FROM main.assets a WHERE a.id = ?2"
+                 SELECT a.id, {}, a.content_hash, ?3, ?4
+                 FROM main.assets a WHERE a.id = ?2",
+                expected_recipe()
             ))?;
             for (id, text, words) in texts {
                 statement.execute(params![recipe, id, text, words])?;
@@ -242,7 +267,8 @@ impl Library {
                 &format!(
                     "SELECT t.text FROM details.image_texts t
                      JOIN main.assets a ON a.id = t.asset_id AND a.content_hash = t.content_hash
-                     WHERE t.asset_id = ?1 AND t.text <> '' AND {READ_WITH_THESE_ANNOTATIONS}"
+                     WHERE t.asset_id = ?1 AND t.text <> '' AND {}",
+                    read_with_these_annotations()
                 ),
                 [id],
                 |row| row.get(0),
@@ -267,7 +293,8 @@ impl Library {
         let mut statement = self.connection.prepare(&format!(
             "SELECT t.asset_id, t.words FROM details.image_texts t
              JOIN main.assets a ON a.id = t.asset_id AND a.content_hash = t.content_hash
-             WHERE t.text <> '' AND {READ_WITH_THESE_ANNOTATIONS}"
+             WHERE t.text <> '' AND {}",
+            read_with_these_annotations()
         ))?;
         let texts = statement
             .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
