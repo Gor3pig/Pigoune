@@ -757,7 +757,9 @@ The tools are in the editor panel, on the right (in a narrow window, in the pane
 | Spotlight | <kbd>S</kbd> | Dims everything but a rectangle, a rounded rectangle or an oval |
 | Backdrop | <kbd>D</kbd> | Surrounds the image with a background, a margin, rounded corners and a shadow |
 
-<kbd>Delete</kbd> removes the selected annotation. **Crop** works with free or fixed proportions: draw the frame directly on the image, or pull its edges, then click **Apply** or press <kbd>Enter</kbd> to crop, **Cancel** or <kbd>Esc</kbd> to give up. **Reset** goes back to the whole image.
+<kbd>Delete</kbd> removes the selected annotation. To choose several with the **Select** tool, hold <kbd>Ctrl</kbd> and click each of them, in the image or in the layers, or press <kbd>Ctrl</kbd>+<kbd>A</kbd> to choose them all. Hidden and locked ones are left out. You can then move, duplicate, copy or delete them together, or give them the same color, and a single undo brings everything back. <kbd>Esc</kbd> lets them go.
+
+**Crop** works with free or fixed proportions: draw the frame directly on the image, or pull its edges, then click **Apply** or press <kbd>Enter</kbd> to crop, **Cancel** or <kbd>Esc</kbd> to give up. **Reset** goes back to the whole image.
 
 #### Settings of a tool
 
@@ -1236,6 +1238,8 @@ Press <kbd>Ctrl</kbd>+<kbd>?</kbd> to see the shortcuts of Pigoune. Most of them
 | Copy the annotated image | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> |
 | Export the annotated image | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> |
 | Edit the selected text | <kbd>Enter</kbd> or <kbd>F2</kbd> |
+| Select several annotations | <kbd>Ctrl</kbd>+click |
+| Select all annotations | <kbd>Ctrl</kbd>+<kbd>A</kbd> |
 | Copy the selected annotation, then paste it, even on another image | <kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>V</kbd> |
 | Duplicate the selected annotation | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> |
 | Delete the selected annotation | <kbd>Delete</kbd> |

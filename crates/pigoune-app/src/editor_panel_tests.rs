@@ -1351,3 +1351,80 @@ pub fn an_annotation_is_copied_and_pasted_with_the_keyboard() {
     assert_eq!(count(), before);
     window.close();
 }
+
+fn how_many_chosen(editor: &PigouneEditor) -> usize {
+    editor.imp().drawing.borrow().session.selection().len()
+}
+
+pub fn several_annotations_are_handled_together() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let (window, editor) = shown_editor();
+    let control = gdk::ModifierType::CONTROL_MASK;
+    let none = gdk::ModifierType::empty();
+    let count = || editor.imp().drawing.borrow().session.count();
+    let title = || editor.imp().style_group.title().to_string();
+    let colors = || -> Vec<Value> {
+        let drawing = editor.imp().drawing.borrow();
+        let shapes = drawing.session.selected_shapes();
+        shapes
+            .iter()
+            .filter_map(|shape| shape.options.get("color").cloned())
+            .collect()
+    };
+    for kind in ["rectangle", "ellipse", "blur"] {
+        let mut drawing = editor.imp().drawing.borrow_mut();
+        drawing.session.add(shape(kind, 5.0));
+    }
+    editor.after_edit();
+    let memory = editor.imp().tool_memory.borrow().to_text();
+
+    assert_eq!(
+        editor.handle_key(gdk::Key::a, control),
+        glib::Propagation::Stop
+    );
+    assert_eq!(how_many_chosen(&editor), 3);
+    assert_eq!(title(), "Selected annotations: 3");
+    assert_eq!(
+        editor.imp().option_rows.borrow().len(),
+        1,
+        "the color alone"
+    );
+    assert!(editor.imp().style_group.is_visible());
+    let blue = crate::editor_options::color_value(Color {
+        r: 0,
+        g: 0,
+        b: 255,
+        a: 255,
+    });
+    editor.apply_option("color", &blue);
+    assert_eq!(colors(), [blue.clone(), blue]);
+    assert_eq!(editor.imp().tool_memory.borrow().to_text(), memory);
+
+    editor.duplicate_selection();
+    assert_eq!((count(), how_many_chosen(&editor)), (6, 3));
+    editor.handle_key(gdk::Key::Delete, none);
+    assert_eq!((count(), how_many_chosen(&editor)), (3, 0));
+    assert!(editor.undo());
+    assert_eq!((count(), how_many_chosen(&editor)), (6, 3));
+    let rows = || {
+        editor
+            .imp()
+            .layers
+            .borrow()
+            .as_ref()
+            .map_or(0, |layers| layers.marked_rows())
+    };
+    settle(100);
+    assert_eq!(rows(), 3, "shown in the layers too");
+    editor.handle_key(gdk::Key::Escape, none);
+    assert_eq!(how_many_chosen(&editor), 0);
+    assert_eq!(rows(), 0);
+
+    editor.handle_key(gdk::Key::a, control);
+    editor.choose_tool(EditorTool::Crop);
+    assert_eq!(how_many_chosen(&editor), 0);
+    editor.handle_key(gdk::Key::a, control);
+    assert_eq!(how_many_chosen(&editor), 0, "not in the middle of a crop");
+    window.close();
+}

@@ -390,6 +390,11 @@ to change it.
     toolkit cancels (the `cancel` signal of the drag gesture) is rolled back by
     `Interaction::cancel`. The shaft of a curved arrow is the exact sub-curve of the clicked curve,
     cut where the head starts.
+    Several annotations can be chosen at once with Ctrl+click or Ctrl+A (`session/group.rs`): the
+    session keeps the last one as `selected` and the rest beside it, and an action on the group is a
+    single `Edit::Together` in the history. A group has no handles, no order and only one setting,
+    its color (`GROUP_SETTINGS`, which is never the kind of a saved annotation), so the saved format
+    does not know about groups. A copied annotation stays inside Pigoune (`EditSession::paste`).
   - **Hand-drawn look.** Five tools (rectangle, ellipse, line, arrow, speech bubble) have a
     hand-drawn look (`roughness`: precise, sketchy, very sketchy; precise is the default and is the
     exact drawing of earlier documents, so a shape without the option reads as before). It is

@@ -757,7 +757,9 @@ Les outils sont dans le panneau de l’éditeur, à droite (dans une fenêtre é
 | Projecteur | <kbd>S</kbd> | Assombrir tout sauf un rectangle, un rectangle arrondi ou un ovale |
 | Habillage | <kbd>D</kbd> | Entourer l’image d’un fond, d’une marge, de coins arrondis et d’une ombre |
 
-<kbd>Suppr</kbd> supprime l’annotation sélectionnée. **Rogner** fonctionne avec des proportions libres ou fixes : tracez le cadre directement sur l’image, ou tirez ses bords, puis cliquez sur **Appliquer** ou appuyez sur <kbd>Entrée</kbd> pour rogner, sur **Annuler** ou <kbd>Échap</kbd> pour renoncer. **Réinitialiser** revient à l’image entière.
+<kbd>Suppr</kbd> supprime l’annotation sélectionnée. Pour en choisir plusieurs avec l’outil **Sélection**, maintenez <kbd>Ctrl</kbd> et cliquez sur chacune, dans l’image ou dans les calques, ou appuyez sur <kbd>Ctrl</kbd>+<kbd>A</kbd> pour les choisir toutes. Celles qui sont masquées ou verrouillées sont laissées de côté. Vous pouvez ensuite les déplacer, les dupliquer, les copier ou les supprimer ensemble, ou leur donner la même couleur, et une seule annulation remet tout en place. <kbd>Échap</kbd> les désélectionne.
+
+**Rogner** fonctionne avec des proportions libres ou fixes : tracez le cadre directement sur l’image, ou tirez ses bords, puis cliquez sur **Appliquer** ou appuyez sur <kbd>Entrée</kbd> pour rogner, sur **Annuler** ou <kbd>Échap</kbd> pour renoncer. **Réinitialiser** revient à l’image entière.
 
 #### Les réglages d’un outil
 
@@ -1236,6 +1238,8 @@ Appuyez sur <kbd>Ctrl</kbd>+<kbd>?</kbd> pour voir les raccourcis de Pigoune. La
 | Copier l’image annotée | <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>C</kbd> |
 | Exporter l’image annotée | <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>E</kbd> |
 | Modifier le texte sélectionné | <kbd>Entrée</kbd> ou <kbd>F2</kbd> |
+| Sélectionner plusieurs annotations | <kbd>Ctrl</kbd>+clic |
+| Sélectionner toutes les annotations | <kbd>Ctrl</kbd>+<kbd>A</kbd> |
 | Copier l’annotation sélectionnée, puis la coller, même sur une autre image | <kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>V</kbd> |
 | Dupliquer l’annotation sélectionnée | <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>D</kbd> |
 | Supprimer l’annotation sélectionnée | <kbd>Suppr</kbd> |

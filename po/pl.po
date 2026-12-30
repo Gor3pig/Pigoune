@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 12:32+0100\n"
+"POT-Creation-Date: 2026-12-30 12:37+0100\n"
 "PO-Revision-Date: 2026-10-06 10:06+0200\n"
 "Last-Translator: Gor3pig\n"
 "Language-Team: Polish\n"
@@ -2324,7 +2324,7 @@ msgid "New Library"
 msgstr "Nowa biblioteka"
 
 #: crates/pigoune-app/ui/new-library-dialog.blp:17
-#: crates/pigoune-app/src/editor.rs:711
+#: crates/pigoune-app/src/editor.rs:712
 #: crates/pigoune-app/src/mask_alert.rs:107
 #: crates/pigoune-app/src/window.rs:4232 crates/pigoune-app/src/window.rs:4820
 #: crates/pigoune-app/src/window.rs:5181 crates/pigoune-app/src/window.rs:6908
@@ -2495,7 +2495,7 @@ msgstr "Ten obraz jest zbyt duży, aby pokazać go z drugim zrzutem."
 
 #: crates/pigoune-app/src/backdrop_panel.rs:375
 #: crates/pigoune-app/src/editor_tool.rs:131
-#: crates/pigoune-app/src/layers_panel.rs:348
+#: crates/pigoune-app/src/layers_panel.rs:396
 msgid "Backdrop"
 msgstr "Oprawa"
 
@@ -2535,7 +2535,7 @@ msgid "Matched"
 msgstr "Pasujące"
 
 #: crates/pigoune-app/src/backdrop_panel.rs:442
-#: crates/pigoune-app/src/layers_panel.rs:270
+#: crates/pigoune-app/src/layers_panel.rs:274
 #: crates/pigoune-app/ui/wallpaper-dialog.blp:397
 msgid "Image"
 msgstr "Obraz"
@@ -2585,7 +2585,7 @@ msgid "Set by this frame"
 msgstr "Określone przez tę ramkę"
 
 #: crates/pigoune-app/src/editor_backdrop.rs:692
-#: crates/pigoune-app/src/editor.rs:2151
+#: crates/pigoune-app/src/editor.rs:2175
 #, rust-format
 msgid "{width} × {height} px"
 msgstr "{width} × {height} px"
@@ -2858,13 +2858,13 @@ msgstr[0] "Zaznaczono {count}"
 msgstr[1] "Zaznaczono {count}"
 msgstr[2] "Zaznaczono {count}"
 
-#: crates/pigoune-app/src/editor.rs:296
+#: crates/pigoune-app/src/editor.rs:297
 msgid "Your desktop’s copy could not be identified for certain: it was kept"
 msgstr ""
 "Nie można z całą pewnością rozpoznać kopii zapisanej przez środowisko: "
 "została zachowana"
 
-#: crates/pigoune-app/src/editor.rs:299
+#: crates/pigoune-app/src/editor.rs:300
 #, rust-format
 msgid ""
 "Your desktop’s copy stayed in “{folder}”: choose this folder in Preferences"
@@ -2872,166 +2872,166 @@ msgstr ""
 "Kopia zapisana przez środowisko pozostała w „{folder}”: należy wybrać ten "
 "katalog w preferencjach"
 
-#: crates/pigoune-app/src/editor.rs:303
+#: crates/pigoune-app/src/editor.rs:304
 #, rust-format
 msgid "“{folder}” is read-only for Pigoune: choose it again in Preferences"
 msgstr ""
 "„{folder}” jest dla Pigoune tylko do odczytu: należy ponownie wybrać ten "
 "katalog w preferencjach"
 
-#: crates/pigoune-app/src/editor.rs:307
+#: crates/pigoune-app/src/editor.rs:308
 msgid "This disk does not allow a safe deletion: your desktop’s copy was kept"
 msgstr ""
 "Ten dysk nie pozwala na bezpieczne usunięcie: kopia zapisana przez "
 "środowisko została zachowana"
 
-#: crates/pigoune-app/src/editor.rs:310
+#: crates/pigoune-app/src/editor.rs:311
 msgid "This system does not say where your desktop’s copy is: it was kept"
 msgstr ""
 "Ten system nie podaje, gdzie jest kopia zapisana przez środowisko: została "
 "zachowana"
 
-#: crates/pigoune-app/src/editor.rs:312
+#: crates/pigoune-app/src/editor.rs:313
 msgid "Screenshot not stored yet: your desktop’s copy was kept"
 msgstr ""
 "Zrzut ekranu nie został jeszcze zapisany: kopia zapisana przez środowisko "
 "została zachowana"
 
-#: crates/pigoune-app/src/editor.rs:701
+#: crates/pigoune-app/src/editor.rs:702
 msgid "Discard the Changes?"
 msgstr "Odrzucić zmiany?"
 
-#: crates/pigoune-app/src/editor.rs:702
+#: crates/pigoune-app/src/editor.rs:703
 msgid "The annotations and changes made to this image will be lost."
 msgstr "Adnotacje i zmiany wprowadzone w tym obrazie zostaną utracone."
 
-#: crates/pigoune-app/src/editor.rs:706
+#: crates/pigoune-app/src/editor.rs:707
 msgid "Discard the Capture?"
 msgstr "Odrzucić zrzut?"
 
-#: crates/pigoune-app/src/editor.rs:707 crates/pigoune-app/src/window.rs:7933
+#: crates/pigoune-app/src/editor.rs:708 crates/pigoune-app/src/window.rs:7933
 msgid "This capture is not saved in the library and will be lost."
 msgstr "Ten zrzut nie jest zapisany w bibliotece i zostanie utracony."
 
-#: crates/pigoune-app/src/editor.rs:712 crates/pigoune-app/src/window.rs:7736
+#: crates/pigoune-app/src/editor.rs:713 crates/pigoune-app/src/window.rs:7736
 #: crates/pigoune-app/src/window.rs:7997
 msgid "_Discard"
 msgstr "_Odrzuć"
 
-#: crates/pigoune-app/src/editor.rs:713 crates/pigoune-app/src/window.rs:7025
+#: crates/pigoune-app/src/editor.rs:714 crates/pigoune-app/src/window.rs:7025
 #: crates/pigoune-app/src/window.rs:7998
 #: crates/pigoune-app/ui/collection-look-dialog.blp:23
 #: crates/pigoune-app/src/backdrop_styles.rs:165
 msgid "_Save"
 msgstr "_Zapisz"
 
-#: crates/pigoune-app/src/editor.rs:875
-#: crates/pigoune-app/src/layers_panel.rs:141
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:304
+#: crates/pigoune-app/src/editor.rs:876
+#: crates/pigoune-app/src/layers_panel.rs:144
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:309
 msgid "Bring to Front"
 msgstr "Przesuń na wierzch"
 
-#: crates/pigoune-app/src/editor.rs:880
-#: crates/pigoune-app/src/layers_panel.rs:142
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:294
+#: crates/pigoune-app/src/editor.rs:881
+#: crates/pigoune-app/src/layers_panel.rs:145
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:299
 msgid "Bring Forward"
 msgstr "Przesuń do przodu"
 
-#: crates/pigoune-app/src/editor.rs:885
-#: crates/pigoune-app/src/layers_panel.rs:143
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:299
+#: crates/pigoune-app/src/editor.rs:886
+#: crates/pigoune-app/src/layers_panel.rs:146
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:304
 msgid "Send Backward"
 msgstr "Przesuń do tyłu"
 
-#: crates/pigoune-app/src/editor.rs:890
-#: crates/pigoune-app/src/layers_panel.rs:144
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:309
+#: crates/pigoune-app/src/editor.rs:891
+#: crates/pigoune-app/src/layers_panel.rs:147
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:314
 msgid "Send to Back"
 msgstr "Przesuń na spód"
 
-#: crates/pigoune-app/src/editor.rs:914
-#: crates/pigoune-app/src/layers_panel.rs:138
+#: crates/pigoune-app/src/editor.rs:915
+#: crates/pigoune-app/src/layers_panel.rs:141
 msgid "Duplicate"
 msgstr "Duplikuj"
 
-#: crates/pigoune-app/src/editor.rs:915
-#: crates/pigoune-app/src/layers_panel.rs:159
+#: crates/pigoune-app/src/editor.rs:916
+#: crates/pigoune-app/src/layers_panel.rs:162
 msgid "Delete"
 msgstr "Usuń"
 
-#: crates/pigoune-app/src/editor.rs:1069
+#: crates/pigoune-app/src/editor.rs:1083
 #, rust-format
 msgid "{tool}: {text}"
 msgstr "{tool}: {text}"
 
-#: crates/pigoune-app/src/editor.rs:1080
+#: crates/pigoune-app/src/editor.rs:1094
 msgid "Not cropped"
 msgstr "Bez przycinania"
 
-#: crates/pigoune-app/src/editor.rs:1099
+#: crates/pigoune-app/src/editor.rs:1116
 #, rust-format
 msgid "Selected: {name}"
 msgstr "Zaznaczenie: {name}"
 
-#: crates/pigoune-app/src/editor.rs:1117
+#: crates/pigoune-app/src/editor.rs:1135
 msgid "Image to Annotate"
 msgstr "Obraz do opisania"
 
-#: crates/pigoune-app/src/editor.rs:1120
+#: crates/pigoune-app/src/editor.rs:1138
 #: crates/pigoune-app/src/editor_tool.rs:123
 #: crates/pigoune-app/ui/editor.blp:80
 msgid "Text"
 msgstr "Tekst"
 
-#: crates/pigoune-app/src/editor.rs:1152
+#: crates/pigoune-app/src/editor.rs:1170
 #: crates/pigoune-app/src/editor_tool.rs:117
 msgid "Select"
 msgstr "Zaznacz"
 
-#: crates/pigoune-app/src/editor.rs:1306 crates/pigoune-app/ui/editor.blp:277
+#: crates/pigoune-app/src/editor.rs:1324 crates/pigoune-app/ui/editor.blp:277
 msgid "Properties"
 msgstr "Właściwości"
 
-#: crates/pigoune-app/src/editor.rs:1308 crates/pigoune-app/ui/editor.blp:391
+#: crates/pigoune-app/src/editor.rs:1326 crates/pigoune-app/ui/editor.blp:391
 msgid "Layers"
 msgstr "Warstwy"
 
-#: crates/pigoune-app/src/editor.rs:1388
+#: crates/pigoune-app/src/editor.rs:1406
 msgid "Show the Sidebar (F9)"
 msgstr "Pokaż panel boczny (F9)"
 
-#: crates/pigoune-app/src/editor.rs:1390 crates/pigoune-app/ui/editor.blp:63
+#: crates/pigoune-app/src/editor.rs:1408 crates/pigoune-app/ui/editor.blp:63
 msgid "Hide the Sidebar (F9)"
 msgstr "Ukryj panel boczny (F9)"
 
-#: crates/pigoune-app/src/editor.rs:1853
+#: crates/pigoune-app/src/editor.rs:1874
 msgid "This text is locked"
 msgstr "Ten tekst jest zablokowany"
 
-#: crates/pigoune-app/src/editor.rs:2269
-#: crates/pigoune-app/src/layers_panel.rs:261
+#: crates/pigoune-app/src/editor.rs:2293
+#: crates/pigoune-app/src/layers_panel.rs:265
 #: crates/pigoune-app/ui/editor.blp:139
 msgid "No annotations"
 msgstr "Brak adnotacji"
 
-#: crates/pigoune-app/src/editor.rs:2271
+#: crates/pigoune-app/src/editor.rs:2295
 #, rust-format
 msgid "Annotations: {count}"
 msgstr "Adnotacje: {count}"
 
-#: crates/pigoune-app/src/editor.rs:2353
+#: crates/pigoune-app/src/editor.rs:2377
 msgid "Copy to Clipboard"
 msgstr "Kopiuj do schowka"
 
-#: crates/pigoune-app/src/editor.rs:2358
+#: crates/pigoune-app/src/editor.rs:2382
 msgid "Export as PNG…"
 msgstr "Eksportuj jako PNG…"
 
-#: crates/pigoune-app/src/editor.rs:2388
+#: crates/pigoune-app/src/editor.rs:2412
 msgid "The image could not be created or saved."
 msgstr "Nie udało się utworzyć lub zapisać obrazu."
 
-#: crates/pigoune-app/src/editor.rs:2390 crates/pigoune-app/src/window.rs:2696
+#: crates/pigoune-app/src/editor.rs:2414 crates/pigoune-app/src/window.rs:2696
 #: crates/pigoune-app/src/window.rs:4118 crates/pigoune-app/src/window.rs:4530
 #: crates/pigoune-app/src/window.rs:4612 crates/pigoune-app/src/window.rs:4767
 #: crates/pigoune-app/src/window.rs:4858 crates/pigoune-app/src/window.rs:4897
@@ -3056,69 +3056,79 @@ msgstr "Nie udało się utworzyć lub zapisać obrazu."
 msgid "_Close"
 msgstr "_Zamknij"
 
-#: crates/pigoune-app/src/editor.rs:2460 crates/pigoune-app/src/editor.rs:2465
+#: crates/pigoune-app/src/editor.rs:2484 crates/pigoune-app/src/editor.rs:2489
 msgid "Unable to Copy the Image"
 msgstr "Nie udało się skopiować obrazu"
 
-#: crates/pigoune-app/src/editor.rs:2468
+#: crates/pigoune-app/src/editor.rs:2492
 msgid "Image copied to the clipboard"
 msgstr "Obraz skopiowany do schowka"
 
-#: crates/pigoune-app/src/editor.rs:2504 crates/pigoune-app/src/window.rs:7587
+#: crates/pigoune-app/src/editor.rs:2528 crates/pigoune-app/src/window.rs:7587
 msgid "Unable to Save the Image"
 msgstr "Nie udało się zapisać obrazu"
 
-#: crates/pigoune-app/src/editor.rs:2546
+#: crates/pigoune-app/src/editor.rs:2570
 msgid "Export Image As"
 msgstr "Eksportuj obraz jako"
 
-#: crates/pigoune-app/src/editor.rs:2547 crates/pigoune-app/src/window.rs:5003
+#: crates/pigoune-app/src/editor.rs:2571 crates/pigoune-app/src/window.rs:5003
 #: crates/pigoune-app/src/window.rs:5111 crates/pigoune-app/src/window.rs:5182
 #: crates/pigoune-app/src/window.rs:5265
 msgid "_Export"
 msgstr "_Eksportuj"
 
-#: crates/pigoune-app/src/editor.rs:2556 crates/pigoune-app/src/editor.rs:2566
+#: crates/pigoune-app/src/editor.rs:2580 crates/pigoune-app/src/editor.rs:2590
 msgid "Unable to Export the Image"
 msgstr "Nie udało się wyeksportować obrazu"
 
-#: crates/pigoune-app/src/editor.rs:2564
+#: crates/pigoune-app/src/editor.rs:2588
 msgid "Image exported"
 msgstr "Obraz wyeksportowany"
 
-#: crates/pigoune-app/src/editor.rs:2720
-msgid "Annotation copied"
-msgstr "Skopiowano adnotację"
-
-#: crates/pigoune-app/src/editor.rs:2722
+#: crates/pigoune-app/src/editor.rs:2765
 msgid "Select the annotation to copy first"
 msgstr "Najpierw zaznacz adnotację do skopiowania"
 
-#: crates/pigoune-app/src/editor.rs:2799
+#: crates/pigoune-app/src/editor.rs:2769
+msgid "Annotation copied"
+msgstr "Skopiowano adnotację"
+
+#: crates/pigoune-app/src/editor.rs:2771
+#, rust-format
+msgid "Annotations copied: {count}"
+msgstr "Skopiowane adnotacje: {count}"
+
+#: crates/pigoune-app/src/editor.rs:2853
 msgid "This annotation is locked. Unlock it in the layers."
 msgstr "Ta adnotacja jest zablokowana. Odblokuj ją w warstwach."
 
-#: crates/pigoune-app/src/editor.rs:3077
+#: crates/pigoune-app/src/editor.rs:3175
 #, rust-format
 msgid "{tool}: Settings"
 msgstr "{tool}: ustawienia"
 
-#: crates/pigoune-app/src/editor.rs:3094 crates/pigoune-app/ui/editor.blp:369
+#: crates/pigoune-app/src/editor.rs:3192 crates/pigoune-app/ui/editor.blp:369
 msgid "Reset"
 msgstr "Resetuj"
 
-#: crates/pigoune-app/src/editor.rs:3099
+#: crates/pigoune-app/src/editor.rs:3197
 msgid "Restore the Original Settings of This Tool"
 msgstr "Przywróć pierwotne ustawienia tego narzędzia"
 
-#: crates/pigoune-app/src/editor.rs:3251
+#: crates/pigoune-app/src/editor.rs:3347
 #, rust-format
 msgid "{tool} (stays active)"
 msgstr "{tool} (pozostaje aktywne)"
 
-#: crates/pigoune-app/src/editor.rs:3331
+#: crates/pigoune-app/src/editor.rs:3427
 msgid "Stays active until you choose another tool"
 msgstr "Pozostaje aktywne do wyboru innego narzędzia"
+
+#: crates/pigoune-app/src/editor.rs:3479
+#, rust-format
+msgid "Selected annotations: {count}"
+msgstr "Zaznaczone adnotacje: {count}"
 
 #: crates/pigoune-app/src/editor_options.rs:52
 msgid "Opacity"
@@ -3459,7 +3469,7 @@ msgid "White"
 msgstr "Białe"
 
 #: crates/pigoune-app/src/editor_tool.rs:118
-#: crates/pigoune-app/src/layers_panel.rs:273
+#: crates/pigoune-app/src/layers_panel.rs:277
 #: crates/pigoune-app/ui/editor.blp:311
 msgid "Crop"
 msgstr "Przytnij"
@@ -3618,48 +3628,48 @@ msgstr[2] ""
 "\n"
 "{list}"
 
-#: crates/pigoune-app/src/layers_panel.rs:137
+#: crates/pigoune-app/src/layers_panel.rs:140
 #: crates/pigoune-app/src/asset_details.rs:236
 msgid "Rename"
 msgstr "Zmień nazwę"
 
-#: crates/pigoune-app/src/layers_panel.rs:148
-#: crates/pigoune-app/src/layers_panel.rs:504
+#: crates/pigoune-app/src/layers_panel.rs:151
+#: crates/pigoune-app/src/layers_panel.rs:552
 msgid "Show"
 msgstr "Pokaż"
 
-#: crates/pigoune-app/src/layers_panel.rs:150
-#: crates/pigoune-app/src/layers_panel.rs:504
+#: crates/pigoune-app/src/layers_panel.rs:153
+#: crates/pigoune-app/src/layers_panel.rs:552
 msgid "Hide"
 msgstr "Ukryj"
 
-#: crates/pigoune-app/src/layers_panel.rs:153
-#: crates/pigoune-app/src/layers_panel.rs:511
+#: crates/pigoune-app/src/layers_panel.rs:156
+#: crates/pigoune-app/src/layers_panel.rs:559
 msgid "Unlock"
 msgstr "Odblokuj"
 
-#: crates/pigoune-app/src/layers_panel.rs:155
-#: crates/pigoune-app/src/layers_panel.rs:511
+#: crates/pigoune-app/src/layers_panel.rs:158
+#: crates/pigoune-app/src/layers_panel.rs:559
 msgid "Lock"
 msgstr "Zablokuj"
 
-#: crates/pigoune-app/src/layers_panel.rs:344
+#: crates/pigoune-app/src/layers_panel.rs:392
 msgid "No backdrop"
 msgstr "Brak oprawy"
 
-#: crates/pigoune-app/src/layers_panel.rs:357
+#: crates/pigoune-app/src/layers_panel.rs:405
 msgid "Show the Backdrop"
 msgstr "Pokaż oprawę"
 
-#: crates/pigoune-app/src/layers_panel.rs:359
+#: crates/pigoune-app/src/layers_panel.rs:407
 msgid "Hide the Backdrop"
 msgstr "Ukryj oprawę"
 
-#: crates/pigoune-app/src/layers_panel.rs:484
+#: crates/pigoune-app/src/layers_panel.rs:532
 msgid "Drag to Reorder"
 msgstr "Przeciągnij, aby zmienić kolejność"
 
-#: crates/pigoune-app/src/layers_panel.rs:554
+#: crates/pigoune-app/src/layers_panel.rs:605
 #, rust-format
 msgid "{action}: {name}"
 msgstr "{action}: {name}"
@@ -5974,14 +5984,14 @@ msgstr "%-d %B %Y o %H:%M"
 
 #: crates/pigoune-app/ui/asset-preview.blp:13
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:220
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:324
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:329
 #: crates/pigoune-app/ui/editor.blp:118
 msgid "Fit to Window"
 msgstr "Dopasuj do okna"
 
 #: crates/pigoune-app/ui/asset-preview.blp:18
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:225
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:329
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:334
 msgid "Actual Size"
 msgstr "Rzeczywisty rozmiar"
 
@@ -6022,7 +6032,7 @@ msgstr "Powiększenie"
 
 #: crates/pigoune-app/ui/asset-preview.blp:128
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:215
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:319
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:324
 #: crates/pigoune-app/ui/editor.blp:109
 #: crates/pigoune-app/ui/wallpaper-dialog.blp:95
 msgid "Zoom Out"
@@ -6030,7 +6040,7 @@ msgstr "Pomniejsz"
 
 #: crates/pigoune-app/ui/asset-preview.blp:139
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:210
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:314
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:319
 #: crates/pigoune-app/ui/editor.blp:128
 #: crates/pigoune-app/ui/wallpaper-dialog.blp:121
 msgid "Zoom In"
@@ -8104,7 +8114,7 @@ msgid "Blue"
 msgstr "Niebieski"
 
 #: crates/pigoune-app/ui/preferences-dialog.blp:9
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:340
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:345
 msgid "General"
 msgstr "Ogólne"
 
@@ -8554,48 +8564,52 @@ msgid "Edit the Selected Text"
 msgstr "Edytuj zaznaczony tekst"
 
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:269
+msgid "Select All Annotations"
+msgstr "Zaznacz wszystkie adnotacje"
+
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:274
 msgid "Copy the Selected Annotation"
 msgstr "Skopiuj zaznaczoną adnotację"
 
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:274
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:279
 msgid "Paste the Annotation, Even on Another Image"
 msgstr "Wklej adnotację, także na inny obraz"
 
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:279
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:284
 msgid "Duplicate the Selected Annotation"
 msgstr "Powiel zaznaczoną adnotację"
 
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:284
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:289
 msgid "Delete the Selected Annotation"
 msgstr "Usuń zaznaczoną adnotację"
 
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:289
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:294
 msgid "Move the Selected Annotation"
 msgstr "Przesuń zaznaczoną adnotację"
 
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:334
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:339
 msgid "Show or Hide the Editor Panel"
 msgstr "Pokaż lub ukryj panel edytora"
 
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:343
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:348
 msgid "Show Keyboard Shortcuts"
 msgstr "Pokaż skróty klawiszowe"
 
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:348
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:353
 #: crates/pigoune-app/src/shortcuts.rs:325
 msgid "Help"
 msgstr "Pomoc"
 
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:353
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:358
 #: crates/pigoune-app/src/shortcuts.rs:324
 msgid "Preferences"
 msgstr "Preferencje"
 
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:358
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:363
 msgid "Close the Window"
 msgstr "Zamknij okno"
 
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:363
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:368
 #: crates/pigoune-app/src/shortcuts.rs:326
 msgid "Quit"
 msgstr "Zakończ"

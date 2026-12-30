@@ -40,6 +40,10 @@ enum State {
         origin: Point,
         original: Shape,
     },
+    MovingTogether {
+        origin: Point,
+        bounds: Rect,
+    },
     Resizing {
         handle: Handle,
         original: Shape,
@@ -90,9 +94,16 @@ pub struct Turning {
     pub rigid: Option<RigidFrame>,
 }
 
+#[derive(Debug, Clone, Copy)]
+enum StillClick {
+    KeepsOnly(u32),
+    TakesAway(u32),
+}
+
 #[derive(Debug, Clone)]
 pub struct Interaction {
     state: State,
+    still_click: Option<StillClick>,
     pending: Option<Shape>,
     still_at: Option<Point>,
     still_radius: f32,
@@ -106,6 +117,7 @@ impl Default for Interaction {
     fn default() -> Self {
         Self {
             state: State::Idle,
+            still_click: None,
             pending: None,
             still_at: None,
             still_radius: 0.0,
@@ -196,6 +208,9 @@ impl Interaction {
         self.still_radius = reach * STILL_SHARE_OF_REACH;
         if self.acts_as_select(tool) {
             self.still_at = Some(point);
+            if self.temporary_select && tool == Tool::Select {
+                return self.press_to_gather(session, point, reach);
+            }
             return self.press_select(session, point, reach);
         }
         match tool {
@@ -232,12 +247,46 @@ impl Interaction {
             return true;
         }
         if let Some(id) = session.pick(point, reach) {
-            session.select(Some(id));
-            self.begin_move(session, id, point);
+            if session.is_a_group() && session.selection().contains(&id) {
+                self.still_click = Some(StillClick::KeepsOnly(id));
+                self.begin_moving_together(session, point);
+            } else {
+                session.select(Some(id));
+                self.begin_move(session, id, point);
+            }
             return true;
         }
         session.select(None);
         false
+    }
+
+    fn press_to_gather(&mut self, session: &mut EditSession, point: Point, reach: f32) -> bool {
+        if let Some((id, _)) = handle_at(session, point, reach) {
+            self.still_click = Some(StillClick::TakesAway(id));
+            return self.press_select(session, point, reach);
+        }
+        let Some(id) = session.pick(point, reach) else {
+            return false;
+        };
+        if session.selection().contains(&id) {
+            self.still_click = Some(StillClick::TakesAway(id));
+        } else {
+            session.toggle_in_selection(id);
+        }
+        if session.is_a_group() {
+            self.begin_moving_together(session, point);
+        } else {
+            self.begin_move(session, id, point);
+        }
+        true
+    }
+
+    fn begin_moving_together(&mut self, session: &mut EditSession, origin: Point) {
+        if let Some(bounds) = session.group_bounds()
+            && session.begin_moving_together()
+        {
+            self.state = State::MovingTogether { origin, bounds };
+        }
     }
 
     fn begin_move(&mut self, session: &mut EditSession, id: u32, point: Point) {
@@ -301,6 +350,19 @@ impl Interaction {
                 self.guides = guides;
                 session.preview(moved);
             }
+            State::MovingTogether { origin, bounds } => {
+                let (dx, dy) = (point.x - origin.x, point.y - origin.y);
+                let axis = constrained.then(|| Axis::followed_by(dx, dy));
+                let (dx, dy) = Axis::kept(axis, dx, dy);
+                let moved = Rect {
+                    x: bounds.x + dx,
+                    y: bounds.y + dy,
+                    ..*bounds
+                };
+                let (more, guides) = snapped_together(session, moved, snapping, axis);
+                self.guides = guides;
+                session.preview_moving_together(dx + more.0, dy + more.1);
+            }
             State::Rotating {
                 original,
                 pivot,
@@ -308,24 +370,9 @@ impl Interaction {
                 applied,
             } => {
                 let change = angle_to(*pivot, point) - *grabbed;
-                if geometry::turns_by_option(original) {
-                    let turned = geometry::rotation_of(original) + change;
-                    let turned = if constrained {
-                        (turned / ROTATION_STEP).round() * ROTATION_STEP
-                    } else {
-                        turned
-                    };
-                    *applied = half_turn_range(turned);
-                    session.preview(original.with_option("rotation", number_to_value(*applied)));
-                } else {
-                    let change = if constrained {
-                        (change / ROTATION_STEP).round() * ROTATION_STEP
-                    } else {
-                        change
-                    };
-                    *applied = half_turn_range(change);
-                    session.preview(geometry::turned_points(original, *pivot, change));
-                }
+                let (turned, degrees) = turned_by(original, *pivot, change, constrained);
+                *applied = degrees;
+                session.preview(turned);
             }
             State::Resizing {
                 handle,
@@ -349,6 +396,7 @@ impl Interaction {
 
     pub fn release(&mut self, session: &mut EditSession, point: Point) -> Option<u32> {
         self.drag(session, point);
+        let never_moved = self.still_at.take().is_some();
         let mut created = None;
         match std::mem::replace(&mut self.state, State::Idle) {
             State::Idle => {}
@@ -367,9 +415,19 @@ impl Interaction {
                     created = Some(session.add(shape));
                 }
             }
-            State::Moving { .. } | State::Resizing { .. } | State::Rotating { .. } => {
+            State::Moving { .. }
+            | State::MovingTogether { .. }
+            | State::Resizing { .. }
+            | State::Rotating { .. } => {
                 session.end_change();
             }
+        }
+        match self.still_click.take().filter(|_| never_moved) {
+            Some(StillClick::KeepsOnly(id)) => session.select(Some(id)),
+            Some(StillClick::TakesAway(id)) => {
+                session.toggle_in_selection(id);
+            }
+            None => {}
         }
         self.pending = None;
         self.guides.clear();
@@ -392,11 +450,15 @@ impl Interaction {
     pub fn cancel(&mut self, session: &mut EditSession) {
         if matches!(
             self.state,
-            State::Moving { .. } | State::Resizing { .. } | State::Rotating { .. }
+            State::Moving { .. }
+                | State::MovingTogether { .. }
+                | State::Resizing { .. }
+                | State::Rotating { .. }
         ) {
             session.cancel_change();
         }
         self.state = State::Idle;
+        self.still_click = None;
         self.pending = None;
         self.still_at = None;
         self.guides.clear();
@@ -451,6 +513,25 @@ fn angle_to(pivot: Point, point: Point) -> f32 {
     (point.y - pivot.y).atan2(point.x - pivot.x).to_degrees()
 }
 
+fn turned_by(original: &Shape, pivot: Point, change: f32, constrained: bool) -> (Shape, f32) {
+    let stepped = |degrees: f32| {
+        if constrained {
+            (degrees / ROTATION_STEP).round() * ROTATION_STEP
+        } else {
+            degrees
+        }
+    };
+    if geometry::turns_by_option(original) {
+        let degrees = half_turn_range(stepped(geometry::rotation_of(original) + change));
+        let turned = original.with_option("rotation", number_to_value(degrees));
+        (turned, degrees)
+    } else {
+        let change = stepped(change);
+        let turned = geometry::turned_points(original, pivot, change);
+        (turned, half_turn_range(change))
+    }
+}
+
 fn half_turn_range(degrees: f32) -> f32 {
     let mut turned = degrees % 360.0;
     if turned > 180.0 {
@@ -500,27 +581,51 @@ fn snapped(
     if geometry::rotation_of(&shape).abs() > f32::EPSILON {
         return (shape, Vec::new());
     }
+    let ((dx, dy), guides) = shift_to_snap(session, &[moving], bounds, snapping, axis);
+    (geometry::translated(&shape, dx, dy), guides)
+}
+
+fn snapped_together(
+    session: &EditSession,
+    bounds: Rect,
+    snapping: Option<Snapping>,
+    axis: Option<Axis>,
+) -> ((f32, f32), Vec<Guide>) {
+    let is_turned = |shape: &&Shape| geometry::rotation_of(shape).abs() > f32::EPSILON;
+    let Some(snapping) = snapping.filter(|_| !session.selected_shapes().iter().any(is_turned))
+    else {
+        return ((0.0, 0.0), Vec::new());
+    };
+    shift_to_snap(session, &session.selection(), bounds, snapping, axis)
+}
+
+fn shift_to_snap(
+    session: &EditSession,
+    moving: &[u32],
+    bounds: Rect,
+    snapping: Snapping,
+    axis: Option<Axis>,
+) -> ((f32, f32), Vec<Guide>) {
     let others: Vec<Rect> = session
         .document()
         .objects
         .iter()
-        .filter(|object| object.id != moving && object.is_rendered())
+        .filter(|object| !moving.contains(&object.id) && object.is_rendered())
         .filter_map(|object| object.shape())
         .filter(|shape| geometry::rotation_of(shape).abs() <= f32::EPSILON)
         .filter_map(geometry::shape_bounds)
         .collect();
     let mut snap = snapping::snap_move(bounds, &others, snapping);
-    let (dx, dy) = Axis::kept(axis, snap.shift.0, snap.shift.1);
     snap.guides.retain(|guide| match axis {
         Some(Axis::Across) => guide.vertical,
         Some(Axis::Down) => !guide.vertical,
         None => true,
     });
-    (geometry::translated(&shape, dx, dy), snap.guides)
+    (Axis::kept(axis, snap.shift.0, snap.shift.1), snap.guides)
 }
 
 fn handle_at(session: &EditSession, point: Point, reach: f32) -> Option<(u32, Handle)> {
-    let id = session.selected()?;
+    let id = session.selected().filter(|_| !session.is_a_group())?;
     let shape = session
         .document()
         .objects

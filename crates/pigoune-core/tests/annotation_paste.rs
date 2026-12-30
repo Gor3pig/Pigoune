@@ -32,11 +32,16 @@ fn corner(session: &EditSession, id: u32) -> (i32, i32) {
     (whole(at.x), whole(at.y))
 }
 
+fn pasted(session: &mut EditSession, shape: &Shape, area: Rect) -> u32 {
+    assert!(session.paste(std::slice::from_ref(shape), area, 16.0));
+    session.selected().expect("pasted")
+}
+
 #[test]
 fn a_pasted_annotation_keeps_its_place_on_another_image() {
     let mut session = EditSession::new(AnnotationDocument::default());
     let shape = boxed("rectangle", 120.0, 80.0, 60.0, 40.0);
-    let id = session.paste(&shape, WHOLE, 16.0).expect("pasted");
+    let id = pasted(&mut session, &shape, WHOLE);
     assert_eq!(corner(&session, id), (120, 80));
     assert_eq!(session.selected(), Some(id));
     assert!(session.undo());
@@ -50,7 +55,7 @@ fn every_paste_on_the_same_image_can_be_seen() {
     let copied = session.shape_of(first).expect("a shape").clone();
     let corners: Vec<_> = (0..3)
         .map(|_| {
-            let id = session.paste(&copied, WHOLE, 16.0).expect("pasted");
+            let id = pasted(&mut session, &copied, WHOLE);
             corner(&session, id)
         })
         .collect();
@@ -66,7 +71,7 @@ fn an_annotation_from_a_larger_image_is_brought_back_inside() {
         (boxed("rectangle", 380.0, 10.0, 30.0, 30.0), (380, 10)),
         (boxed("rectangle", 900.0, 10.0, 600.0, 30.0), (-100, 10)),
     ] {
-        let id = session.paste(&shape, WHOLE, 16.0).expect("pasted");
+        let id = pasted(&mut session, &shape, WHOLE);
         assert_eq!(corner(&session, id), expected);
     }
     let cropped = Rect {
@@ -76,7 +81,7 @@ fn an_annotation_from_a_larger_image_is_brought_back_inside() {
         height: 100.0,
     };
     let shape = boxed("rectangle", 10.0, 10.0, 20.0, 20.0);
-    let id = session.paste(&shape, cropped, 16.0).expect("pasted");
+    let id = pasted(&mut session, &shape, cropped);
     assert_eq!(corner(&session, id), (200, 100), "inside the crop");
 
     let line = Shape::new(
@@ -87,7 +92,7 @@ fn an_annotation_from_a_larger_image_is_brought_back_inside() {
         },
         Options::new(),
     );
-    let id = session.paste(&line, WHOLE, 16.0).expect("pasted");
+    let id = pasted(&mut session, &line, WHOLE);
     let Geometry::TwoPoints { from, to } = session.shape_of(id).expect("a line").geometry else {
         panic!("a line");
     };
@@ -127,6 +132,6 @@ fn a_pasted_badge_takes_the_next_number() {
     let badge = Shape::new("step", at(50.0), Options::new());
     let first = session.add(badge.with_option("start", number_to_value(4.0)));
     let copied = session.shape_of(first).expect("a badge").clone();
-    let pasted = session.paste(&copied, WHOLE, 16.0).expect("pasted");
+    let pasted = pasted(&mut session, &copied, WHOLE);
     assert_eq!(session.document().ordinal(pasted), Some(5));
 }

@@ -992,6 +992,10 @@ textview.annotation-editor {
   background-color: alpha(@accent_bg_color, 0.2);
 }
 
+.layers-list row.layer-gathered:not(:selected) {
+  background-color: alpha(currentColor, 0.1);
+}
+
 .layers-list row.layer-drop-above {
   box-shadow: inset 0 2px 0 0 @accent_bg_color;
 }

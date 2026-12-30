@@ -8,9 +8,10 @@ use adw::subclass::prelude::*;
 use gettextrs::gettext;
 use gtk::{gdk, gio, glib, graphene, gsk, pango};
 use pigoune_core::annotations::{
-    AnnotationDocument, Color, Crop, CropEditor, CropRatio, CursorKind, EditSession, Geometry,
-    Handle, LayerMove, Options, Point, Rect, STEP, STEP_NUMBER, Shape, Snapping, Tool,
-    ToolDefinition, ToolMemory, Value, bubble_text_box, layer_entries, value_to_color,
+    AnnotationDocument, COLOR, Color, Crop, CropEditor, CropRatio, CursorKind, EditSession,
+    GROUP_SETTINGS, Geometry, Handle, LayerMove, Options, Point, Rect, STEP, STEP_NUMBER, Shape,
+    Snapping, Tool, ToolDefinition, ToolMemory, Value, bubble_text_box, layer_entries,
+    value_to_color,
 };
 use pigoune_core::{AssetId, CompanionPicture, Rgb, write_new_file};
 
@@ -164,7 +165,7 @@ mod imp {
         pub divider_to_restore: Cell<bool>,
         pub last_refusal: Cell<Option<Instant>>,
         pub canvas_description: RefCell<String>,
-        pub copied_annotation: RefCell<Option<(super::Shape, u64)>>,
+        pub copied_annotation: RefCell<Option<(Vec<super::Shape>, u64)>>,
         pub reset_tool_button: RefCell<Option<gtk::Button>>,
         pub divider_dragged: Cell<bool>,
         pub had_room_for_backdrop: Cell<bool>,
@@ -924,13 +925,20 @@ impl PigouneEditor {
                 #[weak(rename_to = editor)]
                 self,
                 move |_| {
-                    let selected = editor.imp().drawing.borrow().session.selected();
-                    if let Some(id) = selected {
-                        editor.layer_action(if duplicate {
-                            LayerAction::Duplicate(id)
+                    let chosen = editor.imp().drawing.borrow().session.selection();
+                    match chosen.as_slice() {
+                        [] => {}
+                        [id] => editor.layer_action(if duplicate {
+                            LayerAction::Duplicate(*id)
                         } else {
-                            LayerAction::Delete(id)
-                        });
+                            LayerAction::Delete(*id)
+                        }),
+                        _ if duplicate => {
+                            editor.duplicate_selection();
+                        }
+                        _ => {
+                            editor.delete_selection();
+                        }
                     }
                 }
             ));
@@ -1017,6 +1025,12 @@ impl PigouneEditor {
                 }
                 imp.drawing.borrow_mut().session.select(Some(id));
             }
+            LayerAction::Gather(id) => {
+                if imp.active_tool.get() != EditorTool::Select {
+                    self.choose_tool(EditorTool::Select);
+                }
+                imp.drawing.borrow_mut().session.toggle_in_selection(id);
+            }
             LayerAction::Rename(id, name) => {
                 imp.drawing.borrow_mut().session.rename(id, name);
             }
@@ -1083,6 +1097,7 @@ impl PigouneEditor {
         LayersView {
             rows,
             selected: drawing.session.selected(),
+            gathered: drawing.session.selection(),
             image: format!("{width} × {height}"),
             crop,
             backdrop: self.backdrop_state(),
@@ -1092,11 +1107,14 @@ impl PigouneEditor {
 
     fn describe_the_canvas(&self, counted: &str) {
         let view = self.layers_view();
-        let selected = view
-            .rows
-            .iter()
-            .find(|row| Some(row.id) == view.selected)
-            .map(|row| gettext("Selected: {name}").replace("{name}", &row.label));
+        let selected = if view.gathered.len() > 1 {
+            Some(selected_together(view.gathered.len()))
+        } else {
+            view.rows
+                .iter()
+                .find(|row| Some(row.id) == view.selected)
+                .map(|row| gettext("Selected: {name}").replace("{name}", &row.label))
+        };
         let description = selected.map_or_else(
             || counted.to_owned(),
             |selected| format!("{selected}. {counted}"),
@@ -1525,25 +1543,28 @@ impl PigouneEditor {
                 .session
                 .selected_state()
                 .is_some_and(|state| !state.hidden)
-            && let Some(shape) = drawing.session.selected_shape()
         {
             let editable = drawing
                 .session
                 .selected_state()
                 .is_some_and(|state| !state.locked);
-            let with_handles = editable && drawing.interaction.acts_as_select(self.current_tool());
-            annotation_render::append_selection(
-                snapshot,
-                shape,
-                whole,
-                scale,
-                &context,
-                with_handles,
-                drawing
-                    .interaction
-                    .turning(annotation_render::HANDLE_REACH_PIXELS / scale)
-                    .as_ref(),
-            );
+            let with_handles = editable
+                && !drawing.session.is_a_group()
+                && drawing.interaction.acts_as_select(self.current_tool());
+            let turning = drawing
+                .interaction
+                .turning(annotation_render::HANDLE_REACH_PIXELS / scale);
+            for shape in drawing.session.selected_shapes() {
+                annotation_render::append_selection(
+                    snapshot,
+                    shape,
+                    whole,
+                    scale,
+                    &context,
+                    with_handles,
+                    turning.as_ref(),
+                );
+            }
         }
     }
 
@@ -1557,7 +1578,7 @@ impl PigouneEditor {
     async fn choose_a_free_color(&self, id: &'static str) {
         self.stop_picking();
         let target = self.painted_target();
-        let Some(definition) = target.0.and_then(pigoune_core::annotations::definition) else {
+        let Some(definition) = target.0.and_then(definition_of_the_panel) else {
             return;
         };
         let current = self
@@ -1610,9 +1631,9 @@ impl PigouneEditor {
         }
     }
 
-    fn painted_target(&self) -> (Option<&'static str>, Option<u32>, u64) {
+    fn painted_target(&self) -> (Option<&'static str>, Vec<u32>, u64) {
         let imp = self.imp();
-        let selected = imp.drawing.borrow().session.selected();
+        let selected = imp.drawing.borrow().session.selection();
         (imp.panel_kind.get(), selected, imp.draft_generation.get())
     }
 
@@ -2070,12 +2091,15 @@ impl PigouneEditor {
     fn edit_selected_text(&self) -> bool {
         let id = {
             let drawing = self.imp().drawing.borrow();
-            drawing.session.selected().filter(|id| {
-                drawing
-                    .session
-                    .shape_of(*id)
-                    .is_some_and(|s| matches!(s.kind.as_str(), "text" | "bubble"))
-            })
+            let chosen = drawing.session.selected();
+            chosen
+                .filter(|_| !drawing.session.is_a_group())
+                .filter(|id| {
+                    drawing
+                        .session
+                        .shape_of(*id)
+                        .is_some_and(|s| matches!(s.kind.as_str(), "text" | "bubble"))
+                })
         };
         id.is_some_and(|id| {
             self.edit_text(id);
@@ -2622,6 +2646,10 @@ impl PigouneEditor {
                 self.copy_the_selected_annotation();
                 true
             }
+            gdk::Key::a | gdk::Key::A if held(modifiers) == gdk::ModifierType::CONTROL_MASK => {
+                self.select_every_annotation();
+                true
+            }
             gdk::Key::v | gdk::Key::V if self.pastes_an_annotation(key, modifiers) => {
                 if !self.is_repeated(key) {
                     self.paste_the_annotation();
@@ -2704,6 +2732,18 @@ impl PigouneEditor {
             .is_some_and(|(last, at)| last == key && now.duration_since(at) < KEY_REPEAT_DELAY)
     }
 
+    fn select_every_annotation(&self) {
+        let imp = self.imp();
+        if self.is_cropping() {
+            return;
+        }
+        if imp.active_tool.get() != EditorTool::Select {
+            self.choose_tool(EditorTool::Select);
+        }
+        imp.drawing.borrow_mut().session.select_all();
+        self.after_edit();
+    }
+
     pub fn pastes_an_annotation(&self, key: gdk::Key, modifiers: gdk::ModifierType) -> bool {
         self.is_mapped()
             && key.to_lower() == gdk::Key::v
@@ -2713,19 +2753,31 @@ impl PigouneEditor {
 
     fn copy_the_selected_annotation(&self) {
         let imp = self.imp();
-        let selected = imp.drawing.borrow().session.selected_shape().cloned();
-        if let Some(shape) = selected {
-            let image = imp.draft_generation.get();
-            imp.copied_annotation.replace(Some((shape, image)));
-            self.notice(&gettext("Annotation copied"));
-        } else {
+        let selected: Vec<Shape> = imp
+            .drawing
+            .borrow()
+            .session
+            .selected_shapes()
+            .into_iter()
+            .cloned()
+            .collect();
+        if selected.is_empty() {
             self.notice(&gettext("Select the annotation to copy first"));
+            return;
         }
+        let copied = if selected.len() == 1 {
+            gettext("Annotation copied")
+        } else {
+            gettext("Annotations copied: {count}").replace("{count}", &selected.len().to_string())
+        };
+        let image = imp.draft_generation.get();
+        imp.copied_annotation.replace(Some((selected, image)));
+        self.notice(&copied);
     }
 
     fn paste_the_annotation(&self) {
         let imp = self.imp();
-        let Some((mut shape, image)) = imp.copied_annotation.borrow().clone() else {
+        let Some((mut shapes, image)) = imp.copied_annotation.borrow().clone() else {
             return;
         };
         if self.is_cropping() {
@@ -2736,12 +2788,14 @@ impl PigouneEditor {
         }
         let (width, height) = imp.image_size.get();
         if image != imp.draft_generation.get() {
-            shape = shape.hiding_as_much_as_a_new_one(width.min(height));
+            for shape in &mut shapes {
+                *shape = shape.hiding_as_much_as_a_new_one(width.min(height));
+            }
         }
         {
             let mut drawing = imp.drawing.borrow_mut();
             let area = visible_area((width, height), drawing.session.crop());
-            drawing.session.paste(&shape, area, DUPLICATE_OFFSET);
+            drawing.session.paste(&shapes, area, DUPLICATE_OFFSET);
         }
         self.after_edit();
     }
@@ -2873,8 +2927,8 @@ impl PigouneEditor {
     }
 
     fn rename_selected_layer(&self) -> bool {
-        let selected = self.imp().drawing.borrow().session.selected();
-        selected.is_some_and(|id| {
+        let chosen = self.imp().drawing.borrow().session.selection();
+        <[u32; 1]>::try_from(chosen).is_ok_and(|[id]| {
             self.start_renaming(id);
             true
         })
@@ -2917,12 +2971,14 @@ impl PigouneEditor {
             gdk::Key::Up => (0.0, -step),
             _ => (0.0, step),
         };
-        let done = self
-            .imp()
-            .drawing
-            .borrow_mut()
-            .session
-            .nudge_selected(dx, dy);
+        let done = {
+            let session = &mut self.imp().drawing.borrow_mut().session;
+            if session.is_a_group() {
+                session.nudge_together(dx, dy)
+            } else {
+                session.nudge_selected(dx, dy)
+            }
+        };
         if done {
             self.after_edit();
         }
@@ -2930,13 +2986,14 @@ impl PigouneEditor {
     }
 
     fn duplicate_selection(&self) -> bool {
-        let done = self
-            .imp()
-            .drawing
-            .borrow_mut()
-            .session
-            .duplicate_selected(DUPLICATE_OFFSET)
-            .is_some();
+        let done = {
+            let session = &mut self.imp().drawing.borrow_mut().session;
+            if session.is_a_group() {
+                session.duplicate_together(DUPLICATE_OFFSET)
+            } else {
+                session.duplicate_selected(DUPLICATE_OFFSET).is_some()
+            }
+        };
         if done {
             self.after_edit();
         }
@@ -2944,7 +3001,14 @@ impl PigouneEditor {
     }
 
     fn delete_selection(&self) -> bool {
-        let done = self.imp().drawing.borrow_mut().session.remove_selected();
+        let done = {
+            let session = &mut self.imp().drawing.borrow_mut().session;
+            if session.is_a_group() {
+                session.remove_together()
+            } else {
+                session.remove_selected()
+            }
+        };
         if done {
             self.after_edit();
         }
@@ -2995,6 +3059,19 @@ impl PigouneEditor {
             return None;
         }
         let drawing = self.imp().drawing.borrow();
+        if drawing.session.is_a_group() {
+            let has_a_color = |shape: &&Shape| {
+                shape
+                    .definition()
+                    .is_some_and(|definition| definition.spec(COLOR.id).is_some())
+            };
+            return drawing
+                .session
+                .selected_shapes()
+                .iter()
+                .any(has_a_color)
+                .then_some(GROUP_SETTINGS.kind);
+        }
         if let Some(shape) = drawing.session.selected_shape() {
             return shape.definition().map(|definition| definition.kind);
         }
@@ -3025,7 +3102,25 @@ impl PigouneEditor {
 
     fn target_options(&self, definition: &'static ToolDefinition) -> Options {
         let imp = self.imp();
-        match imp.drawing.borrow().session.selected_shape() {
+        let drawing = imp.drawing.borrow();
+        if definition.kind == GROUP_SETTINGS.kind {
+            let mut options = Options::new();
+            let shown = drawing
+                .session
+                .selected_shapes()
+                .into_iter()
+                .rev()
+                .find_map(|shape| {
+                    let definition = shape.definition()?;
+                    definition.spec(COLOR.id)?;
+                    complete_options(definition, shape).get(COLOR.id).cloned()
+                });
+            if let Some(color) = shown {
+                options.set(COLOR.id, color);
+            }
+            return options;
+        }
+        match drawing.session.selected_shape() {
             Some(shape) if shape.kind == definition.kind => complete_options(definition, shape),
             _ => imp.tool_memory.borrow().options(definition),
         }
@@ -3034,7 +3129,7 @@ impl PigouneEditor {
     fn update_panel(&self) {
         let imp = self.imp();
         let kind = self.target_kind();
-        let definition = kind.and_then(pigoune_core::annotations::definition);
+        let definition = kind.and_then(definition_of_the_panel);
         if imp.panel_kind.get() != kind {
             for row in imp.option_rows.take() {
                 imp.style_group.remove(&row.widget);
@@ -3069,7 +3164,10 @@ impl PigouneEditor {
         let Some(definition) = definition else {
             return;
         };
-        if let Some(tool) = kind.and_then(EditorTool::from_kind) {
+        let gathered = imp.drawing.borrow().session.selection().len();
+        if gathered > 1 {
+            imp.style_group.set_title(&selected_together(gathered));
+        } else if let Some(tool) = kind.and_then(EditorTool::from_kind) {
             let for_selection = imp.drawing.borrow().session.selected().is_some();
             imp.style_group.set_title(&if for_selection {
                 tool.label()
@@ -3117,11 +3215,7 @@ impl PigouneEditor {
 
     fn reset_the_tool(&self) {
         let imp = self.imp();
-        let Some(definition) = imp
-            .panel_kind
-            .get()
-            .and_then(pigoune_core::annotations::definition)
-        else {
+        let Some(definition) = imp.panel_kind.get().and_then(definition_of_the_panel) else {
             return;
         };
         imp.tool_memory.borrow_mut().forget(definition);
@@ -3170,7 +3264,7 @@ impl PigouneEditor {
         let Some(kind) = imp.panel_kind.get() else {
             return;
         };
-        let Some(definition) = pigoune_core::annotations::definition(kind) else {
+        let Some(definition) = definition_of_the_panel(kind) else {
             return;
         };
         let kept = (id == STEP_NUMBER.id).then(|| self.step_number_to_keep(value));
@@ -3183,7 +3277,9 @@ impl PigouneEditor {
                 .selected_shape()
                 .map(|shape| shape.kind.clone());
             let mut memory = imp.tool_memory.borrow_mut();
-            if selected_kind.as_deref() != Some(kind) {
+            if kind == GROUP_SETTINGS.kind {
+                drawing.session.set_option_together(id, value);
+            } else if selected_kind.as_deref() != Some(kind) {
                 memory.choose(definition, id, value);
             } else if drawing.session.set_option_on_selected(id, value.clone()) {
                 memory.follow_annotation(definition, id, value);
@@ -3378,3 +3474,15 @@ pub mod panel_tests;
 #[cfg(test)]
 #[path = "editor_backdrop_tests.rs"]
 pub mod backdrop_tests;
+
+fn selected_together(count: usize) -> String {
+    gettext("Selected annotations: {count}").replace("{count}", &count.to_string())
+}
+
+fn definition_of_the_panel(kind: &str) -> Option<&'static ToolDefinition> {
+    if kind == GROUP_SETTINGS.kind {
+        Some(&GROUP_SETTINGS)
+    } else {
+        pigoune_core::annotations::definition(kind)
+    }
+}

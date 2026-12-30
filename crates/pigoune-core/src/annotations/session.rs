@@ -9,6 +9,8 @@ use super::{
     Point, Rect, SEED_OPTION, Shape, seed_for_object,
 };
 
+mod group;
+
 const HISTORY_LIMIT: usize = 500;
 
 #[derive(Debug, Clone)]
@@ -43,12 +45,14 @@ enum Edit {
         before: ObjectState,
         after: ObjectState,
     },
+    Together(Vec<Self>),
 }
 
 #[derive(Debug, Clone)]
 struct Gesture {
     id: u32,
     before: Shape,
+    others: Vec<(u32, Shape)>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,12 +83,14 @@ impl fmt::Debug for Measurer {
 enum Series {
     Option { object: u32, option: String },
     Dressing,
+    Together(String),
 }
 
 #[derive(Debug, Clone)]
 pub struct EditSession {
     document: AnnotationDocument,
     selected: Option<u32>,
+    others: Vec<u32>,
     undo: Vec<Edit>,
     redo: Vec<Edit>,
     gesture: Option<Gesture>,
@@ -101,6 +107,7 @@ impl EditSession {
         Self {
             document,
             selected: None,
+            others: Vec::new(),
             undo: Vec::new(),
             redo: Vec::new(),
             gesture: None,
@@ -183,11 +190,12 @@ impl EditSession {
     }
 
     pub fn select(&mut self, id: Option<u32>) {
-        if id != self.selected {
+        if id != self.selected || self.is_a_group() {
             self.nudging = None;
             self.option_series = None;
         }
-        self.selected = id.filter(|id| self.shape_of(*id).is_some());
+        let known = id.filter(|id| self.shape_of(*id).is_some());
+        self.choose(known);
     }
 
     #[must_use]
@@ -216,7 +224,8 @@ impl EditSession {
         let Some(shape) = object.shape() else {
             return false;
         };
-        let mode = if self.selected == Some(object.id) {
+        let is_chosen = self.selected == Some(object.id) || self.others.contains(&object.id);
+        let mode = if is_chosen {
             HitMode::Body
         } else {
             HitMode::Outline
@@ -349,7 +358,7 @@ impl EditSession {
         let index = self.document.objects.len();
         self.document.objects.push(object.clone());
         self.record(Edit::Added { index, object });
-        self.selected = Some(id);
+        self.choose(Some(id));
         id
     }
 
@@ -380,7 +389,7 @@ impl EditSession {
     #[must_use]
     pub fn can_move_selected(&self, movement: LayerMove) -> bool {
         self.selected
-            .is_some_and(|id| self.can_move_object(id, movement))
+            .is_some_and(|id| !self.is_a_group() && self.can_move_object(id, movement))
     }
 
     pub fn move_object(&mut self, id: u32, movement: LayerMove) -> bool {
@@ -396,8 +405,10 @@ impl EditSession {
     }
 
     pub fn move_selected(&mut self, movement: LayerMove) -> bool {
-        self.selected
-            .is_some_and(|id| self.move_object(id, movement))
+        self.can_move_selected(movement)
+            && self
+                .selected
+                .is_some_and(|id| self.move_object(id, movement))
     }
 
     pub fn reorder_next_to(&mut self, id: u32, target: u32, above: bool) -> bool {
@@ -487,48 +498,8 @@ impl EditSession {
         let index = position + 1;
         self.document.objects.insert(index, object.clone());
         self.record(Edit::Added { index, object });
-        self.selected = Some(new_id);
+        self.choose(Some(new_id));
         Some(new_id)
-    }
-
-    pub fn paste(&mut self, copied: &Shape, area: Rect, step: f32) -> Option<u32> {
-        if self.gesture.is_some() {
-            return None;
-        }
-        let mut shape = self.brought_into(&copied.without_a_chosen_number(), area);
-        while self.document.objects.iter().any(|object| {
-            object
-                .shape()
-                .is_some_and(|other| other.kind == shape.kind && other.geometry == shape.geometry)
-        }) {
-            shape = geometry::translated(&shape, step, step);
-        }
-        let new_id = self.document.reserve_id();
-        let object = AnnotationObject::new(new_id, shape);
-        let index = self.document.objects.len();
-        self.document.objects.push(object.clone());
-        self.record(Edit::Added { index, object });
-        self.selected = Some(new_id);
-        Some(new_id)
-    }
-
-    fn brought_into(&self, shape: &Shape, area: Rect) -> Shape {
-        let Some(bounds) = self.bounds_of(shape) else {
-            return shape.clone();
-        };
-        let along = |start: f32, length: f32, from: f32, room: f32| {
-            let middle = start + length / 2.0;
-            if (from..=from + room).contains(&middle) {
-                0.0
-            } else if length >= room {
-                from + room / 2.0 - middle
-            } else {
-                start.clamp(from, from + room - length) - start
-            }
-        };
-        let dx = along(bounds.x, bounds.width, area.x, area.width);
-        let dy = along(bounds.y, bounds.height, area.y, area.height);
-        geometry::translated(shape, dx, dy)
     }
 
     pub fn duplicate_selected(&mut self, offset: f32) -> Option<u32> {
@@ -551,9 +522,7 @@ impl EditSession {
             return false;
         };
         let object = self.document.objects.remove(index);
-        if self.selected == Some(id) {
-            self.selected = None;
-        }
+        self.leave_the_group(id);
         self.record(Edit::Removed { index, object });
         true
     }
@@ -586,7 +555,11 @@ impl EditSession {
         if before == after {
             return false;
         }
+        let stays_in_the_group = !after.hidden && !after.locked;
         self.record(Edit::Flagged { id, before, after });
+        if self.is_a_group() && !stays_in_the_group {
+            self.leave_the_group(id);
+        }
         true
     }
 
@@ -598,7 +571,11 @@ impl EditSession {
             return false;
         };
         self.option_series = None;
-        self.gesture = Some(Gesture { id, before });
+        self.gesture = Some(Gesture {
+            id,
+            before,
+            others: Vec::new(),
+        });
         true
     }
 
@@ -614,6 +591,9 @@ impl EditSession {
         let Some(gesture) = self.gesture.take() else {
             return false;
         };
+        if !gesture.others.is_empty() {
+            return self.end_moving_together(gesture);
+        }
         let Some(after) = self.shape_of(gesture.id).cloned() else {
             return false;
         };
@@ -631,6 +611,9 @@ impl EditSession {
     pub fn cancel_change(&mut self) {
         if let Some(gesture) = self.gesture.take() {
             self.set_shape(gesture.id, gesture.before);
+            for (id, before) in gesture.others {
+                self.set_shape(id, before);
+            }
         }
     }
 
@@ -792,13 +775,11 @@ impl EditSession {
             (Edit::Added { index, object }, false) | (Edit::Removed { index, object }, true) => {
                 let index = (*index).min(self.document.objects.len());
                 self.document.objects.insert(index, object.clone());
-                self.selected = Some(object.id);
+                self.choose(Some(object.id));
             }
             (Edit::Added { object, .. }, true) | (Edit::Removed { object, .. }, false) => {
                 self.document.objects.retain(|other| other.id != object.id);
-                if self.selected == Some(object.id) {
-                    self.selected = None;
-                }
+                self.leave_the_group(object.id);
             }
             (Edit::Reordered { from, to }, backwards) => {
                 let (source, target) = if backwards {
@@ -812,7 +793,7 @@ impl EditSession {
                     self.document
                         .objects
                         .insert(target.min(self.document.objects.len()), object);
-                    self.selected = Some(id);
+                    self.choose(Some(id));
                 }
             }
             (Edit::Cropped { before, after }, _) => {
@@ -826,12 +807,13 @@ impl EditSession {
                 if let Some(object) = self.document.objects.iter_mut().find(|o| o.id == *id) {
                     object.state = if backwards { before } else { after }.clone();
                 }
-                self.selected = Some(*id);
+                self.choose(Some(*id));
             }
+            (Edit::Together(edits), backwards) => self.apply_together(edits, backwards),
             (Edit::Changed { id, before, after }, _) => {
                 let shape = if backwards { before } else { after };
                 self.set_shape(*id, shape.clone());
-                self.selected = Some(*id);
+                self.choose(Some(*id));
             }
         }
     }

@@ -194,6 +194,14 @@ pub const SHADOW: OptionSpec = OptionSpec {
     shown_if: None,
 };
 
+pub const GROUP_SETTINGS: ToolDefinition = ToolDefinition {
+    kind: "group",
+    geometry: GeometryKind::Box,
+    outline: Outline::Region,
+    hides_content: false,
+    options: &[COLOR],
+};
+
 pub const RECTANGLE: ToolDefinition = ToolDefinition {
     kind: "rectangle",
     geometry: GeometryKind::Box,

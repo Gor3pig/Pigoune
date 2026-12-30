@@ -6,6 +6,7 @@ use gtk::prelude::*;
 use gtk::{gdk, gio, glib, graphene};
 use pigoune_core::annotations::LayerMove;
 
+use crate::held_modifiers::held;
 use crate::rename_click::{NameClick, starts_renaming};
 
 const HANDLE_ICON: &str = "list-drag-handle-symbolic";
@@ -22,6 +23,7 @@ const SCROLL_STEP: f64 = 14.0;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LayerAction {
     Select(u32),
+    Gather(u32),
     Rename(u32, Option<String>),
     Duplicate(u32),
     Delete(u32),
@@ -96,6 +98,7 @@ impl SelectedPlace {
 pub struct LayersView {
     pub rows: Vec<LayerRow>,
     pub selected: Option<u32>,
+    pub gathered: Vec<u32>,
     pub image: String,
     pub crop: String,
     pub backdrop: BackdropState,
@@ -238,6 +241,7 @@ impl LayersPanel {
             .is_some_and(|shown| shown.same_structure(&view));
         if same {
             self.select_in_list(view.selected);
+            self.mark_gathered(&view.gathered);
             self.mark_backdrop(view.backdrop_is_open);
             self.shown.replace(Some(view));
             return;
@@ -277,7 +281,51 @@ impl LayersPanel {
         self.kinds.borrow_mut().push(RowKind::Backdrop);
         self.syncing.set(false);
         self.select_in_list(view.selected);
+        self.mark_gathered(&view.gathered);
         self.mark_backdrop(view.backdrop_is_open);
+    }
+
+    #[cfg(test)]
+    pub fn marked_rows(&self) -> usize {
+        std::iter::successors(self.list.first_child(), WidgetExt::next_sibling)
+            .filter_map(|child| child.downcast::<gtk::ListBoxRow>().ok())
+            .filter(|row| row.is_selected() || row.has_css_class("layer-gathered"))
+            .count()
+    }
+
+    fn mark_gathered(&self, gathered: &[u32]) {
+        for (index, kind) in self.kinds.borrow().iter().enumerate() {
+            let RowKind::Annotation(id) = kind else {
+                continue;
+            };
+            let row = i32::try_from(index)
+                .ok()
+                .and_then(|index| self.list.row_at_index(index));
+            let Some(row) = row.filter(|row| !row.is_selected()) else {
+                continue;
+            };
+            let is_gathered = gathered.contains(id);
+            if is_gathered {
+                row.add_css_class("layer-gathered");
+            } else {
+                row.remove_css_class("layer-gathered");
+            }
+            row.update_state(&[gtk::accessible::State::Selected(Some(is_gathered))]);
+        }
+    }
+
+    fn gather_with_control(&self, row: &gtk::ListBoxRow, id: u32) {
+        let click = gtk::GestureClick::new();
+        click.set_button(gdk::BUTTON_PRIMARY);
+        click.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let dispatch = self.dispatch.clone();
+        click.connect_pressed(move |gesture, _, _, _| {
+            if held(gesture.current_event_state()) == gdk::ModifierType::CONTROL_MASK {
+                gesture.set_state(gtk::EventSequenceState::Claimed);
+                dispatch(LayerAction::Gather(id));
+            }
+        });
+        row.add_controller(click);
     }
 
     fn mark_backdrop(&self, is_open: bool) {
@@ -515,6 +563,9 @@ impl LayersPanel {
         self.labels.borrow_mut().push((layer.id, label.clone()));
         self.watch_renaming(&label, layer);
         self.attach_menu(&row, layer.id, layer.state());
+        if movable && !layer.hidden {
+            self.gather_with_control(&row, layer.id);
+        }
         self.watch_name_clicks(&content, &row, &label, layer.id);
         if movable {
             Self::attach_drag(&row, &handle, layer.id, |_, _| true);
@@ -822,6 +873,7 @@ pub mod tests {
                 })
                 .collect(),
             selected,
+            gathered: selected.into_iter().collect(),
             image: "1200 x 800".to_owned(),
             crop: "Not cropped".to_owned(),
             backdrop: BackdropState::Absent,
