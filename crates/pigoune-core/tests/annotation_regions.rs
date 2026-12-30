@@ -593,7 +593,7 @@ fn strokes_texts_and_badges_start_larger_on_a_large_image() {
             ("text", "font_size", font),
             ("step", "size", badge),
             ("highlighter", "width", highlight),
-            ("arrow", "width", 6.0),
+            ("arrow", "width", width),
         ] {
             let tool = definition(kind).expect("tool");
             let options = tool.starting_options(shortest_side);

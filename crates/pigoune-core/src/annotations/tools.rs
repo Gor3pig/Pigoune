@@ -62,7 +62,7 @@ impl ToolDefinition {
     pub fn starting_options(&self, shortest_side: u32) -> Options {
         let mut options = Options::defaults(self.options);
         for spec in self.options {
-            if let Some(usual_side) = self.side_suited_to(spec)
+            if let Some(usual_side) = side_suited_to(spec)
                 && let (DefaultValue::Number(usual), OptionKind::Number { max, .. }) =
                     (spec.default, spec.kind)
             {
@@ -73,14 +73,14 @@ impl ToolDefinition {
         }
         options
     }
+}
 
-    fn side_suited_to(&self, spec: &OptionSpec) -> Option<f64> {
-        if [RADIUS.id, CELL.id].contains(&spec.id) {
-            return Some(SIDE_HIDDEN_BY_THE_DEFAULTS);
-        }
-        let sets_a_size = [WIDTH.id, BADGE_SIZE.id, FONT_SIZE.id].contains(&spec.id);
-        (sets_a_size && self.kind != ARROW.kind).then_some(SIDE_READABLE_WITH_THE_DEFAULTS)
+fn side_suited_to(spec: &OptionSpec) -> Option<f64> {
+    if [RADIUS.id, CELL.id].contains(&spec.id) {
+        return Some(SIDE_HIDDEN_BY_THE_DEFAULTS);
     }
+    let sets_a_size = [WIDTH.id, BADGE_SIZE.id, FONT_SIZE.id].contains(&spec.id);
+    sets_a_size.then_some(SIDE_READABLE_WITH_THE_DEFAULTS)
 }
 
 const SIDE_HIDDEN_BY_THE_DEFAULTS: f64 = 800.0;
