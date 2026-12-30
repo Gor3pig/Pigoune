@@ -7,7 +7,7 @@ use gtk::glib;
 use crate::chart_slices::ratio;
 use crate::window::PigouneWindow;
 
-const MEASURED_EVERY: Duration = Duration::from_secs(2);
+pub(crate) const MEASURED_EVERY: Duration = Duration::from_secs(2);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AnalysisProgress {

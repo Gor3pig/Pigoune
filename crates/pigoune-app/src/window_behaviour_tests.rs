@@ -5815,6 +5815,7 @@ fn a_picture_that_cannot_be_kept_never_stops_the_draft() {
     let draft = crate::capture_draft::Draft::standard();
     editor.open_texture(&stripes());
     window.show_editor();
+    pump_until(|| draft.has_original());
     assert!(editor.flush_draft());
     let obstacle = draft.folder().join("companion.unfinished");
     std::fs::create_dir(&obstacle).expect("an obstacle");

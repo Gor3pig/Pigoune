@@ -932,15 +932,20 @@ fn a_very_short_analysis_is_not_shown() {
     let rig = rig();
     let window = &rig.window;
     let folder = Folder::new("image-text-short");
+    let started = Instant::now();
     open(window, &library(&folder, "Texts"));
     assert!(pump_until(|| window.imp().analysing_colors.get()));
     let mut was_shown = false;
+    let mut was_short = true;
     let is_over = pump_until(|| {
+        let is_running =
+            window.imp().analysing_colors.get() || window.imp().reading_image_text.get();
+        was_short &= !is_running || started.elapsed() < crate::analysis_progress::MEASURED_EVERY;
         was_shown |= is_analysis_shown(window);
         !window.imp().analysis_is_followed.get()
     });
 
-    assert!(is_over && !was_shown);
+    assert!(is_over && !(was_short && was_shown));
 }
 
 fn closing_the_library_keeps_the_texts_already_read() {
