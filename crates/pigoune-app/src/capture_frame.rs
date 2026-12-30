@@ -3,7 +3,10 @@ use gtk::{gdk, graphene, gsk};
 use pigoune_core::annotations::{CaptureFrame, DressedFrame, Edges};
 
 use crate::frame_pen::{Block, Pen};
-use crate::{frame_devices, frame_effects, frame_paper, frame_windows};
+use crate::{
+    frame_apps, frame_boards, frame_devices, frame_effects, frame_paper, frame_screens,
+    frame_windows,
+};
 
 const MISSING_CAPTURE: gdk::RGBA = gdk::RGBA::new(0.871, 0.871, 0.875, 1.0);
 
@@ -113,6 +116,29 @@ fn casting_shadow(frame: CaptureFrame, placement: &Placement) -> Vec<gsk::Rounde
         CaptureFrame::Retro | CaptureFrame::Painting | CaptureFrame::Film => {
             vec![card.rounded(unit * 0.4)]
         }
+        CaptureFrame::CodeEditor => vec![card.rounded(unit * frame_apps::CODE_CORNERS)],
+        CaptureFrame::VideoPlayer => vec![card.rounded(placement.top_radius)],
+        CaptureFrame::SketchedWindow => {
+            vec![frame_apps::sketched_sheet(placement).rounded(unit * frame_apps::SKETCH_CORNERS)]
+        }
+        CaptureFrame::Television => {
+            vec![frame_screens::cabinet(placement).rounded(unit * frame_screens::CABINET_CORNERS)]
+        }
+        CaptureFrame::Console => vec![card.rounded(frame_screens::console_corners(placement))],
+        CaptureFrame::ProjectionScreen => vec![
+            frame_screens::case(placement).rounded(unit * frame_screens::CASE_CORNERS),
+            frame_screens::canvas(placement).rounded(0.0),
+        ],
+        CaptureFrame::CorkBoard => vec![card.rounded(unit * frame_boards::CORK_CORNERS)],
+        CaptureFrame::Chalkboard => vec![
+            frame_boards::board(placement).rounded(unit * frame_boards::BOARD_CORNERS),
+            frame_boards::ledge(placement).rounded(unit * frame_boards::LEDGE_CORNERS),
+        ],
+        CaptureFrame::Folder => {
+            vec![frame_boards::folder_front(placement).rounded(unit * frame_boards::FOLDER_CORNERS)]
+        }
+        CaptureFrame::Neon => vec![card.rounded(unit * frame_effects::NEON_CORNERS)],
+        CaptureFrame::Comic => vec![frame_effects::comic_box(placement).rounded(unit * 0.4)],
     }
 }
 
@@ -166,6 +192,17 @@ fn append_body(pen: &Pen, frame: CaptureFrame, placement: &Placement) {
         CaptureFrame::Film => frame_paper::film(pen, placement),
         CaptureFrame::Stamp => frame_paper::stamp(pen, placement),
         CaptureFrame::DoubleOutline => frame_effects::inner_outline(pen, placement),
+        CaptureFrame::CodeEditor => frame_apps::code_editor(pen, placement),
+        CaptureFrame::VideoPlayer => frame_apps::video_player(pen, placement),
+        CaptureFrame::SketchedWindow => frame_apps::sketched_window(pen, placement),
+        CaptureFrame::Television => frame_screens::television(pen, placement),
+        CaptureFrame::Console => frame_screens::console(pen, placement),
+        CaptureFrame::ProjectionScreen => frame_screens::projection_screen(pen, placement),
+        CaptureFrame::CorkBoard => frame_boards::cork_board(pen, placement),
+        CaptureFrame::Chalkboard => frame_boards::chalkboard(pen, placement),
+        CaptureFrame::Folder => frame_boards::folder(pen, placement),
+        CaptureFrame::Neon => frame_effects::neon(pen, placement),
+        CaptureFrame::Comic => frame_effects::comic(pen, placement),
     }
 }
 

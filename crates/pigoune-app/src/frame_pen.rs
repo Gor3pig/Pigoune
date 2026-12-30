@@ -73,6 +73,19 @@ impl Block {
     }
 }
 
+pub fn polygon(points: &[(f32, f32)]) -> gsk::Path {
+    let builder = gsk::PathBuilder::new();
+    let mut points = points.iter();
+    if let Some((x, y)) = points.next() {
+        builder.move_to(*x, *y);
+    }
+    for (x, y) in points {
+        builder.line_to(*x, *y);
+    }
+    builder.close();
+    builder.to_path()
+}
+
 pub struct Pen<'pen> {
     pub snapshot: &'pen gtk::Snapshot,
 }

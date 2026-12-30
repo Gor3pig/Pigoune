@@ -295,6 +295,33 @@ fn the_corners_of_a_frame_never_reach_the_capture() {
 }
 
 #[test]
+fn a_video_player_rounds_only_the_corners_above_its_bar() {
+    let placed = Dressing::new(gradient(), 8, 16, 0)
+        .with_frame(CaptureFrame::VideoPlayer)
+        .frame(1000, 800);
+    assert_eq!((placed.top_radius, placed.radius), (16.0, 0.0));
+    let bar = placed.around.bottom;
+    assert!(bar > 0.0 && placed.around.top == 0.0);
+    let roundest = Dressing::new(gradient(), 8, LARGEST_CORNERS, 0)
+        .with_frame(CaptureFrame::VideoPlayer)
+        .frame(1000, 800);
+    assert!(roundest.top_radius <= bar);
+}
+
+#[test]
+fn a_console_puts_its_buttons_where_the_capture_leaves_room() {
+    let around = |width, height| {
+        Dressing::new(gradient(), 8, 0, 0)
+            .with_frame(CaptureFrame::Console)
+            .frame(width, height)
+            .around
+    };
+    let (wide, square, tall) = (around(1600, 1000), around(900, 900), around(900, 1800));
+    assert!(wide.left > wide.bottom && square.left > square.bottom);
+    assert!(tall.bottom > tall.left && tall.left > 0.0);
+}
+
+#[test]
 fn the_frame_is_written_only_when_it_was_chosen() {
     let document = dressed(Dressing::new(gradient(), 8, 16, 55));
     assert!(!document.to_json().expect("written").contains("frame"));

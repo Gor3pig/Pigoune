@@ -5,6 +5,7 @@ use super::Edges;
 const BAR: f64 = 5.0;
 const PHONE_CORNERS: f64 = 3.4;
 const TABLET_CORNERS: f64 = 1.0;
+const TELEVISION_CORNERS: f64 = 4.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -33,6 +34,17 @@ pub enum CaptureFrame {
     DoubleOutline,
     Stack,
     Viewfinder,
+    CodeEditor,
+    VideoPlayer,
+    SketchedWindow,
+    Television,
+    Console,
+    ProjectionScreen,
+    CorkBoard,
+    Chalkboard,
+    Folder,
+    Neon,
+    Comic,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,12 +70,18 @@ impl FrameFamily {
                 CaptureFrame::TabbedBrowser,
                 CaptureFrame::Terminal,
                 CaptureFrame::Retro,
+                CaptureFrame::CodeEditor,
+                CaptureFrame::VideoPlayer,
+                CaptureFrame::SketchedWindow,
             ],
             Self::Devices => &[
                 CaptureFrame::Laptop,
                 CaptureFrame::Desktop,
                 CaptureFrame::Tablet,
                 CaptureFrame::Phone,
+                CaptureFrame::Television,
+                CaptureFrame::Console,
+                CaptureFrame::ProjectionScreen,
             ],
             Self::Paper => &[
                 CaptureFrame::InstantPhoto,
@@ -72,12 +90,17 @@ impl FrameFamily {
                 CaptureFrame::Notebook,
                 CaptureFrame::Film,
                 CaptureFrame::Stamp,
+                CaptureFrame::CorkBoard,
+                CaptureFrame::Chalkboard,
+                CaptureFrame::Folder,
             ],
             Self::Effects => &[
                 CaptureFrame::Glass,
                 CaptureFrame::DoubleOutline,
                 CaptureFrame::Stack,
                 CaptureFrame::Viewfinder,
+                CaptureFrame::Neon,
+                CaptureFrame::Comic,
             ],
         }
     }
@@ -97,7 +120,7 @@ const fn evenly(side: f64) -> Edges {
 }
 
 impl CaptureFrame {
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 34] = [
         Self::None,
         Self::Window,
         Self::Browser,
@@ -121,6 +144,17 @@ impl CaptureFrame {
         Self::DoubleOutline,
         Self::Stack,
         Self::Viewfinder,
+        Self::CodeEditor,
+        Self::VideoPlayer,
+        Self::SketchedWindow,
+        Self::Television,
+        Self::Console,
+        Self::ProjectionScreen,
+        Self::CorkBoard,
+        Self::Chalkboard,
+        Self::Folder,
+        Self::Neon,
+        Self::Comic,
     ];
 
     #[must_use]
@@ -141,13 +175,24 @@ impl CaptureFrame {
             Self::Phone => sides(2.0, 2.6, 2.0, 2.0),
             Self::InstantPhoto => sides(3.0, 3.0, 3.0, 11.0),
             Self::TapedPaper => sides(7.1, 7.1, 7.1, 1.8),
-            Self::Painting => evenly(8.0),
+            Self::Painting | Self::Neon => evenly(8.0),
             Self::Notebook => sides(2.0, 8.2, 2.0, 2.0),
             Self::Film => sides(0.0, 6.4, 0.0, 6.4),
             Self::Stamp => evenly(3.6),
             Self::Glass => evenly(2.8),
             Self::Stack => sides(0.0, 5.6, 0.0, 0.0),
             Self::Viewfinder => evenly(3.3),
+            Self::CodeEditor => sides(8.0, 8.0, 0.0, 3.0),
+            Self::VideoPlayer => sides(0.0, 0.0, 0.0, 9.0),
+            Self::SketchedWindow => sides(2.8, 7.8, 2.8, 2.8),
+            Self::Television => sides(5.0, 18.0, 17.0, 11.0),
+            Self::Console if is_upright => sides(5.0, 5.0, 5.0, 30.0),
+            Self::Console => sides(17.0, 4.5, 17.0, 4.5),
+            Self::ProjectionScreen => sides(3.0, 7.0, 3.0, 25.0),
+            Self::CorkBoard => evenly(10.0),
+            Self::Chalkboard => sides(8.0, 8.0, 8.0, 11.0),
+            Self::Folder => sides(5.0, 11.0, 5.0, 5.0),
+            Self::Comic => sides(2.6, 2.6, 7.6, 7.6),
         }
     }
 
@@ -169,7 +214,12 @@ impl CaptureFrame {
         self.has_a_title_bar()
             || matches!(
                 self,
-                Self::None | Self::Glass | Self::DoubleOutline | Self::Stack | Self::Viewfinder
+                Self::None
+                    | Self::Glass
+                    | Self::DoubleOutline
+                    | Self::Stack
+                    | Self::Viewfinder
+                    | Self::VideoPlayer
             )
     }
 
@@ -177,6 +227,7 @@ impl CaptureFrame {
         match self {
             Self::Phone => PHONE_CORNERS,
             Self::Tablet => TABLET_CORNERS,
+            Self::Television => TELEVISION_CORNERS,
             _ => 0.0,
         }
     }
@@ -189,17 +240,17 @@ impl CaptureFrame {
             .flat_map(FrameFamily::frames)
             .copied()
             .filter(|frame| match frame {
-                Self::Laptop | Self::Desktop => !is_upright,
+                Self::Laptop | Self::Desktop | Self::ProjectionScreen => !is_upright,
                 Self::Phone => is_upright,
                 _ => true,
             })
             .collect()
     }
 
-    pub(super) fn thickest() -> Edges {
+    pub(super) fn thickest(is_upright: bool) -> Edges {
         Self::ALL
             .into_iter()
-            .flat_map(|frame| [frame.thickness(false), frame.thickness(true)])
+            .map(|frame| frame.thickness(is_upright))
             .fold(evenly(0.0), |thickest, frame| Edges {
                 left: thickest.left.max(frame.left),
                 top: thickest.top.max(frame.top),
@@ -233,6 +284,7 @@ mod tests {
         let wide = CaptureFrame::suited_to(1600, 1000);
         let tall = CaptureFrame::suited_to(900, 1800);
         assert!(wide.contains(&CaptureFrame::Laptop) && !wide.contains(&CaptureFrame::Phone));
+        assert!(!tall.contains(&CaptureFrame::ProjectionScreen));
         assert!(tall.contains(&CaptureFrame::Phone) && !tall.contains(&CaptureFrame::Desktop));
         assert!(wide.contains(&CaptureFrame::Glass) && tall.contains(&CaptureFrame::Glass));
     }

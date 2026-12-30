@@ -264,6 +264,8 @@ impl Dressing {
         let radius = wanted.min(most);
         if self.frame.has_a_title_bar() && bar > 0 {
             (0.0, radius.min(f64::from(bar)))
+        } else if self.frame == CaptureFrame::VideoPlayer {
+            (radius, 0.0)
         } else {
             (radius, radius)
         }
@@ -428,7 +430,7 @@ pub fn two_captures_fit(width: u32, height: u32) -> bool {
     let (exact_width, exact_height) = (f64::from(width), f64::from(height));
     let reference = reference_side(exact_width, exact_height);
     let around = reference * f64::from(LARGEST_MARGIN) / MARGIN_UNITS * 2.0;
-    let thickest = CaptureFrame::thickest();
+    let thickest = CaptureFrame::thickest(height > width);
     let unit = reference / UNITS;
     let card = (
         whole_above(exact_width + unit * (thickest.left + thickest.right)),

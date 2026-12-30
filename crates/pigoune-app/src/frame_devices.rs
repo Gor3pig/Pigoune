@@ -2,7 +2,7 @@ use gtk::prelude::*;
 use gtk::{graphene, gsk};
 
 use crate::capture_frame::Placement;
-use crate::frame_pen::{Block, Pen, Tone};
+use crate::frame_pen::{Block, Pen, Tone, polygon};
 
 const EDGE_OF_THE_BASE: f32 = 0.9;
 const CURVE_OF_THE_BASE: f32 = 4.0;
@@ -18,19 +18,6 @@ const PHONE: Tone = Tone::new(16, 17, 20);
 const EDGE: Tone = Tone::new(125, 129, 139);
 const BUTTON: Tone = Tone::new(93, 96, 106);
 const SPEAKER: Tone = Tone::new(63, 66, 75);
-
-fn polygon(points: &[(f32, f32)]) -> gsk::Path {
-    let builder = gsk::PathBuilder::new();
-    let mut points = points.iter();
-    if let Some((x, y)) = points.next() {
-        builder.move_to(*x, *y);
-    }
-    for (x, y) in points {
-        builder.line_to(*x, *y);
-    }
-    builder.close();
-    builder.to_path()
-}
 
 pub fn lid(placement: &Placement) -> Block {
     let (unit, capture) = (placement.unit, placement.capture);

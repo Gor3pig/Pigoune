@@ -219,8 +219,10 @@ to change it.
     only adds background, up to a size that can be drawn. The frames (`annotations/capture_frames.rs`)
     are grouped in four families; each one only declares the room it takes around the image, in
     hundredths of its reference side, and whether it follows the rounded corners. `capture_frame.rs` draws
-    them under the image, which they never cover, with one file per family (`frame_windows.rs`,
-    `frame_devices.rs`, `frame_paper.rs`, `frame_effects.rs`) and the tools of `frame_pen.rs`;
+    them under the image, which they never cover, with one or two files per family (`frame_windows.rs`
+    and `frame_apps.rs`, `frame_devices.rs` and `frame_screens.rs`, `frame_paper.rs` and
+    `frame_boards.rs`, `frame_effects.rs`) and the tools of `frame_pen.rs` and `frame_hand.rs`
+    (lines that look drawn by hand, always the same for the same image);
     `frame_menu.rs` offers them with previews made by the same code. A second capture is another companion,
     shown beside the image or fanned out with it; the image is then flattened before it is turned,
     and the editor lays it flat again whenever another tool is chosen. Ready-made and saved styles

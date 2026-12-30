@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 23:01+0100\n"
+"POT-Creation-Date: 2026-12-30 08:40+0100\n"
 "PO-Revision-Date: 2026-10-01 00:00+0200\n"
 "Last-Translator: Gor3pig\n"
 "Language-Team: French\n"
@@ -95,7 +95,9 @@ msgstr ""
 msgid ""
 "Take screenshots or paste images, annotate them and give them a backdrop in "
 "the app"
-msgstr "Faites des captures d’écran ou collez des images, annotez-les et ajoutez-leur un habillage dans l’application"
+msgstr ""
+"Faites des captures d’écran ou collez des images, annotez-les et ajoutez-"
+"leur un habillage dans l’application"
 
 #: data/io.github.gor3pig.Pigoune.metainfo.xml.in:25
 msgid "Back up a whole library in one ZIP file and restore it anywhere"
@@ -3228,120 +3230,166 @@ msgstr "Fixés par ce cadre"
 msgid "{width} × {height} px"
 msgstr "{width} × {height} px"
 
-#: crates/pigoune-app/src/frame_menu.rs:44
+#: crates/pigoune-app/src/frame_menu.rs:45
 msgid "No Frame"
 msgstr "Aucun cadre"
 
-#: crates/pigoune-app/src/frame_menu.rs:45
+#: crates/pigoune-app/src/frame_menu.rs:46
 msgid "Window"
 msgstr "Fenêtre"
 
-#: crates/pigoune-app/src/frame_menu.rs:46
+#: crates/pigoune-app/src/frame_menu.rs:47
 msgid "Browser"
 msgstr "Navigateur"
 
-#: crates/pigoune-app/src/frame_menu.rs:47
+#: crates/pigoune-app/src/frame_menu.rs:48
 msgid "Dark Window"
 msgstr "Fenêtre sombre"
 
-#: crates/pigoune-app/src/frame_menu.rs:48
+#: crates/pigoune-app/src/frame_menu.rs:49
 msgid "Dark Browser"
 msgstr "Navigateur sombre"
 
-#: crates/pigoune-app/src/frame_menu.rs:49
+#: crates/pigoune-app/src/frame_menu.rs:50
 msgid "GNOME Window"
 msgstr "Fenêtre GNOME"
 
-#: crates/pigoune-app/src/frame_menu.rs:50
+#: crates/pigoune-app/src/frame_menu.rs:51
 msgid "Browser with Tabs"
 msgstr "Navigateur à onglets"
 
-#: crates/pigoune-app/src/frame_menu.rs:51
+#: crates/pigoune-app/src/frame_menu.rs:52
 msgid "Terminal"
 msgstr "Terminal"
 
-#: crates/pigoune-app/src/frame_menu.rs:52
+#: crates/pigoune-app/src/frame_menu.rs:53
 msgctxt "frame around a screenshot"
 msgid "Retro"
 msgstr "Rétro"
 
-#: crates/pigoune-app/src/frame_menu.rs:53
+#: crates/pigoune-app/src/frame_menu.rs:54
 msgid "Laptop"
 msgstr "Ordinateur portable"
 
-#: crates/pigoune-app/src/frame_menu.rs:54
+#: crates/pigoune-app/src/frame_menu.rs:55
 msgid "Desktop Display"
 msgstr "Écran de bureau"
 
-#: crates/pigoune-app/src/frame_menu.rs:55
+#: crates/pigoune-app/src/frame_menu.rs:56
 msgid "Tablet"
 msgstr "Tablette"
 
-#: crates/pigoune-app/src/frame_menu.rs:56
+#: crates/pigoune-app/src/frame_menu.rs:57
 msgid "Phone"
 msgstr "Téléphone"
 
-#: crates/pigoune-app/src/frame_menu.rs:57
+#: crates/pigoune-app/src/frame_menu.rs:58
 msgid "Instant Photo"
 msgstr "Photo instantanée"
 
-#: crates/pigoune-app/src/frame_menu.rs:58
+#: crates/pigoune-app/src/frame_menu.rs:59
 msgid "Taped Paper"
 msgstr "Papier scotché"
 
-#: crates/pigoune-app/src/frame_menu.rs:59
+#: crates/pigoune-app/src/frame_menu.rs:60
 msgid "Picture Frame"
 msgstr "Tableau"
 
-#: crates/pigoune-app/src/frame_menu.rs:60
+#: crates/pigoune-app/src/frame_menu.rs:61
 msgid "Spiral Notebook"
 msgstr "Carnet à spirale"
 
-#: crates/pigoune-app/src/frame_menu.rs:61
+#: crates/pigoune-app/src/frame_menu.rs:62
 msgid "Film Strip"
 msgstr "Pellicule"
 
-#: crates/pigoune-app/src/frame_menu.rs:62
+#: crates/pigoune-app/src/frame_menu.rs:63
 msgid "Postage Stamp"
 msgstr "Timbre"
 
-#: crates/pigoune-app/src/frame_menu.rs:63
+#: crates/pigoune-app/src/frame_menu.rs:64
 msgctxt "frame around a screenshot"
 msgid "Glass"
 msgstr "Verre"
 
-#: crates/pigoune-app/src/frame_menu.rs:64
+#: crates/pigoune-app/src/frame_menu.rs:65
 msgid "Double Outline"
 msgstr "Double contour"
 
-#: crates/pigoune-app/src/frame_menu.rs:65
+#: crates/pigoune-app/src/frame_menu.rs:66
 msgid "Stack of Cards"
 msgstr "Pile de cartes"
 
-#: crates/pigoune-app/src/frame_menu.rs:66
+#: crates/pigoune-app/src/frame_menu.rs:67
 msgid "Viewfinder"
 msgstr "Viseur"
 
+#: crates/pigoune-app/src/frame_menu.rs:68
+msgid "Code Editor"
+msgstr "Éditeur de code"
+
+#: crates/pigoune-app/src/frame_menu.rs:69
+msgid "Video Player"
+msgstr "Lecteur vidéo"
+
+#: crates/pigoune-app/src/frame_menu.rs:70
+msgid "Sketched Window"
+msgstr "Fenêtre croquis"
+
+#: crates/pigoune-app/src/frame_menu.rs:71
+msgid "Retro Television"
+msgstr "Télévision rétro"
+
 #: crates/pigoune-app/src/frame_menu.rs:72
+msgid "Handheld Console"
+msgstr "Console de poche"
+
+#: crates/pigoune-app/src/frame_menu.rs:73
+msgid "Projection Screen"
+msgstr "Écran de projection"
+
+#: crates/pigoune-app/src/frame_menu.rs:74
+msgid "Cork Board"
+msgstr "Tableau de liège"
+
+#: crates/pigoune-app/src/frame_menu.rs:75
+msgid "Chalkboard"
+msgstr "Ardoise"
+
+#: crates/pigoune-app/src/frame_menu.rs:76
+msgid "Cardboard Folder"
+msgstr "Dossier cartonné"
+
+#: crates/pigoune-app/src/frame_menu.rs:77
+msgctxt "frame around a screenshot"
+msgid "Neon"
+msgstr "Néon"
+
+#: crates/pigoune-app/src/frame_menu.rs:78
+msgctxt "frame around a screenshot"
+msgid "Comic"
+msgstr "Bande dessinée"
+
+#: crates/pigoune-app/src/frame_menu.rs:84
 msgctxt "frames around a screenshot"
 msgid "Windows"
 msgstr "Fenêtres"
 
-#: crates/pigoune-app/src/frame_menu.rs:73
+#: crates/pigoune-app/src/frame_menu.rs:85
 msgctxt "frames around a screenshot"
 msgid "Devices"
 msgstr "Appareils"
 
-#: crates/pigoune-app/src/frame_menu.rs:74
+#: crates/pigoune-app/src/frame_menu.rs:86
 msgid "Paper and Objects"
 msgstr "Papier et objets"
 
-#: crates/pigoune-app/src/frame_menu.rs:75
+#: crates/pigoune-app/src/frame_menu.rs:87
 msgctxt "frames around a screenshot"
 msgid "Effects"
 msgstr "Effets"
 
-#: crates/pigoune-app/src/frame_menu.rs:238
+#: crates/pigoune-app/src/frame_menu.rs:307
 msgctxt "around a screenshot"
 msgid "Frame"
 msgstr "Cadre"

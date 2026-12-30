@@ -1401,6 +1401,12 @@ fn a_shadow_leaves_no_gap_around_the_corners_of_a_frame(rig: &Rig) {
         CaptureFrame::Terminal,
         CaptureFrame::InstantPhoto,
         CaptureFrame::Laptop,
+        CaptureFrame::CodeEditor,
+        CaptureFrame::VideoPlayer,
+        CaptureFrame::CorkBoard,
+        CaptureFrame::Chalkboard,
+        CaptureFrame::Folder,
+        CaptureFrame::Neon,
     ] {
         assert_eq!(lit(frame), 0, "{frame:?}");
     }

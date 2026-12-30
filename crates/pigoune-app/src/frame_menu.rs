@@ -65,6 +65,17 @@ pub fn name_of(frame: CaptureFrame) -> String {
         CaptureFrame::DoubleOutline => gettext("Double Outline"),
         CaptureFrame::Stack => gettext("Stack of Cards"),
         CaptureFrame::Viewfinder => gettext("Viewfinder"),
+        CaptureFrame::CodeEditor => gettext("Code Editor"),
+        CaptureFrame::VideoPlayer => gettext("Video Player"),
+        CaptureFrame::SketchedWindow => gettext("Sketched Window"),
+        CaptureFrame::Television => gettext("Retro Television"),
+        CaptureFrame::Console => gettext("Handheld Console"),
+        CaptureFrame::ProjectionScreen => gettext("Projection Screen"),
+        CaptureFrame::CorkBoard => gettext("Cork Board"),
+        CaptureFrame::Chalkboard => gettext("Chalkboard"),
+        CaptureFrame::Folder => gettext("Cardboard Folder"),
+        CaptureFrame::Neon => pgettext("frame around a screenshot", "Neon"),
+        CaptureFrame::Comic => pgettext("frame around a screenshot", "Comic"),
     }
 }
 
