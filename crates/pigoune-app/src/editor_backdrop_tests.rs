@@ -1,4 +1,5 @@
 use adw::prelude::*;
+use gtk::glib::translate::IntoGlib;
 use gtk::subclass::prelude::*;
 use gtk::{gdk, glib};
 use pigoune_core::AssetId;
@@ -72,6 +73,9 @@ fn choose_family(editor: &PigouneEditor, name: &str) {
 }
 
 pub fn every_backdrop_test() {
+    the_wheel_never_changes_a_slider();
+    only_the_chosen_frame_has_a_check();
+    tab_leaves_the_menu_of_frames();
     an_image_opens_without_a_backdrop_and_the_tool_adds_one();
     a_slider_changes_the_backdrop_and_one_undo_takes_the_gesture_back();
     a_background_is_chosen_by_family_then_by_swatch();
@@ -304,6 +308,73 @@ fn a_fan_lies_flat_while_annotating() {
         beside,
         "nothing to flatten"
     );
+}
+
+fn the_wheel_never_changes_a_slider() {
+    for slider in sliders(&editor()) {
+        let wheels = slider
+            .observe_controllers()
+            .iter::<glib::Object>()
+            .flatten()
+            .filter(|controller| {
+                controller
+                    .downcast_ref::<gtk::EventControllerScroll>()
+                    .is_some()
+            })
+            .count();
+        assert_eq!(wheels, 0);
+    }
+}
+
+fn has_a_check(widget: &gtk::Widget) -> bool {
+    if widget.has_css_class("frame-check") {
+        return widget.get_visible();
+    }
+    std::iter::successors(widget.first_child(), gtk::prelude::WidgetExt::next_sibling)
+        .any(|child| has_a_check(&child))
+}
+
+fn only_the_chosen_frame_has_a_check() {
+    let editor = editor();
+    editor.choose_tool(EditorTool::Backdrop);
+    for chosen in [
+        CaptureFrame::Phone,
+        CaptureFrame::None,
+        CaptureFrame::Window,
+    ] {
+        choose_frame(&editor, chosen);
+        for frame in CaptureFrame::ALL {
+            let tile = panel_does(&editor, |panel| panel.frames().tile_of(frame));
+            assert_eq!(has_a_check(tile.upcast_ref()), frame == chosen, "{frame:?}");
+        }
+    }
+}
+
+fn tab_leaves_the_menu_of_frames() {
+    let editor = editor();
+    let window = gtk::Window::builder().child(&editor).build();
+    window.present();
+    editor.choose_tool(EditorTool::Backdrop);
+    let button = panel_does(&editor, |panel| panel.frames().button());
+    let popover = button.popover().expect("a menu");
+    for (key, stays) in [(gdk::Key::ISO_Left_Tab, true), (gdk::Key::Tab, false)] {
+        button.popup();
+        assert!(popover.get_visible());
+        let keys = popover
+            .observe_controllers()
+            .iter::<glib::Object>()
+            .flatten()
+            .find_map(|controller| controller.downcast::<gtk::EventControllerKey>().ok())
+            .expect("the keys of the menu");
+        let nothing = gdk::ModifierType::empty();
+        let is_taken =
+            keys.emit_by_name::<bool>("key-pressed", &[&key.into_glib(), &0_u32, &nothing]);
+        assert!(is_taken);
+        assert!(!popover.get_visible(), "{key:?} closes the menu");
+        let focus = gtk::prelude::GtkWindowExt::focus(&window).expect("a focus");
+        assert_eq!(focus.is_ancestor(&button), stays, "{key:?}: {focus:?}");
+    }
+    window.destroy();
 }
 
 fn every_frame_is_offered_and_can_be_undone() {

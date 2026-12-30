@@ -9,6 +9,7 @@ use crate::capture_frame::{Placement, append_frame};
 use crate::frame_pen::{Block, Pen, Tone};
 use crate::zoom_view::push_outline;
 
+const CHECKMARK_ICON: &str = "object-select-symbolic";
 const COLUMNS: usize = 3;
 const SPACING: i32 = 4;
 const INSET: i32 = 6;
@@ -143,6 +144,61 @@ fn draw_sample(pen: &Pen, capture: Block) {
     }
 }
 
+fn show_the_check(button: &gtk::ToggleButton, overlay: &gtk::Overlay) {
+    let check = gtk::Image::builder()
+        .icon_name(CHECKMARK_ICON)
+        .halign(gtk::Align::End)
+        .valign(gtk::Align::Start)
+        .can_target(false)
+        .accessible_role(gtk::AccessibleRole::Presentation)
+        .css_classes(["frame-check"])
+        .build();
+    button
+        .bind_property("active", &check, "visible")
+        .sync_create()
+        .build();
+    overlay.add_overlay(&check);
+}
+
+fn bare_tile() -> gtk::ToggleButton {
+    let name = gtk::Label::new(Some(&name_of(CaptureFrame::None)));
+    let overlay = gtk::Overlay::builder().child(&name).build();
+    let button = gtk::ToggleButton::builder()
+        .child(&overlay)
+        .css_classes(["flat", "frame-tile"])
+        .build();
+    show_the_check(&button, &overlay);
+    button.update_relation(&[gtk::accessible::Relation::LabelledBy(&[name.upcast_ref()])]);
+    button
+}
+
+fn leave_with_tab(popover: &gtk::Popover, button: &gtk::MenuButton) {
+    let keys = gtk::EventControllerKey::new();
+    keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+    keys.connect_key_pressed(glib::clone!(
+        #[weak]
+        popover,
+        #[weak]
+        button,
+        #[upgrade_or]
+        glib::Propagation::Proceed,
+        move |_, key, _, _| {
+            let next = match key {
+                gdk::Key::Tab => Some(gtk::DirectionType::TabForward),
+                gdk::Key::ISO_Left_Tab => None,
+                _ => return glib::Propagation::Proceed,
+            };
+            popover.popdown();
+            button.grab_focus();
+            if let (Some(direction), Some(root)) = (next, button.root()) {
+                root.child_focus(direction);
+            }
+            glib::Propagation::Stop
+        }
+    ));
+    popover.add_controller(keys);
+}
+
 fn tile(frame: CaptureFrame) -> gtk::ToggleButton {
     let picture = gtk::Picture::builder()
         .content_fit(gtk::ContentFit::Cover)
@@ -165,12 +221,17 @@ fn tile(frame: CaptureFrame) -> gtk::ToggleButton {
         .css_classes(["caption"])
         .build();
     let content = gtk::Box::new(gtk::Orientation::Vertical, SPACING);
-    content.append(&picture);
+    let overlay = gtk::Overlay::builder()
+        .child(&picture)
+        .halign(gtk::Align::Center)
+        .build();
+    content.append(&overlay);
     content.append(&label);
     let button = gtk::ToggleButton::builder()
         .child(&content)
         .css_classes(["flat", "frame-tile"])
         .build();
+    show_the_check(&button, &overlay);
     button.update_property(&[gtk::accessible::Property::Label(&name)]);
     button
 }
@@ -188,10 +249,7 @@ fn heading(family: FrameFamily) -> gtk::Label {
 
 impl FrameMenu {
     pub fn new(chosen: &Chosen) -> Self {
-        let none = gtk::ToggleButton::builder()
-            .label(name_of(CaptureFrame::None))
-            .css_classes(["flat"])
-            .build();
+        let none = bare_tile();
         let menu = gtk::Box::new(gtk::Orientation::Vertical, SPACING);
         menu.append(&none);
         let mut tiles = vec![(CaptureFrame::None, none)];
@@ -268,6 +326,7 @@ impl FrameMenu {
             .valign(gtk::Align::Center)
             .css_classes(["flat"])
             .build();
+        leave_with_tab(&popover, &button);
         let row = adw::ActionRow::builder().title(&title).build();
         row.add_suffix(&button);
         row.set_activatable_widget(Some(&button));

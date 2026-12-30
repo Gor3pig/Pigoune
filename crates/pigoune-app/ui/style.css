@@ -911,6 +911,15 @@ button.frame-tile:checked {
   border-radius: 6px;
 }
 
+.frame-check {
+  margin: 4px;
+  padding: 2px;
+  border-radius: 9999px;
+  color: var(--accent-fg-color);
+  background-color: var(--accent-bg-color);
+  -gtk-icon-size: 12px;
+}
+
 button.backdrop-swatch {
   min-width: 0;
   min-height: 0;

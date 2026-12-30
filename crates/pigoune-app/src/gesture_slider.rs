@@ -18,6 +18,18 @@ pub struct GestureSlider {
     pub scale: gtk::Scale,
 }
 
+fn leave_the_wheel_to_the_panel(scale: &gtk::Scale) {
+    let wheels: Vec<_> = scale
+        .observe_controllers()
+        .iter::<glib::Object>()
+        .flatten()
+        .filter_map(|controller| controller.downcast::<gtk::EventControllerScroll>().ok())
+        .collect();
+    for wheel in wheels {
+        scale.remove_controller(&wheel);
+    }
+}
+
 pub fn new(
     title: &str,
     (smallest, largest): (f64, f64),
@@ -31,6 +43,7 @@ pub fn new(
     scale.set_width_request(SCALE_WIDTH);
     scale.set_valign(gtk::Align::Center);
     scale.set_draw_value(false);
+    leave_the_wheel_to_the_panel(&scale);
     scale.update_property(&[gtk::accessible::Property::Label(title)]);
     scale.set_value(start);
     let changed = notify.clone();
