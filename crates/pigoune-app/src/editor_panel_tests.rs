@@ -1138,3 +1138,33 @@ pub fn the_empty_panel_and_the_kept_tool_explain_themselves() {
     assert_eq!(tooltip(EditorTool::Arrow), usual);
     window.close();
 }
+
+fn is_named(widget: &impl IsA<gtk::Accessible>) -> bool {
+    gtk::test_accessible_has_property(widget, gtk::AccessibleProperty::Label)
+}
+
+pub fn a_screen_reader_knows_the_canvas_and_the_layer_of_each_button() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let (window, editor) = shown_editor();
+    let canvas = editor.imp().zoom_view.get();
+    let described = || editor.imp().canvas_description.borrow().clone();
+    assert_eq!(canvas.accessible_role(), gtk::AccessibleRole::Img);
+    assert!(is_named(&canvas) && is_named(&editor.imp().text_view.get()));
+    assert!(gtk::test_accessible_has_property(
+        &canvas,
+        gtk::AccessibleProperty::Description
+    ));
+    assert_eq!(described(), "No annotations");
+    draw_a_rectangle(&editor);
+    let id = state(&editor).selected.expect("a rectangle");
+    assert_eq!(described(), "Selected: Rectangle 1. Annotations: 1");
+    editor.layer_action(LayerAction::Rename(id, Some("Door".into())));
+    assert_eq!(described(), "Selected: Door. Annotations: 1");
+
+    let mut buttons = Vec::new();
+    every_button(editor.imp().layers_section.upcast_ref(), &mut buttons);
+    assert!(buttons.len() > 7);
+    assert!(buttons.iter().all(is_named));
+    window.close();
+}

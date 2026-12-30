@@ -162,6 +162,7 @@ mod imp {
         pub chosen_position: Cell<Option<i32>>,
         pub divider_to_restore: Cell<bool>,
         pub last_refusal: Cell<Option<Instant>>,
+        pub canvas_description: RefCell<String>,
         pub reset_tool_button: RefCell<Option<gtk::Button>>,
         pub divider_dragged: Cell<bool>,
         pub had_room_for_backdrop: Cell<bool>,
@@ -768,6 +769,7 @@ impl PigouneEditor {
     fn prepare(&self) {
         let imp = self.imp();
         self.fill_tools_grid();
+        self.name_the_canvas();
         self.connect_drawing();
         imp.crop_ratio_row.connect_selected_notify(glib::clone!(
             #[weak(rename_to = editor)]
@@ -1084,6 +1086,36 @@ impl PigouneEditor {
             backdrop: self.backdrop_state(),
             backdrop_is_open: self.imp().active_tool.get() == EditorTool::Backdrop,
         }
+    }
+
+    fn describe_the_canvas(&self, counted: &str) {
+        let view = self.layers_view();
+        let selected = view
+            .rows
+            .iter()
+            .find(|row| Some(row.id) == view.selected)
+            .map(|row| gettext("Selected: {name}").replace("{name}", &row.label));
+        let description = selected.map_or_else(
+            || counted.to_owned(),
+            |selected| format!("{selected}. {counted}"),
+        );
+        let imp = self.imp();
+        if *imp.canvas_description.borrow() != description {
+            imp.zoom_view
+                .update_property(&[gtk::accessible::Property::Description(&description)]);
+            imp.canvas_description.replace(description);
+        }
+    }
+
+    fn name_the_canvas(&self) {
+        let imp = self.imp();
+        imp.zoom_view.set_accessible_role(gtk::AccessibleRole::Img);
+        imp.zoom_view
+            .update_property(&[gtk::accessible::Property::Label(&gettext(
+                "Image to Annotate",
+            ))]);
+        imp.text_view
+            .update_property(&[gtk::accessible::Property::Label(&gettext("Text"))]);
     }
 
     fn sync_layers(&self) {
@@ -2168,11 +2200,12 @@ impl PigouneEditor {
         imp.undo_button.set_sensitive(drawing.session.can_undo());
         imp.redo_button.set_sensitive(drawing.session.can_redo());
         let count = drawing.session.count();
-        imp.annotations_label.set_label(&if count == 0 {
+        let counted = if count == 0 {
             gettext("No annotations")
         } else {
             gettext("Annotations: {count}").replace("{count}", &count.to_string())
-        });
+        };
+        imp.annotations_label.set_label(&counted);
         for (movement, button) in imp.layer_move_buttons.borrow().iter() {
             button.set_sensitive(drawing.session.can_move_selected(*movement));
         }
@@ -2183,6 +2216,7 @@ impl PigouneEditor {
         }
         imp.zoom_view.follow_framing(self.framing());
         imp.zoom_view.queue_draw();
+        self.describe_the_canvas(&counted);
         self.sync_layers();
         self.keep_keyboard_focus();
         self.schedule_draft();

@@ -498,14 +498,14 @@ impl LayersPanel {
         content.append(&icon);
         content.append(&label);
         content.append(&self.toggle_button(
-            layer.id,
+            layer,
             layer.hidden,
             (HIDDEN_ICON, SHOWN_ICON),
             (gettext("Show"), gettext("Hide")),
             LayerAction::SetHidden,
         ));
         content.append(&self.toggle_button(
-            layer.id,
+            layer,
             layer.locked,
             (LOCKED_ICON, FREE_ICON),
             (gettext("Unlock"), gettext("Lock")),
@@ -535,7 +535,7 @@ impl LayersPanel {
 
     fn toggle_button(
         &self,
-        id: u32,
+        layer: &LayerRow,
         on: bool,
         (on_icon, off_icon): (&str, &str),
         (on_tip, off_tip): (String, String),
@@ -549,7 +549,13 @@ impl LayersPanel {
         if on_icon == LOCKED_ICON && !on {
             button.set_opacity(0.4);
         }
-        button.set_tooltip_text(Some(if on { &on_tip } else { &off_tip }));
+        let action = if on { &on_tip } else { &off_tip };
+        button.set_tooltip_text(Some(action));
+        let spoken = gettext("{action}: {name}")
+            .replace("{action}", action)
+            .replace("{name}", &layer.label);
+        button.update_property(&[gtk::accessible::Property::Label(&spoken)]);
+        let id = layer.id;
         let dispatch = self.dispatch.clone();
         button.connect_clicked(move |_| dispatch(make(id, !on)));
         button
