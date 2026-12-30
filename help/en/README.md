@@ -757,7 +757,7 @@ The tools are in the editor panel, on the right (in a narrow window, in the pane
 | Spotlight | <kbd>S</kbd> | Dims everything but a rectangle, a rounded rectangle or an oval |
 | Backdrop | <kbd>D</kbd> | Surrounds the image with a background, a margin, rounded corners and a shadow |
 
-<kbd>Delete</kbd> removes the selected annotation. **Crop** works with free or fixed proportions: click **Apply** or press <kbd>Enter</kbd> to crop, **Cancel** or <kbd>Esc</kbd> to give up. **Reset** goes back to the whole image.
+<kbd>Delete</kbd> removes the selected annotation. **Crop** works with free or fixed proportions: draw the frame directly on the image, or pull its edges, then click **Apply** or press <kbd>Enter</kbd> to crop, **Cancel** or <kbd>Esc</kbd> to give up. **Reset** goes back to the whole image.
 
 #### Settings of a tool
 

@@ -1,6 +1,6 @@
 use pigoune_core::annotations::{
-    AnnotationDocument, EditSession, Geometry, Handle, Interaction, Options, Point, TEXT, Tool,
-    handles, handles_with_extent, resized, resized_with_extent,
+    AnnotationDocument, EditSession, Geometry, Handle, Interaction, Options, Point, Rect, Shape,
+    TEXT, Tool, handles, handles_with_extent, resized, resized_with_extent, shown_handles,
 };
 use serde_json::json;
 
@@ -170,4 +170,49 @@ fn a_locked_text_shows_no_handle_to_grab() {
         session.shape_of(id).expect("text").number("font_size"),
         32.0
     ));
+}
+
+#[test]
+fn a_small_text_is_grabbed_by_its_corners_only_and_stays_readable() {
+    let small = text_at(200.0, 100.0);
+    let (extent, reach) = ((60.0, 20.0), 9.0);
+
+    let shown = shown_handles(&small, Some(extent), reach);
+
+    assert_eq!(
+        shown.iter().map(|(handle, _)| *handle).collect::<Vec<_>>(),
+        [
+            Handle::TopLeft,
+            Handle::TopRight,
+            Handle::BottomRight,
+            Handle::BottomLeft
+        ]
+    );
+    for (_, at) in &shown {
+        let covers_a_letter = at.x > 195.0 && at.x < 265.0 && at.y > 95.0 && at.y < 125.0;
+        assert!(!covers_a_letter, "{at:?}");
+    }
+    assert_eq!(
+        shown_handles(&small, Some(extent), 2.0),
+        handles_with_extent(&small, Some(extent)),
+        "zoomed in, there is room for all of them"
+    );
+}
+
+#[test]
+fn a_small_mark_keeps_all_its_handles() {
+    let mark = Shape::new(
+        "blur",
+        Geometry::Box(Rect {
+            x: 10.0,
+            y: 10.0,
+            width: 200.0,
+            height: 12.0,
+        }),
+        Options::new(),
+    );
+    assert_eq!(
+        shown_handles(&mark, None, 9.0),
+        handles_with_extent(&mark, None)
+    );
 }

@@ -512,3 +512,106 @@ fn a_frame_brought_back_by_the_history_has_free_proportions() {
         assert_eq!(editor.ratio(), CropRatio::Free);
     }
 }
+
+#[test]
+fn a_frame_is_drawn_directly_on_the_whole_image() {
+    for (from, to) in [
+        (point(300.0, 200.0), point(700.0, 500.0)),
+        (point(700.0, 500.0), point(300.0, 200.0)),
+        (point(300.0, 500.0), point(700.0, 200.0)),
+        (point(700.0, 200.0), point(300.0, 500.0)),
+    ] {
+        let mut editor = CropEditor::new(1600, 900, None);
+        assert_eq!(editor.cursor(from, REACH), CursorKind::Crosshair);
+
+        assert!(drag(&mut editor, from, to));
+
+        let frame = editor.frame();
+        assert!(same(frame.x, 300.0) && same(frame.y, 200.0), "{frame:?}");
+        assert!(same(frame.width, 400.0) && same(frame.height, 300.0));
+        assert_eq!(
+            editor.cursor(point(500.0, 300.0), REACH),
+            CursorKind::Move,
+            "the next gesture moves it"
+        );
+        assert!(drag(&mut editor, point(500.0, 300.0), point(510.0, 300.0)));
+        assert!(same(editor.frame().x, 310.0));
+    }
+}
+
+#[test]
+fn a_click_on_the_whole_image_draws_no_frame() {
+    let mut editor = CropEditor::new(1600, 900, None);
+
+    drag(&mut editor, point(300.0, 200.0), point(304.0, 203.0));
+    assert_eq!(editor.crop(), None);
+
+    editor.press(point(300.0, 200.0), REACH);
+    editor.drag(point(700.0, 500.0));
+    editor.cancel_gesture();
+    assert_eq!(
+        editor.crop(),
+        None,
+        "an interrupted gesture leaves it whole"
+    );
+}
+
+#[test]
+fn a_drawn_frame_keeps_the_proportions_and_stays_inside_the_image() {
+    for ratio in CropRatio::ALL {
+        for (width, height) in [(1600_u32, 900_u32), (900, 1600), (30, 24), (10, 200)] {
+            let image = (
+                f32::from(u16::try_from(width).expect("small")),
+                f32::from(u16::try_from(height).expect("small")),
+            );
+            for (from, to) in [
+                ((0.5, 0.5), (3.0, 0.8)),
+                ((0.5, 0.5), (-2.0, -2.0)),
+                ((0.99, 0.99), (4.0, 4.0)),
+                ((0.01, 0.99), (-1.0, 3.0)),
+                ((0.4, 0.6), (0.9, 0.1)),
+            ] {
+                let mut editor = CropEditor::new(width, height, None);
+                editor.set_ratio(ratio);
+                let place = |share: (f32, f32)| point(share.0 * image.0, share.1 * image.1);
+                editor.press(place(from), 0.01);
+                editor.release(place(to));
+                let frame = editor.frame();
+                assert!(
+                    inside_image(frame, image.0, image.1),
+                    "{ratio:?} {image:?} {frame:?}"
+                );
+                if let Some(wanted) = ratio.value(image) {
+                    assert!(
+                        (frame.width / frame.height - wanted).abs() < 0.05
+                            || width < 40
+                            || height < 40,
+                        "{ratio:?} {image:?} {frame:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_handle_is_grabbed_where_it_is_shown_and_never_jumps() {
+    let mut editor = CropEditor::new(1600, 900, None);
+    let shown = editor.shown_handles(REACH);
+    let (handle, at) = shown[0];
+    assert_eq!(handle, Handle::TopLeft);
+    assert!(at.x > 0.0 && at.y > 0.0, "the whole square is in the image");
+
+    let far_side = point(at.x * 2.0 - 0.1, at.y * 2.0 - 0.1);
+    editor.press(far_side, REACH);
+    editor.release(far_side);
+    assert_eq!(editor.crop(), None, "a click changes nothing");
+
+    editor.press(far_side, REACH);
+    editor.release(point(far_side.x + 50.0, far_side.y + 40.0));
+    assert!(same(editor.frame().x, 50.0) && same(editor.frame().y, 40.0));
+
+    editor.press(point(100.0, 44.0), 1.0);
+    let moved = editor.shown_handles(REACH);
+    assert!(same(moved[0].1.x, 50.0), "away from the edge it is exact");
+}

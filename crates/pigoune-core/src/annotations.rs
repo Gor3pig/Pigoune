@@ -41,7 +41,7 @@ pub use geometry::{
     estimated_text_extent, handles, handles_with_extent, head_size_factor, hit, hit_in_mode,
     hit_with_extent, next_stroke_point, points_bounds, rect_between, resized, resized_with_extent,
     rotate_point, rotated_bounds, rotation_handle, rotation_of, rounded_spot_radius, shape_bounds,
-    shape_from_anchor, shape_from_drag, shape_from_points, shape_pivot, simplified,
+    shape_from_anchor, shape_from_drag, shape_from_points, shape_pivot, shown_handles, simplified,
     text_ink_margin, text_visual_bounds, translated, turned_points, turns_by_option,
 };
 pub use ink::{Ink, Nib, ink_ellipse, ink_line, ink_outline, ink_rectangle};

@@ -12,8 +12,8 @@ use pigoune_core::annotations::{
     arrow_head, bubble_parts, bubble_text_box, curve_point, curve_polyline, dash_pattern,
     guide_extent, handles_with_extent, head_size_factor, ink_ellipse, ink_line, ink_outline,
     ink_rectangle, points_bounds, rotate_point, rotated_bounds, rotation_handle, rotation_of,
-    rounded_spot_radius, shape_bounds, shape_pivot, sketch_curve, sketch_line, sketch_outline,
-    sketched_curve, step_label, text_visual_bounds,
+    rounded_spot_radius, shape_bounds, shape_pivot, shown_handles, sketch_curve, sketch_line,
+    sketch_outline, sketched_curve, step_label, text_visual_bounds,
 };
 
 use crate::companion_pictures::CompanionPictures;
@@ -27,10 +27,13 @@ const SHADOW_OPACITY: f32 = 0.45;
 const SHADOW_REFERENCE_WIDTH: f32 = 1200.0;
 const SHADOW_LARGEST_SCALE: f32 = 4.0;
 const SELECTION_COLOR: (f32, f32, f32) = (0.21, 0.52, 0.89);
+const UNDERLINE_COLOR: gdk::RGBA = gdk::RGBA::new(1.0, 1.0, 1.0, 0.7);
 const GUIDE_COLOR: (f32, f32, f32) = (0.93, 0.22, 0.55);
 const BLUR_REACH_PER_RADIUS: f32 = 2.0;
 const SELECTION_PADDING: f32 = 6.0;
 const SELECTION_DASH: [f32; 2] = [5.0, 4.0];
+const CROP_LINE_WIDTH: f32 = 2.0;
+const CROP_SHADE_WIDTH: f32 = 4.0;
 const ANGLE_LABEL_SIZE: f64 = 12.0;
 const ANGLE_LABEL_GAP: f32 = 6.0;
 const ANGLE_LABEL_PADDING: f32 = 4.0;
@@ -1444,7 +1447,19 @@ pub fn append_guides(
         builder.move_to(whole.x() + from.x * zoom, whole.y() + from.y * zoom);
         builder.line_to(whole.x() + to.x * zoom, whole.y() + to.y * zoom);
     }
-    snapshot.append_stroke(&builder.to_path(), &gsk::Stroke::new(1.0), &color);
+    let path = builder.to_path();
+    snapshot.append_stroke(&path, &gsk::Stroke::new(3.0), &UNDERLINE_COLOR);
+    snapshot.append_stroke(&path, &gsk::Stroke::new(1.0), &color);
+}
+
+fn append_selection_frame(snapshot: &gtk::Snapshot, frame: &graphene::Rect, accent: &gdk::RGBA) {
+    let builder = gsk::PathBuilder::new();
+    builder.add_rect(frame);
+    let path = builder.to_path();
+    let dashed = gsk::Stroke::new(1.0);
+    dashed.set_dash(&SELECTION_DASH);
+    snapshot.append_stroke(&path, &gsk::Stroke::new(3.0), &UNDERLINE_COLOR);
+    snapshot.append_stroke(&path, &dashed, accent);
 }
 
 pub fn append_selection(
@@ -1481,20 +1496,16 @@ pub fn append_selection(
             rect.width * zoom + 2.0 * SELECTION_PADDING,
             rect.height * zoom + 2.0 * SELECTION_PADDING,
         );
-        let builder = gsk::PathBuilder::new();
-        builder.add_rect(&frame);
-        let dashed = gsk::Stroke::new(1.0);
-        dashed.set_dash(&SELECTION_DASH);
         let pivot = pivot.map(to_view);
         if let (Some(pivot), true) = (pivot, angle.abs() > f32::EPSILON) {
             snapshot.save();
             snapshot.translate(&graphene::Point::new(pivot.x, pivot.y));
             snapshot.rotate(angle);
             snapshot.translate(&graphene::Point::new(-pivot.x, -pivot.y));
-            snapshot.append_stroke(&builder.to_path(), &dashed, &accent);
+            append_selection_frame(snapshot, &frame, &accent);
             snapshot.restore();
         } else {
-            snapshot.append_stroke(&builder.to_path(), &dashed, &accent);
+            append_selection_frame(snapshot, &frame, &accent);
         }
     }
     if !with_handles {
@@ -1527,7 +1538,7 @@ pub fn append_selection(
         append_angle_label(snapshot, context, center, turning.degrees);
         return;
     }
-    for (handle, point) in found {
+    for (handle, point) in shown_handles(shape, text_extent, HANDLE_REACH_PIXELS / zoom) {
         let center = to_view(point);
         if matches!(handle, Handle::Curve | Handle::Tail) {
             let builder = gsk::PathBuilder::new();
@@ -1640,6 +1651,12 @@ fn append_angle_label(
     snapshot.restore();
 }
 
+fn kept_in_view(frame: &graphene::Rect, whole: &graphene::Rect) -> graphene::Rect {
+    let margin = CROP_SHADE_WIDTH / 2.0;
+    let inside = whole.inset_r(margin, margin);
+    frame.intersection(&inside).unwrap_or(*frame)
+}
+
 pub fn append_crop(
     snapshot: &gtk::Snapshot,
     editor: &CropEditor,
@@ -1668,7 +1685,9 @@ pub fn append_crop(
             snapshot.append_color(&shade, &rect);
         }
     }
-    let guide = gdk::RGBA::new(1.0, 1.0, 1.0, 0.45);
+    let guide = gdk::RGBA::new(1.0, 1.0, 1.0, 0.6);
+    let under = gdk::RGBA::new(0.0, 0.0, 0.0, 0.5);
+    let faint = gdk::RGBA::new(0.0, 0.0, 0.0, 0.2);
     let thirds = gsk::PathBuilder::new();
     for step in [1.0_f32, 2.0] {
         thirds.move_to(left + width * step / 3.0, top);
@@ -1676,17 +1695,22 @@ pub fn append_crop(
         thirds.move_to(left, top + height * step / 3.0);
         thirds.line_to(left + width, top + height * step / 3.0);
     }
-    snapshot.append_stroke(&thirds.to_path(), &gsk::Stroke::new(1.0), &guide);
+    let thirds = thirds.to_path();
+    snapshot.append_stroke(&thirds, &gsk::Stroke::new(3.0), &faint);
+    snapshot.append_stroke(&thirds, &gsk::Stroke::new(1.0), &guide);
+    let seen = kept_in_view(&graphene::Rect::new(left, top, width, height), whole);
     let outline = gsk::PathBuilder::new();
-    outline.add_rect(&graphene::Rect::new(left, top, width, height));
+    outline.add_rect(&seen);
+    let outline = outline.to_path();
+    snapshot.append_stroke(&outline, &gsk::Stroke::new(CROP_SHADE_WIDTH), &under);
     snapshot.append_stroke(
-        &outline.to_path(),
-        &gsk::Stroke::new(2.0),
+        &outline,
+        &gsk::Stroke::new(CROP_LINE_WIDTH),
         &gdk::RGBA::new(1.0, 1.0, 1.0, 1.0),
     );
     let (red, green, blue) = SELECTION_COLOR;
     let accent = gdk::RGBA::new(red, green, blue, 1.0);
-    for (_, point) in editor.handle_points() {
+    for (_, point) in editor.shown_handles(HANDLE_REACH_PIXELS / zoom) {
         let square = graphene::Rect::new(
             whole.x() + point.x * zoom - HANDLE_SIZE / 2.0,
             whole.y() + point.y * zoom - HANDLE_SIZE / 2.0,

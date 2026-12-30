@@ -42,6 +42,7 @@ enum State {
     Resizing {
         handle: Handle,
         original: Shape,
+        grabbed: (f32, f32),
     },
     Rotating {
         original: Shape,
@@ -195,7 +196,11 @@ impl Interaction {
                 self.state = if handle == Handle::Rotate {
                     rotating_from(session, original, point)
                 } else {
-                    State::Resizing { handle, original }
+                    State::Resizing {
+                        handle,
+                        grabbed: grabbed_beside(session, &original, handle, point),
+                        original,
+                    }
                 };
             }
             return true;
@@ -294,8 +299,16 @@ impl Interaction {
                     session.preview(geometry::turned_points(original, *pivot, change));
                 }
             }
-            State::Resizing { handle, original } => {
+            State::Resizing {
+                handle,
+                original,
+                grabbed,
+            } => {
                 let extent = session.text_extent(original);
+                let point = Point {
+                    x: point.x + grabbed.0,
+                    y: point.y + grabbed.1,
+                };
                 session.preview(geometry::resized_with_extent(
                     original, *handle, point, extent,
                 ));
@@ -413,6 +426,19 @@ fn rotating_from(session: &EditSession, original: Shape, point: Point) -> State 
     }
 }
 
+fn grabbed_beside(
+    session: &EditSession,
+    shape: &Shape,
+    handle: Handle,
+    point: Point,
+) -> (f32, f32) {
+    let extent = (shape.kind == "text").then(|| session.text_extent(shape));
+    geometry::handles_with_extent(shape, extent)
+        .into_iter()
+        .find(|(candidate, _)| *candidate == handle)
+        .map_or((0.0, 0.0), |(_, at)| (at.x - point.x, at.y - point.y))
+}
+
 fn snapped(
     session: &EditSession,
     moving: u32,
@@ -450,7 +476,7 @@ fn handle_at(session: &EditSession, point: Point, reach: f32) -> Option<(u32, Ha
         .find(|object| object.id == id && object.is_pickable())?
         .shape()?;
     let extent = (shape.kind == "text").then(|| session.text_extent(shape));
-    let mut candidates = geometry::handles_with_extent(shape, extent);
+    let mut candidates = geometry::shown_handles(shape, extent, reach);
     if let Some(at) = geometry::rotation_handle(shape, extent, reach) {
         candidates.push((Handle::Rotate, at));
     }

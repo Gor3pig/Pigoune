@@ -757,7 +757,7 @@ Les outils sont dans le panneau de l’éditeur, à droite (dans une fenêtre é
 | Projecteur | <kbd>S</kbd> | Assombrir tout sauf un rectangle, un rectangle arrondi ou un ovale |
 | Habillage | <kbd>D</kbd> | Entourer l’image d’un fond, d’une marge, de coins arrondis et d’une ombre |
 
-<kbd>Suppr</kbd> supprime l’annotation sélectionnée. **Rogner** fonctionne avec des proportions libres ou fixes : cliquez sur **Appliquer** ou appuyez sur <kbd>Entrée</kbd> pour rogner, sur **Annuler** ou <kbd>Échap</kbd> pour renoncer. **Réinitialiser** revient à l’image entière.
+<kbd>Suppr</kbd> supprime l’annotation sélectionnée. **Rogner** fonctionne avec des proportions libres ou fixes : tracez le cadre directement sur l’image, ou tirez ses bords, puis cliquez sur **Appliquer** ou appuyez sur <kbd>Entrée</kbd> pour rogner, sur **Annuler** ou <kbd>Échap</kbd> pour renoncer. **Réinitialiser** revient à l’image entière.
 
 #### Les réglages d’un outil
 

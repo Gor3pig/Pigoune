@@ -3,6 +3,7 @@ use super::interaction::CursorKind;
 use super::{Crop, Point, Rect};
 
 pub const SMALLEST_SIDE: f32 = 16.0;
+const HALF_HANDLE_SHARE_OF_REACH: f32 = 5.0 / 9.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CropRatio {
@@ -37,8 +38,20 @@ impl CropRatio {
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum State {
     Idle,
-    Moving { origin: Point, frame: Rect },
-    Resizing { handle: Handle, frame: Rect },
+    Drawing {
+        from: Point,
+        before: Rect,
+        reach: f32,
+    },
+    Moving {
+        origin: Point,
+        frame: Rect,
+    },
+    Resizing {
+        handle: Handle,
+        frame: Rect,
+        grabbed: (f32, f32),
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -105,13 +118,16 @@ impl CropEditor {
 
     #[must_use]
     pub fn crop(&self) -> Option<Crop> {
+        (!self.covers_everything()).then(|| self.to_crop())
+    }
+
+    fn covers_everything(&self) -> bool {
         let crop = self.to_crop();
         let full = full_frame(self.image);
-        let covers_everything = crop.x == 0
+        crop.x == 0
             && crop.y == 0
             && to_f32(crop.width) >= full.width
-            && to_f32(crop.height) >= full.height;
-        (!covers_everything).then_some(crop)
+            && to_f32(crop.height) >= full.height
     }
 
     #[must_use]
@@ -159,9 +175,23 @@ impl CropEditor {
 
     pub fn press(&mut self, point: Point, reach: f32) -> bool {
         if let Some(handle) = self.handle_at(point, reach) {
+            let edge = self
+                .handle_points()
+                .into_iter()
+                .find(|(candidate, _)| *candidate == handle)
+                .map_or(point, |(_, at)| at);
             self.state = State::Resizing {
                 handle,
                 frame: self.frame,
+                grabbed: (edge.x - point.x, edge.y - point.y),
+            };
+            return true;
+        }
+        if self.covers_everything() {
+            self.state = State::Drawing {
+                from: point,
+                before: self.frame,
+                reach,
             };
             return true;
         }
@@ -178,11 +208,32 @@ impl CropEditor {
     pub fn drag(&mut self, point: Point) {
         match self.state {
             State::Idle => {}
+            State::Drawing {
+                from,
+                before,
+                reach,
+            } => {
+                let is_a_click =
+                    (point.x - from.x).abs() < reach && (point.y - from.y).abs() < reach;
+                self.frame = if is_a_click {
+                    before
+                } else {
+                    self.drawn(from, point)
+                };
+            }
             State::Moving { origin, frame } => {
                 self.frame = self.moved(frame, point.x - origin.x, point.y - origin.y);
             }
-            State::Resizing { handle, frame } => {
-                self.frame = self.resized(frame, handle, point);
+            State::Resizing {
+                handle,
+                frame,
+                grabbed,
+            } => {
+                let edge = Point {
+                    x: point.x + grabbed.0,
+                    y: point.y + grabbed.1,
+                };
+                self.frame = self.resized(frame, handle, edge);
             }
         }
     }
@@ -194,7 +245,9 @@ impl CropEditor {
 
     pub fn cancel_gesture(&mut self) {
         match self.state {
-            State::Moving { frame, .. } | State::Resizing { frame, .. } => self.frame = frame,
+            State::Drawing { before: frame, .. }
+            | State::Moving { frame, .. }
+            | State::Resizing { frame, .. } => self.frame = frame,
             State::Idle => {}
         }
         self.state = State::Idle;
@@ -204,6 +257,8 @@ impl CropEditor {
     pub fn cursor(&self, point: Point, reach: f32) -> CursorKind {
         if let Some(handle) = self.handle_at(point, reach) {
             CursorKind::Resize(handle)
+        } else if self.covers_everything() || matches!(self.state, State::Drawing { .. }) {
+            CursorKind::Crosshair
         } else if inside(self.frame, point) {
             CursorKind::Move
         } else {
@@ -216,8 +271,49 @@ impl CropEditor {
         box_handles(self.frame)
     }
 
+    #[must_use]
+    pub fn shown_handles(&self, reach: f32) -> Vec<(Handle, Point)> {
+        let margin = reach * HALF_HANDLE_SHARE_OF_REACH;
+        self.handle_points()
+            .into_iter()
+            .map(|(handle, at)| {
+                let whole = Point {
+                    x: kept_inside(at.x, margin, self.image.0),
+                    y: kept_inside(at.y, margin, self.image.1),
+                };
+                (handle, whole)
+            })
+            .collect()
+    }
+
+    fn drawn(&self, from: Point, to: Point) -> Rect {
+        let wanted = self.ratio.value(self.image).unwrap_or(1.0);
+        let smallest = (
+            (SMALLEST_SIDE * wanted.max(1.0)).min(self.image.0),
+            (SMALLEST_SIDE / wanted.min(1.0)).min(self.image.1),
+        );
+        let (toward_left, toward_top) = (to.x < from.x, to.y < from.y);
+        let start = Point {
+            x: with_room(from.x, toward_left, smallest.0, self.image.0),
+            y: with_room(from.y, toward_top, smallest.1, self.image.1),
+        };
+        let nothing = Rect {
+            x: start.x,
+            y: start.y,
+            width: 0.0,
+            height: 0.0,
+        };
+        let handle = match (toward_left, toward_top) {
+            (true, true) => Handle::TopLeft,
+            (false, true) => Handle::TopRight,
+            (true, false) => Handle::BottomLeft,
+            (false, false) => Handle::BottomRight,
+        };
+        self.resized(nothing, handle, to)
+    }
+
     fn handle_at(&self, point: Point, reach: f32) -> Option<Handle> {
-        box_handles(self.frame)
+        self.shown_handles(reach)
             .into_iter()
             .find(|(_, at)| (at.x - point.x).hypot(at.y - point.y) <= reach)
             .map(|(handle, _)| handle)
@@ -411,6 +507,22 @@ impl CropEditor {
         rect.x = rect.x.clamp(0.0, (self.image.0 - rect.width).max(0.0));
         rect.y = rect.y.clamp(0.0, (self.image.1 - rect.height).max(0.0));
         rect
+    }
+}
+
+fn kept_inside(at: f32, margin: f32, side: f32) -> f32 {
+    if side < 2.0 * margin {
+        at
+    } else {
+        at.clamp(margin, side - margin)
+    }
+}
+
+fn with_room(from: f32, goes_back: bool, smallest: f32, side: f32) -> f32 {
+    if goes_back {
+        from.clamp(smallest, side)
+    } else {
+        from.clamp(0.0, side - smallest)
     }
 }
 

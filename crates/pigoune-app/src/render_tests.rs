@@ -2,9 +2,9 @@ use gtk::prelude::*;
 use gtk::{gdk, glib, graphene, gsk, pango};
 use pigoune_core::annotations::{
     AnnotationDocument, Background, CanvasFormat, CaptureFrame, CaptureLayout, Color, Companion,
-    CompanionFormat, Crop, Dressing, EditSession, Geometry, GeometryKind, LayerMove, OptionKind,
-    OptionSpec, Options, Point, Rect, Shape, ToolDefinition, Value, color_to_value, definition,
-    definitions, is_set_by_handle, number_to_value, translated,
+    CompanionFormat, Crop, CropEditor, Dressing, EditSession, Geometry, GeometryKind, LayerMove,
+    OptionKind, OptionSpec, Options, Point, Rect, Shape, ToolDefinition, Value, color_to_value,
+    definition, definitions, is_set_by_handle, number_to_value, translated,
 };
 
 use crate::annotation_export;
@@ -289,6 +289,70 @@ fn arrows_follow_their_curve(rig: &Rig) {
         "middle of the curve {column:?}"
     );
     assert_eq!(curved.at(100, 100), source(100, 100), "the chord is empty");
+}
+
+fn drawn_over(
+    rig: &Rig,
+    ground: gdk::RGBA,
+    draw: impl Fn(&gtk::Snapshot, &graphene::Rect),
+) -> Picture {
+    let whole = graphene::Rect::new(0.0, 0.0, 200.0, 120.0);
+    let snapshot = gtk::Snapshot::new();
+    snapshot.append_color(&ground, &whole);
+    draw(&snapshot, &whole);
+    let node = snapshot.to_node().expect("node");
+    picture(&rig.renderer.render_texture(&node, Some(&whole)))
+}
+
+fn widest_step(picture: &Picture, from: (i32, i32), to: (i32, i32)) -> u32 {
+    let light = |x: i32, y: i32| {
+        let [red, green, blue, _] = picture.at(x, y);
+        2 * u32::from(red) + 5 * u32::from(green) + u32::from(blue)
+    };
+    let mut seen = Vec::new();
+    for y in from.1..to.1 {
+        for x in from.0..to.0 {
+            seen.push(light(x, y));
+        }
+    }
+    let (Some(least), Some(most)) = (seen.iter().min(), seen.iter().max()) else {
+        return 0;
+    };
+    (most - least) / 8
+}
+
+fn the_marks_of_the_editor_show_on_every_background(rig: &Rig) {
+    let frame = CropEditor::new(200, 120, None);
+    let marked = boxed("rectangle", 40.0, 30.0, 120.0, 60.0, &[]);
+    for (red, green, blue) in [
+        (1.0, 1.0, 1.0),
+        (0.98, 0.98, 0.98),
+        (0.5, 0.5, 0.5),
+        (0.21, 0.52, 0.89),
+        (0.0, 0.0, 0.0),
+    ] {
+        let ground = gdk::RGBA::new(red, green, blue, 1.0);
+        let cropping = drawn_over(rig, ground, |snapshot, whole| {
+            annotation_render::append_crop(snapshot, &frame, whole, 1.0);
+        });
+        let edge = widest_step(&cropping, (0, 20), (8, 21));
+        assert!(edge > 60, "the frame on {ground:?}: {edge}");
+        let third = widest_step(&cropping, (60, 20), (72, 21));
+        assert!(third > 20, "the thirds on {ground:?}: {third}");
+        let selected = drawn_over(rig, ground, |snapshot, whole| {
+            annotation_render::append_selection(
+                snapshot,
+                &marked,
+                whole,
+                1.0,
+                &rig.context,
+                false,
+                None,
+            );
+        });
+        let selection = widest_step(&selected, (60, 20), (80, 28));
+        assert!(selection > 60, "the selection on {ground:?}: {selection}");
+    }
 }
 
 fn uniform_rig(rig: &Rig, level: u8) -> Rig {
@@ -2537,6 +2601,11 @@ fn dressed_pictures(rig: &Rig) {
     the_picture_and_the_blur_have_no_seam_between_the_pieces(rig);
 }
 
+fn what_only_the_editor_shows(rig: &Rig) {
+    the_marks_of_the_editor_show_on_every_background(rig);
+    the_color_sampler_reads_the_pixel_it_is_given(rig);
+}
+
 #[test]
 fn rendering_suite() {
     let Some(rig) = rig() else {
@@ -2570,7 +2639,7 @@ fn rendering_suite() {
     what_the_options_do(&rig);
     the_export_matches_the_preview(&rig);
     hidden_objects_are_not_drawn_and_locked_ones_are(&rig);
-    the_color_sampler_reads_the_pixel_it_is_given(&rig);
+    what_only_the_editor_shows(&rig);
     the_png_export_carries_pixels_and_nothing_else(&rig);
     editor_panels();
     crate::asset_grid::view_tests::the_list_is_built_only_when_asked_for_and_shares_the_grid_model(

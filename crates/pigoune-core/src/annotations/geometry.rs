@@ -18,6 +18,8 @@ const DASH_GAP_PER_WIDTH: f32 = 2.0;
 const DOT_LENGTH: f32 = 0.01;
 const ROUNDED_SPOT_SHARE: f32 = 0.25;
 const ROTATE_HANDLE_REACHES: f32 = 3.0;
+const CROWDED_TEXT_REACHES: f32 = 4.0;
+const CROWDED_HANDLE_GAP_REACHES: f32 = 2.0 / 3.0;
 pub const TEXT_BACKDROP_SHARE: f32 = 0.25;
 pub const TEXT_OUTLINE_SHARE: f32 = 0.06;
 
@@ -506,6 +508,40 @@ pub fn handles_with_extent(shape: &Shape, extent: Option<(f32, f32)>) -> Vec<(Ha
     found
         .into_iter()
         .map(|(handle, at)| (handle, rotate_point(at, pivot, angle)))
+        .collect()
+}
+
+fn crowded_text_box(shape: &Shape, extent: Option<(f32, f32)>, reach: f32) -> Option<Rect> {
+    let visual = extent
+        .filter(|_| shape.kind == "text")
+        .and_then(|extent| text_visual_bounds(shape, extent))?;
+    (visual.width.min(visual.height) < reach * CROWDED_TEXT_REACHES).then_some(visual)
+}
+
+#[must_use]
+pub fn shown_handles(
+    shape: &Shape,
+    extent: Option<(f32, f32)>,
+    reach: f32,
+) -> Vec<(Handle, Point)> {
+    let Some(crowded) = crowded_text_box(shape, extent, reach) else {
+        return handles_with_extent(shape, extent);
+    };
+    let apart = expanded(crowded, reach * CROWDED_HANDLE_GAP_REACHES);
+    let pivot = shape_pivot(shape, extent);
+    let angle = rotation_of(shape);
+    box_handles(apart)
+        .into_iter()
+        .filter(|(handle, _)| {
+            matches!(
+                handle,
+                Handle::TopLeft | Handle::TopRight | Handle::BottomLeft | Handle::BottomRight
+            )
+        })
+        .map(|(handle, at)| {
+            let seen = pivot.map_or(at, |pivot| rotate_point(at, pivot, angle));
+            (handle, seen)
+        })
         .collect()
 }
 
