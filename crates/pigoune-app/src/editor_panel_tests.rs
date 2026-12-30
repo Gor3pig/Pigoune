@@ -1271,6 +1271,11 @@ pub fn the_number_of_a_badge_is_shown_and_can_be_chosen() {
 
     editor.choose_tool(EditorTool::Steps);
     assert_eq!(shown(), "1");
+    assert_eq!(
+        row().property::<gtk::AccessibleRole>("accessible-role"),
+        gtk::AccessibleRole::ListItem,
+        "a row that is a spin button is left out of what a screen reader finds"
+    );
     row().set_value(4.0);
     assert_eq!(shown(), "4");
     place(10.0);

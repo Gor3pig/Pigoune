@@ -393,8 +393,14 @@ fn slider_row(
 }
 
 fn number_row(spec: &'static OptionSpec, highest: f32, notify: &Notify) -> BuiltRow {
-    let row = adw::SpinRow::with_range(1.0, f64::from(highest), 1.0);
-    row.set_title(&title_of(spec));
+    let row = glib::Object::builder::<adw::SpinRow>()
+        .property("accessible-role", gtk::AccessibleRole::ListItem)
+        .property("title", title_of(spec))
+        .property(
+            "adjustment",
+            gtk::Adjustment::new(1.0, 1.0, f64::from(highest), 1.0, 10.0, 0.0),
+        )
+        .build();
     row.set_numeric(true);
     leave_the_wheel_to_the_panel(row.upcast_ref());
     let sender = notify.clone();
