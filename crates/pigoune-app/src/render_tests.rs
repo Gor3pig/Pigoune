@@ -1369,6 +1369,41 @@ fn the_tabs_of_a_browser_follow_its_round_corners(rig: &Rig) {
     assert_eq!(result.at(201, 290), [NAVY.r, NAVY.g, NAVY.b, 255]);
 }
 
+fn a_shadow_goes_on_where_only_the_background_is_left(rig: &Rig) {
+    let blue = Background::Color {
+        color: Color {
+            r: 53,
+            g: 132,
+            b: 228,
+            a: 255,
+        },
+    };
+    let tile_end = 2047;
+    let (rig, second) = rig_with_a_second_capture(rig, [200, 40, 60, 255]);
+    let alone = Dressing::new(blue, 8, 0, 100);
+    let pair = alone.clone().with_second(Some(second));
+    let cases = [
+        (1880, alone.clone()),
+        (1588, alone.with_frame(CaptureFrame::CorkBoard)),
+        (952, pair.with_layout(CaptureLayout::Side)),
+    ];
+    for (width, dressing) in cases {
+        let mut wide = rig_with(
+            &rig,
+            plain_texture(width, width / 2, |_, _| [90, 90, 90, 255]),
+        );
+        wide.companions = rig.companions.clone();
+        let placed = dressing.frame(width.unsigned_abs(), width.unsigned_abs() / 2);
+        let whole = |length: u32| i32::try_from(length).expect("small");
+        let result = wide.export(&dressed(AnnotationDocument::default(), dressing));
+        assert!(result.width > tile_end + 30);
+        let middle = whole(placed.top) + width / 4;
+        let (last, next) = (result.at(tile_end, middle), result.at(tile_end + 1, middle));
+        assert!(near(last, next, 4), "{last:?} {next:?}");
+        assert!(next[2] < 200, "{next:?} is darkened by the shadow");
+    }
+}
+
 fn a_shadow_leaves_no_gap_around_the_corners_of_a_frame(rig: &Rig) {
     let rig = rig_with(rig, plain_texture(2000, 1200, |_, _| [90, 90, 90, 255]));
     let white = Background::Color {
@@ -2490,6 +2525,7 @@ fn dressed_pictures(rig: &Rig) {
     a_blurred_backdrop_shows_the_masks_but_no_other_annotation(rig);
     the_tabs_of_a_browser_follow_its_round_corners(rig);
     a_shadow_leaves_no_gap_around_the_corners_of_a_frame(rig);
+    a_shadow_goes_on_where_only_the_background_is_left(rig);
     cards_never_stick_out_below_a_window_with_a_transparent_edge(rig);
     a_second_capture_stands_beside_the_first_without_touching_it(rig);
     a_fan_turns_both_captures_and_never_shows_what_is_masked(rig);

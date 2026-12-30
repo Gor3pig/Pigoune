@@ -801,6 +801,7 @@ impl PigouneEditor {
             canvas,
             shown.bounds(),
             point_to_f32(zoom),
+            None,
         );
     }
 }

@@ -16,13 +16,19 @@ fn to_f32(value: i32) -> f32 {
 
 fn render_tile(
     renderer: &gsk::Renderer,
-    paint: &dyn Fn(&gtk::Snapshot),
+    paint: &dyn Fn(&gtk::Snapshot, &graphene::Rect),
     origin: (i32, i32),
     size: (i32, i32),
 ) -> Option<gdk::Texture> {
     let snapshot = gtk::Snapshot::new();
-    snapshot.translate(&graphene::Point::new(-to_f32(origin.0), -to_f32(origin.1)));
-    paint(&snapshot);
+    let shown = graphene::Rect::new(
+        to_f32(origin.0),
+        to_f32(origin.1),
+        to_f32(size.0),
+        to_f32(size.1),
+    );
+    snapshot.translate(&graphene::Point::new(-shown.x(), -shown.y()));
+    paint(&snapshot, &shown);
     let node = snapshot.to_node()?;
     let viewport = graphene::Rect::new(0.0, 0.0, to_f32(size.0), to_f32(size.1));
     Some(renderer.render_texture(&node, Some(&viewport)))
@@ -47,7 +53,7 @@ pub fn render(
     renderer: &gsk::Renderer,
     width: i32,
     height: i32,
-    paint: &dyn Fn(&gtk::Snapshot),
+    paint: &dyn Fn(&gtk::Snapshot, &graphene::Rect),
 ) -> Option<gdk::Texture> {
     let row_bytes = usize::try_from(width).ok()? * BYTES_PER_PIXEL;
     let mut pixels = vec![0_u8; row_bytes * usize::try_from(height).ok()?];
@@ -65,7 +71,7 @@ pub async fn render_yielding(
     renderer: &gsk::Renderer,
     width: i32,
     height: i32,
-    paint: &dyn Fn(&gtk::Snapshot),
+    paint: &dyn Fn(&gtk::Snapshot, &graphene::Rect),
 ) -> Option<gdk::Texture> {
     let row_bytes = usize::try_from(width).ok()? * BYTES_PER_PIXEL;
     let mut pixels = vec![0_u8; row_bytes * usize::try_from(height).ok()?];

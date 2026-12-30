@@ -1291,7 +1291,7 @@ fn draw_flattened_below(snapshot: &gtk::Snapshot, scene: &Scene, area: Rect, dra
                 scene.backdrop.renderer,
                 area.width as i32,
                 area.height as i32,
-                &|tile| {
+                &|tile, _| {
                     tile.translate(&graphene::Point::new(-area.x, -area.y));
                     draw_below(tile, scene, gsk::ScalingFilter::Linear, draw.pango);
                 },

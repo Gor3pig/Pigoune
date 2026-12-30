@@ -12,6 +12,7 @@ use crate::tiled_render;
 use crate::zoom_view::push_outline;
 
 const BLURRED_FROM: i32 = 1024;
+const FARTHEST_BLUR: f32 = 2.0;
 const SHADOW_TINT: (f32, f32, f32) = (0.04, 0.055, 0.157);
 
 #[derive(Debug, Clone)]
@@ -142,12 +143,15 @@ impl Composition {
         &self,
         snapshot: &gtk::Snapshot,
         scale: f32,
+        shown: &graphene::Rect,
         backdrop: &Backdrop,
         document: &AnnotationDocument,
         context: &pango::Context,
     ) {
         if let Some(dressed) = &self.dressed {
-            self.paint_dressing(snapshot, scale, dressed);
+            let forgets_shadows = backdrop.renderer.is::<gsk::CairoRenderer>();
+            let shown = forgets_shadows.then_some(shown);
+            self.paint_dressing(snapshot, scale, dressed, shown);
         }
         if let Some(flat) = &self.flat {
             snapshot.append_scaled_texture(
@@ -173,24 +177,26 @@ impl Composition {
         graphene::Rect::new(0.0, 0.0, pixels(width) * scale, pixels(height) * scale)
     }
 
-    fn paint_dressing(&self, snapshot: &gtk::Snapshot, scale: f32, dressed: &Dressed) {
+    fn paint_dressing(
+        &self,
+        snapshot: &gtk::Snapshot,
+        scale: f32,
+        dressed: &Dressed,
+        shown: Option<&graphene::Rect>,
+    ) {
         let frame = &dressed.frame;
         let (width, height) = self.size;
         let edge = |side: u32| pixels(i32::try_from(side).unwrap_or(0)) * scale;
         let capture = self.capture_area(scale);
         snapshot.translate(&graphene::Point::new(edge(frame.left), edge(frame.top)));
-        append_backdrop(
-            snapshot,
-            dressed,
-            &graphene::Rect::new(
-                -edge(frame.left),
-                -edge(frame.top),
-                pixels(width) * scale,
-                pixels(height) * scale,
-            ),
-            &capture,
-            scale,
+        let canvas = graphene::Rect::new(
+            -edge(frame.left),
+            -edge(frame.top),
+            pixels(width) * scale,
+            pixels(height) * scale,
         );
+        let shown = shown.map(|shown| shown.offset_r(canvas.x(), canvas.y()));
+        append_backdrop(snapshot, dressed, &canvas, &capture, scale, shown.as_ref());
         let placement = Placement::new(frame, &capture, scale);
         turn(snapshot, &placement.card().rect(), length(frame.tilt));
         push_outline(snapshot, &placement.outline());
@@ -203,6 +209,7 @@ pub fn append_backdrop(
     canvas: &graphene::Rect,
     capture: &graphene::Rect,
     scale: f32,
+    shown: Option<&graphene::Rect>,
 ) {
     let frame = &dressed.frame;
     paint_background(snapshot, &dressed.paint, canvas);
@@ -215,9 +222,9 @@ pub fn append_backdrop(
             capture.width(),
             capture.height(),
         );
-        paint_second(snapshot, dressed, area, length(second.tilt), scale);
+        paint_second(snapshot, dressed, area, length(second.tilt), scale, shown);
     }
-    paint_card(snapshot, dressed, capture, length(frame.tilt), scale);
+    paint_card(snapshot, dressed, capture, length(frame.tilt), scale, shown);
     snapshot.pop();
 }
 
@@ -227,9 +234,10 @@ fn paint_second(
     area: graphene::Rect,
     tilt: f32,
     scale: f32,
+    shown: Option<&graphene::Rect>,
 ) {
     let placement = Placement::new(&dressed.frame, &area, scale);
-    paint_card(snapshot, dressed, &area, tilt, scale);
+    paint_card(snapshot, dressed, &area, tilt, scale, shown);
     snapshot.save();
     turn(snapshot, &placement.card().rect(), tilt);
     push_outline(snapshot, &placement.outline());
@@ -244,16 +252,32 @@ fn paint_card(
     capture: &graphene::Rect,
     tilt: f32,
     scale: f32,
+    shown: Option<&graphene::Rect>,
 ) {
     let placement = Placement::new(&dressed.frame, capture, scale);
+    let card = placement.card().rect();
+    let shown = shown.map(|shown| seen_from(&card, tilt, shown));
     snapshot.save();
-    turn(snapshot, &placement.card().rect(), tilt);
+    turn(snapshot, &card, tilt);
     append_frame(snapshot, dressed.style, &placement, |outline| {
         if let Some(shadow) = dressed.frame.shadow {
-            paint_shadow(snapshot, outline, shadow, scale);
+            let is_apart = |shown: &&graphene::Rect| !outline.intersects_rect(**shown);
+            match shown.as_ref().filter(is_apart) {
+                Some(shown) => paint_shadow_alone(snapshot, outline, shadow, scale, shown),
+                None => paint_shadow(snapshot, outline, shadow, scale),
+            }
         }
     });
     snapshot.restore();
+}
+
+fn seen_from(card: &graphene::Rect, tilt: f32, shown: &graphene::Rect) -> graphene::Rect {
+    let middle = card.center();
+    gsk::Transform::new()
+        .translate(&middle)
+        .rotate(-tilt)
+        .translate(&graphene::Point::new(-middle.x(), -middle.y()))
+        .transform_bounds(shown)
 }
 
 fn rgba(color: Color) -> gdk::RGBA {
@@ -312,11 +336,35 @@ fn paint_plain(snapshot: &gtk::Snapshot, background: Background, area: &graphene
     }
 }
 
-fn paint_shadow(snapshot: &gtk::Snapshot, outline: &gsk::RoundedRect, shadow: Shadow, scale: f32) {
+fn shadow_color(shadow: Shadow) -> gdk::RGBA {
     let (red, green, blue) = SHADOW_TINT;
+    gdk::RGBA::new(red, green, blue, length(shadow.opacity))
+}
+
+fn paint_shadow_alone(
+    snapshot: &gtk::Snapshot,
+    outline: &gsk::RoundedRect,
+    shadow: Shadow,
+    scale: f32,
+    shown: &graphene::Rect,
+) {
+    let blur = length(shadow.blur) * scale;
+    let mut cast = *outline;
+    cast.offset(0.0, length(shadow.drop) * scale);
+    let nearby = shown.inset_r(-blur * FARTHEST_BLUR, -blur * FARTHEST_BLUR);
+    if let Some(area) = cast.bounds().intersection(&nearby) {
+        snapshot.push_blur(f64::from(blur));
+        snapshot.push_rounded_clip(&cast);
+        snapshot.append_color(&shadow_color(shadow), &area);
+        snapshot.pop();
+        snapshot.pop();
+    }
+}
+
+fn paint_shadow(snapshot: &gtk::Snapshot, outline: &gsk::RoundedRect, shadow: Shadow, scale: f32) {
     snapshot.append_outset_shadow(
         outline,
-        &gdk::RGBA::new(red, green, blue, length(shadow.opacity)),
+        &shadow_color(shadow),
         0.0,
         length(shadow.drop) * scale,
         0.0,
@@ -331,8 +379,8 @@ async fn drawn_yielding(
     context: &pango::Context,
 ) -> Option<gdk::Texture> {
     let (width, height) = composition.size;
-    tiled_render::render_yielding(backdrop.renderer, width, height, &|snapshot| {
-        composition.paint(snapshot, 1.0, backdrop, document, context);
+    tiled_render::render_yielding(backdrop.renderer, width, height, &|snapshot, shown| {
+        composition.paint(snapshot, 1.0, shown, backdrop, document, context);
     })
     .await
 }
@@ -371,8 +419,8 @@ pub fn reduced_texture(
         backdrop.renderer,
         reduced(width),
         reduced(height),
-        &|snapshot| {
-            composition.paint(snapshot, scale, backdrop, document, context);
+        &|snapshot, shown| {
+            composition.paint(snapshot, scale, shown, backdrop, document, context);
         },
     )
 }
@@ -387,7 +435,7 @@ pub fn final_texture(
         composition.flat = Some(final_texture(backdrop, &document.undressed(), context)?);
     }
     let (width, height) = composition.size;
-    tiled_render::render(backdrop.renderer, width, height, &|snapshot| {
-        composition.paint(snapshot, 1.0, backdrop, document, context);
+    tiled_render::render(backdrop.renderer, width, height, &|snapshot, shown| {
+        composition.paint(snapshot, 1.0, shown, backdrop, document, context);
     })
 }

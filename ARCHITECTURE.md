@@ -198,7 +198,9 @@ to change it.
   - **The final image.** The final image (`annotation_export.rs`) replays the same drawing on the
     untouched image: the crop picks the region, and the result is rendered and read back tile by
     tile (`tiled_render.rs`, 2048 pixels at most; a yielding variant keeps the window responsive for
-    large images) so that large captures work; the output button of the editor copies it to the
+    large images) so that large captures work. Each tile knows the part of the image it shows,
+    because the Cairo renderer forgets a shadow when the card that casts it lies outside the tile: the
+    shadow is then drawn as a blur. The output button of the editor copies it to the
     clipboard or exports it as a PNG through the file chooser of the system.
   - **Dressing.** A document can also hold a dressing (`annotations/dressing.rs`): a background
     (gradient, plain color or transparent), a margin, rounded corners and a shadow, kept as shares
