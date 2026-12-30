@@ -864,7 +864,7 @@ Pigoune takes this into account:
 ### Keep the result
 
 - **Save** adds the annotated image to your library under a name based on the date, with the `capture` tag, and shows it selected. An image that is already in the library is refused, and the message names the existing asset.
-- The menu next to **Save** copies the annotated image to the clipboard or exports it as a PNG.
+- The menu next to **Save** copies the annotated image to the clipboard (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>) or exports it as a PNG (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>). The name offered for the PNG is that of the asset followed by “(annotated)”, so the export never takes the name of your original.
 - If you go back without saving, Pigoune asks what to do first: save, discard or stay in the editor. It also asks when nothing was drawn on the capture.
 - If Pigoune closes while you edit, the capture is kept as a draft, and Pigoune offers to resume it the next time a library opens.
 
@@ -1178,7 +1178,7 @@ The accent color is not set in Preferences: Pigoune follows the one you choose i
 
 ## Keyboard shortcuts
 
-Press <kbd>Ctrl</kbd>+<kbd>?</kbd> to see the shortcuts of Pigoune, except those of the annotation editor. Most of them can be changed in **Preferences**, on the **Shortcuts** page. The keys of the preview are also described in [The detailed preview](#the-detailed-preview).
+Press <kbd>Ctrl</kbd>+<kbd>?</kbd> to see the shortcuts of Pigoune. Most of them can be changed in **Preferences**, on the **Shortcuts** page. The keys of the preview are also described in [The detailed preview](#the-detailed-preview).
 
 ### Libraries and import
 
@@ -1228,6 +1228,12 @@ Press <kbd>Ctrl</kbd>+<kbd>?</kbd> to see the shortcuts of Pigoune, except those
 | Take a screenshot to annotate | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> |
 | Paste an image to annotate | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> |
 | Annotate the selected image | <kbd>Ctrl</kbd>+<kbd>E</kbd> |
+| Copy the annotated image | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> |
+| Export the annotated image | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> |
+| Edit the selected text | <kbd>Enter</kbd> or <kbd>F2</kbd> |
+| Duplicate the selected annotation | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> |
+| Delete the selected annotation | <kbd>Delete</kbd> |
+| Move the selected annotation | Arrow keys |
 | Show or hide the editor panel | <kbd>F9</kbd> |
 
 The letters of the tools are listed in [Annotate](#annotate).

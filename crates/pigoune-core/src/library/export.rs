@@ -487,6 +487,11 @@ pub(super) fn base_name_of(asset: &Asset) -> String {
         .unwrap_or_else(|| asset.id.to_string())
 }
 
+#[must_use]
+pub fn annotated_file_name(asset: &Asset, suffix: &str) -> String {
+    format!("{} {suffix}.{FLAT_EXTENSION}", base_name_of(asset))
+}
+
 pub(super) fn create_free_file(
     folder: &Path,
     base: &str,

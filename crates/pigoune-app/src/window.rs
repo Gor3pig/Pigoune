@@ -20,8 +20,8 @@ use pigoune_core::{
     InterruptedWrite, Library, LibraryError, LibraryExportReport, OriginalFile, RemovalError,
     RenameRule, RgbaImage, SIMILAR_DISTANCE, SimilarSearch, SmartCollection,
     SmartCollectionCommand, SmartCollectionId, TRASH_RETENTION, Tag, TagCommand, TagError, TagId,
-    TextField, TransferPlan, UndoError, VisualAnalysis, VisualDetail, batch_command,
-    dominant_colors, library_display_name, visual_analysis,
+    TextField, TransferPlan, UndoError, VisualAnalysis, VisualDetail, annotated_file_name,
+    batch_command, dominant_colors, library_display_name, visual_analysis,
 };
 
 use crate::analysis_pace::{self, LONGEST_UNRECORDED, Work};
@@ -4054,6 +4054,7 @@ impl PigouneWindow {
             AnnotationAccess::Allowed { .. } => {}
         }
         let id = asset.id();
+        let export_name = annotated_file_name(asset.asset(), &gettext("(annotated)"));
         let generation = self.imp().library_generation.get();
         let stored = self
             .imp()
@@ -4092,7 +4093,7 @@ impl PigouneWindow {
         self.imp().asset_preview.close();
         self.imp()
             .editor
-            .open_item_with(id, &image, document, companions);
+            .open_item_with(id, &image, document, companions, export_name);
         self.show_editor();
     }
 

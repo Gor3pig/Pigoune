@@ -864,7 +864,7 @@ Pigoune en tient compte :
 ### Garder le résultat
 
 - **Enregistrer** ajoute l’image annotée à votre bibliothèque sous un nom qui reprend la date, avec le tag `capture`, et l’affiche sélectionnée. Une image déjà présente dans la bibliothèque est refusée, et le message nomme l’élément existant.
-- Le menu à côté d’**Enregistrer** copie l’image annotée dans le presse-papiers ou l’exporte en PNG.
+- Le menu à côté d’**Enregistrer** copie l’image annotée dans le presse-papiers (<kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>C</kbd>) ou l’exporte en PNG (<kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>E</kbd>). Le nom proposé pour le PNG est celui de la ressource suivi de « (annoté) » : l’export ne prend donc jamais le nom de votre original.
 - Si vous revenez en arrière sans enregistrer, Pigoune vous demande d’abord quoi faire : enregistrer, abandonner ou rester dans l’éditeur. Il le demande aussi si vous n’avez rien dessiné sur la capture.
 - Si Pigoune se ferme pendant que vous annotez une capture, la capture est gardée en brouillon, et Pigoune propose de la reprendre la prochaine fois qu’une bibliothèque s’ouvre.
 
@@ -1178,7 +1178,7 @@ La couleur d’accentuation ne se règle pas dans les Préférences : Pigoune s
 
 ## Raccourcis clavier
 
-Appuyez sur <kbd>Ctrl</kbd>+<kbd>?</kbd> pour voir les raccourcis de Pigoune, sauf ceux de l’éditeur d’annotation. La plupart peuvent être modifiés dans les **Préférences**, sur la page **Raccourcis**. Les touches de l’aperçu sont aussi décrites dans [L’aperçu détaillé](#laperçu-détaillé).
+Appuyez sur <kbd>Ctrl</kbd>+<kbd>?</kbd> pour voir les raccourcis de Pigoune. La plupart peuvent être modifiés dans les **Préférences**, sur la page **Raccourcis**. Les touches de l’aperçu sont aussi décrites dans [L’aperçu détaillé](#laperçu-détaillé).
 
 ### Bibliothèques et import
 
@@ -1228,6 +1228,12 @@ Appuyez sur <kbd>Ctrl</kbd>+<kbd>?</kbd> pour voir les raccourcis de Pigoune, sa
 | Faire une capture d’écran à annoter | <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>S</kbd> |
 | Coller une image à annoter | <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>V</kbd> |
 | Annoter l’image sélectionnée | <kbd>Ctrl</kbd>+<kbd>E</kbd> |
+| Copier l’image annotée | <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>C</kbd> |
+| Exporter l’image annotée | <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>E</kbd> |
+| Modifier le texte sélectionné | <kbd>Entrée</kbd> ou <kbd>F2</kbd> |
+| Dupliquer l’annotation sélectionnée | <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>D</kbd> |
+| Supprimer l’annotation sélectionnée | <kbd>Suppr</kbd> |
+| Déplacer l’annotation sélectionnée | Touches fléchées |
 | Afficher ou masquer le panneau de l’éditeur | <kbd>F9</kbd> |
 
 Les lettres des outils sont listées dans [Annoter](#annoter).

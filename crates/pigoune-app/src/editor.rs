@@ -1,6 +1,7 @@
 use std::cell::{Cell, RefCell};
 use std::path::Path;
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 use adw::prelude::*;
 use adw::subclass::prelude::*;
@@ -27,6 +28,7 @@ use crate::layers_model;
 use crate::layers_panel::{self, BackdropState, LayerAction, LayerRow, LayersPanel, LayersView};
 use crate::mask_alert::{self, MaskChoice, Operation, Scope};
 use crate::new_picture::{self, NewPicture};
+use crate::pasted_content;
 use crate::picture_provider;
 use crate::settings;
 use crate::taken_screenshot::{Fate, TakenScreenshot};
@@ -56,7 +58,10 @@ const NUDGE_LARGE: f32 = 10.0;
 const DUPLICATE_OFFSET: f32 = 12.0;
 const TEXT_VIEW_OFFSET: (f32, f32) = (4.0, 2.0);
 const TEXT_PROVIDER_PRIORITY: u32 = 800;
-const DRAFT_DELAY: std::time::Duration = std::time::Duration::from_millis(1500);
+const DRAFT_DELAY: Duration = Duration::from_millis(1500);
+const KEY_REPEAT_DELAY: Duration = Duration::from_millis(700);
+const COPY_ACCELERATOR: &str = "<Control><Shift>c";
+const EXPORT_ACCELERATOR: &str = "<Control><Shift>e";
 
 #[derive(Clone, Copy)]
 pub struct TextEdit {
@@ -68,7 +73,7 @@ type CopyToRemove = (TakenScreenshot, gio::Settings);
 
 mod imp {
     use super::{
-        AssetId, Cell, ClosedCallback, LayerMove, LayersPanel, NoticeCallback, OptionRow,
+        AssetId, Cell, ClosedCallback, Instant, LayerMove, LayersPanel, NoticeCallback, OptionRow,
         PictureCallback, Rc, RefCell, SaveCallback, TextEdit,
     };
     use adw::subclass::prelude::*;
@@ -212,6 +217,9 @@ mod imp {
         pub encoding: RefCell<Option<async_channel::Receiver<std::convert::Infallible>>>,
         pub taken_file: RefCell<Option<super::CopyToRemove>>,
         pub replaced_asset: Cell<Option<AssetId>>,
+        pub export_name: RefCell<Option<String>>,
+        pub is_sending_the_image: Cell<bool>,
+        pub last_output_key: Cell<Option<(gtk::gdk::Key, Instant)>>,
         pub saving: Cell<bool>,
         pub tool_memory: RefCell<ToolMemory>,
         pub picking_color: Cell<Option<&'static str>>,
@@ -375,7 +383,13 @@ impl PigouneEditor {
 
     #[cfg(test)]
     pub fn open_item(&self, asset: AssetId, texture: &gdk::Texture, document: AnnotationDocument) {
-        self.open_item_with(asset, texture, document, CompanionPictures::default());
+        self.open_item_with(
+            asset,
+            texture,
+            document,
+            CompanionPictures::default(),
+            "Item (annotated).png".to_owned(),
+        );
     }
 
     pub fn open_item_with(
@@ -384,8 +398,10 @@ impl PigouneEditor {
         texture: &gdk::Texture,
         document: AnnotationDocument,
         companions: CompanionPictures,
+        export_name: String,
     ) {
         self.show_texture(texture, Some(EditSession::new(document)), Some(asset));
+        self.imp().export_name.replace(Some(export_name));
         self.hold_companions(companions);
     }
 
@@ -596,6 +612,7 @@ impl PigouneEditor {
             drawing.session = session;
         }
         imp.replaced_asset.set(replaced);
+        imp.export_name.replace(None);
         let context = self.pango_context();
         drawing
             .session
@@ -2165,7 +2182,7 @@ impl PigouneEditor {
                 glib::spawn_future_local(glib::clone!(
                     #[weak]
                     editor,
-                    async move { editor.copy_image().await }
+                    async move { editor.send_the_image(Operation::Copy).await }
                 ));
             }
         ));
@@ -2178,15 +2195,29 @@ impl PigouneEditor {
                 glib::spawn_future_local(glib::clone!(
                     #[weak]
                     editor,
-                    async move { editor.export_image().await }
+                    async move { editor.send_the_image(Operation::Export).await }
                 ));
             }
         ));
         group.add_action(&export);
         self.insert_action_group("editor", Some(&group));
         let menu = gio::Menu::new();
-        menu.append(Some(&gettext("Copy to Clipboard")), Some("editor.copy"));
-        menu.append(Some(&gettext("Export as PNG…")), Some("editor.export"));
+        for (label, action, accelerator) in [
+            (
+                gettext("Copy to Clipboard"),
+                "editor.copy",
+                COPY_ACCELERATOR,
+            ),
+            (
+                gettext("Export as PNG…"),
+                "editor.export",
+                EXPORT_ACCELERATOR,
+            ),
+        ] {
+            let item = gio::MenuItem::new(Some(&label), Some(action));
+            item.set_attribute_value("accel", Some(&accelerator.to_variant()));
+            menu.append_item(&item);
+        }
         imp.output_button.set_menu_model(Some(&menu));
         imp.output_button.set_sensitive(true);
         imp.save_button.set_sensitive(true);
@@ -2264,10 +2295,21 @@ impl PigouneEditor {
         self.after_edit();
     }
 
-    async fn copy_image(&self) {
-        if !self.output_is_allowed(Operation::Copy).await {
+    async fn send_the_image(&self, operation: Operation) {
+        let imp = self.imp();
+        if imp.is_sending_the_image.replace(true) {
             return;
         }
+        if self.output_is_allowed(operation).await {
+            match operation {
+                Operation::Export => self.export_image().await,
+                _ => self.copy_image(),
+            }
+        }
+        imp.is_sending_the_image.set(false);
+    }
+
+    fn copy_image(&self) {
         let Some(texture) = self.final_texture() else {
             self.show_output_failure(&gettext("Unable to Copy the Image"));
             return;
@@ -2345,14 +2387,19 @@ impl PigouneEditor {
         })
     }
 
+    fn proposed_export_name(&self) -> String {
+        self.imp()
+            .export_name
+            .borrow()
+            .clone()
+            .unwrap_or_else(|| format!("{}.png", pasted_content::capture_name()))
+    }
+
     async fn export_image(&self) {
-        if !self.output_is_allowed(Operation::Export).await {
-            return;
-        }
         let dialog = gtk::FileDialog::builder()
             .title(gettext("Export Image As"))
             .accept_label(gettext("_Export"))
-            .initial_name(format!("{}.png", gettext("Capture")))
+            .initial_name(self.proposed_export_name())
             .modal(true)
             .build();
         let window = self.root().and_downcast::<gtk::Window>();
@@ -2396,6 +2443,9 @@ impl PigouneEditor {
             return glib::Propagation::Proceed;
         }
         if key == gdk::Key::F9 && held(modifiers).is_empty() && self.toggle_sidebar() {
+            return glib::Propagation::Stop;
+        }
+        if self.sends_the_image(key, modifiers) {
             return glib::Propagation::Stop;
         }
         let control = modifiers.contains(gdk::ModifierType::CONTROL_MASK);
@@ -2451,6 +2501,32 @@ impl PigouneEditor {
         } else {
             glib::Propagation::Proceed
         }
+    }
+
+    fn sends_the_image(&self, key: gdk::Key, modifiers: gdk::ModifierType) -> bool {
+        if held(modifiers) != gdk::ModifierType::CONTROL_MASK | gdk::ModifierType::SHIFT_MASK {
+            return false;
+        }
+        let key = key.to_lower();
+        let action = match key {
+            gdk::Key::c => "editor.copy",
+            gdk::Key::e => "editor.export",
+            _ => return false,
+        };
+        let is_typing_elsewhere = self.imp().text_edit.get().is_none() && self.focus_is_editable();
+        if is_typing_elsewhere {
+            return false;
+        }
+        let now = Instant::now();
+        let is_a_repeat = self
+            .imp()
+            .last_output_key
+            .replace(Some((key, now)))
+            .is_some_and(|(last, at)| last == key && now.duration_since(at) < KEY_REPEAT_DELAY);
+        if !is_a_repeat {
+            let _ = self.activate_action(action, None);
+        }
+        true
     }
 
     fn choose_tool_by_letter(&self, key: gdk::Key, modifiers: gdk::ModifierType) -> bool {

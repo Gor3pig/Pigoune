@@ -183,7 +183,9 @@ to change it.
     a numbered step is never stored: it is the rank of the step among the steps of the document, so
     deleting one renumbers the others and tells the cursor to show, and `annotations::CropEditor`
     does the same for the crop frame (clamped to the image, a minimum side, handles, moving, and
-    fixed ratios that survive every drag).
+    fixed ratios that survive every drag; while the frame covers the whole image, a drag inside
+    draws a new one, and `shown_handles` keeps the squares inside the image, where they are also
+    grabbed).
   - **Masks.** Blur and pixelation are objects that mask everything drawn before them, the image and
     the earlier annotations (the interface replays that scene under the mask, drawn once and kept in
     a small cache as soon as another blur lies below; a pixelation is a reduced copy of the scene
@@ -363,7 +365,10 @@ to change it.
     its limits (8 to 120), each as one undoable edit. A text has the eight handles of its measured
     box (`handles_with_extent`, because the core knows the size of a text only through the measurer
     of the interface): dragging one scales `font_size` in proportion, within its limits (8 to 200),
-    keeping the opposite corner or side in place (`resized_text`). Snapping and guides use the
+    keeping the opposite corner or side in place (`resized_text`). A text too small on screen for
+    eight squares keeps its four corners, slightly apart from the letters (`shown_handles`, shared
+    by the drawing and the pointer; dragging one never makes the shape jump). A press that trembles
+    by a third of the reach of a handle is still a click. Snapping and guides use the
     visible frame (the crop, or the whole image) as `Snapping::area`. The arrow keys nudge the
     selection (a series of nudges of the same object is one undo step) and Ctrl+Shift+D duplicates
     it (Ctrl+D stays the favorite shortcut of the library) (`EditSession::nudge_selected`,

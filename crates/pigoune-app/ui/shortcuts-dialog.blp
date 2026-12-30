@@ -248,6 +248,65 @@ Adw.ShortcutsDialog shortcuts_dialog {
   }
 
   Adw.ShortcutsSection {
+    title: _("Annotation Editor");
+
+    Adw.ShortcutsItem {
+      title: _("Copy the Annotated Image");
+      accelerator: "<Control><Shift>c";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Export the Annotated Image");
+      accelerator: "<Control><Shift>e";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Edit the Selected Text");
+      accelerator: "Return F2";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Duplicate the Selected Annotation");
+      accelerator: "<Control><Shift>d";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Delete the Selected Annotation");
+      accelerator: "Delete BackSpace";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Move the Selected Annotation");
+      accelerator: "Left Right Up Down";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Bring Forward");
+      accelerator: "<Control>bracketright";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Send Backward");
+      accelerator: "<Control>bracketleft";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Bring to Front");
+      accelerator: "<Control><Shift>bracketright";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Send to Back");
+      accelerator: "<Control><Shift>bracketleft";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Show or Hide the Editor Panel");
+      accelerator: "F9";
+    }
+  }
+
+  Adw.ShortcutsSection {
     title: _("General");
 
     Adw.ShortcutsItem {

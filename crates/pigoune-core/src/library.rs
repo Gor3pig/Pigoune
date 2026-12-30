@@ -103,8 +103,8 @@ pub use error::{
     ReplaceError, cache_entry_label, storage_entry_label,
 };
 pub use export::{
-    CopyFailure, CopyReport, FlatFiles, SelectionExportPlan, TransferPlan, discard_exports,
-    forget_exports, private_copies,
+    CopyFailure, CopyReport, FlatFiles, SelectionExportPlan, TransferPlan, annotated_file_name,
+    discard_exports, forget_exports, private_copies,
 };
 pub use export_lifetime::{SpaceProbe, VolumeSpace};
 pub use health::{HealthIssue, HealthPlan, HealthProgress, HealthReport, HealthTarget};

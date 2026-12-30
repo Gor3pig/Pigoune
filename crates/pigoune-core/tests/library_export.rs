@@ -7,7 +7,7 @@ use pigoune_core::annotations::{
 };
 use pigoune_core::{
     AssetCommand, AssetId, CollectionCommand, CollectionId, ExportProgress, FlatFiles,
-    ImportOutcome, Library,
+    ImportOutcome, Library, annotated_file_name,
 };
 
 fn sample(name: &str) -> PathBuf {
@@ -682,4 +682,25 @@ fn a_refused_folder_is_reported_and_the_rest_goes_on() {
         assert_eq!(names_in(&report.folder.join("Zebra")), ["still.gif"]);
         assert_eq!(steps, [1, 2, 3, 4]);
     }
+}
+
+#[test]
+fn an_annotated_image_is_offered_under_its_own_name() {
+    let mut setup = Setup::new();
+    let id = import(&mut setup.library, "blue-photo.jpg", None);
+    let offered = |library: &Library| {
+        let asset = library.asset(id).expect("read").expect("an asset");
+        annotated_file_name(&asset, "(annotated)")
+    };
+    assert_eq!(offered(&setup.library), "blue-photo (annotated).png");
+
+    let renamed = AssetCommand::Rename {
+        asset: id,
+        name: "Team / May.jpg".to_owned(),
+    };
+    setup
+        .library
+        .apply_asset_command(&renamed)
+        .expect("renamed");
+    assert_eq!(offered(&setup.library), "Team - May (annotated).png");
 }

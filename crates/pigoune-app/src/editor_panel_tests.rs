@@ -1,3 +1,7 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
 use adw::prelude::*;
 use gtk::subclass::prelude::*;
 use gtk::{gdk, glib};
@@ -9,6 +13,7 @@ use pigoune_core::annotations::{
 use super::PigouneEditor;
 use crate::editor_tool::EditorTool;
 use crate::layers_panel::LayerAction;
+use crate::zoom_view::PointerEvent;
 
 fn shape(kind: &str, x: f32) -> Shape {
     Shape::new(
@@ -808,4 +813,86 @@ pub fn two_palettes_are_named_and_a_single_one_is_not() {
     assert_eq!(palette_names(&editor), ["Color", "Bubble Fill"]);
     editor.choose_tool(EditorTool::Rectangle);
     assert_eq!(palette_names(&editor), Vec::<String>::new());
+}
+
+fn shown_editor() -> (gtk::Window, PigouneEditor) {
+    let window = gtk::Window::new();
+    window.set_default_size(1200, 800);
+    let editor: PigouneEditor = glib::Object::new();
+    window.set_child(Some(&editor));
+    editor.open_texture(&texture());
+    window.present();
+    settle(600);
+    (window, editor)
+}
+
+fn wait_until(condition: impl Fn() -> bool) -> bool {
+    let started = Instant::now();
+    while !condition() && started.elapsed() < Duration::from_secs(10) {
+        glib::MainContext::default().iteration(false);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    condition()
+}
+
+pub fn the_keyboard_copies_the_annotated_image_once() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let (window, editor) = shown_editor();
+    let notices = Rc::new(RefCell::new(Vec::new()));
+    let heard = notices.clone();
+    editor.connect_notice(move |notice| heard.borrow_mut().push(notice.to_owned()));
+    let both = gdk::ModifierType::CONTROL_MASK | gdk::ModifierType::SHIFT_MASK;
+
+    editor.choose_tool(EditorTool::Text);
+    editor.handle_pointer(PointerEvent::Press(crate::zoom_math::Point {
+        x: 20.0,
+        y: 20.0,
+    }));
+    editor.handle_pointer(PointerEvent::Release(crate::zoom_math::Point {
+        x: 20.0,
+        y: 20.0,
+    }));
+    editor.imp().text_view.buffer().set_text("Hello");
+    assert!(editor.imp().text_edit.get().is_some());
+    for _ in 0..4 {
+        assert_eq!(
+            editor.handle_key(gdk::Key::C, both),
+            glib::Propagation::Stop
+        );
+    }
+
+    assert!(wait_until(|| !notices.borrow().is_empty()));
+    assert!(wait_until(|| !editor.imp().is_sending_the_image.get()));
+    assert_eq!(notices.borrow().len(), 1, "a held key copies once");
+    assert!(editor.imp().text_edit.get().is_none());
+    assert_eq!(
+        editor
+            .imp()
+            .drawing
+            .borrow()
+            .session
+            .document()
+            .objects
+            .len(),
+        1,
+        "the text being typed is part of the copy"
+    );
+    window.close();
+}
+
+pub fn an_export_never_proposes_the_name_of_the_original() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let editor: PigouneEditor = glib::Object::new();
+    let asset = AssetId::parse("00000000-0000-7000-8000-000000000006").expect("id");
+    editor.open_item(asset, &texture(), document());
+    assert_eq!(editor.proposed_export_name(), "Item (annotated).png");
+
+    editor.open_texture(&texture());
+    let proposed = editor.proposed_export_name();
+    assert!(
+        proposed.starts_with("Capture 2") && proposed.contains(".png"),
+        "{proposed}"
+    );
 }
