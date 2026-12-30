@@ -2370,6 +2370,7 @@ fn editor_panels() {
     crate::editor::panel_tests::escape_keeps_a_new_text_and_gives_up_a_correction();
     crate::editor::panel_tests::the_empty_panel_and_the_kept_tool_explain_themselves();
     crate::editor::panel_tests::a_screen_reader_knows_the_canvas_and_the_layer_of_each_button();
+    crate::editor::panel_tests::a_color_outside_the_palette_is_shown_and_can_be_chosen();
     crate::editor::panel_tests::the_settings_of_the_tools_survive_a_restart_until_they_are_reset();
     crate::editor::panel_tests::the_height_given_to_the_properties_survives_a_restart();
     crate::editor::panel_tests::the_value_of_a_slider_stands_next_to_its_name();

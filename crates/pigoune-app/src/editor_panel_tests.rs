@@ -7,11 +7,12 @@ use gtk::subclass::prelude::*;
 use gtk::{gdk, glib};
 use pigoune_core::AssetId;
 use pigoune_core::annotations::{
-    AnnotationDocument, EditSession, Geometry, LayerMove, Options, Rect, Shape, Value, definition,
+    AnnotationDocument, Color, EditSession, Geometry, LayerMove, Options, Rect, Shape, Value,
+    definition,
 };
 
 use super::PigouneEditor;
-use crate::editor_options::OptionEvent;
+use crate::editor_options::{OptionEvent, color_value};
 use crate::editor_tool::EditorTool;
 use crate::layers_panel::LayerAction;
 use crate::zoom_view::PointerEvent;
@@ -1166,5 +1167,78 @@ pub fn a_screen_reader_knows_the_canvas_and_the_layer_of_each_button() {
     every_button(editor.imp().layers_section.upcast_ref(), &mut buttons);
     assert!(buttons.len() > 7);
     assert!(buttons.iter().all(is_named));
+    window.close();
+}
+
+const ROOM_IN_THE_PANEL: i32 = 296;
+
+fn swatches_of(editor: &PigouneEditor) -> Vec<gtk::ToggleButton> {
+    let mut buttons = Vec::new();
+    every_button(editor.imp().style_group.upcast_ref(), &mut buttons);
+    buttons
+        .into_iter()
+        .filter(|button| button.has_css_class("annotation-swatch"))
+        .filter_map(|button| button.downcast().ok())
+        .collect()
+}
+
+pub fn a_color_outside_the_palette_is_shown_and_can_be_chosen() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let look = gtk::CssProvider::new();
+    look.load_from_string(include_str!("../ui/style.css"));
+    let display = gdk::Display::default().expect("a display");
+    let priority = gtk::STYLE_PROVIDER_PRIORITY_APPLICATION;
+    gtk::style_context_add_provider_for_display(&display, &look, priority);
+    let (window, editor) = shown_editor();
+    for tool in EditorTool::ALL.into_iter().filter(|tool| tool.creates()) {
+        editor.choose_tool(tool);
+        settle(60);
+        for swatch in swatches_of(&editor) {
+            let line = swatch
+                .ancestor(gtk::FlowBox::static_type())
+                .expect("a line");
+            let (_, wanted, _, _) = line.measure(gtk::Orientation::Horizontal, -1);
+            assert!(wanted > 200, "the style is loaded");
+            assert!(wanted <= ROOM_IN_THE_PANEL, "{}: {wanted}", tool.label());
+        }
+    }
+
+    editor.choose_tool(EditorTool::Rectangle);
+    let free = || swatches_of(&editor).pop().expect("a free color");
+    let is_red = || swatches_of(&editor)[0].is_active();
+    let teal = Color {
+        r: 0x21,
+        g: 0x90,
+        b: 0xa4,
+        a: 255,
+    };
+    assert!(is_red() && !free().has_css_class("chosen"));
+    editor.apply_option("color", &color_value(teal));
+    editor.update_panel();
+    assert!(!is_red() && free().is_active() && free().has_css_class("chosen"));
+    let tooltip = free().tooltip_text().unwrap_or_default();
+    assert!(tooltip.starts_with("Custom Color #2190A4"), "{tooltip}");
+
+    swatches_of(&editor)[4].set_active(true);
+    editor.update_panel();
+    assert!(!free().is_active() && !free().has_css_class("chosen"));
+    let before = chosen(&editor, "rectangle", "color");
+    free().emit_clicked();
+    assert!(!free().is_active(), "nothing is chosen until a color is");
+    assert_eq!(chosen(&editor, "rectangle", "color"), before);
+    settle(300);
+    for toplevel in gtk::Window::list_toplevels() {
+        if let Ok(dialog) = toplevel.downcast::<gtk::Window>()
+            && dialog != window
+            && dialog.transient_for().as_ref() == Some(&window)
+        {
+            dialog.close();
+        }
+    }
+    settle(200);
+    gtk::style_context_remove_provider_for_display(&display, &look);
+    assert!(swatches_of(&editor)[4].is_active(), "cancelled");
+    assert_eq!(chosen(&editor, "rectangle", "color"), before);
     window.close();
 }

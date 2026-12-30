@@ -8,11 +8,11 @@ use adw::subclass::prelude::*;
 use gettextrs::gettext;
 use gtk::{gdk, gio, glib, graphene, gsk, pango};
 use pigoune_core::annotations::{
-    AnnotationDocument, Crop, CropEditor, CropRatio, CursorKind, EditSession, Geometry, Handle,
-    LayerMove, Options, Point, Rect, Shape, Snapping, Tool, ToolDefinition, ToolMemory, Value,
-    bubble_text_box, layer_entries,
+    AnnotationDocument, Color, Crop, CropEditor, CropRatio, CursorKind, EditSession, Geometry,
+    Handle, LayerMove, Options, Point, Rect, Shape, Snapping, Tool, ToolDefinition, ToolMemory,
+    Value, bubble_text_box, layer_entries, value_to_color,
 };
-use pigoune_core::{AssetId, CompanionPicture, write_new_file};
+use pigoune_core::{AssetId, CompanionPicture, Rgb, write_new_file};
 
 use crate::annotation_export;
 use crate::annotation_render::{self, HANDLE_REACH_PIXELS};
@@ -20,6 +20,7 @@ use crate::asset_preview::zoom_text;
 use crate::capture_draft;
 use crate::color_sampler;
 use crate::companion_pictures::CompanionPictures;
+use crate::custom_color_swatch::ask_for_a_color;
 use crate::editor_options::{self, Notify, OptionEvent, OptionRow};
 use crate::editor_tool::EditorTool;
 use crate::held_modifiers::held;
@@ -1552,6 +1553,39 @@ impl PigouneEditor {
         imp.zoom_view.set_cursor_override(Some("crosshair"));
     }
 
+    async fn choose_a_free_color(&self, id: &'static str) {
+        self.stop_picking();
+        let target = self.painted_target();
+        let Some(definition) = target.0.and_then(pigoune_core::annotations::definition) else {
+            return;
+        };
+        let current = self
+            .target_options(definition)
+            .get(id)
+            .and_then(value_to_color)
+            .map(|color| Rgb::new(color.r, color.g, color.b));
+        let parent = self.root().and_downcast::<gtk::Window>();
+        let chosen = ask_for_a_color(parent, current).await;
+        if let Some(color) = chosen
+            && self.painted_target() == target
+        {
+            let color = Color {
+                r: color.red,
+                g: color.green,
+                b: color.blue,
+                a: u8::MAX,
+            };
+            self.apply_option(id, &editor_options::color_value(color));
+            self.update_panel();
+        }
+    }
+
+    fn painted_target(&self) -> (Option<&'static str>, Option<u32>, u64) {
+        let imp = self.imp();
+        let selected = imp.drawing.borrow().session.selected();
+        (imp.panel_kind.get(), selected, imp.draft_generation.get())
+    }
+
     fn stop_picking(&self) {
         let imp = self.imp();
         imp.picking_color.set(None);
@@ -3029,6 +3063,14 @@ impl PigouneEditor {
                 self.apply_option(id, &value);
             }
             OptionEvent::PickColor(id) => self.start_picking(id),
+            OptionEvent::ChooseColor(id) => {
+                self.update_panel();
+                glib::spawn_future_local(glib::clone!(
+                    #[weak(rename_to = editor)]
+                    self,
+                    async move { editor.choose_a_free_color(id).await }
+                ));
+            }
         }
     }
 

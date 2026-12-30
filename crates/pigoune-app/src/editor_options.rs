@@ -1,12 +1,15 @@
+use std::cell::Cell;
 use std::rc::Rc;
 
 use adw::prelude::*;
 use gettextrs::gettext;
+use pigoune_core::Rgb;
 use pigoune_core::annotations::{
     Color, DefaultValue, OptionKind, OptionSpec, Options, ToolDefinition, Value, color_to_value,
     is_set_by_handle, number_to_value, value_to_color,
 };
 
+use crate::custom_color_swatch::code_of;
 use crate::editor_palette;
 use crate::gesture_slider::{self, GestureSlider, SliderEvent, SliderUnit};
 
@@ -16,11 +19,14 @@ pub enum OptionEvent {
     SeriesBegin,
     SeriesEnd,
     PickColor(&'static str),
+    ChooseColor(&'static str),
 }
 
 pub fn color_value(color: Color) -> Value {
     color_to_value(color)
 }
+
+const BUTTONS_IN_A_PALETTE: u32 = 10;
 
 pub type Notify = Rc<dyn Fn(OptionEvent)>;
 type Setter = Box<dyn Fn(&Value)>;
@@ -195,11 +201,11 @@ fn color_row(spec: &'static OptionSpec, is_named: bool, notify: &Notify) -> Buil
     swatches.add_css_class("annotation-swatches");
     swatches.set_column_spacing(4);
     swatches.set_row_spacing(6);
-    swatches.set_max_children_per_line(16);
+    swatches.set_max_children_per_line(BUTTONS_IN_A_PALETTE);
     swatches.set_margin_top(12);
     swatches.set_margin_bottom(12);
-    swatches.set_margin_start(10);
-    swatches.set_margin_end(10);
+    swatches.set_margin_start(8);
+    swatches.set_margin_end(8);
     swatches.set_halign(gtk::Align::Start);
     let mut first: Option<gtk::ToggleButton> = None;
     let mut buttons = Vec::new();
@@ -225,10 +231,9 @@ fn color_row(spec: &'static OptionSpec, is_named: bool, notify: &Notify) -> Buil
         swatches.append(&button);
         buttons.push(button);
     }
-    let unlisted = gtk::ToggleButton::new();
-    if let Some(first) = &first {
-        unlisted.set_group(Some(first));
-    }
+    let unlisted = FreeColorSwatch::new(spec.id, notify);
+    unlisted.button.set_group(first.as_ref());
+    swatches.append(&unlisted.button);
     let picker = gtk::Button::from_icon_name("eyedropper-symbolic");
     picker.add_css_class("flat");
     picker.add_css_class("circular");
@@ -252,11 +257,80 @@ fn color_row(spec: &'static OptionSpec, is_named: bool, notify: &Notify) -> Buil
             && let Some(button) = buttons.get(index)
         {
             button.set_active(true);
+            unlisted.show(None);
         } else {
-            unlisted.set_active(true);
+            unlisted.button.set_active(true);
+            unlisted.show(value_to_color(value));
         }
     };
     (row.upcast(), Box::new(setter))
+}
+
+struct FreeColorSwatch {
+    button: gtk::ToggleButton,
+    area: gtk::DrawingArea,
+    color: Rc<Cell<Option<Color>>>,
+}
+
+impl FreeColorSwatch {
+    fn new(id: &'static str, notify: &Notify) -> Self {
+        let color: Rc<Cell<Option<Color>>> = Rc::default();
+        let area = gtk::DrawingArea::new();
+        let drawn = color.clone();
+        area.set_draw_func(move |_, context, width, height| {
+            if let Some(color) = drawn.get() {
+                let (width, height) = (f64::from(width), f64::from(height));
+                let channel = |value: u8| f64::from(value) / 255.0;
+                context.set_source_rgb(channel(color.r), channel(color.g), channel(color.b));
+                context.arc(
+                    width / 2.0,
+                    height / 2.0,
+                    width.min(height) / 2.0,
+                    0.0,
+                    std::f64::consts::TAU,
+                );
+                let _ = context.fill();
+            }
+        });
+        let button = gtk::ToggleButton::builder()
+            .child(&area)
+            .focus_on_click(false)
+            .css_classes(["annotation-swatch", "annotation-free-color"])
+            .build();
+        let notify = notify.clone();
+        button.connect_clicked(move |_| notify(OptionEvent::ChooseColor(id)));
+        let swatch = Self {
+            button,
+            area,
+            color,
+        };
+        swatch.show(None);
+        swatch
+    }
+
+    fn show(&self, color: Option<Color>) {
+        self.color.set(color);
+        self.area.queue_draw();
+        let invitation = gettext("Choose a Custom Color…");
+        let name = color.map(|color| {
+            let code = code_of(Rgb::new(color.r, color.g, color.b));
+            gettext("Custom Color {code}").replace("{code}", &code)
+        });
+        if name.is_some() {
+            self.button.add_css_class("chosen");
+        } else {
+            self.button.remove_css_class("chosen");
+        }
+        let tooltip = name.as_ref().map_or_else(
+            || invitation.clone(),
+            |name| format!("{name}\n{invitation}"),
+        );
+        self.button.set_tooltip_text(Some(&tooltip));
+        self.button
+            .update_property(&[gtk::accessible::Property::Label(
+                name.as_ref().unwrap_or(&invitation),
+            )]);
+    }
 }
 
 fn named_palette(name: &str, swatches: &gtk::FlowBox) -> gtk::Box {

@@ -854,8 +854,8 @@ flowbox.annotation-swatches > flowboxchild {
 }
 
 button.annotation-swatch {
-  min-width: 24px;
-  min-height: 24px;
+  min-width: 22px;
+  min-height: 22px;
   padding: 0;
   border-radius: 9999px;
   border: 1px solid alpha(black, 0.25);
@@ -935,6 +935,15 @@ button.backdrop-swatch:focus-visible {
 
 button.backdrop-swatch:checked {
   box-shadow: 0 0 0 2px @card_bg_color, 0 0 0 4px @accent_bg_color;
+}
+
+button.annotation-swatch.annotation-free-color {
+  background-image: conic-gradient(#e01b24, #ff7800, #f6d32d, #33d17a, #2190a4, #3584e4, #9141ac, #d56199, #e01b24);
+}
+
+button.annotation-swatch.annotation-free-color.chosen {
+  background-image: none;
+  background-color: transparent;
 }
 
 button.annotation-swatch.swatch-0 {

@@ -166,11 +166,6 @@ async fn choose_color(swatch: Weak<CustomColorSwatch>) {
     let Some(button) = swatch.upgrade().map(|swatch| swatch.button.clone()) else {
         return;
     };
-    let dialog = gtk::ColorDialog::builder()
-        .title(gettext("Custom Color"))
-        .with_alpha(false)
-        .modal(true)
-        .build();
     let parent = button.root().and_downcast::<gtk::Window>();
     if let Some(menu) = button
         .ancestor(gtk::Popover::static_type())
@@ -178,14 +173,29 @@ async fn choose_color(swatch: Weak<CustomColorSwatch>) {
     {
         menu.popdown();
     }
-    let choice = dialog.choose_rgba_future(parent.as_ref(), None);
-    glib::idle_add_local_once(move || fit_color_chooser_to_its_views(parent.as_ref()));
-    let Ok(rgba) = choice.await else {
-        return;
-    };
-    if let Some(swatch) = swatch.upgrade() {
-        swatch.chosen(rgb_of(&rgba));
+    let color = ask_for_a_color(parent, None).await;
+    if let (Some(color), Some(swatch)) = (color, swatch.upgrade()) {
+        swatch.chosen(color);
     }
+}
+
+pub async fn ask_for_a_color(parent: Option<gtk::Window>, current: Option<Rgb>) -> Option<Rgb> {
+    let dialog = gtk::ColorDialog::builder()
+        .title(gettext("Custom Color"))
+        .with_alpha(false)
+        .modal(true)
+        .build();
+    let current = current.map(|color| {
+        gdk::RGBA::new(
+            f32::from(color.red) / 255.0,
+            f32::from(color.green) / 255.0,
+            f32::from(color.blue) / 255.0,
+            1.0,
+        )
+    });
+    let choice = dialog.choose_rgba_future(parent.as_ref(), current.as_ref());
+    glib::idle_add_local_once(move || fit_color_chooser_to_its_views(parent.as_ref()));
+    choice.await.ok().map(|rgba| rgb_of(&rgba))
 }
 
 fn fit_color_chooser_to_its_views(parent: Option<&gtk::Window>) {
