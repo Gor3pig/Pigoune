@@ -61,6 +61,14 @@ impl CompanionPictures {
         pictures
     }
 
+    pub fn complete_from_a_draft(&mut self, folder: &Path, document: &AnnotationDocument) {
+        for picture in Self::of_a_draft(folder, document).held {
+            if self.texture_of(picture.companion).is_none() {
+                self.hold(picture);
+            }
+        }
+    }
+
     pub fn hold(&mut self, picture: HeldPicture) {
         self.held
             .retain(|other| other.companion != picture.companion);

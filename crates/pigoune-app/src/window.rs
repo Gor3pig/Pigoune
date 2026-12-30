@@ -12,6 +12,7 @@ use adw::prelude::*;
 use adw::subclass::prelude::*;
 use gettextrs::{gettext, ngettext, pgettext};
 use gtk::{gdk, gio, glib, graphene};
+use pigoune_core::annotations::AnnotationDocument;
 use pigoune_core::{
     AdoptError, AnnotatedError, AnnotationRender, AssetCommand, AssetError, AssetFilter, AssetId,
     AssetView, ChangeStamp, CollectionCommand, CollectionId, CollectionLook, CollectionPath,
@@ -73,6 +74,7 @@ use crate::image_conversion::{self, ConversionSettings, Converted, Lifetime};
 use crate::import_progress_dialog::PigouneImportProgressDialog;
 use crate::import_report;
 use crate::in_order::InOrder;
+use crate::item_draft::ItemDraft;
 use crate::launch_failure;
 use crate::library_info_dialog::{LibraryReport, PigouneLibraryInfoDialog};
 use crate::mask_alert::{self, MaskChoice, Operation, Scope};
@@ -443,6 +445,7 @@ mod imp {
         pub copy_requests: Cell<u32>,
         pub copying: RefCell<Option<super::Copying>>,
         pub draft_question: glib::WeakRef<adw::AlertDialog>,
+        pub item_draft_question: glib::WeakRef<adw::AlertDialog>,
         pub import_cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
         pub leave_confirmed: Cell<bool>,
         pub unsaved_texts_told: RefCell<Option<UnsavedTexts>>,
@@ -4054,15 +4057,28 @@ impl PigouneWindow {
             AnnotationAccess::Allowed { .. } => {}
         }
         let id = asset.id();
+        self.open_for_annotating(&asset, |window| {
+            window
+                .annotation_target()
+                .is_some_and(|target| target.id() == id)
+        })
+        .await;
+    }
+
+    async fn open_for_annotating(
+        &self,
+        asset: &PigouneAssetObject,
+        is_still_wanted: impl Fn(&Self) -> bool,
+    ) {
+        let id = asset.id();
         let export_name = annotated_file_name(asset.asset(), &gettext("(annotated)"));
         let generation = self.imp().library_generation.get();
-        let stored = self
-            .imp()
-            .library
-            .borrow()
-            .as_ref()
-            .map(|library| library.annotation_document(id));
-        let Some(Ok(document)) = stored else {
+        let stored = self.imp().library.borrow().as_ref().map(|library| {
+            library
+                .annotation_document(id)
+                .map(|document| (known_everywhere(library.root()), document))
+        });
+        let Some(Ok((root, document))) = stored else {
             self.show_annotation_failure();
             return;
         };
@@ -4071,15 +4087,26 @@ impl PigouneWindow {
             self.show_annotation_failure();
             return;
         };
+        let draft = ItemDraft::of(&root, asset.asset(), &document);
+        let resumed = match draft.kept() {
+            Some(kept) => match self.choose_what_to_do_with(asset, kept).await {
+                DraftChoice::Resume(kept) => Some(kept),
+                DraftChoice::Discard => {
+                    draft.forget();
+                    None
+                }
+                DraftChoice::Later => return,
+            },
+            None => None,
+        };
+        let shown = resumed.as_ref().unwrap_or(&document);
         let loaded = annotated_files::load_source(&source).await;
-        let companions = match source.parent() {
-            Some(folder) => CompanionPictures::load(folder, &document).await,
+        let mut companions = match source.parent() {
+            Some(folder) => CompanionPictures::load(folder, shown).await,
             None => CompanionPictures::default(),
         };
-        let is_still_wanted = self
-            .annotation_target()
-            .is_some_and(|target| target.id() == id);
-        if self.is_editing() || !is_still_wanted || !self.still_holds(id, generation) {
+        companions.complete_from_a_draft(draft.folder(), shown);
+        if self.is_editing() || !is_still_wanted(self) || !self.still_holds(id, generation) {
             return;
         }
         let Some(image) = loaded else {
@@ -4091,10 +4118,73 @@ impl PigouneWindow {
             return;
         }
         self.imp().asset_preview.close();
-        self.imp()
-            .editor
-            .open_item_with(id, &image, document, companions, export_name);
+        let editor = &self.imp().editor;
+        editor.open_item_with(id, &image, document, companions, export_name);
+        editor.guard_the_item_with(draft, resumed);
         self.show_editor();
+    }
+
+    async fn choose_what_to_do_with(
+        &self,
+        asset: &PigouneAssetObject,
+        kept: AnnotationDocument,
+    ) -> DraftChoice {
+        let alert = adw::AlertDialog::new(
+            Some(&gettext("Resume the Unsaved Annotations?")),
+            Some(
+                &gettext(
+                    "Pigoune stopped before the annotations of “{name}” were saved. You can resume where you left off.",
+                )
+                .replace("{name}", &asset.display_name()),
+            ),
+        );
+        alert.add_response(DISCARD_DRAFT_RESPONSE, &gettext("_Discard"));
+        alert.add_response("resume", &gettext("_Resume"));
+        alert.set_response_appearance("resume", adw::ResponseAppearance::Suggested);
+        alert.set_default_response(Some("resume"));
+        alert.set_close_response("later");
+        self.imp().item_draft_question.set(Some(&alert));
+        let response = alert.choose_future(Some(self)).await;
+        self.imp().item_draft_question.set(None);
+        match response.as_str() {
+            "resume" => DraftChoice::Resume(kept),
+            DISCARD_DRAFT_RESPONSE => DraftChoice::Discard,
+            _ => DraftChoice::Later,
+        }
+    }
+
+    fn offer_item_draft(&self) {
+        let Some(asset) = self.asset_with_a_draft() else {
+            return;
+        };
+        let window = self.clone();
+        glib::spawn_future_local(async move {
+            window.open_for_annotating(&asset, |_| true).await;
+        });
+    }
+
+    fn asset_with_a_draft(&self) -> Option<PigouneAssetObject> {
+        let guard = self.imp().library.borrow();
+        let library = guard.as_ref()?;
+        let root = known_everywhere(library.root());
+        ItemDraft::waiting().into_iter().find_map(|draft| {
+            let Some(asset) = library.asset(draft.asset()).ok()? else {
+                if draft.was_made_in(&root) {
+                    draft.forget();
+                }
+                return None;
+            };
+            let saved = library
+                .annotation_document(asset.id)
+                .ok()?
+                .unwrap_or_default();
+            if asset.trashed_at_unix_ms.is_some() || !draft.is_still_about(&asset, &saved) {
+                return None;
+            }
+            let annotation = library.annotation_render(asset.id).ok()?;
+            let found = asset_object(library, asset, annotation);
+            found.readable_source().is_some().then_some(found)
+        })
     }
 
     fn still_holds(&self, id: AssetId, generation: u32) -> bool {
@@ -7702,15 +7792,22 @@ impl PigouneWindow {
     }
 
     fn offer_draft(&self) {
-        if !self.is_editing() && self.imp().draft_question.upgrade().is_none() {
-            self.ask_about_draft();
+        if !self.is_editing()
+            && self.imp().draft_question.upgrade().is_none()
+            && self.ask_about_draft().is_none()
+        {
+            self.offer_item_draft();
         }
     }
 
     fn withdraw_draft_question(&self) {
-        let question = self.imp().draft_question.upgrade();
-        self.imp().draft_question.set(None);
-        if let Some(question) = question {
+        let imp = self.imp();
+        let questions = [&imp.draft_question, &imp.item_draft_question].map(|question| {
+            let shown = question.upgrade();
+            question.set(None);
+            shown
+        });
+        for question in questions.into_iter().flatten() {
             question.force_close();
         }
     }
@@ -7788,6 +7885,7 @@ impl PigouneWindow {
 
     fn leave_editor(&self) {
         let was_editing_a_capture = self.is_editing() && !self.imp().editor.is_editing_an_item();
+        self.imp().editor.forget_the_item_draft();
         self.close_editor();
         if was_editing_a_capture {
             capture_draft::Draft::standard().clear();
@@ -8004,7 +8102,10 @@ impl PigouneWindow {
         let asked_about = editor.shown_picture();
         match dialog.choose_future(Some(self)).await.as_str() {
             "save" => editor.request_save().await,
-            "discard" => editor.shown_picture() == asked_about,
+            "discard" if editor.shown_picture() == asked_about => {
+                editor.forget_the_item_draft();
+                true
+            }
             _ => false,
         }
     }
@@ -9782,6 +9883,12 @@ fn asset_objects(
             asset_object(library, asset, annotation)
         })
         .collect())
+}
+
+enum DraftChoice {
+    Resume(AnnotationDocument),
+    Discard,
+    Later,
 }
 
 fn asset_object(

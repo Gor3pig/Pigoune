@@ -5860,6 +5860,190 @@ fn another_image_chosen_meanwhile_is_not_annotated_in_its_place() {
     assert!(!window.is_editing(), "the image left behind is edited");
 }
 
+fn edit_the_first_image(window: &PigouneWindow) -> AssetId {
+    let first = ids(window)[0];
+    window.imp().asset_grid.select_asset(first);
+    annotate_the_selected_image(window);
+    pump_until(|| window.is_editing() || window.visible_dialog().is_some());
+    first
+}
+
+fn answer_about_the_annotations(window: &PigouneWindow, response: &str) {
+    pump_until(|| window.visible_dialog().is_some());
+    let question = window
+        .visible_dialog()
+        .and_downcast::<adw::AlertDialog>()
+        .expect("a question");
+    assert_eq!(
+        question.heading().as_deref(),
+        Some("Resume the Unsaved Annotations?")
+    );
+    if response == "later" {
+        question.close();
+    } else {
+        question.emit_by_name::<()>("response", &[&response]);
+        question.force_close();
+    }
+    pump_until(|| window.visible_dialog().is_none());
+    pump(SHORT);
+}
+
+fn saved_annotations(window: &PigouneWindow, id: AssetId) -> usize {
+    let library = window.imp().library.borrow();
+    let library = library.as_ref().expect("open");
+    let document = library.annotation_document(id).expect("read");
+    document.map_or(0, |document| document.objects.len())
+}
+
+fn waiting_drafts() -> usize {
+    crate::item_draft::ItemDraft::waiting().len()
+}
+
+fn the_unsaved_annotations_of_an_image_survive_a_crash() {
+    let folder = Folder::new("item-draft");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let editor = window.imp().editor.get();
+    let count = || editor.imp().drawing.borrow().session.count();
+    let captures = crate::capture_draft::Draft::standard();
+    let edited = edit_the_first_image(window);
+    editor.flush_draft();
+    assert_eq!(waiting_drafts(), 0, "nothing was changed");
+    draw_a_rectangle(&editor);
+    pump_until(|| waiting_drafts() == 1);
+    assert_eq!(waiting_drafts(), 1);
+    assert!(
+        !captures.has_content(),
+        "the draft of the captures is apart"
+    );
+    assert_eq!(saved_annotations(window, edited), 0);
+
+    window.close_editor();
+    window.offer_draft();
+    answer_about_the_annotations(window, "later");
+    assert!(!window.is_editing());
+    assert_eq!(waiting_drafts(), 1, "closing decides nothing");
+
+    edit_the_first_image(window);
+    answer_about_the_annotations(window, "resume");
+    pump_until(|| window.is_editing());
+    assert_eq!(count(), 1);
+    assert!(editor.has_unsaved_item_changes(), "it is still to be saved");
+    draw_a_rectangle(&editor);
+    editor.flush_draft();
+    {
+        let editor = editor.clone();
+        gtk::glib::spawn_future_local(async move { editor.request_save().await });
+    }
+    pump_until(|| !window.is_editing());
+    assert_eq!(saved_annotations(window, edited), 2);
+    assert_eq!(waiting_drafts(), 0);
+    pump(LONG);
+    window.offer_draft();
+    pump(SHORT);
+    assert!(
+        window.visible_dialog().is_none(),
+        "nothing is left to offer"
+    );
+}
+
+fn annotations_given_up_on_purpose_are_not_offered_again() {
+    let folder = Folder::new("item-draft-given-up");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let editor = window.imp().editor.get();
+    let edited = edit_the_first_image(window);
+    draw_a_rectangle(&editor);
+    editor.flush_draft();
+    assert_eq!(waiting_drafts(), 1);
+    undo_everything(&editor);
+    editor.flush_draft();
+    assert_eq!(waiting_drafts(), 0, "back to what is saved");
+
+    draw_a_rectangle(&editor);
+    editor.flush_draft();
+    window.abandon_what_is_edited();
+    assert_eq!(waiting_drafts(), 0);
+
+    edit_the_first_image(window);
+    draw_a_rectangle(&editor);
+    editor.flush_draft();
+    window.close_editor();
+    window.offer_draft();
+    answer_about_the_annotations(window, "discard");
+    pump_until(|| window.is_editing());
+    assert_eq!(waiting_drafts(), 0);
+    assert_eq!(editor.imp().drawing.borrow().session.count(), 0);
+    assert_eq!(saved_annotations(window, edited), 0);
+    window.abandon_what_is_edited();
+}
+
+fn unsaved_annotations_are_not_mixed_with_a_later_work() {
+    let folder = Folder::new("item-draft-later-work");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let editor = window.imp().editor.get();
+    let edited = edit_the_first_image(window);
+    draw_a_rectangle(&editor);
+    editor.flush_draft();
+    let document = editor.imp().drawing.borrow().session.document().clone();
+    window.close_editor();
+    window
+        .imp()
+        .library
+        .borrow_mut()
+        .as_mut()
+        .expect("open")
+        .save_annotations(edited, &document)
+        .expect("saved meanwhile");
+    window.refresh_assets();
+
+    window.offer_draft();
+    pump(LONG);
+    assert!(window.visible_dialog().is_none() && !window.is_editing());
+    edit_the_first_image(window);
+    assert!(window.is_editing(), "the saved annotations are opened");
+    editor.flush_draft();
+    assert_eq!(waiting_drafts(), 0);
+    window.abandon_what_is_edited();
+}
+
+fn the_picture_of_a_backdrop_comes_back_with_unsaved_annotations() {
+    let folder = Folder::new("item-draft-picture");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let editor = window.imp().editor.get();
+    edit_the_first_image(window);
+    editor.handle_key(gtk::gdk::Key::d, gtk::gdk::ModifierType::empty());
+    let expected = editor.expect_picture(PictureUse::Background);
+    assert!(gtk::glib::MainContext::default().block_on(editor.use_picture(&picture(), &expected)));
+    editor.picture_settled();
+    editor.flush_draft();
+    let companion = editor
+        .imp()
+        .drawing
+        .borrow()
+        .session
+        .document()
+        .companions()[0];
+    window.close_editor();
+
+    window.offer_draft();
+    answer_about_the_annotations(window, "resume");
+    pump_until(|| window.is_editing());
+    {
+        let companions = editor.imp().companions.borrow();
+        assert!(companions.texture_of(companion).is_some(), "it is drawn");
+        let kept = companions.to_store(editor.imp().drawing.borrow().session.document());
+        assert_eq!(kept.len(), 1, "and it can still be saved");
+    }
+    window.abandon_what_is_edited();
+}
+
 fn an_image_is_never_trashed_for_one_whose_file_is_missing() {
     let folder = Folder::new("duplicate-missing");
     let rig = opened(&folder);
@@ -6198,7 +6382,23 @@ fn files_that_cannot_be_deleted_are_told_even_in_another_library() {
     assert!(last_toast().starts_with(&name), "{}", last_toast());
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 188] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 192] = [
+    (
+        "the_unsaved_annotations_of_an_image_survive_a_crash",
+        the_unsaved_annotations_of_an_image_survive_a_crash,
+    ),
+    (
+        "annotations_given_up_on_purpose_are_not_offered_again",
+        annotations_given_up_on_purpose_are_not_offered_again,
+    ),
+    (
+        "unsaved_annotations_are_not_mixed_with_a_later_work",
+        unsaved_annotations_are_not_mixed_with_a_later_work,
+    ),
+    (
+        "the_picture_of_a_backdrop_comes_back_with_unsaved_annotations",
+        the_picture_of_a_backdrop_comes_back_with_unsaved_annotations,
+    ),
     (
         "a_background_from_the_library_outlives_the_image_it_came_from",
         a_background_from_the_library_outlives_the_image_it_came_from,

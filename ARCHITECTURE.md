@@ -277,8 +277,12 @@ to change it.
     its own folder with a bounded lifetime), without the question about hidden effects. The details
     panel and the context menu add "Annotate…" (Ctrl+E), which reopens the original with its
     document in the editor; saving updates the document of the same asset. In the detailed preview,
-    a button shows the original while it is held (see below). Editing an existing asset writes no
-    draft, because the asset itself is never changed before saving.
+    a button shows the original while it is held (see below). Editing an existing asset
+    never changes it before saving; its unsaved annotations are kept in a folder of their own
+    (`item_draft.rs`, `annotation-drafts/` in the data folder, one folder per asset), with the hash
+    of the image and the annotations saved at that time. They are offered when the library opens or
+    when the asset is annotated again, only if both are still the same, and saving, discarding or
+    undoing everything removes them. The draft of a capture is never involved.
   - **Pasting and screenshots.** "Paste and Annotate" (Ctrl+Shift+V by default, in the import menu,
     a customizable shortcut) reads the clipboard like the paste of the library, takes the image (or
     the only file that is an image) and opens it in the editor, refusing images of more than 8000

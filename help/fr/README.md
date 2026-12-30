@@ -873,7 +873,7 @@ Pigoune en tient compte :
 - **Enregistrer** ajoute l’image annotée à votre bibliothèque sous un nom qui reprend la date, avec le tag `capture`, et l’affiche sélectionnée. Une image déjà présente dans la bibliothèque est refusée, et le message nomme l’élément existant.
 - Le menu à côté d’**Enregistrer** copie l’image annotée dans le presse-papiers (<kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>C</kbd>) ou l’exporte en PNG (<kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>E</kbd>). Le nom proposé pour le PNG est celui de la ressource suivi de « (annoté) » : l’export ne prend donc jamais le nom de votre original.
 - Si vous revenez en arrière sans enregistrer, Pigoune vous demande d’abord quoi faire : enregistrer, abandonner ou rester dans l’éditeur. Il le demande aussi si vous n’avez rien dessiné sur la capture.
-- Si Pigoune se ferme pendant que vous annotez une capture, la capture est gardée en brouillon, et Pigoune propose de la reprendre la prochaine fois qu’une bibliothèque s’ouvre.
+- Si Pigoune se ferme pendant que vous annotez une capture, la capture est gardée en brouillon, et Pigoune propose de la reprendre la prochaine fois qu’une bibliothèque s’ouvre. Les annotations non enregistrées d’une image de votre bibliothèque sont gardées à part de la même façon si Pigoune s’arrête brusquement : il les propose à la prochaine ouverture de la bibliothèque, ou quand vous annotez de nouveau cette image, et la bibliothèque ne change pas tant que vous n’enregistrez pas.
 
 #### Rouvrir les annotations plus tard
 

@@ -84,6 +84,15 @@ impl Draft {
         self.write_atomically(UNFINISHED_NAME, DOCUMENT_NAME, json.as_bytes())
     }
 
+    pub fn store_beside(&self, name: &str, content: &[u8]) -> io::Result<()> {
+        self.write_atomically(UNFINISHED_NAME, name, content)
+    }
+
+    pub fn document_alone(&self) -> Option<AnnotationDocument> {
+        let json = fs::read_to_string(self.folder.join(DOCUMENT_NAME)).ok()?;
+        AnnotationDocument::from_json(&json).ok()
+    }
+
     pub fn store_companion(&self, picture: &CompanionPicture) -> io::Result<()> {
         let name = picture.companion.file_name();
         if self.folder.join(&name).is_file() {
@@ -124,9 +133,7 @@ impl Draft {
         if !original.is_file() {
             return None;
         }
-        let json = fs::read_to_string(self.folder.join(DOCUMENT_NAME)).ok()?;
-        let document = AnnotationDocument::from_json(&json).ok()?;
-        Some((original, document))
+        Some((original, self.document_alone()?))
     }
 
     #[cfg(test)]

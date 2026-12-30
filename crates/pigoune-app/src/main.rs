@@ -120,6 +120,7 @@ mod image_text_reading;
 mod import_progress_dialog;
 mod import_report;
 mod in_order;
+mod item_draft;
 mod item_thumbnails;
 mod languages;
 mod launch_failure;

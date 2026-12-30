@@ -26,6 +26,7 @@ use crate::editor_options::{self, Notify, OptionEvent, OptionRow};
 use crate::editor_tool::EditorTool;
 use crate::held_modifiers::held;
 use crate::image_conversion;
+use crate::item_draft::ItemDraft;
 use crate::layers_model;
 use crate::layers_panel::{self, BackdropState, LayerAction, LayerRow, LayersPanel, LayersView};
 use crate::mask_alert::{self, MaskChoice, Operation, Scope};
@@ -227,6 +228,7 @@ mod imp {
         pub encoding: RefCell<Option<async_channel::Receiver<std::convert::Infallible>>>,
         pub taken_file: RefCell<Option<super::CopyToRemove>>,
         pub replaced_asset: Cell<Option<AssetId>>,
+        pub item_draft: RefCell<Option<crate::item_draft::ItemDraft>>,
         pub export_name: RefCell<Option<String>>,
         pub is_sending_the_image: Cell<bool>,
         pub last_output_key: Cell<Option<(gtk::gdk::Key, Instant)>>,
@@ -442,9 +444,47 @@ impl PigouneEditor {
         self.hold_companions(companions);
     }
 
+    pub fn guard_the_item_with(&self, draft: ItemDraft, resumed: Option<AnnotationDocument>) {
+        if let Some(document) = resumed {
+            let context = self.pango_context();
+            let mut session = EditSession::restored(document);
+            session
+                .set_text_measurer(move |shape| annotation_render::measure_text(&context, shape));
+            self.imp().drawing.borrow_mut().session = session;
+            self.show_session_crop();
+            self.after_edit();
+        }
+        self.imp().item_draft.replace(Some(draft));
+    }
+
+    fn keep_the_item_draft(&self) {
+        let imp = self.imp();
+        let guard = imp.item_draft.borrow();
+        let Some(draft) = guard.as_ref() else {
+            return;
+        };
+        let drawing = imp.drawing.borrow();
+        if drawing.session.is_modified() {
+            let document = drawing.session.document();
+            draft.keep(document, &imp.companions.borrow().to_store(document));
+        } else {
+            draft.forget();
+        }
+    }
+
+    pub fn forget_the_item_draft(&self) {
+        if let Some(draft) = self.imp().item_draft.take() {
+            draft.forget();
+        }
+    }
+
     pub fn flush_draft(&self) -> bool {
         let imp = self.imp();
-        if imp.zoom_view.texture().is_none() || imp.replaced_asset.get().is_some() {
+        if imp.zoom_view.texture().is_none() {
+            return true;
+        }
+        if imp.replaced_asset.get().is_some() {
+            self.keep_the_item_draft();
             return true;
         }
         let drawing = imp.drawing.borrow();
@@ -649,6 +689,7 @@ impl PigouneEditor {
             drawing.session = session;
         }
         imp.replaced_asset.set(replaced);
+        imp.item_draft.replace(None);
         imp.export_name.replace(None);
         let context = self.pango_context();
         drawing
@@ -674,6 +715,7 @@ impl PigouneEditor {
         imp.pixel_cache.clear();
         self.forget_companions();
         self.forget_original();
+        imp.item_draft.replace(None);
     }
 
     fn forget_original(&self) {
