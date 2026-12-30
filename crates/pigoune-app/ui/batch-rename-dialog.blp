@@ -188,6 +188,7 @@ template $PigouneBatchRenameDialog: Adw.Dialog {
               }
 
               Adw.SpinRow start_row {
+                accessible-role: list_item;
                 title: _("Start At");
                 notify::value => $on_rule_changed() swapped;
 
@@ -201,6 +202,7 @@ template $PigouneBatchRenameDialog: Adw.Dialog {
               }
 
               Adw.SpinRow digits_row {
+                accessible-role: list_item;
                 title: _("Digits");
                 subtitle: _("Numbers are filled with zeros up to this length.");
                 notify::value => $on_rule_changed() swapped;
