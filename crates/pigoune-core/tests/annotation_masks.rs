@@ -1,5 +1,5 @@
 use pigoune_core::annotations::{
-    AnnotationDocument, AnnotationObject, Geometry, Options, RECTANGLE, Rect, Shape,
+    AnnotationDocument, AnnotationObject, Crop, Geometry, Options, RECTANGLE, Rect, Shape,
 };
 
 fn region(kind: &str) -> Shape {
@@ -63,4 +63,32 @@ fn only_a_hidden_privacy_mask_is_exposed() {
     document.objects[0].state.hidden = true;
     document.objects[1].state.hidden = true;
     assert_eq!(document.exposed_masks(), vec![1]);
+}
+
+#[test]
+fn only_the_masks_and_the_crop_are_kept_for_a_blurred_backdrop() {
+    let mut document = AnnotationDocument::new(
+        Some(Crop {
+            x: 1,
+            y: 2,
+            width: 30,
+            height: 40,
+        }),
+        vec![
+            AnnotationObject::new(1, region("blur")),
+            AnnotationObject::new(2, drawn()),
+            AnnotationObject::new(5, region("pixelate")),
+        ],
+    );
+    let masks = document.only_masks();
+    let kept: Vec<u32> = masks.objects.iter().map(|object| object.id).collect();
+
+    assert_eq!(kept, [1, 5]);
+    assert_eq!(masks.crop, document.crop);
+    assert!(masks.same_masks_as(&document));
+
+    document.objects.remove(1);
+    assert!(masks.same_masks_as(&document));
+    document.objects[1].state.hidden = true;
+    assert!(!masks.same_masks_as(&document));
 }

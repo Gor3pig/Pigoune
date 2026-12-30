@@ -1278,31 +1278,63 @@ fn cards_never_stick_out_below_a_window_with_a_transparent_edge(rig: &Rig) {
     assert_eq!(below, [NAVY.r, NAVY.g, NAVY.b, 255]);
 }
 
-fn a_dressing_only_ever_sees_the_annotated_image(rig: &Rig) {
+fn a_second_capture_goes_with_the_annotated_image(rig: &Rig) {
     let (rig, second) = rig_with_a_second_capture(rig, [200, 40, 60, 255]);
-    let blurred = Dressing::new(Background::Blur, 20, 0, 0);
     let fan = Dressing::new(Background::Color { color: NAVY }, 10, 0, 0)
         .with_second(Some(second))
         .with_layout(CaptureLayout::Fan);
     for kind in ["rectangle", "blur", "pixelate", "spotlight"] {
-        let masked = document(vec![boxed(kind, 40.0, 30.0, 120.0, 60.0, &[])]);
-        let flat = plain_copy(&rig.export(&masked));
-        let mut flattened = rig_with(&rig, flat);
-        flattened.companions = rig.companions.clone();
-        for dressing in [blurred.clone(), fan.clone()] {
-            let live = rig.export(&dressed(masked.clone(), dressing.clone()));
-            let expected =
-                flattened.export(&dressed(AnnotationDocument::default(), dressing.clone()));
-            assert_eq!((live.width, live.height), (expected.width, expected.height));
-            let furthest = live
-                .data
-                .iter()
-                .zip(&expected.data)
-                .map(|(one, other)| one.abs_diff(*other))
-                .max();
-            assert!(furthest <= Some(2), "{kind} {dressing:?}: {furthest:?}");
+        let annotated = document(vec![boxed(kind, 40.0, 30.0, 120.0, 60.0, &[])]);
+        looks_like_a_flat_copy(&rig, &annotated, &fan);
+    }
+}
+
+fn a_blurred_backdrop_shows_the_masks_but_no_other_annotation(rig: &Rig) {
+    let blurred = Dressing::new(Background::Blur, 20, 0, 0);
+    let region = |kind| boxed(kind, 40.0, 30.0, 120.0, 60.0, &[]);
+    for mask in ["blur", "pixelate"] {
+        let masked = document(vec![region(mask)]);
+        looks_like_a_flat_copy(rig, &masked, &blurred);
+        let annotated = document(vec![region("rectangle"), region(mask), region("spotlight")]);
+        backdrop_of_the_first_equals_the_second(rig, &annotated, &masked, &blurred);
+    }
+    for kind in ["rectangle", "ellipse", "spotlight"] {
+        let annotated = document(vec![region(kind)]);
+        let bare = AnnotationDocument::default();
+        backdrop_of_the_first_equals_the_second(rig, &annotated, &bare, &blurred);
+    }
+}
+
+fn backdrop_of_the_first_equals_the_second(
+    rig: &Rig,
+    first: &AnnotationDocument,
+    second: &AnnotationDocument,
+    dressing: &Dressing,
+) {
+    let one = rig.export(&dressed(first.clone(), dressing.clone()));
+    let other = rig.export(&dressed(second.clone(), dressing.clone()));
+    let edge = one.height.min(one.width) / 20;
+    for x in 0..one.width {
+        for y in (0..edge).chain(one.height - edge..one.height) {
+            assert_eq!(one.at(x, y), other.at(x, y), "{x} {y}");
         }
     }
+    assert_ne!(one.data, other.data, "the annotation stays on the image");
+}
+
+fn looks_like_a_flat_copy(rig: &Rig, annotated: &AnnotationDocument, dressing: &Dressing) {
+    let mut flat = rig_with(rig, plain_copy(&rig.export(annotated)));
+    flat.companions = rig.companions.clone();
+    let live = rig.export(&dressed(annotated.clone(), dressing.clone()));
+    let expected = flat.export(&dressed(AnnotationDocument::default(), dressing.clone()));
+    assert_eq!((live.width, live.height), (expected.width, expected.height));
+    let furthest = live
+        .data
+        .iter()
+        .zip(&expected.data)
+        .map(|(one, other)| one.abs_diff(*other))
+        .max();
+    assert!(furthest <= Some(2), "{dressing:?}: {furthest:?}");
 }
 
 fn plain_copy(picture: &Picture) -> gdk::Texture {
@@ -1557,46 +1589,19 @@ fn a_picture_fills_the_whole_background_without_being_stretched(rig: &Rig) {
     assert_eq!(result.at(120, 80), source(100, 60));
 }
 
-fn the_blurred_background_is_opaque_and_never_shows_what_is_masked(rig: &Rig) {
-    let secret = plain_texture(400, 240, |x, y| {
-        if (100..300).contains(&x) && (60..180).contains(&y) {
-            [255, 0, 0, 255]
-        } else if x < 40 {
+fn the_blurred_background_is_opaque(rig: &Rig) {
+    let holed = plain_texture(400, 240, |x, _| {
+        if x < 40 {
             [0, 0, 0, 0]
         } else {
             [120, 120, 120, 255]
         }
     });
-    let rig = rig_with(rig, secret);
-    let cover = |kind: &str| {
-        let options: &[(&str, Value)] = if kind == "rectangle" {
-            &[
-                ("fill", Value::Bool(true)),
-                ("color", color_to_value(NAVY)),
-                ("fill_opacity", number_to_value(100.0)),
-            ]
-        } else {
-            &[]
-        };
-        document(vec![boxed(kind, 90.0, 50.0, 220.0, 140.0, options)])
-    };
     let blurred = Dressing::new(Background::Blur, 20, 0, 0);
-    let bare = rig.export(&dressed(AnnotationDocument::default(), blurred.clone()));
-    let redness = |picture: &Picture, x, y| {
-        let [red, green, blue, alpha] = picture.at(x, y);
-        assert_eq!(alpha, 255, "{x} {y}");
-        i32::from(red) - i32::from(green.max(blue))
-    };
-    let middle = bare.width / 2;
-    let edges = [(1, 1), (middle, 4), (middle, bare.height - 5), (4, 150)];
-    assert!(edges.iter().any(|(x, y)| redness(&bare, *x, *y) > 10));
-    let masked = rig.export(&dressed(cover("rectangle"), blurred));
-    for (x, y) in edges {
-        assert!(
-            redness(&masked, x, y) <= 2,
-            "{x} {y}: {:?}",
-            masked.at(x, y)
-        );
+    let result = rig_with(rig, holed).export(&dressed(AnnotationDocument::default(), blurred));
+    let middle = result.width / 2;
+    for (x, y) in [(1, 1), (middle, 4), (middle, result.height - 5), (4, 150)] {
+        assert_eq!(result.at(x, y)[3], 255, "{x} {y}");
     }
 }
 
@@ -2475,7 +2480,8 @@ fn dressed_pictures(rig: &Rig) {
     every_frame_leaves_the_capture_whole_and_stays_in_its_place(rig);
     a_small_capture_is_blurred_too(rig);
     every_frame_has_its_own_look(rig);
-    a_dressing_only_ever_sees_the_annotated_image(rig);
+    a_second_capture_goes_with_the_annotated_image(rig);
+    a_blurred_backdrop_shows_the_masks_but_no_other_annotation(rig);
     the_tabs_of_a_browser_follow_its_round_corners(rig);
     a_shadow_leaves_no_gap_around_the_corners_of_a_frame(rig);
     cards_never_stick_out_below_a_window_with_a_transparent_edge(rig);
@@ -2483,7 +2489,7 @@ fn dressed_pictures(rig: &Rig) {
     a_fan_turns_both_captures_and_never_shows_what_is_masked(rig);
     a_missing_second_capture_leaves_an_empty_card(rig);
     a_picture_fills_the_whole_background_without_being_stretched(rig);
-    the_blurred_background_is_opaque_and_never_shows_what_is_masked(rig);
+    the_blurred_background_is_opaque(rig);
     the_picture_and_the_blur_have_no_seam_between_the_pieces(rig);
 }
 

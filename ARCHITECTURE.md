@@ -213,8 +213,9 @@ to change it.
     content (`annotations/companion.rs`: any other name is refused, so a document can never point
     outside that folder). The copy is written before the document and removed with the next save
     that no longer names it; it follows the asset in the backups, the trash and the drafts, and the
-    library check does not report it. The blurred background is drawn from the annotated image,
-    never from the original, so what is masked cannot come back. A format (square, 16:9, banner)
+    library check does not report it. The blurred background is drawn from the image with
+    its blurs and pixelations only: no other annotation shows in it, and what is masked cannot come
+    back. A format (square, 16:9, banner)
     only adds background, up to a size that can be drawn. The frames (`annotations/capture_frames.rs`)
     are grouped in four families; each one only declares the room it takes around the image, in
     hundredths of its reference side, and whether it follows the rounded corners. `capture_frame.rs` draws

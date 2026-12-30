@@ -68,7 +68,7 @@ pub fn blurred_capture(
     document: &AnnotationDocument,
     context: &pango::Context,
 ) -> Option<gdk::Texture> {
-    let plain = document.undressed();
+    let plain = document.only_masks();
     let small = reduced_texture(backdrop, &plain, context, BLURRED_FROM)?;
     image_conversion::blurred(&small)
 }

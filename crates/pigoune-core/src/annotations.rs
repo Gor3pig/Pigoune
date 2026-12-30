@@ -317,8 +317,21 @@ impl AnnotationDocument {
     }
 
     #[must_use]
-    pub fn same_capture_as(&self, other: &Self) -> bool {
-        self.crop == other.crop && self.objects == other.objects && self.extra == other.extra
+    pub fn same_masks_as(&self, other: &Self) -> bool {
+        self.crop == other.crop && self.masks().eq(other.masks())
+    }
+
+    #[must_use]
+    pub fn only_masks(&self) -> Self {
+        let mut document = self.undressed();
+        document.objects = self.masks().cloned().collect();
+        document
+    }
+
+    fn masks(&self) -> impl Iterator<Item = &AnnotationObject> {
+        self.objects
+            .iter()
+            .filter(|object| object.shape().is_some_and(Shape::hides_content))
     }
 
     #[must_use]

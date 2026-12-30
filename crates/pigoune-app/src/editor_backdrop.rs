@@ -572,7 +572,7 @@ impl PigouneEditor {
                 .borrow()
                 .as_ref()
                 .map(|(document, texture)| {
-                    let is_current = document.same_capture_as(drawing.session.document());
+                    let is_current = document.same_masks_as(drawing.session.document());
                     (texture.clone(), is_current)
                 })
         };
@@ -589,7 +589,7 @@ impl PigouneEditor {
 
     fn renew_blur(&self) -> Option<gdk::Texture> {
         let imp = self.imp();
-        let document = imp.drawing.borrow().session.document().undressed();
+        let document = imp.drawing.borrow().session.document().only_masks();
         let context = self.pango_context();
         let texture = self
             .with_backdrop(|backdrop| {
