@@ -21,6 +21,7 @@ template $PigouneEditor: Adw.Bin {
           Button {
             tooltip-text: _("Back to the Library");
             visible: bind template.compact inverted;
+            focus-on-click: false;
             clicked => $on_back_clicked() swapped;
 
             child: Adw.ButtonContent {
@@ -34,6 +35,7 @@ template $PigouneEditor: Adw.Bin {
             icon-name: "go-previous-symbolic";
             tooltip-text: _("Back to the Library");
             visible: bind template.compact;
+            focus-on-click: false;
             clicked => $on_back_clicked() swapped;
           }
 
@@ -42,6 +44,7 @@ template $PigouneEditor: Adw.Bin {
             icon-name: "edit-undo-symbolic";
             tooltip-text: _("Undo");
             sensitive: false;
+            focus-on-click: false;
             clicked => $on_undo_clicked() swapped;
           }
 
@@ -50,6 +53,7 @@ template $PigouneEditor: Adw.Bin {
             icon-name: "edit-redo-symbolic";
             tooltip-text: _("Redo");
             sensitive: false;
+            focus-on-click: false;
             clicked => $on_redo_clicked() swapped;
           }
 
@@ -59,6 +63,7 @@ template $PigouneEditor: Adw.Bin {
             tooltip-text: _("Hide the Sidebar (F9)");
             active: true;
             visible: bind template.compact inverted;
+            focus-on-click: false;
 
             accessibility {
               label: _("Sidebar");
@@ -102,6 +107,7 @@ template $PigouneEditor: Adw.Bin {
           Button zoom_out_button {
             icon-name: "zoom-out-symbolic";
             tooltip-text: _("Zoom Out");
+            focus-on-click: false;
 
             styles [
               "flat",
@@ -110,6 +116,7 @@ template $PigouneEditor: Adw.Bin {
 
           Button zoom_button {
             tooltip-text: _("Fit to Window");
+            focus-on-click: false;
 
             styles [
               "flat",
@@ -119,6 +126,7 @@ template $PigouneEditor: Adw.Bin {
           Button zoom_in_button {
             icon-name: "zoom-in-symbolic";
             tooltip-text: _("Zoom In");
+            focus-on-click: false;
 
             styles [
               "flat",
@@ -151,6 +159,7 @@ template $PigouneEditor: Adw.Bin {
           Button save_button {
             label: _("Save");
             sensitive: false;
+            focus-on-click: false;
 
             styles [
               "suggested-action",
@@ -162,6 +171,7 @@ template $PigouneEditor: Adw.Bin {
             icon-name: "view-more-symbolic";
             tooltip-text: _("Copy or Export");
             sensitive: false;
+            focus-on-click: false;
           }
 
           [end]
@@ -200,6 +210,7 @@ template $PigouneEditor: Adw.Bin {
               active: true;
               visible: bind template.compact;
               tooltip-text: _("Show or Hide the Tools");
+              focus-on-click: false;
 
               accessibility {
                 label: _("Tools");
@@ -323,6 +334,7 @@ template $PigouneEditor: Adw.Bin {
 
                       Button {
                         label: _("Apply");
+                        focus-on-click: false;
                         clicked => $on_crop_apply_clicked() swapped;
 
                         styles [
@@ -336,11 +348,13 @@ template $PigouneEditor: Adw.Bin {
 
                         Button {
                           label: _("Cancel");
+                          focus-on-click: false;
                           clicked => $on_crop_cancel_clicked() swapped;
                         }
 
                         Button {
                           label: _("Reset");
+                          focus-on-click: false;
                           clicked => $on_crop_reset_clicked() swapped;
                         }
                       }

@@ -499,6 +499,108 @@ pub fn undoing_while_cropping_shows_free_proportions() {
     }
 }
 
+fn every_button(inside: &gtk::Widget, found: &mut Vec<gtk::Button>) {
+    if let Some(button) = inside.downcast_ref::<gtk::Button>() {
+        found.push(button.clone());
+        return;
+    }
+    let mut child = inside.first_child();
+    while let Some(widget) = child {
+        every_button(&widget, found);
+        child = widget.next_sibling();
+    }
+}
+
+fn labelled_button(inside: &gtk::Widget, label: &str) -> gtk::Button {
+    let mut buttons = Vec::new();
+    every_button(inside, &mut buttons);
+    buttons
+        .into_iter()
+        .find(|button| button.label().as_deref() == Some(label))
+        .expect("the button is there")
+}
+
+pub fn enter_presses_the_button_reached_with_the_keyboard() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let window = gtk::Window::new();
+    window.set_default_size(1200, 800);
+    let editor: PigouneEditor = glib::Object::new();
+    window.set_child(Some(&editor));
+    editor.open_texture(&texture());
+    window.present();
+    settle(300);
+    let imp = editor.imp();
+    let enter = || editor.handle_key(gdk::Key::Return, gdk::ModifierType::empty());
+    let tool = |wanted: EditorTool| {
+        let buttons = imp.tool_buttons.borrow();
+        let found = buttons.iter().find(|(tool, _)| *tool == wanted);
+        found.expect("the tool is there").1.clone()
+    };
+
+    for name in ["Cancel", "Reset"] {
+        editor.choose_tool(EditorTool::Crop);
+        settle(100);
+        imp.crop_ratio_row.set_selected(2);
+        assert!(labelled_button(imp.crop_group.upcast_ref(), name).grab_focus());
+        assert_eq!(enter(), glib::Propagation::Proceed, "{name}");
+        assert!(editor.is_cropping(), "{name} is left to the button");
+        editor.finish_cropping(false);
+    }
+
+    for take_the_focus in [
+        Box::new(|| tool(EditorTool::Crop).grab_focus()) as Box<dyn Fn() -> bool>,
+        Box::new(|| imp.crop_ratio_row.grab_focus()),
+        Box::new(|| imp.zoom_view.grab_focus()),
+    ] {
+        editor.choose_tool(EditorTool::Crop);
+        settle(100);
+        imp.crop_ratio_row.set_selected(2);
+        take_the_focus();
+        assert_eq!(enter(), glib::Propagation::Stop);
+        assert!(!editor.is_cropping(), "the frame is applied");
+        assert!(editor.undo(), "as one step");
+    }
+
+    type_a_text(&editor);
+    editor.commit_text();
+    assert!(imp.save_button.grab_focus());
+    assert_eq!(enter(), glib::Propagation::Proceed);
+    assert!(imp.text_edit.get().is_none(), "Save is left to its button");
+    imp.zoom_view.grab_focus();
+    assert_eq!(enter(), glib::Propagation::Stop);
+    assert!(imp.text_edit.get().is_some(), "the text opens again");
+    editor.commit_text();
+
+    let mut buttons = vec![
+        imp.save_button.get(),
+        imp.undo_button.get(),
+        imp.redo_button.get(),
+        imp.zoom_button.get(),
+        imp.sidebar_toggle.get().upcast(),
+    ];
+    editor.choose_tool(EditorTool::Rectangle);
+    for place in [
+        imp.crop_group.upcast_ref::<gtk::Widget>(),
+        imp.style_group.upcast_ref(),
+        imp.layers_section.upcast_ref(),
+        imp.output_button.upcast_ref(),
+    ] {
+        let before = buttons.len();
+        every_button(place, &mut buttons);
+        assert!(buttons.len() > before);
+    }
+    for button in buttons {
+        assert!(
+            !button.gets_focus_on_click(),
+            "a click on {:?} {:?} would change what Enter does",
+            button.label(),
+            button.tooltip_text()
+        );
+    }
+    window.close();
+}
+
 pub fn a_text_being_typed_needs_saving(editor: &PigouneEditor) {
     let asset = AssetId::parse("00000000-0000-7000-8000-000000000001").expect("id");
     editor.open_item(asset, &texture(), AnnotationDocument::default());

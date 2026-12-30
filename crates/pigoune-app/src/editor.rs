@@ -843,6 +843,7 @@ impl PigouneEditor {
         for (movement, icon, label) in layers {
             let button = gtk::Button::from_icon_name(icon);
             button.add_css_class("flat");
+            button.set_focus_on_click(false);
             button.set_tooltip_text(Some(&label));
             button.update_property(&[gtk::accessible::Property::Label(&label)]);
             button.set_sensitive(false);
@@ -864,6 +865,7 @@ impl PigouneEditor {
         ] {
             let button = gtk::Button::from_icon_name(icon);
             button.add_css_class("flat");
+            button.set_focus_on_click(false);
             button.set_tooltip_text(Some(&label));
             button.update_property(&[gtk::accessible::Property::Label(&label)]);
             button.set_sensitive(false);
@@ -2426,6 +2428,7 @@ impl PigouneEditor {
                 self.nudge_selection(key, shift)
             }
             gdk::Key::Delete | gdk::Key::KP_Delete | gdk::Key::BackSpace => self.delete_selection(),
+            gdk::Key::Return | gdk::Key::KP_Enter if self.a_button_has_focus() => false,
             gdk::Key::Return | gdk::Key::KP_Enter if self.is_cropping() => {
                 self.finish_cropping(true);
                 true
@@ -2563,6 +2566,19 @@ impl PigouneEditor {
             return label.is_editing();
         }
         focus.is::<gtk::Editable>() || focus.is::<gtk::TextView>()
+    }
+
+    fn a_button_has_focus(&self) -> bool {
+        let Some(focus) = self.root().and_then(|root| root.focus()) else {
+            return false;
+        };
+        let is_a_tool = self
+            .imp()
+            .tool_buttons
+            .borrow()
+            .iter()
+            .any(|(_, button)| *button == focus);
+        focus.is::<gtk::Button>() && !is_a_tool
     }
 
     fn panel_has_focus(&self) -> bool {
