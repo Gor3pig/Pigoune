@@ -2429,6 +2429,7 @@ fn editor_panels() {
     crate::editor::panel_tests::an_annotation_is_copied_and_pasted_with_the_keyboard();
     crate::editor::panel_tests::several_annotations_are_handled_together();
     crate::editor::panel_tests::an_image_of_the_library_is_placed_on_the_edited_one();
+    crate::editor::panel_tests::a_number_typed_in_the_panel_is_kept_and_belongs_to_the_badges();
     crate::editor::panel_tests::the_settings_of_the_tools_survive_a_restart_until_they_are_reset();
     crate::editor::panel_tests::the_height_given_to_the_properties_survives_a_restart();
     crate::editor::panel_tests::the_value_of_a_slider_stands_next_to_its_name();

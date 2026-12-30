@@ -1487,5 +1487,44 @@ pub fn an_image_of_the_library_is_placed_on_the_edited_one() {
     editor.imp().last_output_key.set(None);
     editor.handle_key(gdk::Key::v, control);
     assert_eq!((count(), stored()), (1, 1), "the copy brings its picture");
+    editor.handle_key(gdk::Key::v, control);
+    assert_eq!(count(), 1, "a held key pastes once");
+    editor.release_key(gdk::Key::v);
+    editor.handle_key(gdk::Key::v, control);
+    assert_eq!(count(), 2, "two presses paste twice");
+    window.close();
+}
+
+pub fn a_number_typed_in_the_panel_is_kept_and_belongs_to_the_badges() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let (window, editor) = shown_editor();
+    let row = || {
+        let rows = editor.imp().option_rows.borrow();
+        let row = rows.iter().find(|row| row.id == "start").expect("a row");
+        row.widget
+            .clone()
+            .downcast::<adw::SpinRow>()
+            .expect("a number")
+    };
+    editor.choose_tool(EditorTool::Steps);
+    press_at(&editor, 20.0, 20.0);
+    row().grab_focus();
+    settle(100);
+    row().set_text("7");
+    assert!(row().value() < 2.0, "it is only typed");
+    editor.commit_what_is_shown();
+    assert!((row().value() - 7.0).abs() < 0.01, "it is kept");
+    assert_eq!(editor.layers_view().rows[0].label, "Step 7");
+
+    editor.choose_tool(EditorTool::Steps);
+    row().set_value(3.0);
+    editor.choose_tool(EditorTool::Rectangle);
+    draw_a_rectangle(&editor);
+    editor.choose_tool(EditorTool::Steps);
+    assert!(
+        (row().value() - 3.0).abs() < 0.01,
+        "a rectangle has no number"
+    );
     window.close();
 }

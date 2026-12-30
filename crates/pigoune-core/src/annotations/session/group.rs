@@ -5,6 +5,13 @@ use crate::annotations::geometry;
 use crate::annotations::tools::STEP_NUMBER;
 use crate::annotations::{AnnotationObject, Rect, SEED_OPTION, Shape, seed_for_object};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Outcome {
+    Unchanged,
+    Changed,
+    BackToTheStart,
+}
+
 impl EditSession {
     #[must_use]
     pub fn is_a_group(&self) -> bool {
@@ -152,9 +159,13 @@ impl EditSession {
         true
     }
 
-    fn change_together(&mut self, continues: bool, change: impl Fn(u32, &Shape) -> Shape) -> bool {
+    fn change_together(
+        &mut self,
+        continues: bool,
+        change: impl Fn(u32, &Shape) -> Shape,
+    ) -> Outcome {
         if self.gesture.is_some() {
-            return false;
+            return Outcome::Unchanged;
         }
         let changes: Vec<(u32, Shape, Shape)> = self
             .selected_with_shapes()
@@ -165,26 +176,26 @@ impl EditSession {
             })
             .collect();
         if changes.is_empty() {
-            return false;
+            return Outcome::Unchanged;
         }
         for (id, _, after) in &changes {
             self.set_shape(*id, after.clone());
         }
         if continues && matches!(self.undo.last(), Some(Edit::Together(_))) {
-            self.merge_together(changes);
+            self.merge_together(changes)
         } else {
             let edits = changes
                 .into_iter()
                 .map(|(id, before, after)| Edit::Changed { id, before, after })
                 .collect();
             self.record_together(edits);
+            Outcome::Changed
         }
-        true
     }
 
-    fn merge_together(&mut self, changes: Vec<(u32, Shape, Shape)>) {
+    fn merge_together(&mut self, changes: Vec<(u32, Shape, Shape)>) -> Outcome {
         let Some(Edit::Together(edits)) = self.undo.last_mut() else {
-            return;
+            return Outcome::Unchanged;
         };
         for (id, before, after) in changes {
             let known = edits.iter_mut().find_map(|edit| match edit {
@@ -213,15 +224,23 @@ impl EditSession {
             self.saved_at = None;
         }
         self.redo.clear();
+        if is_back_to_the_start {
+            Outcome::BackToTheStart
+        } else {
+            Outcome::Changed
+        }
     }
 
     pub fn nudge_together(&mut self, dx: f32, dy: f32) -> bool {
         let continues = self.nudging.is_some() && self.nudging == self.selected;
-        let done = self.change_together(continues, |_, shape| geometry::translated(shape, dx, dy));
-        if done {
-            self.nudging = self.selected;
+        let outcome =
+            self.change_together(continues, |_, shape| geometry::translated(shape, dx, dy));
+        match outcome {
+            Outcome::Unchanged => {}
+            Outcome::Changed => self.nudging = self.selected,
+            Outcome::BackToTheStart => self.nudging = None,
         }
-        done
+        outcome != Outcome::Unchanged
     }
 
     pub fn set_option_together(&mut self, option: &str, value: &Value) -> bool {
@@ -230,7 +249,7 @@ impl EditSession {
         }
         let series = Series::Together(option.to_owned());
         let continues = self.option_series_open && self.option_series.as_ref() == Some(&series);
-        let done = self.change_together(continues, |id, shape| {
+        let outcome = self.change_together(continues, |id, shape| {
             let is_accepted = shape
                 .definition()
                 .and_then(|definition| definition.spec(option))
@@ -247,10 +266,12 @@ impl EditSession {
                 after
             }
         });
-        if done && self.option_series_open {
-            self.option_series = Some(series);
+        match outcome {
+            Outcome::Changed if self.option_series_open => self.option_series = Some(series),
+            Outcome::BackToTheStart => self.option_series = None,
+            Outcome::Unchanged | Outcome::Changed => {}
         }
-        done
+        outcome != Outcome::Unchanged
     }
 
     pub fn remove_together(&mut self) -> bool {

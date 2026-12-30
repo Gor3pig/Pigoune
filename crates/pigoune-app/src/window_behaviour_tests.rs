@@ -6030,6 +6030,21 @@ fn the_unsaved_annotations_of_an_image_survive_a_crash() {
     );
 }
 
+fn annotations_replaced_by_a_screenshot_are_not_offered_again() {
+    let folder = Folder::new("item-draft-screenshot");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let editor = window.imp().editor.get();
+    edit_the_first_image(window);
+    draw_a_rectangle(&editor);
+    editor.flush_draft();
+    assert_eq!(waiting_drafts(), 1);
+    assert!(window.annotate_texture(&stripes()));
+    assert_eq!(waiting_drafts(), 0, "they were given up");
+    window.leave_editor();
+}
+
 fn annotations_given_up_on_purpose_are_not_offered_again() {
     let folder = Folder::new("item-draft-given-up");
     let rig = opened(&folder);
@@ -6464,7 +6479,7 @@ fn files_that_cannot_be_deleted_are_told_even_in_another_library() {
     assert!(last_toast().starts_with(&name), "{}", last_toast());
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 193] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 194] = [
     (
         "the_unsaved_annotations_of_an_image_survive_a_crash",
         the_unsaved_annotations_of_an_image_survive_a_crash,
@@ -6488,6 +6503,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 193] = [
     (
         "a_picture_with_a_hidden_blur_is_used_only_after_a_question",
         a_picture_with_a_hidden_blur_is_used_only_after_a_question,
+    ),
+    (
+        "annotations_replaced_by_a_screenshot_are_not_offered_again",
+        annotations_replaced_by_a_screenshot_are_not_offered_again,
     ),
     (
         "a_placed_image_outlives_a_crash_and_the_image_it_came_from",

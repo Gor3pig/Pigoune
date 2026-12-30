@@ -732,7 +732,7 @@ impl PigouneEditor {
         if self.imp().saving.get() {
             return;
         }
-        self.commit_text();
+        self.commit_what_is_typed();
         let is_modified =
             self.imp().drawing.borrow().session.is_modified() || self.has_a_pending_crop();
         if !is_modified && self.is_editing_an_item() {
@@ -1827,7 +1827,9 @@ impl PigouneEditor {
 
     fn finish_creation(&self) {
         let imp = self.imp();
-        imp.tool_memory.borrow_mut().use_the_chosen_number(&STEP);
+        if imp.active_tool.get() == EditorTool::Steps {
+            imp.tool_memory.borrow_mut().use_the_chosen_number(&STEP);
+        }
         let next = tool_flow::tool_after_creation(imp.active_tool.get(), imp.persistent_tool.get());
         if next != imp.active_tool.get() {
             self.choose_tool(next);
@@ -2259,8 +2261,21 @@ impl PigouneEditor {
         self.after_edit();
     }
 
-    fn commit_what_is_shown(&self) {
+    fn commit_what_is_typed(&self) {
+        let row = self
+            .root()
+            .and_then(|root| root.focus())
+            .filter(|focus| focus.is_ancestor(self))
+            .and_then(|focus| focus.ancestor(adw::SpinRow::static_type()))
+            .and_downcast::<adw::SpinRow>();
+        if let Some(row) = row {
+            row.update();
+        }
         self.commit_text();
+    }
+
+    fn commit_what_is_shown(&self) {
+        self.commit_what_is_typed();
         if self.is_cropping() {
             self.finish_cropping(true);
         }
@@ -2538,14 +2553,14 @@ impl PigouneEditor {
     }
 
     pub fn has_unsaved_item_changes(&self) -> bool {
-        self.commit_text();
+        self.commit_what_is_typed();
         let imp = self.imp();
         imp.replaced_asset.get().is_some()
             && (imp.drawing.borrow().session.is_modified() || self.has_a_pending_crop())
     }
 
     pub fn needs_saving(&self) -> bool {
-        self.commit_text();
+        self.commit_what_is_typed();
         let imp = self.imp();
         imp.zoom_view.texture().is_some()
             && (imp.replaced_asset.get().is_none()
@@ -2645,6 +2660,11 @@ impl PigouneEditor {
             #[upgrade_or]
             glib::Propagation::Proceed,
             move |_, key, _, modifiers| editor.handle_key(key, modifiers)
+        ));
+        keys.connect_key_released(glib::clone!(
+            #[weak(rename_to = editor)]
+            self,
+            move |_, key, _, _| editor.release_key(key)
         ));
         self.add_controller(keys);
     }
@@ -2767,6 +2787,12 @@ impl PigouneEditor {
             let _ = self.activate_action(action, None);
         }
         true
+    }
+
+    pub(crate) fn release_key(&self, key: gdk::Key) {
+        if key.to_lower() == gdk::Key::v {
+            self.imp().last_output_key.set(None);
+        }
     }
 
     fn is_repeated(&self, key: gdk::Key) -> bool {

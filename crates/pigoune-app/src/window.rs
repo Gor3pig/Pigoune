@@ -5000,6 +5000,7 @@ impl PigouneWindow {
             return false;
         }
         self.imp().asset_preview.close();
+        self.imp().editor.forget_the_item_draft();
         self.imp().editor.open_picture(picture);
         self.show_editor();
         true

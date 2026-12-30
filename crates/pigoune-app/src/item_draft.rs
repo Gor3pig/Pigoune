@@ -62,14 +62,15 @@ impl ItemDraft {
     }
 
     fn among(all: &Path, library: &Path, asset: &Asset, saved: &AnnotationDocument) -> Self {
+        let origin = Origin {
+            library: library.to_string_lossy().into_owned(),
+            asset: asset.id,
+            content_hash: asset.content_hash.clone(),
+            saved: saved.clone(),
+        };
         Self {
-            folder: all.join(asset.id.to_string()),
-            origin: Origin {
-                library: library.to_string_lossy().into_owned(),
-                asset: asset.id,
-                content_hash: asset.content_hash.clone(),
-                saved: saved.clone(),
-            },
+            folder: folder_for(all, &origin),
+            origin,
         }
     }
 
@@ -143,6 +144,32 @@ impl ItemDraft {
     fn draft(&self) -> Draft {
         Draft::at(self.folder.clone())
     }
+}
+
+fn folder_for(all: &Path, wanted: &Origin) -> PathBuf {
+    let usual = all.join(wanted.asset.to_string());
+    let known = ItemDraft::waiting_among(all)
+        .into_iter()
+        .filter(|draft| draft.origin.asset == wanted.asset)
+        .map(|draft| {
+            let is_ours = draft.origin.library == wanted.library;
+            let is_about = draft
+                .origin
+                .is_about(wanted.asset, &wanted.content_hash, &wanted.saved);
+            (is_about, is_ours, draft.folder)
+        })
+        .filter(|(is_about, is_ours, _)| *is_about || *is_ours)
+        .max();
+    if let Some((_, _, folder)) = known {
+        return folder;
+    }
+    let mut folder = usual.clone();
+    let mut number = 2_u32;
+    while Origin::read(&folder).is_some() {
+        folder = usual.with_file_name(format!("{}-{number}", wanted.asset));
+        number += 1;
+    }
+    folder
 }
 
 fn standard_folder() -> PathBuf {
@@ -267,6 +294,32 @@ mod tests {
         assert!(!found[0].is_still_about(&asset(3, "abc"), &with_a_box(1.0)));
         assert!(!found[0].is_still_about(&asset(3, "xyz"), &nothing));
         found[0].forget();
+        assert_eq!(ItemDraft::waiting_among(&folder.0).len(), 1);
+    }
+
+    #[test]
+    fn a_copy_of_the_library_never_removes_the_draft_of_the_other_one() {
+        let folder = Folder::new();
+        let (library, copy) = (Path::new(LIBRARY), Path::new("/copy"));
+        let (image, nothing) = (asset(7, "abc"), AnnotationDocument::default());
+        let draft = ItemDraft::among(&folder.0, library, &image, &nothing);
+        draft.keep(&with_a_box(9.0), &[]);
+
+        let other = ItemDraft::among(&folder.0, copy, &image, &with_a_box(1.0));
+        assert!(other.kept().is_none());
+        other.forget();
+        assert_eq!(draft.kept(), Some(with_a_box(9.0)));
+        other.keep(&with_a_box(5.0), &[]);
+        assert_eq!(draft.kept(), Some(with_a_box(9.0)));
+        let again = ItemDraft::among(&folder.0, copy, &image, &with_a_box(1.0));
+        assert_eq!(again.kept(), Some(with_a_box(5.0)));
+        assert_eq!(ItemDraft::waiting_among(&folder.0).len(), 2);
+        again.forget();
+        assert_eq!(draft.kept(), Some(with_a_box(9.0)));
+
+        let later = ItemDraft::among(&folder.0, library, &image, &with_a_box(2.0));
+        later.keep(&with_a_box(3.0), &[]);
+        assert!(draft.kept().is_none(), "an outdated draft is replaced");
         assert_eq!(ItemDraft::waiting_among(&folder.0).len(), 1);
     }
 

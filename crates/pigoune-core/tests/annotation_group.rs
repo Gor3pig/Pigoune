@@ -284,3 +284,37 @@ fn a_group_has_no_handles_and_no_order() {
     }
     assert_eq!(*session.document(), before);
 }
+
+#[test]
+fn going_back_to_the_start_never_merges_the_next_change_into_an_older_one() {
+    let (mut session, _) = three();
+    session.select_all();
+    let red = color_to_value(Color {
+        r: 255,
+        g: 0,
+        b: 0,
+        a: 255,
+    });
+    let blue = color_to_value(Color {
+        r: 0,
+        g: 0,
+        b: 255,
+        a: 255,
+    });
+    assert!(session.set_option_together("color", &red));
+    assert!(session.duplicate_together(10.0));
+    let copied = corners(&session);
+    for dx in [4.0, -4.0, 4.0] {
+        assert!(session.nudge_together(dx, 0.0));
+    }
+    assert!(session.undo());
+    assert_eq!(corners(&session), copied, "the copies stay");
+
+    session.begin_option_series();
+    for color in [&blue, &red, &blue] {
+        assert!(session.set_option_together("color", color));
+    }
+    session.end_option_series();
+    assert!(session.undo());
+    assert_eq!(corners(&session), copied, "the copies still stay");
+}
