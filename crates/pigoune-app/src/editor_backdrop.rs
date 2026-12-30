@@ -477,6 +477,21 @@ impl PigouneEditor {
         }
     }
 
+    fn is_in_a_gesture(&self) -> bool {
+        let drawing = self.imp().drawing.borrow();
+        let is_framing = drawing
+            .crop_editor
+            .as_ref()
+            .is_some_and(|crop| self.is_cropping() && crop.is_active());
+        drawing.interaction.is_active() || is_framing
+    }
+
+    async fn wait_for_the_gesture(&self) {
+        while self.is_in_a_gesture() {
+            glib::timeout_future(PICTURE_CHECK).await;
+        }
+    }
+
     fn show_pending_pictures(&self) {
         if let Some(panel) = self.imp().backdrop_panel.borrow().as_ref() {
             panel.show_busy(self.imp().pending_pictures.get() > 0);
@@ -510,6 +525,7 @@ impl PigouneEditor {
         let Some(picture) = HeldPicture::second_from(texture).await else {
             return false;
         };
+        self.wait_for_the_gesture().await;
         if !self.is_still_expected(expected) {
             return true;
         }
@@ -543,6 +559,7 @@ impl PigouneEditor {
         let Some(picture) = HeldPicture::second_from(texture).await else {
             return false;
         };
+        self.wait_for_the_gesture().await;
         if self.is_still_expected(expected) {
             let current = self.imp().drawing.borrow().session.dressing().cloned();
             let layout = current
@@ -559,6 +576,7 @@ impl PigouneEditor {
         let Some((picture, tint)) = HeldPicture::background_from(texture).await else {
             return false;
         };
+        self.wait_for_the_gesture().await;
         if self.is_still_expected(expected) {
             let background = Background::Picture {
                 file: picture.companion,
@@ -582,7 +600,11 @@ impl PigouneEditor {
         let imp = self.imp();
         self.forget_companions();
         imp.companions.replace(companions);
-        let current = imp.drawing.borrow().session.dressing().cloned();
+        self.offer_the_current_picture();
+    }
+
+    pub(super) fn offer_the_current_picture(&self) {
+        let current = self.imp().drawing.borrow().session.dressing().cloned();
         if let Some(dressing) = current.filter(|current| current.background_companion().is_some()) {
             self.offer_picture(dressing.background);
         }

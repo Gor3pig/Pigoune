@@ -94,7 +94,7 @@ impl ToolMemory {
             let Some(value) = self.chosen.get(&key) else {
                 continue;
             };
-            let hides_less = [RADIUS.id, CELL.id].contains(&spec.id)
+            let hides_less = is_the_strength_of_a_mask(spec.id)
                 && !self.chosen_for_this_image.contains(&key)
                 && is_smaller(value, options.get(spec.id));
             if !hides_less {
@@ -106,7 +106,7 @@ impl ToolMemory {
 }
 
 fn belongs_to_one_annotation(tool: &ToolDefinition, id: &str) -> bool {
-    tool.hides_content
+    is_the_strength_of_a_mask(id)
         || tool.kind == PICTURE.kind
         || id == ROTATION.id
         || id == CURVE.id
@@ -114,6 +114,10 @@ fn belongs_to_one_annotation(tool: &ToolDefinition, id: &str) -> bool {
         || tool
             .spec(id)
             .is_some_and(|spec| spec.kind == OptionKind::Text)
+}
+
+fn is_the_strength_of_a_mask(id: &str) -> bool {
+    [RADIUS.id, CELL.id].contains(&id)
 }
 
 fn is_smaller(value: &Value, than: Option<&Value>) -> bool {

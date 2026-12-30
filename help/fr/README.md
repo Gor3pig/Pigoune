@@ -760,7 +760,7 @@ Les outils sont dans le panneau de l’éditeur, à droite (dans une fenêtre é
 
 <kbd>Suppr</kbd> supprime l’annotation sélectionnée. Pour en choisir plusieurs avec l’outil **Sélection**, maintenez <kbd>Ctrl</kbd> et cliquez sur chacune, dans l’image ou dans les calques, ou appuyez sur <kbd>Ctrl</kbd>+<kbd>A</kbd> pour les choisir toutes. Celles qui sont masquées ou verrouillées sont laissées de côté. Vous pouvez ensuite les déplacer, les dupliquer, les copier ou les supprimer ensemble, ou leur donner la même couleur, et une seule annulation remet tout en place. <kbd>Échap</kbd> les désélectionne.
 
-**Rogner** fonctionne avec des proportions libres ou fixes : tracez le cadre directement sur l’image, ou tirez ses bords, puis cliquez sur **Appliquer** ou appuyez sur <kbd>Entrée</kbd> pour rogner, sur **Annuler** ou <kbd>Échap</kbd> pour renoncer. **Réinitialiser** revient à l’image entière.
+**Rogner** fonctionne avec des proportions libres ou fixes : tracez le cadre directement sur l’image, ou tirez ses bords, puis cliquez sur **Appliquer** ou appuyez sur <kbd>Entrée</kbd> pour rogner, sur **Annuler** ou <kbd>Échap</kbd> pour renoncer. **Réinitialiser** revient à l’image entière : passez par là pour tracer un nouveau cadre sur une image déjà rognée.
 
 #### Poser une image
 
@@ -770,7 +770,7 @@ Pigoune garde une copie réduite avec vos annotations : rien ne change si vous 
 
 #### Les réglages d’un outil
 
-Chaque outil de dessin garde les derniers réglages utilisés, d’une image à l’autre, même après la fermeture de Pigoune : couleur (l’une des huit, n’importe quelle autre avec le bouton multicolore, ou une couleur de l’image avec la pipette), opacité, épaisseur, ombre et d’autres réglages. Si vous changez un réglage pendant qu’une annotation est sélectionnée, il s’applique à cette annotation, puis à la prochaine que vous dessinez avec le même outil. La rotation, la courbure d’une flèche et la force d’un flou ou d’une pixelisation restent propres à leur annotation, et une nouvelle image ne commence jamais avec un flou ou une pixelisation plus faible que d’habitude. Sur une image plus grande que le Full HD, les traits, les textes et les pastilles d’étape commencent plus gros pour rester lisibles. Quand un outil est choisi et qu’aucune annotation n’est sélectionnée, **Réinitialiser** rétablit ses réglages d’origine. L’outil Texte a aussi la police, la taille, le gras, l’italique, le fond, la bulle et le contour.
+Chaque outil de dessin garde les derniers réglages utilisés, d’une image à l’autre, même après la fermeture de Pigoune : couleur (l’une des huit, n’importe quelle autre avec le bouton multicolore, ou une couleur de l’image avec la pipette), opacité, épaisseur, ombre et d’autres réglages. Si vous changez un réglage pendant qu’une annotation est sélectionnée, il s’applique à cette annotation, puis à la prochaine que vous dessinez avec le même outil. La rotation, la courbure d’une flèche et la force d’un flou ou d’une pixelisation restent propres à leur annotation, et une nouvelle image ne commence jamais avec un flou ou une pixelisation plus faible que d’habitude. Sur une image plus grande que le Full HD, les traits, les textes et les pastilles d’étape commencent plus gros pour rester lisibles, tant que vous n’avez pas choisi leur taille vous-même. Quand un outil est choisi et qu’aucune annotation n’est sélectionnée, **Réinitialiser** rétablit ses réglages d’origine. L’outil Texte a aussi la police, la taille, le gras, l’italique, le fond, la bulle et le contour.
 
 - **Type de trait** choisit un trait continu, en tirets ou pointillé, pour les rectangles, ellipses, lignes, bulles, le crayon et les flèches à tige régulière.
 - **Aspect du tracé** (Précis, Esquissé ou Très esquissé) donne aux rectangles, ellipses, lignes, flèches et bulles l’allure d’un dessin fait à la main. Rectangles, ellipses, lignes et bulles sont tracés comme au feutre : un trait qui s’épaissit et s’affine, avec un second plus fin quand le trait est continu ; une flèche tremble seulement un peu.
@@ -781,7 +781,7 @@ Chaque outil de dessin garde les derniers réglages utilisés, d’une image à 
 
 #### Habiller l’image
 
-Une nouvelle image s’ouvre sans habillage, et une image enregistrée avec un habillage s’ouvre avec lui. Choisissez **Habillage**, ou cliquez sur sa ligne en bas du panneau **Calques**, pour en ajouter un avec les derniers réglages utilisés, que Pigoune retient même après sa fermeture. L’image se met à jour pendant que vous les changez :
+Une nouvelle image s’ouvre sans habillage, et une image enregistrée avec un habillage s’ouvre avec lui. Choisissez **Habillage**, ou cliquez sur sa ligne en bas du panneau **Calques**, pour en ajouter un avec les derniers réglages utilisés, que Pigoune retient même après sa fermeture (sauf les images : une image de fond ou une seconde capture reste propre à son image). L’image se met à jour pendant que vous les changez :
 
 - **Styles** : **Sobre**, **Tutoriel** et **Annonce** règlent tout d’un coup. Le bouton **+** enregistre les réglages du moment sous le nom de votre choix, jusqu’à 12 styles, et la croix à côté de ce nom supprime le style. **Surprends-moi** essaie une autre allure ; **Annuler** rend la précédente.
 - **Fond** : **Assorti** propose six dégradés tirés des couleurs de votre image, **Image** utilise une image de votre bibliothèque, **Couleur** propose des couleurs unies ou un fond transparent, et **Flou** reprend votre image, agrandie et floutée, sans les annotations que vous y avez ajoutées. Ce que vous avez masqué avec **Flou** ou **Pixelisation** reste masqué, mais une forme pleine est laissée de côté comme les autres annotations : si vous vous en êtes servi pour cacher quelque chose, choisissez un autre fond.
@@ -830,7 +830,7 @@ Une nouvelle annotation reste sélectionnée : vous pouvez la déplacer, la red
 
 - Un **texte** sélectionné a des poignées comme les autres annotations : en tirer une agrandit ou réduit les lettres, et le coin opposé reste en place.
 - La poignée ronde au-dessus du cadre d’une annotation sélectionnée la fait **pivoter**. Maintenez <kbd>Maj</kbd> pour pivoter par pas de 15 degrés. Une pastille d’étape ou un projecteur ne pivote pas.
-- Un rectangle, une ellipse, une bulle, un texte, un flou et une pixelisation ont aussi un réglage **Rotation** dans le panneau, de -180 à 180 degrés, pour un angle exact.
+- Un rectangle, une ellipse, une bulle, un texte, une image, un flou et une pixelisation ont aussi un réglage **Rotation** dans le panneau, de -180 à 180 degrés, pour un angle exact.
 - Une ligne, une flèche, un trait de crayon ou de surligneur pivote autour du centre de son cadre, sans réglage d’angle.
 - Le cadre et les poignées pivotent avec l’annotation, et un clic la sélectionne là où vous la voyez.
 
@@ -869,7 +869,7 @@ Une annotation **Flou** ou **Pixelisation** cache ce qui est dessous, annotation
 
 Pigoune en tient compte :
 
-- Si un flou ou une pixelisation est masqué (avec l’œil de son calque), certaines informations peuvent redevenir visibles dans le résultat. Pigoune vous avertit avant de **copier**, d’**exporter**, d’**ouvrir avec une autre application**, de mettre en **fond d’écran** ou d’utiliser dans l’**habillage** d’une autre image une image qui contient un effet masqué. Pour l’image que vous modifiez, il propose aussi de réafficher cet effet d’abord.
+- Si un flou ou une pixelisation est masqué (avec l’œil de son calque), certaines informations peuvent redevenir visibles dans le résultat. Pigoune vous avertit avant de **copier**, d’**exporter**, d’**ouvrir avec une autre application**, de mettre en **fond d’écran** d’utiliser dans l’**habillage** d’une autre image ou de poser sur elle une image qui contient un effet masqué. Pour l’image que vous modifiez, il propose aussi de réafficher cet effet d’abord.
 - Glisser une telle image hors de Pigoune est refusé tant que vous n’avez pas réaffiché les effets masqués : Pigoune ne propose pas de continuer quand même.
 - L’export de toute la bibliothèque donne chaque original **et** une copie de chaque image annotée : les originaux peuvent donc contenir des choses qui ne sont plus visibles sur les copies annotées. Pigoune vous le rappelle et vous demande de confirmer avant d’exporter : les originaux ne peuvent pas être laissés de côté.
 - Ce que vous retirez avec **Rogner** n’est pas effacé non plus : cela reste dans l’original, et un nouveau rognage peut le faire revenir. Partagez une copie ou un export, jamais l’original.
@@ -879,7 +879,7 @@ Pigoune en tient compte :
 ### Garder le résultat
 
 - **Enregistrer** ajoute l’image annotée à votre bibliothèque sous un nom qui reprend la date, avec le tag `capture`, et l’affiche sélectionnée. Une image déjà présente dans la bibliothèque est refusée, et le message nomme l’élément existant.
-- Le menu à côté d’**Enregistrer** copie l’image annotée dans le presse-papiers (<kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>C</kbd>) ou l’exporte en PNG (<kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>E</kbd>). Le nom proposé pour le PNG est celui de la ressource suivi de « (annoté) » : l’export ne prend donc jamais le nom de votre original.
+- Le menu à côté d’**Enregistrer** copie l’image annotée dans le presse-papiers (<kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>C</kbd>) ou l’exporte en PNG (<kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>E</kbd>). Le nom proposé pour le PNG est celui de la ressource suivi de « (annoté) » : l’export ne prend donc jamais le nom de votre original. Une capture pas encore enregistrée est nommée avec sa date et son heure.
 - Si vous revenez en arrière sans enregistrer, Pigoune vous demande d’abord quoi faire : enregistrer, abandonner ou rester dans l’éditeur. Il le demande aussi si vous n’avez rien dessiné sur la capture.
 - Si Pigoune se ferme pendant que vous annotez une capture, la capture est gardée en brouillon, et Pigoune propose de la reprendre la prochaine fois qu’une bibliothèque s’ouvre. Les annotations non enregistrées d’une image de votre bibliothèque sont gardées à part de la même façon si Pigoune s’arrête brusquement : il les propose à la prochaine ouverture de la bibliothèque, ou quand vous annotez de nouveau cette image, et la bibliothèque ne change pas tant que vous n’enregistrez pas.
 

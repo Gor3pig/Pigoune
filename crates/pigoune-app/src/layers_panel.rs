@@ -229,6 +229,51 @@ impl LayersPanel {
             .is_some_and(|focus| focus.is_ancestor(&self.list))
     }
 
+    fn focused_row(&self) -> Option<(gtk::Widget, RowKind)> {
+        let focus = self.list.root().and_then(|root| root.focus())?;
+        let row = if focus.is::<gtk::ListBoxRow>() {
+            focus.clone()
+        } else {
+            focus.ancestor(gtk::ListBoxRow::static_type())?
+        };
+        let row = row.downcast::<gtk::ListBoxRow>().ok()?;
+        let place = usize::try_from(row.index()).ok()?;
+        let is_ours = row.parent().as_ref() == Some(self.list.upcast_ref());
+        let kind = self.kinds.borrow().get(place).copied()?;
+        is_ours.then_some((focus, kind))
+    }
+
+    pub fn is_on_a_tool(&self) -> bool {
+        self.focused_row().is_some_and(|(focus, kind)| {
+            focus.is::<gtk::ListBoxRow>() && matches!(kind, RowKind::Crop | RowKind::Backdrop)
+        })
+    }
+
+    fn focused_button(&self) -> Option<(RowKind, usize)> {
+        let (focus, kind) = self.focused_row()?;
+        let button = focus.downcast::<gtk::Button>().ok()?;
+        let before = std::iter::successors(button.prev_sibling(), WidgetExt::prev_sibling)
+            .filter(gtk::Widget::is::<gtk::Button>);
+        Some((kind, before.count()))
+    }
+
+    fn focus_button(&self, wanted: RowKind, place: usize) {
+        let row = self
+            .kinds
+            .borrow()
+            .iter()
+            .position(|kind| *kind == wanted)
+            .and_then(|index| self.list.row_at_index(i32::try_from(index).ok()?));
+        let button = row.and_then(|row| row.child()).and_then(|content| {
+            std::iter::successors(content.first_child(), WidgetExt::next_sibling)
+                .filter(gtk::Widget::is::<gtk::Button>)
+                .nth(place)
+        });
+        if let Some(button) = button {
+            button.grab_focus();
+        }
+    }
+
     pub fn show(self: &Rc<Self>, view: LayersView) {
         if self.editing.get() {
             self.pending.replace(Some(view));
@@ -255,6 +300,7 @@ impl LayersPanel {
     }
 
     fn rebuild(self: &Rc<Self>, view: &LayersView) {
+        let focused = self.focused_button();
         self.syncing.set(true);
         while let Some(child) = self.list.first_child() {
             self.list.remove(&child);
@@ -283,6 +329,9 @@ impl LayersPanel {
         self.select_in_list(view.selected);
         self.mark_gathered(&view.gathered);
         self.mark_backdrop(view.backdrop_is_open);
+        if let Some((kind, place)) = focused {
+            self.focus_button(kind, place);
+        }
     }
 
     #[cfg(test)]

@@ -2458,6 +2458,7 @@ fn mosaic_lists() {
 }
 
 fn editor_panels(renderer: &gsk::Renderer) {
+    crate::editor::details_tests::every_detail_test();
     crate::editor::backdrop_tests::every_backdrop_test();
     crate::editor::overflow_tests::every_overflow_test(renderer);
     crate::editor::panel_tests::the_panels_only_change_what_is_visible();

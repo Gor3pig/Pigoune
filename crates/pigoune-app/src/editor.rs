@@ -454,6 +454,7 @@ impl PigouneEditor {
             let (width, height) = self.imp().image_size.get();
             session.set_picture_size(width, height);
             self.imp().drawing.borrow_mut().session = session;
+            self.offer_the_current_picture();
             self.show_session_crop();
             self.after_edit();
         }
@@ -1739,11 +1740,11 @@ impl PigouneEditor {
                 }
                 true
             }
-            PointerEvent::Release(_) => {
+            PointerEvent::Release(_) | PointerEvent::Cancel => {
                 imp.picking_pressed.set(false);
                 true
             }
-            PointerEvent::Drag(_) | PointerEvent::DoublePress(_) | PointerEvent::Cancel => true,
+            PointerEvent::Drag(_) | PointerEvent::DoublePress(_) => true,
             PointerEvent::Hover(_) => {
                 imp.zoom_view.set_cursor_override(Some("crosshair"));
                 false
@@ -2289,14 +2290,18 @@ impl PigouneEditor {
     }
 
     fn commit_what_is_typed(&self) {
-        let row = self
+        let focus = self
             .root()
             .and_then(|root| root.focus())
-            .filter(|focus| focus.is_ancestor(self))
-            .and_then(|focus| focus.ancestor(adw::SpinRow::static_type()))
-            .and_downcast::<adw::SpinRow>();
-        if let Some(row) = row {
+            .filter(|focus| focus.is_ancestor(self));
+        let around = |kind| focus.as_ref().and_then(|focus| focus.ancestor(kind));
+        if let Some(row) = around(adw::SpinRow::static_type()).and_downcast::<adw::SpinRow>() {
             row.update();
+        }
+        if let Some(label) =
+            around(gtk::EditableLabel::static_type()).and_downcast::<gtk::EditableLabel>()
+        {
+            label.stop_editing(true);
         }
         self.commit_text();
     }
@@ -2686,7 +2691,21 @@ impl PigouneEditor {
             self,
             #[upgrade_or]
             glib::Propagation::Proceed,
-            move |_, key, _, modifiers| editor.handle_key(key, modifiers)
+            move |keys, key, code, modifiers| {
+                let group = keys.group();
+                let symbols = editor.display().map_keycode(code).unwrap_or_default();
+                let reached_with_altgr: Vec<_> = symbols
+                    .into_iter()
+                    .filter(|(place, _)| {
+                        place.group().cast_unsigned() == group && place.level() > 1
+                    })
+                    .map(|(_, symbol)| symbol)
+                    .collect();
+                editor.handle_key(
+                    bracket_under_shift(key, &reached_with_altgr, modifiers),
+                    modifiers,
+                )
+            }
         ));
         keys.connect_key_released(glib::clone!(
             #[weak(rename_to = editor)]
@@ -2769,6 +2788,7 @@ impl PigouneEditor {
                 true
             }
             gdk::Key::F2 if self.layers_have_focus() => self.rename_selected_layer(),
+            gdk::Key::Return | gdk::Key::KP_Enter if self.a_row_answers_to_enter() => false,
             gdk::Key::Return | gdk::Key::KP_Enter | gdk::Key::F2 => self.edit_selected_text(),
             gdk::Key::Escape => self.escape(),
             _ => self.choose_tool_by_letter(key, modifiers),
@@ -2981,6 +3001,9 @@ impl PigouneEditor {
     fn move_in_history(&self, step: fn(&mut EditSession) -> bool) -> bool {
         let (done, crop_changed) = {
             let mut drawing = self.imp().drawing.borrow_mut();
+            if drawing.interaction.is_active() {
+                return false;
+            }
             let before = drawing.session.crop();
             let done = step(&mut drawing.session);
             (done, drawing.session.crop() != before)
@@ -2993,7 +3016,7 @@ impl PigouneEditor {
         } else if crop_changed {
             self.show_session_crop();
         }
-        if self.imp().active_tool.get() == EditorTool::Backdrop {
+        if self.imp().active_tool.get() == EditorTool::Backdrop || self.is_cropping() {
             self.imp().drawing.borrow_mut().session.select(None);
         }
         self.after_edit();
@@ -3064,6 +3087,15 @@ impl PigouneEditor {
             .iter()
             .any(|(_, button)| *button == focus);
         focus.is::<gtk::Button>() && !is_a_tool
+    }
+
+    fn a_row_answers_to_enter(&self) -> bool {
+        let is_a_setting = self
+            .root()
+            .and_then(|root| root.focus())
+            .is_some_and(|focus| focus.is::<adw::ActionRow>());
+        let layers = self.imp().layers.borrow();
+        is_a_setting || layers.as_ref().is_some_and(|layers| layers.is_on_a_tool())
     }
 
     fn panel_has_focus(&self) -> bool {
@@ -3373,7 +3405,9 @@ impl PigouneEditor {
         let Some(kind) = imp.panel_kind.get() else {
             return;
         };
-        let Some(definition) = definition_of_the_panel(kind) else {
+        let Some(definition) =
+            definition_of_the_panel(kind).filter(|definition| definition.spec(id).is_some())
+        else {
             return;
         };
         let kept = (id == STEP_NUMBER.id).then(|| self.step_number_to_keep(value));
@@ -3592,9 +3626,33 @@ fn set_section_arrow(arrow: &gtk::Image, shown: bool) {
 mod backdrop;
 pub use backdrop::PictureUse;
 
+fn bracket_under_shift(
+    key: gdk::Key,
+    reached_with_altgr: &[gdk::Key],
+    modifiers: gdk::ModifierType,
+) -> gdk::Key {
+    let both = gdk::ModifierType::CONTROL_MASK | gdk::ModifierType::SHIFT_MASK;
+    let brackets = [gdk::Key::bracketleft, gdk::Key::bracketright];
+    if !modifiers.contains(both)
+        || !reached_with_altgr.contains(&key)
+        || brackets.contains(&key)
+        || [gdk::Key::braceleft, gdk::Key::braceright].contains(&key)
+    {
+        return key;
+    }
+    brackets
+        .into_iter()
+        .find(|bracket| reached_with_altgr.contains(bracket))
+        .unwrap_or(key)
+}
+
 #[cfg(test)]
 #[path = "editor_panel_tests.rs"]
 pub mod panel_tests;
+
+#[cfg(test)]
+#[path = "editor_details_tests.rs"]
+pub mod details_tests;
 
 #[cfg(test)]
 #[path = "editor_overflow_tests.rs"]

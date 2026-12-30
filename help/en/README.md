@@ -760,7 +760,7 @@ The tools are in the editor panel, on the right (in a narrow window, in the pane
 
 <kbd>Delete</kbd> removes the selected annotation. To choose several with the **Select** tool, hold <kbd>Ctrl</kbd> and click each of them, in the image or in the layers, or press <kbd>Ctrl</kbd>+<kbd>A</kbd> to choose them all. Hidden and locked ones are left out. You can then move, duplicate, copy or delete them together, or give them the same color, and a single undo brings everything back. <kbd>Esc</kbd> lets them go.
 
-**Crop** works with free or fixed proportions: draw the frame directly on the image, or pull its edges, then click **Apply** or press <kbd>Enter</kbd> to crop, **Cancel** or <kbd>Esc</kbd> to give up. **Reset** goes back to the whole image.
+**Crop** works with free or fixed proportions: draw the frame directly on the image, or pull its edges, then click **Apply** or press <kbd>Enter</kbd> to crop, **Cancel** or <kbd>Esc</kbd> to give up. **Reset** goes back to the whole image: use it first to draw a new frame on an image that is already cropped.
 
 #### Place an image
 
@@ -770,7 +770,7 @@ Pigoune keeps a reduced copy with your annotations, so nothing changes if you la
 
 #### Settings of a tool
 
-Every drawing tool keeps the last settings you used, from one image to the next, even after you close Pigoune: color (one of the eight, any other with the multicolored button, or one taken from the image with the eyedropper), opacity, thickness, shadow and more. A setting changed while an annotation is selected applies to that annotation, and the next one you draw with the same tool starts with it. The rotation, the curve of an arrow and the strength of a blur or a pixelation stay with their annotation, and a new image never starts with a weaker blur or pixelation than usual. On an image larger than Full HD, strokes, texts and step badges start larger so that they stay readable. When a tool is chosen and no annotation is selected, **Reset** brings back its original settings. The text tool also has font, size, bold, italic, background, bubble and outline.
+Every drawing tool keeps the last settings you used, from one image to the next, even after you close Pigoune: color (one of the eight, any other with the multicolored button, or one taken from the image with the eyedropper), opacity, thickness, shadow and more. A setting changed while an annotation is selected applies to that annotation, and the next one you draw with the same tool starts with it. The rotation, the curve of an arrow and the strength of a blur or a pixelation stay with their annotation, and a new image never starts with a weaker blur or pixelation than usual. On an image larger than Full HD, strokes, texts and step badges start larger so that they stay readable, as long as you have not chosen their size yourself. When a tool is chosen and no annotation is selected, **Reset** brings back its original settings. The text tool also has font, size, bold, italic, background, bubble and outline.
 
 - **Line Type** chooses a solid, dashed or dotted stroke, for rectangles, ellipses, lines, bubbles, the pen and arrows with an even shaft.
 - **Hand-Drawn Look** (Precise, Sketchy or Very Sketchy) gives rectangles, ellipses, lines, arrows and speech bubbles the look of a drawing made by hand. Rectangles, ellipses, lines and bubbles are drawn as if with a felt-tip pen: a stroke that swells and thins out, with a finer second one when the line is solid; an arrow only trembles slightly.
@@ -781,7 +781,7 @@ Every drawing tool keeps the last settings you used, from one image to the next,
 
 #### Give the image a backdrop
 
-A new image opens without a backdrop, and an image saved with one opens with it. Choose **Backdrop**, or click its row at the bottom of the **Layers** panel, to add one with the last settings you used, which Pigoune remembers even after you close it. The image is updated as you change them:
+A new image opens without a backdrop, and an image saved with one opens with it. Choose **Backdrop**, or click its row at the bottom of the **Layers** panel, to add one with the last settings you used, which Pigoune remembers even after you close it (except pictures: a background picture or a second capture stays with its image). The image is updated as you change them:
 
 - **Styles**: **Plain**, **Tutorial** and **Announcement** set everything at once. The **+** button saves the current settings under a name of your choice, up to 12 styles, and the cross next to it deletes the style. **Surprise Me** tries another look; **Undo** brings the previous one back.
 - **Background**: **Matched** offers six gradients made from the colors of your image, **Image** uses a picture of your library, **Color** offers plain colors or a transparent background, and **Blur** uses your own image, enlarged and blurred, without the annotations you added to it. What you masked with **Blur** or **Pixelate** stays masked, but a filled shape is left out like the other annotations: if you used one to hide something, choose another background.
@@ -830,7 +830,7 @@ A new annotation stays selected: you can move it, resize it by its handles and c
 
 - A selected **text** has handles like the other annotations: dragging one scales the letters, and the opposite corner stays where it is.
 - The round handle above the frame of a selected annotation **turns** it. Hold <kbd>Shift</kbd> to turn in steps of 15 degrees. A step badge or a spotlight does not turn.
-- A rectangle, an ellipse, a bubble, a text, a blur and a pixelation also have a **Rotation** setting in the panel, from -180 to 180 degrees, for an exact angle.
+- A rectangle, an ellipse, a bubble, a text, an image, a blur and a pixelation also have a **Rotation** setting in the panel, from -180 to 180 degrees, for an exact angle.
 - A line, an arrow, a pen stroke or a highlighter stroke turns around the center of its frame, and has no angle setting.
 - The frame and the handles turn with the annotation, and a click selects it where you see it.
 
@@ -845,7 +845,7 @@ Every annotation is a layer. The **Layers** panel lists them from front to back.
 | **Change the order** | Use the buttons above the list, or drag a row by its grip or its name. |
 | **Hide or show** | Click the eye of a row. |
 | **Lock** | Click the padlock, so it cannot be moved by mistake. |
-| **Rename** | Double-click the name, click the name of a layer that is already selected, or right-click the row. |
+| **Rename** | Double-click the name, click it again after a pause on the selected layer, or right-click the row. |
 | **Duplicate, delete** | Use the buttons above the list, or right-click a row. |
 
 <kbd>Ctrl</kbd>+<kbd>]</kbd> and <kbd>Ctrl</kbd>+<kbd>[</kbd> change the order too. Add <kbd>Shift</kbd> to send the layer all the way to the front or to the back.
@@ -869,7 +869,7 @@ A **Blur** or a **Pixelate** annotation hides what is under it, annotations incl
 
 Pigoune takes this into account:
 
-- If a blur or a pixelation is hidden (with the eye of its layer), some information may be visible again in the result. Pigoune warns you before you **copy** or **export** such an image, **open it with another application**, set it as your **wallpaper** or use it in the **backdrop** of another image. For the image you are editing, it also offers to show the hidden effect first.
+- If a blur or a pixelation is hidden (with the eye of its layer), some information may be visible again in the result. Pigoune warns you before you **copy** or **export** such an image, **open it with another application**, set it as your **wallpaper**, use it in the **backdrop** of another image or place it on one. For the image you are editing, it also offers to show the hidden effect first.
 - Dragging such an image out of Pigoune is refused until you show the hidden effects again, with no option to continue anyway.
 - Exporting the whole library gives every original **and** a copy of each annotated image, so the originals may contain things that are no longer visible on the annotated copies. Pigoune reminds you of this and asks you to confirm before it exports: the originals cannot be left out.
 - What you remove with **Crop** is not erased either: it stays in the original, and a new crop can bring it back. Share a copy or an export, never the original.
@@ -879,7 +879,7 @@ Pigoune takes this into account:
 ### Keep the result
 
 - **Save** adds the annotated image to your library under a name based on the date, with the `capture` tag, and shows it selected. An image that is already in the library is refused, and the message names the existing asset.
-- The menu next to **Save** copies the annotated image to the clipboard (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>) or exports it as a PNG (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>). The name offered for the PNG is that of the asset followed by “(annotated)”, so the export never takes the name of your original.
+- The menu next to **Save** copies the annotated image to the clipboard (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>) or exports it as a PNG (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>). The name offered for the PNG is that of the asset followed by “(annotated)”, so the export never takes the name of your original. A capture that is not saved yet is named after its date and time.
 - If you go back without saving, Pigoune asks what to do first: save, discard or stay in the editor. It also asks when nothing was drawn on the capture.
 - If Pigoune closes while you edit, the capture is kept as a draft, and Pigoune offers to resume it the next time a library opens. Unsaved annotations on an image of your library are kept apart in the same way if Pigoune stops unexpectedly: it offers them the next time you open the library or annotate that image, and the library itself does not change until you save.
 

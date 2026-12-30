@@ -198,8 +198,9 @@ to change it.
     the blurred copy became partly transparent near an edge and let the sharp image show through,
     the more so with a large radius (1 to 150). The original image is never modified, so a blur or a
     pixelation stays an annotation like the others: it can be moved, changed, hidden and undone at
-    any time, and a hidden one is only reported when the image leaves Pigoune (a dialog before a
-    copy, an export or an opening with another application, a refusal to drag it out; see below).
+    any time, and a hidden one is only reported when the image leaves Pigoune or goes into another
+    image (a dialog before a copy, an export, an opening with another application, a wallpaper, a
+    backdrop or a placed image, a refusal to drag it out; see below).
   - **Still annotations.** The drawing of an annotation that depends on nothing below it is kept from
     one frame to the next in the `PixelCache` and dropped as soon as a frame does without it. GTK
     keeps a picture of every path it meets for a while: tracing all of them again at each frame
@@ -214,7 +215,7 @@ to change it.
   - **Settings of the tools.** `annotations::ToolMemory` keeps the last settings of each tool.
     Strokes, texts and badges start larger on an image over 1080 pixels, a mask over 800
     (`ToolDefinition::starting_options`). The settings are written as JSON in the `editor-tools`
-    setting at the end of a gesture, except those of a mask and those that belong to one annotation
+    setting at the end of a gesture, except the strength of a mask and what belongs to one annotation
     (rotation, curve, words), and a value the option refuses is left out when they are read back.
   - **Dressing.** A document can also hold a dressing (`annotations/dressing.rs`): a background
     (gradient, plain color or transparent), a margin, rounded corners and a shadow, kept as shares

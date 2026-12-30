@@ -181,3 +181,18 @@ fn one_tool_can_go_back_to_its_original_settings() {
     assert!(!memory.differs_from_the_start(&RECTANGLE));
     assert!(near(number(&memory, &ARROW, "width"), 14.0));
 }
+
+#[test]
+fn a_plain_cover_chosen_for_a_mask_serves_the_next_ones() {
+    let cover = |memory: &ToolMemory| memory.options(&PIXELATE).get("cover").cloned();
+    let mut memory = memory(600);
+    assert_eq!(cover(&memory), Some(json!("blocks")));
+    memory.follow_annotation(&PIXELATE, "cover", &json!("solid"));
+    memory.follow_annotation(&PIXELATE, "cell", &json!(3.0));
+    assert_eq!(cover(&memory), Some(json!("solid")));
+    assert!(near(number(&memory, &PIXELATE, "cell"), 12.0));
+
+    let mut after_a_restart = ToolMemory::from_text(&memory.to_text());
+    after_a_restart.start_an_image(600);
+    assert_eq!(cover(&after_a_restart), Some(json!("solid")));
+}
