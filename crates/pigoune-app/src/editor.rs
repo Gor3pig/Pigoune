@@ -657,10 +657,26 @@ impl PigouneEditor {
         let dialog = adw::AlertDialog::new(Some(&heading), Some(&body));
         dialog.add_response("cancel", &gettext("_Cancel"));
         dialog.add_response("discard", &gettext("_Discard"));
+        dialog.add_response("save", &gettext("_Save"));
         dialog.set_response_appearance("discard", adw::ResponseAppearance::Destructive);
-        dialog.set_default_response(Some("cancel"));
+        dialog.set_response_appearance("save", adw::ResponseAppearance::Suggested);
+        dialog.set_default_response(Some("save"));
         dialog.set_close_response("cancel");
         let asked_about = self.shown_picture();
+        dialog.connect_response(
+            Some("save"),
+            glib::clone!(
+                #[weak(rename_to = editor)]
+                self,
+                move |_, _| {
+                    if editor.shown_picture() == asked_about {
+                        glib::spawn_future_local(async move {
+                            editor.request_save().await;
+                        });
+                    }
+                }
+            ),
+        );
         dialog.connect_response(
             Some("discard"),
             glib::clone!(
@@ -1800,7 +1816,7 @@ impl PigouneEditor {
             }
         }
         self.after_edit();
-        if created {
+        if created && imp.active_tool.get() == EditorTool::Text {
             self.finish_creation();
         }
     }

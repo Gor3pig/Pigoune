@@ -3,11 +3,12 @@ use gtk::subclass::prelude::*;
 use gtk::{gdk, glib};
 use pigoune_core::AssetId;
 use pigoune_core::annotations::{
-    AnnotationDocument, EditSession, Geometry, Options, Rect, Shape, Value, definition,
+    AnnotationDocument, EditSession, Geometry, LayerMove, Options, Rect, Shape, Value, definition,
 };
 
 use super::PigouneEditor;
 use crate::editor_tool::EditorTool;
+use crate::layers_panel::LayerAction;
 
 fn shape(kind: &str, x: f32) -> Shape {
     Shape::new(
@@ -214,6 +215,13 @@ fn settle(duration_ms: u64) {
     }
 }
 
+fn settle_until(is_reached: impl Fn() -> bool) {
+    let start = std::time::Instant::now();
+    while !is_reached() && start.elapsed() < std::time::Duration::from_secs(5) {
+        settle(20);
+    }
+}
+
 pub fn the_sidebar_button_stays_where_it_is() {
     let _ = adw::init();
     let _ = gtk::gio::resources_register_include!("pigoune.gresource");
@@ -334,6 +342,103 @@ pub fn a_click_elsewhere_finishes_the_text(editor: &PigouneEditor) {
 
     assert_eq!(imp.drawing.borrow().session.count(), 1);
     assert!(imp.text_edit.get().is_none(), "an empty text was begun");
+}
+
+pub fn a_tool_chosen_while_typing_stays_chosen(editor: &PigouneEditor) {
+    let imp = editor.imp();
+    type_a_text(editor);
+
+    editor.choose_tool(EditorTool::Rectangle);
+
+    assert_eq!(imp.drawing.borrow().session.count(), 1, "the text is kept");
+    assert_eq!(imp.active_tool.get(), EditorTool::Rectangle);
+
+    type_a_text(editor);
+    press_at(editor, 200.0, 200.0);
+
+    assert_eq!(imp.active_tool.get(), EditorTool::Select);
+}
+
+fn named_swatch(row: &gtk::Widget, name: &str) -> Option<gtk::Widget> {
+    if row.tooltip_text().as_deref() == Some(name) {
+        return Some(row.clone());
+    }
+    let mut child = row.first_child();
+    while let Some(widget) = child {
+        if let Some(found) = named_swatch(&widget, name) {
+            return Some(found);
+        }
+        child = widget.next_sibling();
+    }
+    None
+}
+
+pub fn a_click_on_a_color_leaves_the_keyboard_to_the_image(editor: &PigouneEditor) {
+    draw_a_rectangle(editor);
+    let panel = editor.imp().panel.get();
+    for name in ["Blue", "Pick a Color from the Image"] {
+        let swatch = named_swatch(panel.upcast_ref(), name).expect("the swatch is offered");
+        assert!(!swatch.gets_focus_on_click(), "{name}");
+        assert!(swatch.is_focusable(), "{name} is still reached with Tab");
+    }
+}
+
+pub fn hiding_a_layer_leaves_the_list_where_it_is() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let window = gtk::Window::new();
+    window.set_default_size(1200, 800);
+    let editor: PigouneEditor = glib::Object::new();
+    window.set_child(Some(&editor));
+    let asset = AssetId::parse("00000000-0000-7000-8000-000000000006").expect("id");
+    editor.open_item(asset, &texture(), AnnotationDocument::default());
+    for _ in 0..30 {
+        draw_a_rectangle(&editor);
+    }
+    window.present();
+    settle_until(|| editor.imp().layers_scroller.vadjustment().upper() > 600.0);
+    settle(300);
+    let place = editor.imp().layers_scroller.vadjustment();
+    let bottom = place.upper() - place.page_size();
+    assert!(bottom > 200.0, "the list is long enough");
+    let first = editor.imp().drawing.borrow().session.document().objects[0].id;
+
+    for action in [
+        LayerAction::SetHidden(first, true),
+        LayerAction::SetLocked(first, true),
+        LayerAction::SetHidden(first, false),
+        LayerAction::SetLocked(first, false),
+        LayerAction::Rename(first, Some("Button".to_owned())),
+    ] {
+        place.set_value(bottom);
+        settle(100);
+        let what = format!("{action:?}");
+        editor.layer_action(action);
+        settle(200);
+        assert!((place.value() - bottom).abs() < 1.0, "{what}");
+    }
+
+    draw_a_rectangle(&editor);
+    settle_until(|| place.value() < 1.0);
+    assert!(place.value() < 1.0, "a new annotation is brought into view");
+    editor.layer_action(LayerAction::Select(first));
+    settle_until(|| place.value() > 200.0);
+    assert!(place.value() > 200.0, "so is a selected one");
+    for movement in [LayerMove::Front, LayerMove::Back] {
+        let is_followed = || (place.value() > 200.0) == (movement == LayerMove::Back);
+        editor.layer_action(LayerAction::Move(first, movement));
+        let name = format!("{movement:?}");
+        editor.layer_action(LayerAction::Rename(first, Some(name)));
+        settle_until(is_followed);
+        assert!(is_followed(), "{movement:?}: the moved one is followed");
+    }
+    let last = editor.imp().drawing.borrow().session.document().objects[30].id;
+    place.set_value(0.0);
+    settle(100);
+    editor.layer_action(LayerAction::Delete(last));
+    settle(200);
+    assert!(place.value() < 1.0, "deleting another one moves nothing");
+    window.close();
 }
 
 pub fn undoing_keeps_the_zoom(editor: &PigouneEditor) {

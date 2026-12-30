@@ -864,7 +864,7 @@ Pigoune takes this into account:
 
 - **Save** adds the annotated image to your library under a name based on the date, with the `capture` tag, and shows it selected. An image that is already in the library is refused, and the message names the existing asset.
 - The menu next to **Save** copies the annotated image to the clipboard or exports it as a PNG.
-- If you go back without saving, Pigoune asks you to confirm first, even when nothing was drawn on the capture.
+- If you go back without saving, Pigoune asks what to do first: save, discard or stay in the editor. It also asks when nothing was drawn on the capture.
 - If Pigoune closes while you edit, the capture is kept as a draft, and Pigoune offers to resume it the next time a library opens.
 
 #### Reopen the annotations later

@@ -77,6 +77,21 @@ impl LayerRow {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct SelectedPlace {
+    id: u32,
+    rank: i32,
+    rows: usize,
+}
+
+impl SelectedPlace {
+    fn needs_revealing(self, earlier: Option<Self>) -> bool {
+        earlier.is_none_or(|earlier| {
+            earlier.id != self.id || (earlier.rows == self.rows && earlier.rank != self.rank)
+        })
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct LayersView {
     pub rows: Vec<LayerRow>,
@@ -106,6 +121,7 @@ pub struct LayersPanel {
     labels: RefCell<Vec<(u32, gtk::EditableLabel)>>,
     syncing: Cell<bool>,
     editing: Cell<bool>,
+    selected_place: Cell<Option<SelectedPlace>>,
     last_name_click: Cell<Option<NameClick>>,
 }
 
@@ -157,6 +173,7 @@ impl LayersPanel {
             labels: RefCell::new(Vec::new()),
             syncing: Cell::new(false),
             editing: Cell::new(false),
+            selected_place: Cell::new(None),
             last_name_click: Cell::new(None),
         });
         panel.connect_list();
@@ -356,24 +373,34 @@ impl LayersPanel {
 
     fn select_in_list(&self, selected: Option<u32>) {
         self.syncing.set(true);
-        let index = selected.and_then(|id| {
-            self.kinds
-                .borrow()
-                .iter()
-                .position(|candidate| *candidate == RowKind::Annotation(id))
-        });
-        match index.and_then(|index| i32::try_from(index).ok()) {
-            Some(index) => {
-                if let Some(row) = self.list.row_at_index(index) {
+        let place = selected.and_then(|id| self.place_of(id));
+        let earlier = self.selected_place.replace(place);
+        match place {
+            Some(place) => {
+                if let Some(row) = self.list.row_at_index(place.rank) {
                     if !row.is_selected() {
                         self.list.select_row(Some(&row));
                     }
-                    self.reveal(&row);
+                    if place.needs_revealing(earlier) {
+                        self.reveal(&row);
+                    }
                 }
             }
             None => self.list.unselect_all(),
         }
         self.syncing.set(false);
+    }
+
+    fn place_of(&self, id: u32) -> Option<SelectedPlace> {
+        let kinds = self.kinds.borrow();
+        let index = kinds
+            .iter()
+            .position(|kind| *kind == RowKind::Annotation(id))?;
+        Some(SelectedPlace {
+            id,
+            rank: i32::try_from(index).ok()?,
+            rows: kinds.len(),
+        })
     }
 
     fn keep_open_backdrop_in_view(self: &Rc<Self>) {
@@ -402,12 +429,21 @@ impl LayersPanel {
     }
 
     fn reveal(&self, row: &gtk::ListBoxRow) {
-        let list = self.list.clone();
         let scroller = self.scroller.clone();
-        let row = row.clone();
-        glib::idle_add_local_once(move || {
-            let Some(bounds) = row.compute_bounds(&list) else {
-                return;
+        let asked = row.clone();
+        self.list.add_tick_callback(move |list, _| {
+            let is_still_listed = asked.parent().as_ref() == Some(list.upcast_ref());
+            let shown = is_still_listed
+                .then(|| asked.clone())
+                .or_else(|| list.selected_row());
+            let Some(row) = shown else {
+                return glib::ControlFlow::Break;
+            };
+            if row.height() == 0 {
+                return glib::ControlFlow::Continue;
+            }
+            let Some(bounds) = row.compute_bounds(list) else {
+                return glib::ControlFlow::Break;
             };
             let adjustment = scroller.vadjustment();
             let top = f64::from(bounds.y());
@@ -417,6 +453,7 @@ impl LayersPanel {
             } else if bottom > adjustment.value() + adjustment.page_size() {
                 adjustment.set_value(bottom - adjustment.page_size());
             }
+            glib::ControlFlow::Break
         });
     }
 

@@ -197,6 +197,7 @@ fn color_row(spec: &'static OptionSpec, is_named: bool, notify: &Notify) -> Buil
         let button = gtk::ToggleButton::new();
         button.add_css_class("annotation-swatch");
         button.add_css_class(&format!("swatch-{index}"));
+        button.set_focus_on_click(false);
         let name = editor_palette::color_name(index);
         button.set_tooltip_text(Some(&name));
         button.update_property(&[gtk::accessible::Property::Label(&name)]);
@@ -222,6 +223,7 @@ fn color_row(spec: &'static OptionSpec, is_named: bool, notify: &Notify) -> Buil
     picker.add_css_class("flat");
     picker.add_css_class("circular");
     picker.add_css_class("annotation-picker");
+    picker.set_focus_on_click(false);
     picker.set_valign(gtk::Align::Center);
     let tooltip = gettext("Pick a Color from the Image");
     picker.set_tooltip_text(Some(&tooltip));

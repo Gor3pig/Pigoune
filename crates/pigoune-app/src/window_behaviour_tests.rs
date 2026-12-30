@@ -1835,12 +1835,11 @@ fn an_old_question_never_discards_a_newer_screenshot() {
 
     window.annotate_screenshot(shot_in(&second));
     pump_until(|| !second.exists());
-    question.emit_by_name::<()>("response", &[&"discard"]);
+    answer(&question, "discard");
     pump(SHORT);
 
     assert!(window.is_editing(), "the second one is still on screen");
     assert!(draft.load().is_some(), "and still kept");
-    question.force_close();
     pump(SHORT);
     window.leave_editor();
 }
@@ -3012,6 +3011,85 @@ fn a_click_elsewhere_finishes_a_text_without_beginning_another() {
     rig.window.annotate_texture(&stripes());
     pump(SHORT);
     crate::editor::panel_tests::a_click_elsewhere_finishes_the_text(&rig.window.imp().editor.get());
+}
+
+fn a_tool_chosen_while_a_text_is_typed_is_kept() {
+    let folder = Folder::new("a-tool-while-typing");
+    let rig = opened(&folder);
+    rig.window.annotate_texture(&stripes());
+    pump(SHORT);
+    crate::editor::panel_tests::a_tool_chosen_while_typing_stays_chosen(
+        &rig.window.imp().editor.get(),
+    );
+}
+
+fn a_color_never_takes_the_keyboard_from_the_image() {
+    let folder = Folder::new("a-color-and-the-keyboard");
+    let rig = opened(&folder);
+    rig.window.annotate_texture(&stripes());
+    pump(SHORT);
+    crate::editor::panel_tests::a_click_on_a_color_leaves_the_keyboard_to_the_image(
+        &rig.window.imp().editor.get(),
+    );
+}
+
+fn answer(question: &adw::AlertDialog, response: &str) {
+    question.emit_by_name_with_details::<()>(
+        "response",
+        gtk::glib::Quark::from_str(response),
+        &[&response],
+    );
+    question.force_close();
+}
+
+fn question_when_going_back(window: &PigouneWindow) -> adw::AlertDialog {
+    window.imp().editor.go_back();
+    pump(SHORT);
+    window
+        .visible_dialog()
+        .and_downcast::<adw::AlertDialog>()
+        .expect("leaving unsaved work asks first")
+}
+
+fn going_back_offers_to_save() {
+    let folder = Folder::new("going-back-saves");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let count = window.imp().asset_grid.count();
+
+    window.annotate_texture(&picture());
+    draw_a_rectangle(&window.imp().editor);
+    answer(&question_when_going_back(window), "cancel");
+    pump(SHORT);
+    assert!(window.is_editing(), "cancelling stays in the editor");
+    answer(&question_when_going_back(window), "save");
+    pump_until(|| !window.is_editing());
+    assert!(!window.is_editing(), "saving goes back to the library");
+    pump_until(|| window.imp().asset_grid.count() == count + 1);
+    assert_eq!(window.imp().asset_grid.count(), count + 1, "it is saved");
+
+    window.annotate_texture(&stripes());
+    answer(&question_when_going_back(window), "discard");
+    pump(SHORT);
+    assert!(!window.is_editing());
+    assert_eq!(window.imp().asset_grid.count(), count + 1);
+}
+
+fn an_old_question_never_saves_a_newer_picture() {
+    let folder = Folder::new("going-back-too-late");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let count = window.imp().asset_grid.count();
+    window.annotate_texture(&picture());
+    let question = question_when_going_back(window);
+
+    window.annotate_texture(&stripes());
+    answer(&question, "save");
+    pump(SHORT);
+
+    assert!(window.is_editing(), "the newer one is still on screen");
+    assert_eq!(window.imp().asset_grid.count(), count, "nothing is saved");
+    window.leave_editor();
 }
 
 fn undoing_in_the_editor_keeps_the_zoom() {
@@ -6119,7 +6197,7 @@ fn files_that_cannot_be_deleted_are_told_even_in_another_library() {
     assert!(last_toast().starts_with(&name), "{}", last_toast());
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 184] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 188] = [
     (
         "a_background_from_the_library_outlives_the_image_it_came_from",
         a_background_from_the_library_outlives_the_image_it_came_from,
@@ -6419,6 +6497,19 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 184] = [
     (
         "a_click_elsewhere_finishes_a_text_without_beginning_another",
         a_click_elsewhere_finishes_a_text_without_beginning_another,
+    ),
+    (
+        "a_tool_chosen_while_a_text_is_typed_is_kept",
+        a_tool_chosen_while_a_text_is_typed_is_kept,
+    ),
+    (
+        "a_color_never_takes_the_keyboard_from_the_image",
+        a_color_never_takes_the_keyboard_from_the_image,
+    ),
+    ("going_back_offers_to_save", going_back_offers_to_save),
+    (
+        "an_old_question_never_saves_a_newer_picture",
+        an_old_question_never_saves_a_newer_picture,
     ),
     (
         "a_repaired_image_shows_its_own_thumbnail_again",

@@ -397,3 +397,25 @@ fn nudging_after_a_save_makes_the_document_modified_again() {
 
     assert!(session.is_modified());
 }
+
+#[test]
+fn a_hidden_object_is_not_resized_by_handles_nobody_sees() {
+    let mut session = EditSession::new(AnnotationDocument::default());
+    let id = session.add(hollow(100.0, 100.0, 200.0, 120.0));
+    session.select(Some(id));
+    let before = shape_bounds(session.shape_of(id).expect("shape"));
+    session.set_hidden(id, true);
+
+    let corner = point(300.0, 220.0);
+    drag(&mut session, Tool::Select, corner, point(360.0, 300.0));
+    assert_eq!(
+        shape_bounds(session.shape_of(id).expect("shape")),
+        before,
+        "nothing changes behind the scenes"
+    );
+
+    session.set_hidden(id, false);
+    session.select(Some(id));
+    drag(&mut session, Tool::Select, corner, point(360.0, 300.0));
+    assert_ne!(shape_bounds(session.shape_of(id).expect("shape")), before);
+}

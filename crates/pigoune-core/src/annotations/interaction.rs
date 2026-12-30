@@ -428,10 +428,12 @@ fn snapped(
 
 fn handle_at(session: &EditSession, point: Point, reach: f32) -> Option<(u32, Handle)> {
     let id = session.selected()?;
-    if session.refusal(id).is_some() {
-        return None;
-    }
-    let shape = session.shape_of(id)?;
+    let shape = session
+        .document()
+        .objects
+        .iter()
+        .find(|object| object.id == id && object.is_pickable())?
+        .shape()?;
     let extent = (shape.kind == "text").then(|| session.text_extent(shape));
     let mut candidates = geometry::handles_with_extent(shape, extent);
     if let Some(at) = geometry::rotation_handle(shape, extent, reach) {
