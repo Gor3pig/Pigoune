@@ -749,6 +749,7 @@ fn a_new_capture_never_erases_the_one_that_waits() {
                 .await;
         });
         pump(SHORT);
+        pump_until(|| window.visible_dialog().is_some());
         let question = window
             .visible_dialog()
             .and_downcast::<adw::AlertDialog>()
@@ -830,6 +831,7 @@ fn quitting_during_an_export_asks_first() {
         })
     };
     pump(SHORT);
+    pump_until(|| window.visible_dialog().is_some());
     let question = window
         .visible_dialog()
         .and_downcast::<adw::AlertDialog>()
@@ -879,6 +881,7 @@ fn a_name_typed_quickly_chooses_the_place_it_names() {
     window.imp().asset_grid.select_asset(first);
     window.ask_collection_for_selected();
     pump(SHORT);
+    pump_until(|| window.visible_dialog().is_some());
     let dialog = window.visible_dialog().expect("the places are offered");
     let search = first_of::<gtk::SearchEntry>(&dialog).expect("a search");
     search.set_text("logos");
@@ -916,6 +919,7 @@ fn a_name_typed_quickly_chooses_the_place_it_names() {
         answer.replace(tag);
     });
     pump(SHORT);
+    pump_until(|| window.visible_dialog().is_some());
     let dialog = window.visible_dialog().expect("the tags are offered");
     let search = first_of::<gtk::SearchEntry>(&dialog).expect("a search");
     search.set_text("omega");
@@ -1272,6 +1276,7 @@ fn a_capture_that_cannot_be_kept_asks_before_the_window_closes() {
 
     window.close();
     pump(SHORT);
+    pump_until(|| window.visible_dialog().is_some());
 
     let asked = window.visible_dialog();
     let still_there = window.is_editing() && window.imp().library.borrow().is_some();
@@ -1579,6 +1584,7 @@ fn canceling_an_export_stops_the_preparation_of_the_annotated_images() {
         }
     });
     pump(SHORT);
+    pump_until(|| window.visible_dialog().is_some());
     window
         .visible_dialog()
         .and_downcast::<crate::import_progress_dialog::PigouneImportProgressDialog>()
@@ -1828,6 +1834,7 @@ fn an_old_question_never_discards_a_newer_screenshot() {
     pump_until(|| !first.exists());
     editor.go_back();
     pump(SHORT);
+    pump_until(|| window.visible_dialog().is_some());
     let question = window
         .visible_dialog()
         .and_downcast::<adw::AlertDialog>()
@@ -2075,6 +2082,7 @@ fn a_note_the_disk_refused_keeps_the_window_open_once() {
 
     window.close();
     pump(SHORT);
+    pump_until(|| window.visible_dialog().is_some());
     let stays = window.is_visible();
     let explanations = window.dialogs().n_items();
     let explanation = window.visible_dialog();
@@ -2204,6 +2212,7 @@ fn images_opened_after_a_failed_reopening_are_announced() {
     window.reopen_last_library();
     assert!(window.last_library_is_coming(), "nothing failed yet");
     pump(SHORT);
+    pump_until(|| window.visible_dialog().is_some());
     let error = window
         .visible_dialog()
         .and_downcast::<adw::AlertDialog>()
@@ -2536,6 +2545,7 @@ fn a_frame_not_applied_yet_still_crops_what_leaves_the_editor() {
     assert!(editor.has_unsaved_item_changes(), "the frame would be lost");
     editor.go_back();
     pump(SHORT);
+    pump_until(|| window.visible_dialog().is_some());
     let question = window
         .visible_dialog()
         .and_downcast::<adw::AlertDialog>()
@@ -3045,6 +3055,7 @@ fn answer(question: &adw::AlertDialog, response: &str) {
 fn question_when_going_back(window: &PigouneWindow) -> adw::AlertDialog {
     window.imp().editor.go_back();
     pump(SHORT);
+    pump_until(|| window.visible_dialog().is_some());
     window
         .visible_dialog()
         .and_downcast::<adw::AlertDialog>()
@@ -3766,6 +3777,7 @@ fn a_collection_receives_the_images_it_was_asked_for() {
     pump(SHORT);
     window.imp().asset_grid.select_asset(other);
     pump(SHORT);
+    pump_until(|| window.visible_dialog().is_some());
     let dialog = window.visible_dialog().expect("the places are offered");
     let search = first_of::<gtk::SearchEntry>(&dialog).expect("a search");
     search.set_text("logos");
@@ -3792,6 +3804,7 @@ fn the_down_key_goes_to_the_first_place_that_was_typed() {
     window.imp().asset_grid.select_asset(ids(window)[0]);
     window.ask_collection_for_selected();
     pump(SHORT);
+    pump_until(|| window.visible_dialog().is_some());
     let dialog = window.visible_dialog().expect("the places are offered");
     let search = first_of::<gtk::SearchEntry>(&dialog).expect("a search");
     search.set_text("logos");
@@ -4144,6 +4157,7 @@ fn stopping_the_import_to_quit_closes_the_window_despite_its_summary() {
     let library = window.imp().library.take().expect("library");
     window.close();
     pump(SHORT);
+    pump_until(|| window.visible_dialog().is_some());
     let question = window
         .visible_dialog()
         .and_downcast::<adw::AlertDialog>()
@@ -4594,6 +4608,7 @@ fn escape_closes_the_choosers_while_searching() {
     let window = &rig.window;
     let closes = || {
         pump(SHORT);
+        pump_until(|| window.visible_dialog().is_some());
         let dialog = window.visible_dialog().expect("the choices are offered");
         let search = first_of::<gtk::SearchEntry>(&dialog).expect("a search");
         search.emit_by_name::<()>("stop-search", &[]);
@@ -5037,6 +5052,7 @@ fn saving_annotations_without_a_library_is_never_silent() {
     for item in [None, Some(id)] {
         assert!(!window.save_capture(&capture_of(item)));
         pump(SHORT);
+        pump_until(|| window.visible_dialog().is_some());
         window
             .visible_dialog()
             .expect("the failure is told")
@@ -5210,6 +5226,7 @@ fn a_late_screenshot_asks_before_it_replaces_annotations() {
             .await;
     });
     pump(SHORT);
+    pump_until(|| window.visible_dialog().is_some());
     window
         .visible_dialog()
         .expect("a question is asked")
@@ -5308,6 +5325,7 @@ fn a_move_starts_from_the_collection_where_it_was_asked() {
     window.imp().asset_grid.select_asset(asset);
     window.ask_collection_to_move_selected();
     pump(SHORT);
+    pump_until(|| window.visible_dialog().is_some());
     let dialog = window
         .visible_dialog()
         .expect("the collections are offered");
@@ -5375,6 +5393,7 @@ fn the_choosers_say_when_nothing_is_found() {
     window.present();
     let says_so = |text: &str| {
         pump(SHORT);
+        pump_until(|| window.visible_dialog().is_some());
         let dialog = window.visible_dialog().expect("the choices are offered");
         let search = first_of::<gtk::SearchEntry>(&dialog).expect("a search");
         search.set_text("nowhere");
@@ -5452,6 +5471,7 @@ fn leaving_a_capture_asks_before_losing_it() {
 
     editor.go_back();
     pump(SHORT);
+    pump_until(|| window.visible_dialog().is_some());
 
     let question = window
         .visible_dialog()
@@ -5601,6 +5621,7 @@ fn a_background_from_the_library_outlives_the_image_it_came_from() {
     editor.handle_key(gtk::gdk::Key::d, gtk::gdk::ModifierType::empty());
     window.choose_backdrop_picture(PictureUse::Background);
     pump(SHORT);
+    pump_until(|| window.visible_dialog().is_some());
     let dialog = window.visible_dialog().expect("the library is offered");
     let name = {
         let library = window.imp().library.borrow();
