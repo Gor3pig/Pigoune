@@ -249,22 +249,32 @@ impl LayersPanel {
         })
     }
 
-    fn focused_button(&self) -> Option<(RowKind, usize)> {
+    fn focused_part(&self) -> Option<(RowKind, Option<usize>)> {
         let (focus, kind) = self.focused_row()?;
+        if focus.is::<gtk::ListBoxRow>() {
+            return Some((kind, None));
+        }
         let button = focus.downcast::<gtk::Button>().ok()?;
         let before = std::iter::successors(button.prev_sibling(), WidgetExt::prev_sibling)
             .filter(gtk::Widget::is::<gtk::Button>);
-        Some((kind, before.count()))
+        Some((kind, Some(before.count())))
     }
 
-    fn focus_button(&self, wanted: RowKind, place: usize) {
+    fn focus_part(&self, wanted: RowKind, button: Option<usize>) {
         let row = self
             .kinds
             .borrow()
             .iter()
             .position(|kind| *kind == wanted)
             .and_then(|index| self.list.row_at_index(i32::try_from(index).ok()?));
-        let button = row.and_then(|row| row.child()).and_then(|content| {
+        let Some(row) = row else {
+            return;
+        };
+        let Some(place) = button else {
+            row.grab_focus();
+            return;
+        };
+        let button = row.child().and_then(|content| {
             std::iter::successors(content.first_child(), WidgetExt::next_sibling)
                 .filter(gtk::Widget::is::<gtk::Button>)
                 .nth(place)
@@ -300,7 +310,7 @@ impl LayersPanel {
     }
 
     fn rebuild(self: &Rc<Self>, view: &LayersView) {
-        let focused = self.focused_button();
+        let focused = self.focused_part();
         self.syncing.set(true);
         while let Some(child) = self.list.first_child() {
             self.list.remove(&child);
@@ -325,13 +335,13 @@ impl LayersPanel {
         self.kinds.borrow_mut().push(RowKind::Crop);
         self.list.append(&self.backdrop_row(view.backdrop));
         self.kinds.borrow_mut().push(RowKind::Backdrop);
+        if let Some((kind, button)) = focused {
+            self.focus_part(kind, button);
+        }
         self.syncing.set(false);
         self.select_in_list(view.selected);
         self.mark_gathered(&view.gathered);
         self.mark_backdrop(view.backdrop_is_open);
-        if let Some((kind, place)) = focused {
-            self.focus_button(kind, place);
-        }
     }
 
     #[cfg(test)]

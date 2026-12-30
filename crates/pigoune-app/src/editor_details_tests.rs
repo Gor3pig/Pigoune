@@ -124,6 +124,7 @@ pub fn every_detail_test() {
     a_picked_color_never_reaches_an_annotation_without_a_color();
     a_picking_interrupted_by_the_system_leaves_the_next_press_alone();
     a_resumed_background_is_offered_again();
+    the_row_of_the_backdrop_keeps_the_focus_once_it_is_added();
     the_focus_stays_on_the_eye_of_the_same_layer();
 }
 
@@ -341,6 +342,24 @@ fn described() -> Asset {
         author: String::new(),
         colors: Vec::new(),
     }
+}
+
+fn the_row_of_the_backdrop_keeps_the_focus_once_it_is_added() {
+    let (window, editor) = shown(document(vec![shape(&RECTANGLE, 10.0)]));
+    let last_row = || {
+        let mut rows = Vec::<gtk::ListBoxRow>::new();
+        every(editor.imp().layers_scroller.get().upcast_ref(), &mut rows);
+        rows.pop().expect("the row of the backdrop")
+    };
+    let row = last_row();
+    assert!(row.grab_focus());
+    row.emit_activate();
+    settle(400);
+    assert_ne!(row, last_row(), "the list is made again");
+    let focus = gtk::prelude::GtkWindowExt::focus(&window);
+    assert_eq!(focus, Some(last_row().upcast()), "the focus went away");
+    assert_eq!(editor.imp().active_tool.get(), EditorTool::Backdrop);
+    window.destroy();
 }
 
 fn the_focus_stays_on_the_eye_of_the_same_layer() {
