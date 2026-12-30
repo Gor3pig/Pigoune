@@ -751,7 +751,7 @@ Les outils sont dans le panneau de l’éditeur, à droite (dans une fenêtre é
 | Ligne, Flèche | <kbd>L</kbd>, <kbd>A</kbd> | Une ligne droite, ou une flèche qui peut être courbe, avec plusieurs formes de pointe au choix |
 | Texte | <kbd>T</kbd> | Ajouter du texte : cliquez, tapez, puis cliquez ailleurs ou appuyez sur <kbd>Échap</kbd> ou <kbd>Ctrl</kbd>+<kbd>Entrée</kbd> pour terminer. Pendant la correction d’un texte déjà posé, <kbd>Échap</kbd> rend l’ancien |
 | Bulle | <kbd>U</kbd> | Une bulle de BD, de parole ou de pensée, avec une pointe déplaçable et un texte centré |
-| Étapes | <kbd>N</kbd> | Pastilles numérotées (ou lettrées) qui se renumérotent seules |
+| Étapes | <kbd>N</kbd> | Pastilles numérotées (ou lettrées) qui se renumérotent seules. **Numéro** commence à un autre numéro, pour un tutoriel en plusieurs images, et les suivantes continuent |
 | Crayon, Surligneur | <kbd>P</kbd>, <kbd>H</kbd> | Traits à main levée, lissés |
 | Flou, Pixelisation | <kbd>B</kbd>, <kbd>X</kbd> | Cacher une information privée : l’effet s’applique à tout ce qui est dessiné en dessous. **Pixelisation** peut aussi la couvrir d’une couleur unie |
 | Projecteur | <kbd>S</kbd> | Assombrir tout sauf un rectangle, un rectangle arrondi ou un ovale |

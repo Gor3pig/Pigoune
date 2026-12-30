@@ -66,12 +66,12 @@ pub use tools::{
     BUBBLE_COLOR, BUBBLE_FILL, BUBBLE_FORM, BUBBLE_FORM_CHOICES, BUBBLE_SHADOW_STYLE,
     BUBBLE_SHADOW_STYLE_CHOICES, CELL, COLOR, CONTENT, CORNER_RADIUS, CURVE, DASH, DASH_CHOICES,
     DIMMING, ELLIPSE, FILL, FILL_OPACITY, FONT_FAMILY, FONT_FAMILY_CHOICES, FONT_SIZE,
-    GeometryKind, HEAD, HEAD_CHOICES, HEAD_SIZE, HEAD_SIZE_CHOICES, HIGHLIGHT_COLOR,
+    GeometryKind, HEAD, HEAD_CHOICES, HEAD_SIZE, HEAD_SIZE_CHOICES, HIGHEST_STEP, HIGHLIGHT_COLOR,
     HIGHLIGHT_OPACITY, HIGHLIGHT_WIDTH, HIGHLIGHTER, ITALIC, LETTERING, LETTERING_CHOICES, LINE,
     OPACITY, Outline, PEN, PIXELATE, RADIUS, RECTANGLE, ROTATION, ROUGHNESS, SEQUENCE,
     SEQUENCE_CHOICES, SHADOW, SHAFT, SHAFT_CHOICES, SMOOTH, SPOT_SHAPE, SPOT_SHAPE_CHOICES,
-    SPOTLIGHT, STEP, TAIL_X, TAIL_Y, TEXT, TEXT_BACKGROUND, TEXT_BACKGROUND_CHOICES, TEXT_OUTLINE,
-    ToolDefinition, WIDTH, definition, definitions, is_set_by_handle,
+    SPOTLIGHT, STEP, STEP_NUMBER, TAIL_X, TAIL_Y, TEXT, TEXT_BACKGROUND, TEXT_BACKGROUND_CHOICES,
+    TEXT_OUTLINE, ToolDefinition, WIDTH, definition, definitions, is_set_by_handle,
 };
 
 pub const DOCUMENT_VERSION: u32 = 1;
@@ -283,6 +283,29 @@ pub fn step_label(rank: u32, sequence: &str) -> String {
     letters.iter().rev().collect()
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "the number is clamped to 0..=HIGHEST_STEP before the conversion"
+)]
+fn chosen_ordinal(shape: &Shape) -> Option<u32> {
+    let chosen = shape
+        .number(STEP_NUMBER.id)
+        .round()
+        .clamp(0.0, HIGHEST_STEP) as u32;
+    (chosen > 0).then_some(chosen)
+}
+
+fn last_ordinal(objects: &[AnnotationObject], kind: &str) -> u32 {
+    objects
+        .iter()
+        .filter_map(AnnotationObject::shape)
+        .filter(|shape| shape.kind == kind)
+        .fold(0, |previous: u32, shape| {
+            chosen_ordinal(shape).unwrap_or_else(|| previous.saturating_add(1))
+        })
+}
+
 impl AnnotationDocument {
     #[must_use]
     pub fn new(crop: Option<Crop>, objects: Vec<AnnotationObject>) -> Self {
@@ -372,32 +395,27 @@ impl AnnotationDocument {
 
     #[must_use]
     pub fn ordinal(&self, id: u32) -> Option<u32> {
-        let kind = &self
-            .objects
-            .iter()
-            .find(|object| object.id == id)?
-            .shape()?
-            .kind;
-        let mut ordinal = 0;
-        for object in &self.objects {
-            if object.shape().is_some_and(|shape| &shape.kind == kind) {
-                ordinal += 1;
-            }
-            if object.id == id {
-                return Some(ordinal);
-            }
-        }
-        None
+        let place = self.objects.iter().position(|object| object.id == id)?;
+        let kind = &self.objects[place].shape()?.kind;
+        Some(last_ordinal(&self.objects[..=place], kind))
     }
 
     #[must_use]
     pub fn next_ordinal(&self, kind: &str) -> u32 {
-        let count = self
-            .objects
-            .iter()
-            .filter(|object| object.shape().is_some_and(|shape| shape.kind == kind))
-            .count();
-        u32::try_from(count).map_or(u32::MAX, |count| count.saturating_add(1))
+        last_ordinal(&self.objects, kind).saturating_add(1)
+    }
+
+    #[must_use]
+    pub fn ordinal_of_a_new(&self, shape: &Shape) -> u32 {
+        chosen_ordinal(shape).unwrap_or_else(|| self.next_ordinal(&shape.kind))
+    }
+
+    #[must_use]
+    pub fn ordinal_without_a_choice(&self, id: Option<u32>, kind: &str) -> u32 {
+        let before = id
+            .and_then(|id| self.objects.iter().position(|object| object.id == id))
+            .unwrap_or(self.objects.len());
+        last_ordinal(&self.objects[..before], kind).saturating_add(1)
     }
 
     #[must_use]

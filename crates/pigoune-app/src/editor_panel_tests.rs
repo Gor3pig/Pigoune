@@ -1242,3 +1242,61 @@ pub fn a_color_outside_the_palette_is_shown_and_can_be_chosen() {
     assert_eq!(chosen(&editor, "rectangle", "color"), before);
     window.close();
 }
+
+pub fn the_number_of_a_badge_is_shown_and_can_be_chosen() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let (window, editor) = shown_editor();
+    let row = || {
+        let rows = editor.imp().option_rows.borrow();
+        let row = rows.iter().find(|row| row.id == "start").expect("a row");
+        row.widget
+            .clone()
+            .downcast::<adw::SpinRow>()
+            .expect("a number")
+    };
+    let shown = || format!("{:.0}", row().value());
+    let labels = || {
+        let view = editor.layers_view();
+        view.rows
+            .iter()
+            .map(|row| row.label.clone())
+            .collect::<Vec<_>>()
+    };
+    let place = |x: f64| {
+        editor.choose_tool(EditorTool::Steps);
+        press_at(&editor, x, 20.0);
+    };
+
+    editor.choose_tool(EditorTool::Steps);
+    assert_eq!(shown(), "1");
+    row().set_value(4.0);
+    assert_eq!(shown(), "4");
+    place(10.0);
+    assert_eq!(shown(), "4", "the badge is selected");
+    place(40.0);
+    assert_eq!(labels(), ["Step 5", "Step 4"], "the choice is used once");
+    editor.choose_tool(EditorTool::Steps);
+    assert_eq!(shown(), "6");
+
+    editor.layer_action(LayerAction::Select(1));
+    assert_eq!(shown(), "4");
+    row().set_value(1.0);
+    assert_eq!(labels(), ["Step 2", "Step 1"]);
+    let kept = editor.imp().drawing.borrow();
+    let first = kept.session.selected_shape().expect("a badge").clone();
+    drop(kept);
+    assert_eq!(
+        first.number("start").to_bits(),
+        0.0_f32.to_bits(),
+        "back to the usual number"
+    );
+
+    editor.open_texture(&texture());
+    editor.choose_tool(EditorTool::Steps);
+    row().set_value(9.0);
+    editor.open_texture(&texture());
+    editor.choose_tool(EditorTool::Steps);
+    assert_eq!(shown(), "1", "another image starts again");
+    window.close();
+}

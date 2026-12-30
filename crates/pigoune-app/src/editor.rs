@@ -9,8 +9,8 @@ use gettextrs::gettext;
 use gtk::{gdk, gio, glib, graphene, gsk, pango};
 use pigoune_core::annotations::{
     AnnotationDocument, Color, Crop, CropEditor, CropRatio, CursorKind, EditSession, Geometry,
-    Handle, LayerMove, Options, Point, Rect, Shape, Snapping, Tool, ToolDefinition, ToolMemory,
-    Value, bubble_text_box, layer_entries, value_to_color,
+    Handle, LayerMove, Options, Point, Rect, STEP, STEP_NUMBER, Shape, Snapping, Tool,
+    ToolDefinition, ToolMemory, Value, bubble_text_box, layer_entries, value_to_color,
 };
 use pigoune_core::{AssetId, CompanionPicture, Rgb, write_new_file};
 
@@ -1491,7 +1491,7 @@ impl PigouneEditor {
             editing.and_then(|edit| edit.id),
         );
         if let Some(pending) = drawing.interaction.pending() {
-            let ordinal = drawing.session.document().next_ordinal(&pending.kind);
+            let ordinal = drawing.session.document().ordinal_of_a_new(pending);
             annotation_render::append_shape(
                 snapshot,
                 pending,
@@ -1577,6 +1577,35 @@ impl PigouneEditor {
             };
             self.apply_option(id, &editor_options::color_value(color));
             self.update_panel();
+        }
+    }
+
+    fn shown_step_number(&self, options: &Options) -> u32 {
+        let drawing = self.imp().drawing.borrow();
+        let document = drawing.session.document();
+        let selected = drawing.session.selected();
+        selected
+            .and_then(|id| document.ordinal(id))
+            .unwrap_or_else(|| {
+                let next = Shape::new(
+                    STEP.kind,
+                    Geometry::Anchor(Point { x: 0.0, y: 0.0 }),
+                    options.clone(),
+                );
+                document.ordinal_of_a_new(&next)
+            })
+    }
+
+    fn step_number_to_keep(&self, value: &Value) -> Value {
+        let drawing = self.imp().drawing.borrow();
+        let usual = drawing
+            .session
+            .document()
+            .ordinal_without_a_choice(drawing.session.selected(), STEP.kind);
+        if value.as_f64() == Some(f64::from(usual)) {
+            STEP_NUMBER.default_value()
+        } else {
+            value.clone()
         }
     }
 
@@ -1731,6 +1760,7 @@ impl PigouneEditor {
 
     fn finish_creation(&self) {
         let imp = self.imp();
+        imp.tool_memory.borrow_mut().use_the_chosen_number(&STEP);
         let next = tool_flow::tool_after_creation(imp.active_tool.get(), imp.persistent_tool.get());
         if next != imp.active_tool.get() {
             self.choose_tool(next);
@@ -2992,7 +3022,13 @@ impl PigouneEditor {
                 gettext("{tool}: Settings").replace("{tool}", &tool.label())
             });
         }
-        let options = self.target_options(definition);
+        let mut options = self.target_options(definition);
+        if definition.spec(STEP_NUMBER.id).is_some() {
+            options.set(
+                STEP_NUMBER.id,
+                Value::from(self.shown_step_number(&options)),
+            );
+        }
         imp.updating_controls.set(true);
         editor_options::show_values(definition, &imp.option_rows.borrow(), &options);
         imp.updating_controls.set(false);
@@ -3082,6 +3118,8 @@ impl PigouneEditor {
         let Some(definition) = pigoune_core::annotations::definition(kind) else {
             return;
         };
+        let kept = (id == STEP_NUMBER.id).then(|| self.step_number_to_keep(value));
+        let value = kept.as_ref().unwrap_or(value);
         {
             let mut guard = imp.drawing.borrow_mut();
             let drawing = &mut *guard;

@@ -480,7 +480,8 @@ impl EditSession {
             return None;
         }
         let position = self.position_of(id)?;
-        let copy = geometry::translated(self.shape_of(id)?, offset, offset);
+        let copy =
+            geometry::translated(self.shape_of(id)?, offset, offset).without_a_chosen_number();
         let new_id = self.document.reserve_id();
         let object = AnnotationObject::new(new_id, copy);
         let index = position + 1;

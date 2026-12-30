@@ -180,7 +180,8 @@ to change it.
     from the zoom, so that accents, composed characters and several lines work like anywhere else;
     the core never measures text itself, the interface gives the session a measurer based on the
     same font layout as the drawing, with a rough estimate as the fallback for tests). The number of
-    a numbered step is never stored: it is the rank of the step among the steps of the document, so
+    a numbered step is never stored: it is the rank of the step among the steps of the document, counted from
+    the last badge whose `start` option gives a number (0 for the usual rank), so
     deleting one renumbers the others and tells the cursor to show, and `annotations::CropEditor`
     does the same for the crop frame (clamped to the image, a minimum side, handles, moving, and
     fixed ratios that survive every drag; while the frame covers the whole image, a drag inside

@@ -3,10 +3,11 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use gettextrs::gettext;
+use gtk::glib;
 use pigoune_core::Rgb;
 use pigoune_core::annotations::{
-    Color, DefaultValue, OptionKind, OptionSpec, Options, ToolDefinition, Value, color_to_value,
-    is_set_by_handle, number_to_value, value_to_color,
+    Color, DefaultValue, OptionKind, OptionSpec, Options, STEP_NUMBER, ToolDefinition, Value,
+    color_to_value, is_set_by_handle, number_to_value, value_to_color,
 };
 
 use crate::custom_color_swatch::code_of;
@@ -54,6 +55,7 @@ pub fn option_label(id: &str) -> Option<String> {
         "roughness" => gettext("Hand-Drawn Look"),
         "curve" => gettext("Curve"),
         "sequence" => gettext("Badge Content"),
+        "start" => gettext("Badge Number"),
         "outline" => gettext("Text Outline"),
         "shadow" => gettext("Shadow"),
         "shaft" => gettext("Shaft"),
@@ -167,6 +169,9 @@ fn build_row(spec: &'static OptionSpec, names_its_palette: bool, notify: &Notify
     let (widget, setter): BuiltRow = match spec.kind {
         OptionKind::Color => color_row(spec, names_its_palette, notify),
         OptionKind::Opacity => slider_row(spec, 5.0, 100.0, 100.0, notify),
+        OptionKind::Number { max, .. } if spec.id == STEP_NUMBER.id => {
+            number_row(spec, max, notify)
+        }
         OptionKind::Number { min, max, .. } => slider_row(spec, min, max, 1.0, notify),
         OptionKind::Choice(choices) => choice_row(spec, choices, notify),
         OptionKind::Toggle => toggle_row(spec, notify),
@@ -385,6 +390,47 @@ fn slider_row(
         }
     };
     (row.upcast(), Box::new(setter))
+}
+
+fn number_row(spec: &'static OptionSpec, highest: f32, notify: &Notify) -> BuiltRow {
+    let row = adw::SpinRow::with_range(1.0, f64::from(highest), 1.0);
+    row.set_title(&title_of(spec));
+    row.set_numeric(true);
+    leave_the_wheel_to_the_panel(row.upcast_ref());
+    let sender = notify.clone();
+    row.connect_value_notify(move |row| {
+        sender(OptionEvent::Changed(
+            spec.id,
+            number_to_value(narrow(row.value())),
+        ));
+    });
+    let shown = row.clone();
+    let setter = move |value: &Value| {
+        if let Some(number) = value.as_f64() {
+            shown.set_value(number);
+        }
+    };
+    (row.upcast(), Box::new(setter))
+}
+
+fn leave_the_wheel_to_the_panel(widget: &gtk::Widget) {
+    let mut waiting = vec![widget.clone()];
+    while let Some(widget) = waiting.pop() {
+        let wheels: Vec<_> = widget
+            .observe_controllers()
+            .iter::<glib::Object>()
+            .flatten()
+            .filter_map(|controller| controller.downcast::<gtk::EventControllerScroll>().ok())
+            .collect();
+        for wheel in wheels {
+            widget.remove_controller(&wheel);
+        }
+        let mut child = widget.first_child();
+        while let Some(current) = child {
+            child = current.next_sibling();
+            waiting.push(current);
+        }
+    }
 }
 
 fn choice_row(

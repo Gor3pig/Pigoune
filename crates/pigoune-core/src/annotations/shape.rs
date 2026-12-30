@@ -4,7 +4,9 @@ use super::geometry::dash_pattern;
 use super::ink::Nib;
 use super::options::{Options, number_to_value};
 use super::sketch::{Hand, Roughness, SEED_OPTION};
-use super::tools::{CELL, COVER, GeometryKind, LARGEST_CELL, ToolDefinition, definition};
+use super::tools::{
+    CELL, COVER, GeometryKind, LARGEST_CELL, STEP_NUMBER, ToolDefinition, definition,
+};
 use super::{Color, Point, Rect};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -157,6 +159,15 @@ impl Shape {
         let mut shape = self.clone();
         shape.options.set(id, value);
         shape
+    }
+
+    #[must_use]
+    pub fn without_a_chosen_number(&self) -> Self {
+        if self.number(STEP_NUMBER.id) > 0.0 {
+            self.with_option(STEP_NUMBER.id, STEP_NUMBER.default_value())
+        } else {
+            self.clone()
+        }
     }
 
     #[must_use]

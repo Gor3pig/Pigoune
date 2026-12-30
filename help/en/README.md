@@ -751,7 +751,7 @@ The tools are in the editor panel, on the right (in a narrow window, in the pane
 | Line, Arrow | <kbd>L</kbd>, <kbd>A</kbd> | A straight line, or an arrow that can be curved, with a choice of heads |
 | Text | <kbd>T</kbd> | Add text: click, type, then click elsewhere or press <kbd>Esc</kbd> or <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to finish. While you correct a text already there, <kbd>Esc</kbd> brings the old one back |
 | Bubble | <kbd>U</kbd> | A comic speech or thought bubble with a movable tail and centered text |
-| Steps | <kbd>N</kbd> | Numbered (or lettered) badges that renumber themselves |
+| Steps | <kbd>N</kbd> | Numbered (or lettered) badges that renumber themselves. **Badge Number** starts at another number, for a tutorial over several images: the next badges follow |
 | Pen, Highlighter | <kbd>P</kbd>, <kbd>H</kbd> | Smoothed freehand strokes |
 | Blur, Pixelate | <kbd>B</kbd>, <kbd>X</kbd> | Hide private information: the effect applies to everything drawn below it. **Pixelate** can also cover it with a plain color |
 | Spotlight | <kbd>S</kbd> | Dims everything but a rectangle, a rounded rectangle or an oval |

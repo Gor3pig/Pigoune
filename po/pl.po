@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 12:15+0100\n"
+"POT-Creation-Date: 2026-12-30 12:25+0100\n"
 "PO-Revision-Date: 2026-10-06 10:06+0200\n"
 "Last-Translator: Gor3pig\n"
 "Language-Team: Polish\n"
@@ -2541,7 +2541,7 @@ msgid "Image"
 msgstr "Obraz"
 
 #: crates/pigoune-app/src/backdrop_panel.rs:443
-#: crates/pigoune-app/src/editor_options.rs:50
+#: crates/pigoune-app/src/editor_options.rs:51
 #: crates/pigoune-app/src/filter_choices.rs:269
 #: crates/pigoune-app/ui/collection-look-dialog.blp:90
 #: crates/pigoune-app/ui/wallpaper-dialog.blp:267
@@ -2558,12 +2558,12 @@ msgid "Margin"
 msgstr "Margines"
 
 #: crates/pigoune-app/src/backdrop_panel.rs:464
-#: crates/pigoune-app/src/editor_options.rs:64
+#: crates/pigoune-app/src/editor_options.rs:66
 msgid "Rounded Corners"
 msgstr "Zaokrąglone rogi"
 
 #: crates/pigoune-app/src/backdrop_panel.rs:471
-#: crates/pigoune-app/src/editor_options.rs:58
+#: crates/pigoune-app/src/editor_options.rs:60
 msgid "Shadow"
 msgstr "Cień"
 
@@ -2585,7 +2585,7 @@ msgid "Set by this frame"
 msgstr "Określone przez tę ramkę"
 
 #: crates/pigoune-app/src/editor_backdrop.rs:692
-#: crates/pigoune-app/src/editor.rs:2120
+#: crates/pigoune-app/src/editor.rs:2150
 #, rust-format
 msgid "{width} × {height} px"
 msgstr "{width} × {height} px"
@@ -3004,34 +3004,34 @@ msgstr "Pokaż panel boczny (F9)"
 msgid "Hide the Sidebar (F9)"
 msgstr "Ukryj panel boczny (F9)"
 
-#: crates/pigoune-app/src/editor.rs:1822
+#: crates/pigoune-app/src/editor.rs:1852
 msgid "This text is locked"
 msgstr "Ten tekst jest zablokowany"
 
-#: crates/pigoune-app/src/editor.rs:2238
+#: crates/pigoune-app/src/editor.rs:2268
 #: crates/pigoune-app/src/layers_panel.rs:261
 #: crates/pigoune-app/ui/editor.blp:139
 msgid "No annotations"
 msgstr "Brak adnotacji"
 
-#: crates/pigoune-app/src/editor.rs:2240
+#: crates/pigoune-app/src/editor.rs:2270
 #, rust-format
 msgid "Annotations: {count}"
 msgstr "Adnotacje: {count}"
 
-#: crates/pigoune-app/src/editor.rs:2322
+#: crates/pigoune-app/src/editor.rs:2352
 msgid "Copy to Clipboard"
 msgstr "Kopiuj do schowka"
 
-#: crates/pigoune-app/src/editor.rs:2327
+#: crates/pigoune-app/src/editor.rs:2357
 msgid "Export as PNG…"
 msgstr "Eksportuj jako PNG…"
 
-#: crates/pigoune-app/src/editor.rs:2357
+#: crates/pigoune-app/src/editor.rs:2387
 msgid "The image could not be created or saved."
 msgstr "Nie udało się utworzyć lub zapisać obrazu."
 
-#: crates/pigoune-app/src/editor.rs:2359 crates/pigoune-app/src/window.rs:2696
+#: crates/pigoune-app/src/editor.rs:2389 crates/pigoune-app/src/window.rs:2696
 #: crates/pigoune-app/src/window.rs:4118 crates/pigoune-app/src/window.rs:4530
 #: crates/pigoune-app/src/window.rs:4612 crates/pigoune-app/src/window.rs:4767
 #: crates/pigoune-app/src/window.rs:4858 crates/pigoune-app/src/window.rs:4897
@@ -3056,357 +3056,361 @@ msgstr "Nie udało się utworzyć lub zapisać obrazu."
 msgid "_Close"
 msgstr "_Zamknij"
 
-#: crates/pigoune-app/src/editor.rs:2429 crates/pigoune-app/src/editor.rs:2434
+#: crates/pigoune-app/src/editor.rs:2459 crates/pigoune-app/src/editor.rs:2464
 msgid "Unable to Copy the Image"
 msgstr "Nie udało się skopiować obrazu"
 
-#: crates/pigoune-app/src/editor.rs:2437
+#: crates/pigoune-app/src/editor.rs:2467
 msgid "Image copied to the clipboard"
 msgstr "Obraz skopiowany do schowka"
 
-#: crates/pigoune-app/src/editor.rs:2473 crates/pigoune-app/src/window.rs:7587
+#: crates/pigoune-app/src/editor.rs:2503 crates/pigoune-app/src/window.rs:7587
 msgid "Unable to Save the Image"
 msgstr "Nie udało się zapisać obrazu"
 
-#: crates/pigoune-app/src/editor.rs:2515
+#: crates/pigoune-app/src/editor.rs:2545
 msgid "Export Image As"
 msgstr "Eksportuj obraz jako"
 
-#: crates/pigoune-app/src/editor.rs:2516 crates/pigoune-app/src/window.rs:5003
+#: crates/pigoune-app/src/editor.rs:2546 crates/pigoune-app/src/window.rs:5003
 #: crates/pigoune-app/src/window.rs:5111 crates/pigoune-app/src/window.rs:5182
 #: crates/pigoune-app/src/window.rs:5265
 msgid "_Export"
 msgstr "_Eksportuj"
 
-#: crates/pigoune-app/src/editor.rs:2525 crates/pigoune-app/src/editor.rs:2535
+#: crates/pigoune-app/src/editor.rs:2555 crates/pigoune-app/src/editor.rs:2565
 msgid "Unable to Export the Image"
 msgstr "Nie udało się wyeksportować obrazu"
 
-#: crates/pigoune-app/src/editor.rs:2533
+#: crates/pigoune-app/src/editor.rs:2563
 msgid "Image exported"
 msgstr "Obraz wyeksportowany"
 
-#: crates/pigoune-app/src/editor.rs:2714
+#: crates/pigoune-app/src/editor.rs:2744
 msgid "This annotation is locked. Unlock it in the layers."
 msgstr "Ta adnotacja jest zablokowana. Odblokuj ją w warstwach."
 
-#: crates/pigoune-app/src/editor.rs:2992
+#: crates/pigoune-app/src/editor.rs:3022
 #, rust-format
 msgid "{tool}: Settings"
 msgstr "{tool}: ustawienia"
 
-#: crates/pigoune-app/src/editor.rs:3003 crates/pigoune-app/ui/editor.blp:369
+#: crates/pigoune-app/src/editor.rs:3039 crates/pigoune-app/ui/editor.blp:369
 msgid "Reset"
 msgstr "Resetuj"
 
-#: crates/pigoune-app/src/editor.rs:3008
+#: crates/pigoune-app/src/editor.rs:3044
 msgid "Restore the Original Settings of This Tool"
 msgstr "Przywróć pierwotne ustawienia tego narzędzia"
 
-#: crates/pigoune-app/src/editor.rs:3158
+#: crates/pigoune-app/src/editor.rs:3196
 #, rust-format
 msgid "{tool} (stays active)"
 msgstr "{tool} (pozostaje aktywne)"
 
-#: crates/pigoune-app/src/editor.rs:3238
+#: crates/pigoune-app/src/editor.rs:3276
 msgid "Stays active until you choose another tool"
 msgstr "Pozostaje aktywne do wyboru innego narzędzia"
 
-#: crates/pigoune-app/src/editor_options.rs:51
+#: crates/pigoune-app/src/editor_options.rs:52
 msgid "Opacity"
 msgstr "Krycie"
 
-#: crates/pigoune-app/src/editor_options.rs:52
+#: crates/pigoune-app/src/editor_options.rs:53
 msgid "Thickness"
 msgstr "Grubość"
 
-#: crates/pigoune-app/src/editor_options.rs:53
+#: crates/pigoune-app/src/editor_options.rs:54
 msgid "Line Type"
 msgstr "Typ linii"
 
-#: crates/pigoune-app/src/editor_options.rs:54
+#: crates/pigoune-app/src/editor_options.rs:55
 msgid "Hand-Drawn Look"
 msgstr "Wygląd kreski"
 
-#: crates/pigoune-app/src/editor_options.rs:55
+#: crates/pigoune-app/src/editor_options.rs:56
 msgid "Curve"
 msgstr "Krzywizna"
 
-#: crates/pigoune-app/src/editor_options.rs:56
+#: crates/pigoune-app/src/editor_options.rs:57
 msgid "Badge Content"
 msgstr "Zawartość plakietki"
 
-#: crates/pigoune-app/src/editor_options.rs:57
+#: crates/pigoune-app/src/editor_options.rs:58
+msgid "Badge Number"
+msgstr "Numer"
+
+#: crates/pigoune-app/src/editor_options.rs:59
 msgid "Text Outline"
 msgstr "Obrys tekstu"
 
-#: crates/pigoune-app/src/editor_options.rs:59
+#: crates/pigoune-app/src/editor_options.rs:61
 msgid "Shaft"
 msgstr "Trzon"
 
-#: crates/pigoune-app/src/editor_options.rs:60
+#: crates/pigoune-app/src/editor_options.rs:62
 msgid "Spotlight Shape"
 msgstr "Kształt reflektora"
 
-#: crates/pigoune-app/src/editor_options.rs:61
+#: crates/pigoune-app/src/editor_options.rs:63
 msgid "Dimming"
 msgstr "Przyciemnienie"
 
-#: crates/pigoune-app/src/editor_options.rs:62
+#: crates/pigoune-app/src/editor_options.rs:64
 msgid "Arrowhead"
 msgstr "Grot strzałki"
 
-#: crates/pigoune-app/src/editor_options.rs:63
+#: crates/pigoune-app/src/editor_options.rs:65
 msgid "Arrowhead Size"
 msgstr "Rozmiar grotu"
 
-#: crates/pigoune-app/src/editor_options.rs:65
+#: crates/pigoune-app/src/editor_options.rs:67
 msgid "Fill Shape"
 msgstr "Wypełnij kształt"
 
-#: crates/pigoune-app/src/editor_options.rs:66
+#: crates/pigoune-app/src/editor_options.rs:68
 msgid "Fill Opacity"
 msgstr "Krycie wypełnienia"
 
-#: crates/pigoune-app/src/editor_options.rs:67
+#: crates/pigoune-app/src/editor_options.rs:69
 msgid "Smooth Line"
 msgstr "Wygładź linię"
 
-#: crates/pigoune-app/src/editor_options.rs:68
+#: crates/pigoune-app/src/editor_options.rs:70
 msgid "Badge Size"
 msgstr "Rozmiar plakietki"
 
-#: crates/pigoune-app/src/editor_options.rs:69
+#: crates/pigoune-app/src/editor_options.rs:71
 msgid "Rotation"
 msgstr "Obrót"
 
-#: crates/pigoune-app/src/editor_options.rs:70
+#: crates/pigoune-app/src/editor_options.rs:72
 msgid "Badge Style"
 msgstr "Styl plakietki"
 
-#: crates/pigoune-app/src/editor_options.rs:71
+#: crates/pigoune-app/src/editor_options.rs:73
 msgid "Font Size"
 msgstr "Rozmiar tekstu"
 
-#: crates/pigoune-app/src/editor_options.rs:72
+#: crates/pigoune-app/src/editor_options.rs:74
 msgid "Bold Text"
 msgstr "Pogrubiony tekst"
 
-#: crates/pigoune-app/src/editor_options.rs:73
+#: crates/pigoune-app/src/editor_options.rs:75
 msgid "Italic Text"
 msgstr "Pochylony tekst"
 
-#: crates/pigoune-app/src/editor_options.rs:74
+#: crates/pigoune-app/src/editor_options.rs:76
 msgid "Font"
 msgstr "Czcionka"
 
-#: crates/pigoune-app/src/editor_options.rs:75
+#: crates/pigoune-app/src/editor_options.rs:77
 msgid "Text Background"
 msgstr "Tło tekstu"
 
-#: crates/pigoune-app/src/editor_options.rs:76
+#: crates/pigoune-app/src/editor_options.rs:78
 msgid "Blur Strength"
 msgstr "Siła rozmycia"
 
-#: crates/pigoune-app/src/editor_options.rs:77
+#: crates/pigoune-app/src/editor_options.rs:79
 msgid "Cell Size"
 msgstr "Rozmiar komórki"
 
-#: crates/pigoune-app/src/editor_options.rs:78
+#: crates/pigoune-app/src/editor_options.rs:80
 msgid "Cover With"
 msgstr "Zakryj za pomocą"
 
-#: crates/pigoune-app/src/editor_options.rs:79
+#: crates/pigoune-app/src/editor_options.rs:81
 msgid "Bubble Shape"
 msgstr "Kształt dymka"
 
-#: crates/pigoune-app/src/editor_options.rs:80
+#: crates/pigoune-app/src/editor_options.rs:82
 msgid "Bubble Lettering"
 msgstr "Czcionka dymka"
 
-#: crates/pigoune-app/src/editor_options.rs:81
+#: crates/pigoune-app/src/editor_options.rs:83
 msgid "Cloud Bumps"
 msgstr "Wybrzuszenia chmury"
 
-#: crates/pigoune-app/src/editor_options.rs:82
+#: crates/pigoune-app/src/editor_options.rs:84
 msgid "Shadow Style"
 msgstr "Styl cienia"
 
-#: crates/pigoune-app/src/editor_options.rs:83
+#: crates/pigoune-app/src/editor_options.rs:85
 msgid "Bubble Fill"
 msgstr "Wypełnienie dymka"
 
-#: crates/pigoune-app/src/editor_options.rs:90
+#: crates/pigoune-app/src/editor_options.rs:92
 msgid "Soft Shadow"
 msgstr "Miękki cień"
 
-#: crates/pigoune-app/src/editor_options.rs:91
+#: crates/pigoune-app/src/editor_options.rs:93
 msgid "Hard Shadow"
 msgstr "Twardy cień"
 
-#: crates/pigoune-app/src/editor_options.rs:92
+#: crates/pigoune-app/src/editor_options.rs:94
 msgid "Small Bumps"
 msgstr "Małe wybrzuszenia"
 
-#: crates/pigoune-app/src/editor_options.rs:93
+#: crates/pigoune-app/src/editor_options.rs:95
 msgid "Medium Bumps"
 msgstr "Średnie wybrzuszenia"
 
-#: crates/pigoune-app/src/editor_options.rs:94
+#: crates/pigoune-app/src/editor_options.rs:96
 msgid "Cartoon Lettering"
 msgstr "Czcionka komiksowa"
 
-#: crates/pigoune-app/src/editor_options.rs:95
+#: crates/pigoune-app/src/editor_options.rs:97
 msgid "Normal Lettering"
 msgstr "Zwykła czcionka"
 
-#: crates/pigoune-app/src/editor_options.rs:96
+#: crates/pigoune-app/src/editor_options.rs:98
 msgid "Oval Bubble"
 msgstr "Owalny dymek"
 
-#: crates/pigoune-app/src/editor_options.rs:97
+#: crates/pigoune-app/src/editor_options.rs:99
 msgid "Rounded Bubble"
 msgstr "Zaokrąglony dymek"
 
-#: crates/pigoune-app/src/editor_options.rs:98
+#: crates/pigoune-app/src/editor_options.rs:100
 msgid "Cloud Bubble"
 msgstr "Dymek w kształcie chmury"
 
-#: crates/pigoune-app/src/editor_options.rs:99
+#: crates/pigoune-app/src/editor_options.rs:101
 msgid "Numbers"
 msgstr "Cyfry"
 
-#: crates/pigoune-app/src/editor_options.rs:100
+#: crates/pigoune-app/src/editor_options.rs:102
 msgid "Letters"
 msgstr "Litery"
 
-#: crates/pigoune-app/src/editor_options.rs:101
+#: crates/pigoune-app/src/editor_options.rs:103
 msgid "Bubble Background"
 msgstr "Tło dymka"
 
-#: crates/pigoune-app/src/editor_options.rs:102
+#: crates/pigoune-app/src/editor_options.rs:104
 msgid "Even Shaft"
 msgstr "Równy trzon"
 
-#: crates/pigoune-app/src/editor_options.rs:103
+#: crates/pigoune-app/src/editor_options.rs:105
 msgid "Tapered Shaft"
 msgstr "Zwężający się trzon"
 
-#: crates/pigoune-app/src/editor_options.rs:104
+#: crates/pigoune-app/src/editor_options.rs:106
 msgid "Rectangular"
 msgstr "Prostokątny"
 
-#: crates/pigoune-app/src/editor_options.rs:105
+#: crates/pigoune-app/src/editor_options.rs:107
 msgid "Oval"
 msgstr "Owalny"
 
-#: crates/pigoune-app/src/editor_options.rs:106
+#: crates/pigoune-app/src/editor_options.rs:108
 msgid "Rounded"
 msgstr "Zaokrąglony"
 
-#: crates/pigoune-app/src/editor_options.rs:107
+#: crates/pigoune-app/src/editor_options.rs:109
 msgid "Precise"
 msgstr "Dokładny"
 
-#: crates/pigoune-app/src/editor_options.rs:108
+#: crates/pigoune-app/src/editor_options.rs:110
 msgid "Sketchy"
 msgstr "Szkicowy"
 
-#: crates/pigoune-app/src/editor_options.rs:109
+#: crates/pigoune-app/src/editor_options.rs:111
 msgid "Very Sketchy"
 msgstr "Bardzo szkicowy"
 
-#: crates/pigoune-app/src/editor_options.rs:110
+#: crates/pigoune-app/src/editor_options.rs:112
 msgid "Solid Line"
 msgstr "Ciągła"
 
-#: crates/pigoune-app/src/editor_options.rs:111
+#: crates/pigoune-app/src/editor_options.rs:113
 msgid "Dashed Line"
 msgstr "Kreskowana"
 
-#: crates/pigoune-app/src/editor_options.rs:112
+#: crates/pigoune-app/src/editor_options.rs:114
 msgid "Dotted Line"
 msgstr "Kropkowana"
 
-#: crates/pigoune-app/src/editor_options.rs:113
+#: crates/pigoune-app/src/editor_options.rs:115
 msgid "Filled Triangle"
 msgstr "Pełny trójkąt"
 
-#: crates/pigoune-app/src/editor_options.rs:114
+#: crates/pigoune-app/src/editor_options.rs:116
 msgid "Open Head"
 msgstr "Otwarty grot"
 
-#: crates/pigoune-app/src/editor_options.rs:115
+#: crates/pigoune-app/src/editor_options.rs:117
 msgid "Both Ends"
 msgstr "Z obu stron"
 
-#: crates/pigoune-app/src/editor_options.rs:116
+#: crates/pigoune-app/src/editor_options.rs:118
 msgid "No Head"
 msgstr "Bez grotu"
 
-#: crates/pigoune-app/src/editor_options.rs:117
+#: crates/pigoune-app/src/editor_options.rs:119
 msgid "Blocks"
 msgstr "Bloków"
 
-#: crates/pigoune-app/src/editor_options.rs:118
+#: crates/pigoune-app/src/editor_options.rs:120
 msgid "Plain Color"
 msgstr "Jednego koloru"
 
-#: crates/pigoune-app/src/editor_options.rs:119
+#: crates/pigoune-app/src/editor_options.rs:121
 msgid "Sans-serif Font"
 msgstr "Czcionka bezszeryfowa"
 
-#: crates/pigoune-app/src/editor_options.rs:120
+#: crates/pigoune-app/src/editor_options.rs:122
 msgid "Serif Font"
 msgstr "Czcionka szeryfowa"
 
-#: crates/pigoune-app/src/editor_options.rs:121
+#: crates/pigoune-app/src/editor_options.rs:123
 msgid "Typewriter Font"
 msgstr "Czcionka maszynowa"
 
-#: crates/pigoune-app/src/editor_options.rs:122
+#: crates/pigoune-app/src/editor_options.rs:124
 msgid "No Background"
 msgstr "Brak tła"
 
-#: crates/pigoune-app/src/editor_options.rs:123
+#: crates/pigoune-app/src/editor_options.rs:125
 msgid "Light Background"
 msgstr "Jasne tło"
 
-#: crates/pigoune-app/src/editor_options.rs:124
+#: crates/pigoune-app/src/editor_options.rs:126
 msgid "Dark Background"
 msgstr "Ciemne tło"
 
-#: crates/pigoune-app/src/editor_options.rs:125
+#: crates/pigoune-app/src/editor_options.rs:127
 msgid "Filled Badge"
 msgstr "Wypełniona plakietka"
 
-#: crates/pigoune-app/src/editor_options.rs:126
+#: crates/pigoune-app/src/editor_options.rs:128
 msgid "Outlined Badge"
 msgstr "Plakietka z obwódką"
 
-#: crates/pigoune-app/src/editor_options.rs:127
+#: crates/pigoune-app/src/editor_options.rs:129
 msgid "Small Head"
 msgstr "Mały grot"
 
-#: crates/pigoune-app/src/editor_options.rs:128
+#: crates/pigoune-app/src/editor_options.rs:130
 msgid "Medium Head"
 msgstr "Średni grot"
 
-#: crates/pigoune-app/src/editor_options.rs:129
+#: crates/pigoune-app/src/editor_options.rs:131
 msgid "Large Head"
 msgstr "Duży grot"
 
-#: crates/pigoune-app/src/editor_options.rs:246
+#: crates/pigoune-app/src/editor_options.rs:251
 msgid "Pick a Color from the Image"
 msgstr "Pobierz kolor z obrazu"
 
-#: crates/pigoune-app/src/editor_options.rs:317
+#: crates/pigoune-app/src/editor_options.rs:322
 #: crates/pigoune-app/src/custom_color_swatch.rs:118
 #: crates/pigoune-app/src/custom_color_swatch.rs:119
 msgid "Choose a Custom Color…"
 msgstr "Wybierz własny kolor…"
 
-#: crates/pigoune-app/src/editor_options.rs:320
+#: crates/pigoune-app/src/editor_options.rs:325
 #: crates/pigoune-app/src/custom_color_swatch.rs:134
 #, rust-format
 msgid "Custom Color {code}"

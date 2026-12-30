@@ -277,3 +277,51 @@ fn a_step_travels_through_the_document_with_its_options() {
 
     assert_eq!(read.objects[0].shape(), Some(&shape));
 }
+
+#[test]
+fn the_steps_can_start_at_another_number_and_the_next_ones_follow() {
+    let mut session = EditSession::new(AnnotationDocument::default());
+    let first = session.add(step_at(10.0, 10.0));
+    let second = session.add(step_at(50.0, 10.0));
+    session.add(rectangle());
+    let third = session.add(step_at(90.0, 10.0));
+    let numbers = |session: &EditSession| {
+        [first, second, third].map(|id| session.document().ordinal(id).expect("a number"))
+    };
+
+    session.select(Some(first));
+    assert!(session.set_option_on_selected("start", number_to_value(4.0)));
+    assert_eq!(numbers(&session), [4, 5, 6]);
+    assert_eq!(session.document().next_ordinal("step"), 7);
+    assert_eq!(session.document().next_ordinal("arrow"), 1);
+
+    session.select(Some(third));
+    session.set_option_on_selected("start", number_to_value(1.0));
+    assert_eq!(numbers(&session), [4, 5, 1]);
+    let usual = |id| session.document().ordinal_without_a_choice(id, "step");
+    assert_eq!(
+        [usual(Some(first)), usual(Some(third)), usual(None)],
+        [1, 6, 2]
+    );
+
+    let saved = session.document().to_json().expect("saved");
+    let back = AnnotationDocument::from_json(&saved).expect("read");
+    assert_eq!(back.ordinal(second), Some(5));
+
+    session.undo();
+    session.undo();
+    assert_eq!(numbers(&session), [1, 2, 3]);
+}
+
+#[test]
+fn a_copy_of_the_first_step_takes_the_next_number() {
+    let mut session = EditSession::new(AnnotationDocument::default());
+    let first = session.add(step_at(10.0, 10.0).with_option("start", number_to_value(4.0)));
+    let copy = session.duplicate_object(first, 8.0).expect("a copy");
+    assert_eq!(session.document().ordinal(first), Some(4));
+    assert_eq!(session.document().ordinal(copy), Some(5));
+    let next = step_at(0.0, 0.0);
+    assert_eq!(session.document().ordinal_of_a_new(&next), 6);
+    let chosen = next.with_option("start", number_to_value(20.0));
+    assert_eq!(session.document().ordinal_of_a_new(&chosen), 20);
+}

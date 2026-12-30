@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use serde_json::Value;
 
 use super::options::{OptionKind, Options};
-use super::tools::{CELL, CURVE, RADIUS, ROTATION, ToolDefinition, definition};
+use super::tools::{CELL, CURVE, RADIUS, ROTATION, STEP_NUMBER, ToolDefinition, definition};
 
 type OptionKey = (&'static str, &'static str);
 
@@ -60,8 +60,13 @@ impl ToolMemory {
             .retain(|(kind, _)| *kind != tool.kind);
     }
 
+    pub fn use_the_chosen_number(&mut self, tool: &ToolDefinition) {
+        self.chosen.remove(&(tool.kind, STEP_NUMBER.id));
+    }
+
     pub fn start_an_image(&mut self, shortest_side: u32) {
         self.shortest_side = shortest_side;
+        self.chosen.retain(|(_, id), _| *id != STEP_NUMBER.id);
         self.chosen_for_this_image.clear();
     }
 
@@ -102,6 +107,7 @@ fn belongs_to_one_annotation(tool: &ToolDefinition, id: &str) -> bool {
     tool.hides_content
         || id == ROTATION.id
         || id == CURVE.id
+        || id == STEP_NUMBER.id
         || tool
             .spec(id)
             .is_some_and(|spec| spec.kind == OptionKind::Text)

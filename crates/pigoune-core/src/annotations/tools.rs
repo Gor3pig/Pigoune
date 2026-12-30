@@ -437,12 +437,33 @@ pub const SEQUENCE: OptionSpec = OptionSpec {
     shown_if: None,
 };
 
+pub const HIGHEST_STEP: f32 = 999.0;
+
+pub const STEP_NUMBER: OptionSpec = OptionSpec {
+    id: "start",
+    kind: OptionKind::Number {
+        min: 0.0,
+        max: HIGHEST_STEP,
+        step: 1.0,
+    },
+    default: DefaultValue::Number(0.0),
+    shown_if: None,
+};
+
 pub const STEP: ToolDefinition = ToolDefinition {
     kind: "step",
     geometry: GeometryKind::Anchor,
     outline: Outline::Disc,
     hides_content: false,
-    options: &[COLOR, OPACITY, BADGE_SIZE, BADGE_STYLE, SEQUENCE, SHADOW],
+    options: &[
+        COLOR,
+        OPACITY,
+        BADGE_SIZE,
+        BADGE_STYLE,
+        SEQUENCE,
+        STEP_NUMBER,
+        SHADOW,
+    ],
 };
 
 pub const FONT_FAMILY_CHOICES: [&str; 3] = ["sans", "serif", "mono"];
