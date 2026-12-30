@@ -343,7 +343,7 @@ impl EditSession {
         {
             shape.with_seed(seed_for_object(id))
         } else {
-            shape
+            shape.ready_for_an_older_version()
         };
         let object = AnnotationObject::new(id, shape);
         let index = self.document.objects.len();
@@ -615,7 +615,7 @@ impl EditSession {
         let Some(before) = self.shape_of(selected).cloned() else {
             return false;
         };
-        let mut after = before.with_option(id, value);
+        let mut after = before.with_option(id, value).ready_for_an_older_version();
         if after == before {
             return false;
         }

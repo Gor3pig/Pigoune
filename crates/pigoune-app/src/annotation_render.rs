@@ -1210,6 +1210,8 @@ fn push_region_clip(snapshot: &gtk::Snapshot, shape: &Shape, region: Rect) {
     }
 }
 
+const SOLID_COVER: (f32, f32, f32) = (0.369, 0.361, 0.392);
+
 const NEVER_TRANSLUCENT: [gdk::MemoryFormat; 5] = [
     gdk::MemoryFormat::R8g8b8,
     gdk::MemoryFormat::B8g8r8,
@@ -1394,7 +1396,34 @@ fn scene_signature(scene: &Scene) -> u64 {
     hasher.finish()
 }
 
+fn draw_solid_cover(snapshot: &gtk::Snapshot, shape: &Shape, region: Rect) {
+    let (red, green, blue) = SOLID_COVER;
+    let color = gdk::RGBA::new(red, green, blue, 1.0);
+    if rotation_of(shape).abs() <= f32::EPSILON {
+        let (left, top) = (region.x.floor(), region.y.floor());
+        let right = (region.x + region.width).ceil();
+        let bottom = (region.y + region.height).ceil();
+        let whole_pixels = graphene::Rect::new(left, top, right - left, bottom - top);
+        snapshot.append_color(&color, &whole_pixels);
+    } else {
+        let wider = Rect {
+            x: region.x - 1.0,
+            y: region.y - 1.0,
+            width: region.width + 2.0,
+            height: region.height + 2.0,
+        };
+        let path = turned_region_path(shape, wider);
+        snapshot.append_fill(&path, gsk::FillRule::Winding, &color);
+    }
+}
+
 fn draw_pixelate(snapshot: &gtk::Snapshot, shape: &Shape, draw: &Draw) {
+    if shape.covers_with_one_color() {
+        if let Some(region) = shape_bounds(shape) {
+            draw_solid_cover(snapshot, shape, region);
+        }
+        return;
+    }
     let (Some(scene), Some(region)) = (draw.scene, shape_bounds(shape)) else {
         return;
     };

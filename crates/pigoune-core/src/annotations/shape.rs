@@ -2,9 +2,9 @@ use serde_json::{Map, Value};
 
 use super::geometry::dash_pattern;
 use super::ink::Nib;
-use super::options::Options;
+use super::options::{Options, number_to_value};
 use super::sketch::{Hand, Roughness, SEED_OPTION};
-use super::tools::{GeometryKind, ToolDefinition, definition};
+use super::tools::{CELL, COVER, GeometryKind, LARGEST_CELL, ToolDefinition, definition};
 use super::{Color, Point, Rect};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -41,6 +41,20 @@ impl Shape {
     pub fn hides_content(&self) -> bool {
         self.definition()
             .is_some_and(|definition| definition.hides_content)
+    }
+
+    #[must_use]
+    pub fn covers_with_one_color(&self) -> bool {
+        self.choice(COVER.id) == "solid"
+    }
+
+    #[must_use]
+    pub(super) fn ready_for_an_older_version(self) -> Self {
+        if self.covers_with_one_color() {
+            self.with_option(CELL.id, number_to_value(LARGEST_CELL))
+        } else {
+            self
+        }
     }
 
     #[must_use]

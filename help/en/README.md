@@ -753,7 +753,7 @@ The tools are in the editor panel, on the right (in a narrow window, in the pane
 | Bubble | <kbd>U</kbd> | A comic speech or thought bubble with a movable tail and centered text |
 | Steps | <kbd>N</kbd> | Numbered (or lettered) badges that renumber themselves |
 | Pen, Highlighter | <kbd>P</kbd>, <kbd>H</kbd> | Smoothed freehand strokes |
-| Blur, Pixelate | <kbd>B</kbd>, <kbd>X</kbd> | Hide private information: the effect applies to everything drawn below it |
+| Blur, Pixelate | <kbd>B</kbd>, <kbd>X</kbd> | Hide private information: the effect applies to everything drawn below it. **Pixelate** can also cover it with a plain color |
 | Spotlight | <kbd>S</kbd> | Dims everything but a rectangle, a rounded rectangle or an oval |
 | Backdrop | <kbd>D</kbd> | Surrounds the image with a background, a margin, rounded corners and a shadow |
 
@@ -855,7 +855,7 @@ Pigoune remembers whether the panel is hidden. None of this changes your annotat
 A **Blur** or a **Pixelate** annotation hides what is under it, annotations included. Like every annotation, it never destroys anything: the original file stays as it was imported. It is saved with the other annotations and stays editable: you can move it, resize it or hide it later. Its starting strength follows the size of the image, so that it hides as much on a large photo as on a small one; increase it if you can still guess what is under it.
 
 > [!WARNING]
-> The original image stays in your library, including what you hid. A blur or a pixelation is not a guarantee: with the right tools, digits or a short text can sometimes be worked out from what is left, above all when the setting is light and the text is large. For a password or a card number, cover it with a filled **Rectangle**, with **Opacity** and **Fill Opacity** at 100%. Never share the original file.
+> The original image stays in your library, including what you hid. A blur or a pixelation is not a guarantee: with the right tools, digits or a short text can sometimes be worked out from what is left, above all when the setting is light and the text is large. For a password or a card number, choose **Pixelate** and set **Cover With** to **Plain Color**: nothing is left to find under it. Never share the original file.
 
 Pigoune takes this into account:
 

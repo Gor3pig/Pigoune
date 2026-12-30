@@ -288,15 +288,26 @@ pub const RADIUS: OptionSpec = OptionSpec {
     shown_if: None,
 };
 
+pub const COVER_CHOICES: [&str; 2] = ["blocks", "solid"];
+
+pub const COVER: OptionSpec = OptionSpec {
+    id: "cover",
+    kind: OptionKind::Choice(&COVER_CHOICES),
+    default: DefaultValue::Choice("blocks"),
+    shown_if: None,
+};
+
+pub const LARGEST_CELL: f32 = 80.0;
+
 pub const CELL: OptionSpec = OptionSpec {
     id: "cell",
     kind: OptionKind::Number {
         min: 2.0,
-        max: 80.0,
+        max: LARGEST_CELL,
         step: 1.0,
     },
     default: DefaultValue::Number(12.0),
-    shown_if: None,
+    shown_if: Some(Condition::IsNot("cover", "solid")),
 };
 
 pub const BLUR: ToolDefinition = ToolDefinition {
@@ -312,7 +323,7 @@ pub const PIXELATE: ToolDefinition = ToolDefinition {
     geometry: GeometryKind::Box,
     outline: Outline::Region,
     hides_content: true,
-    options: &[CELL, ROTATION],
+    options: &[COVER, CELL, ROTATION],
 };
 
 pub const SPOT_SHAPE_CHOICES: [&str; 3] = ["rectangle", "ellipse", "rounded"];

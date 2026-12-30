@@ -190,7 +190,9 @@ to change it.
     the earlier annotations (the interface replays that scene under the mask, drawn once and kept in
     a small cache as soon as another blur lies below; a pixelation is a reduced copy of the scene
     enlarged without smoothing, kept in a small cache), and an annotation drawn after a mask stays
-    sharp. A blur whose reach goes beyond the image first stretches the edge rows of the image
+    sharp. The `cover` option of a pixelation replaces the cells by one fixed color, never taken from
+    the image and drawn over whole pixels, so that nothing is left to work out; such a cover is saved
+    with the largest cells, which is what an older version draws. A blur whose reach goes beyond the image first stretches the edge rows of the image
     outwards (`append_edge_extension`): what lies outside the image counts as empty, so without it
     the blurred copy became partly transparent near an edge and let the sharp image show through,
     the more so with a large radius (1 to 150). The original image is never modified, so a blur or a

@@ -2423,6 +2423,33 @@ fn a_mask_hides_the_strokes_of_a_transparent_image(rig: &Rig) {
     }
 }
 
+fn a_solid_cover_leaves_nothing_to_find_up_to_its_edges(rig: &Rig) {
+    let solid = ("cover", Value::from("solid"));
+    for degrees in [0.0_f32, 33.0, 90.0, -158.5] {
+        let turned = ("rotation", number_to_value(degrees));
+        let cover = boxed("pixelate", 60.4, 40.3, 80.3, 30.5, &[solid.clone(), turned]);
+        let shown = rig.export(&document(vec![cover]));
+        let color = shown.at(100, 55);
+        assert_eq!(color[3], 255);
+        let (sine, cosine) = degrees.to_radians().sin_cos();
+        let mut checked = 0;
+        for row in 0..HEIGHT {
+            for column in 0..WIDTH {
+                let across = f32::from(i16::try_from(column).expect("small")) + 0.5 - 100.55;
+                let down = f32::from(i16::try_from(row).expect("small")) + 0.5 - 55.55;
+                let along = across.mul_add(cosine, down * sine);
+                let beside = down.mul_add(cosine, -(across * sine));
+                if along.abs() <= 40.15 && beside.abs() <= 15.25 {
+                    checked += 1;
+                    assert_eq!(shown.at(column, row), color, "{degrees}: {column}, {row}");
+                }
+            }
+        }
+        assert!(checked > 2000, "{checked}");
+        assert_eq!(shown.at(5, 5), rig.export(&document(vec![])).at(5, 5));
+    }
+}
+
 fn each_new_blur_costs_as_much_as_the_previous_one(rig: &Rig) {
     let drawn = |count: u8| {
         let blurs = (0..count)
@@ -2582,6 +2609,8 @@ fn masks_are_opaque_and_cheap(rig: &Rig) {
     a_pixelation_hides_everything_up_to_the_edges_of_the_image(rig);
     a_pixelation_far_larger_than_the_image_still_hides_it(rig);
     a_mask_hides_the_strokes_of_a_transparent_image(rig);
+    a_solid_cover_leaves_nothing_to_find_up_to_its_edges(rig);
+    a_solid_cover_leaves_nothing_to_find_up_to_its_edges(&strokes_on_nothing(rig));
     each_new_blur_costs_as_much_as_the_previous_one(rig);
 }
 

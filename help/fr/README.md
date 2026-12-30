@@ -753,7 +753,7 @@ Les outils sont dans le panneau de l’éditeur, à droite (dans une fenêtre é
 | Bulle | <kbd>U</kbd> | Une bulle de BD, de parole ou de pensée, avec une pointe déplaçable et un texte centré |
 | Étapes | <kbd>N</kbd> | Pastilles numérotées (ou lettrées) qui se renumérotent seules |
 | Crayon, Surligneur | <kbd>P</kbd>, <kbd>H</kbd> | Traits à main levée, lissés |
-| Flou, Pixelisation | <kbd>B</kbd>, <kbd>X</kbd> | Cacher une information privée : l’effet s’applique à tout ce qui est dessiné en dessous |
+| Flou, Pixelisation | <kbd>B</kbd>, <kbd>X</kbd> | Cacher une information privée : l’effet s’applique à tout ce qui est dessiné en dessous. **Pixelisation** peut aussi la couvrir d’une couleur unie |
 | Projecteur | <kbd>S</kbd> | Assombrir tout sauf un rectangle, un rectangle arrondi ou un ovale |
 | Habillage | <kbd>D</kbd> | Entourer l’image d’un fond, d’une marge, de coins arrondis et d’une ombre |
 
@@ -855,7 +855,7 @@ Pigoune retient si le panneau est masqué ou affiché. Cela ne change ni vos ann
 Une annotation **Flou** ou **Pixelisation** cache ce qui est dessous, annotations comprises. Comme toute annotation, elle ne détruit rien : le fichier d’origine reste tel qu’il a été importé. Elle est enregistrée avec les autres annotations et reste modifiable : vous pouvez la déplacer, la redimensionner ou la masquer plus tard. Sa force de départ suit la taille de l’image, pour cacher autant sur une grande photo que sur une petite ; augmentez-la si vous devinez encore ce qu’il y a dessous.
 
 > [!WARNING]
-> L’image d’origine reste dans votre bibliothèque, avec ce que vous aviez caché. Un flou ou une pixelisation n’est pas une garantie : avec les bons outils, des chiffres ou un texte court peuvent parfois être retrouvés à partir de ce qui reste, surtout si le réglage est léger et le texte gros. Pour un mot de passe ou un numéro de carte, couvrez-le d’un **Rectangle** rempli, avec **Opacité** et **Opacité du remplissage** à 100 %. Ne partagez jamais le fichier d’origine.
+> L’image d’origine reste dans votre bibliothèque, avec ce que vous aviez caché. Un flou ou une pixelisation n’est pas une garantie : avec les bons outils, des chiffres ou un texte court peuvent parfois être retrouvés à partir de ce qui reste, surtout si le réglage est léger et le texte gros. Pour un mot de passe ou un numéro de carte, choisissez **Pixelisation** et réglez **Couvrir avec** sur **Couleur unie** : il ne reste rien à retrouver dessous. Ne partagez jamais le fichier d’origine.
 
 Pigoune en tient compte :
 
