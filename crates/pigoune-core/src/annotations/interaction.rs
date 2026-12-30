@@ -33,6 +33,7 @@ enum State {
         from: Point,
         options: Options,
         points: Vec<Point>,
+        is_straight: bool,
     },
     Moving {
         id: u32,
@@ -50,6 +51,30 @@ enum State {
         grabbed: f32,
         applied: f32,
     },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Axis {
+    Across,
+    Down,
+}
+
+impl Axis {
+    fn followed_by(dx: f32, dy: f32) -> Self {
+        if dx.abs() >= dy.abs() {
+            Self::Across
+        } else {
+            Self::Down
+        }
+    }
+
+    fn kept(axis: Option<Self>, dx: f32, dy: f32) -> (f32, f32) {
+        match axis {
+            Some(Self::Across) => (dx, 0.0),
+            Some(Self::Down) => (0.0, dy),
+            None => (dx, dy),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -180,6 +205,7 @@ impl Interaction {
                     from: point,
                     options: options.clone(),
                     points: vec![point],
+                    is_straight: self.constrained && definition.geometry == GeometryKind::Polyline,
                 };
                 self.pending = geometry::shape_from_anchor(definition, point, options);
                 true
@@ -244,13 +270,12 @@ impl Interaction {
                 from,
                 options,
                 points,
+                is_straight,
             } => {
                 if definition.geometry == GeometryKind::Anchor {
                     self.pending = geometry::shape_from_anchor(definition, point, options);
                 } else if definition.geometry == GeometryKind::Polyline {
-                    if geometry::next_stroke_point(points, point) {
-                        points.push(point);
-                    }
+                    gather_stroke(points, point, *is_straight, constrained);
                     self.pending = geometry::shape_from_points(definition, points, options, false);
                 } else {
                     let end = if constrained {
@@ -268,8 +293,11 @@ impl Interaction {
                 origin,
                 original,
             } => {
-                let moved = geometry::translated(original, point.x - origin.x, point.y - origin.y);
-                let (moved, guides) = snapped(session, *id, moved, snapping);
+                let (dx, dy) = (point.x - origin.x, point.y - origin.y);
+                let axis = constrained.then(|| Axis::followed_by(dx, dy));
+                let (dx, dy) = Axis::kept(axis, dx, dy);
+                let moved = geometry::translated(original, dx, dy);
+                let (moved, guides) = snapped(session, *id, moved, snapping, axis);
                 self.guides = guides;
                 session.preview(moved);
             }
@@ -305,10 +333,13 @@ impl Interaction {
                 grabbed,
             } => {
                 let extent = session.text_extent(original);
-                let point = Point {
+                let mut point = Point {
                     x: point.x + grabbed.0,
                     y: point.y + grabbed.1,
                 };
+                if constrained {
+                    point = geometry::proportional_target(original, *handle, point);
+                }
                 session.preview(geometry::resized_with_extent(
                     original, *handle, point, extent,
                 ));
@@ -395,6 +426,23 @@ impl Interaction {
     }
 }
 
+fn gather_stroke(points: &mut Vec<Point>, point: Point, is_straight: bool, constrained: bool) {
+    if !is_straight {
+        if geometry::next_stroke_point(points, point) {
+            points.push(point);
+        }
+        return;
+    }
+    points.truncate(1);
+    if let Some(from) = points.first().copied() {
+        points.push(if constrained {
+            geometry::constrained_end(from, point, GeometryKind::TwoPoints)
+        } else {
+            point
+        });
+    }
+}
+
 fn farthest_side(from: Point, to: Point) -> f32 {
     (to.x - from.x).abs().max((to.y - from.y).abs())
 }
@@ -444,6 +492,7 @@ fn snapped(
     moving: u32,
     shape: Shape,
     snapping: Option<Snapping>,
+    axis: Option<Axis>,
 ) -> (Shape, Vec<Guide>) {
     let (Some(snapping), Some(bounds)) = (snapping, geometry::shape_bounds(&shape)) else {
         return (shape, Vec::new());
@@ -460,11 +509,14 @@ fn snapped(
         .filter(|shape| geometry::rotation_of(shape).abs() <= f32::EPSILON)
         .filter_map(geometry::shape_bounds)
         .collect();
-    let snap = snapping::snap_move(bounds, &others, snapping);
-    (
-        geometry::translated(&shape, snap.shift.0, snap.shift.1),
-        snap.guides,
-    )
+    let mut snap = snapping::snap_move(bounds, &others, snapping);
+    let (dx, dy) = Axis::kept(axis, snap.shift.0, snap.shift.1);
+    snap.guides.retain(|guide| match axis {
+        Some(Axis::Across) => guide.vertical,
+        Some(Axis::Down) => !guide.vertical,
+        None => true,
+    });
+    (geometry::translated(&shape, dx, dy), snap.guides)
 }
 
 fn handle_at(session: &EditSession, point: Point, reach: f32) -> Option<(u32, Handle)> {

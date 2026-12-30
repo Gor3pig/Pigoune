@@ -798,7 +798,10 @@ Vous pouvez toujours annoter, rogner ou déplacer une annotation : cliquez dess
 #### Dessiner avec précision
 
 - Maintenez <kbd>Maj</kbd> en dessinant pour des lignes droites à des multiples de 45 degrés, et des carrés et des cercles parfaits.
+- Maintenez <kbd>Maj</kbd> avant de commencer un trait de **Crayon** ou de **Surligneur** pour le tracer parfaitement droit.
+- Maintenez <kbd>Maj</kbd> en déplaçant une annotation pour la garder sur une même ligne, ou en tirant un coin pour garder ses proportions.
 - Maintenez <kbd>Alt</kbd> en déplaçant pour désactiver les guides qui alignent une annotation sur l’image et sur les autres annotations.
+- <kbd>+</kbd> et <kbd>-</kbd> zooment, <kbd>0</kbd> ajuste l’image à la fenêtre et <kbd>1</kbd> l’affiche à sa taille réelle, comme dans l’aperçu. La molette zoome aussi, et glisser avec le bouton du milieu déplace une image zoomée quel que soit l’outil.
 - Annuler et rétablir fonctionnent comme partout : <kbd>Ctrl</kbd>+<kbd>Z</kbd> et <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>Z</kbd>.
 
 #### Sélectionner et modifier
@@ -1234,6 +1237,8 @@ Appuyez sur <kbd>Ctrl</kbd>+<kbd>?</kbd> pour voir les raccourcis de Pigoune. La
 | Dupliquer l’annotation sélectionnée | <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>D</kbd> |
 | Supprimer l’annotation sélectionnée | <kbd>Suppr</kbd> |
 | Déplacer l’annotation sélectionnée | Touches fléchées |
+| Zoomer, dézoomer | <kbd>+</kbd> / <kbd>-</kbd> |
+| Ajuster à la fenêtre, taille réelle | <kbd>0</kbd> / <kbd>1</kbd> |
 | Afficher ou masquer le panneau de l’éditeur | <kbd>F9</kbd> |
 
 Les lettres des outils sont listées dans [Annoter](#annoter).

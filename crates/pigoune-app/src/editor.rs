@@ -2477,6 +2477,7 @@ impl PigouneEditor {
             {
                 self.nudge_selection(key, shift)
             }
+            _ if self.zoom_by_key(key, modifiers) => true,
             gdk::Key::Delete | gdk::Key::KP_Delete | gdk::Key::BackSpace => self.delete_selection(),
             gdk::Key::Return | gdk::Key::KP_Enter if self.a_button_has_focus() => false,
             gdk::Key::Return | gdk::Key::KP_Enter if self.is_cropping() => {
@@ -2501,6 +2502,22 @@ impl PigouneEditor {
         } else {
             glib::Propagation::Proceed
         }
+    }
+
+    fn zoom_by_key(&self, key: gdk::Key, modifiers: gdk::ModifierType) -> bool {
+        let usual = gdk::ModifierType::CONTROL_MASK | gdk::ModifierType::SHIFT_MASK;
+        if !(held(modifiers) - usual).is_empty() {
+            return false;
+        }
+        let view = &self.imp().zoom_view;
+        match key {
+            gdk::Key::plus | gdk::Key::equal | gdk::Key::KP_Add => view.zoom_in(),
+            gdk::Key::minus | gdk::Key::KP_Subtract => view.zoom_out(),
+            gdk::Key::_0 | gdk::Key::KP_0 => view.fit_to_view(),
+            gdk::Key::_1 | gdk::Key::KP_1 => view.show_actual_size(),
+            _ => return false,
+        }
+        true
     }
 
     fn sends_the_image(&self, key: gdk::Key, modifiers: gdk::ModifierType) -> bool {

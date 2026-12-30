@@ -287,7 +287,10 @@ to change it.
   - **Constraints and rotation.** Holding Shift while drawing constrains the shape
     (`geometry::constrained_end`, applied by `Interaction` when it was told so by the editor, which
     reads the modifiers from the drag gesture of the canvas): a box becomes a square or a circle, a
-    segment snaps to the multiples of 45 degrees. A rectangle, an ellipse, a text, a bubble, a blur
+    segment snaps to the multiples of 45 degrees. Shift already held when a pen or a highlighter
+    stroke starts makes it straight; pressed later, it changes nothing. While a shape is moved it
+    keeps one axis, guides included, and on a corner handle it keeps the proportions
+    (`geometry::proportional_target`). A rectangle, an ellipse, a text, a bubble, a blur
     and a pixelation have a `rotation` option (degrees clockwise from -180 to 180, 0 by default,
     around the center of their box, which for a text is the box measured by the interface); a line,
     an arrow, a pen stroke and a highlighter have no angle, and turning one moves its points around
@@ -350,7 +353,8 @@ to change it.
     from the untouched original is one undoable edit of the session, and the view shows only that
     region. `PigouneZoomView` can show only a region of the image and gives the editor an overlay
     drawn in image coordinates and a pointer handler that claims a drag, so that dragging pans the
-    image only when no tool takes it.
+    image only when no tool takes it; the middle button always pans it. The editor uses the zoom
+    keys of the preview.
   - **Pointer.** Every tool shares one pointer engine: with a drawing tool, `Interaction::press`
     always starts a new annotation, even inside or on the edge of an existing one, and no handle can
     be reached. With the selection tool, or while Ctrl is held with any tool, it first looks at the

@@ -635,6 +635,35 @@ fn resized_rect(rect: Rect, handle: Handle, to: Point) -> Option<Rect> {
     ))
 }
 
+#[must_use]
+pub fn proportional_target(shape: &Shape, handle: Handle, to: Point) -> Point {
+    let bounds = match &shape.geometry {
+        Geometry::Box(rect) => Some(normalized(*rect)),
+        Geometry::Polyline(_) => scalable_bounds(shape),
+        Geometry::TwoPoints { .. } | Geometry::Anchor(_) => None,
+    };
+    let (left, right, top, bottom) = sides_of(handle);
+    let is_a_corner = (left || right) && (top || bottom);
+    let Some(rect) = bounds.filter(|rect| is_a_corner && rect.width > 0.0 && rect.height > 0.0)
+    else {
+        return to;
+    };
+    let pivot = shape_pivot(shape, None).unwrap_or(to);
+    let angle = rotation_of(shape);
+    let local = rotate_point(to, pivot, -angle);
+    let fixed = Point {
+        x: if left { rect.x + rect.width } else { rect.x },
+        y: if top { rect.y + rect.height } else { rect.y },
+    };
+    let (dx, dy) = (local.x - fixed.x, local.y - fixed.y);
+    let scale = (dx.abs() / rect.width).max(dy.abs() / rect.height);
+    let kept = Point {
+        x: fixed.x + (rect.width * scale).copysign(dx),
+        y: fixed.y + (rect.height * scale).copysign(dy),
+    };
+    rotate_point(kept, pivot, angle)
+}
+
 fn scaled_points(points: &[Point], from: Rect, to: Rect) -> Vec<Point> {
     let scale = |value: f32, origin: f32, size: f32, target_origin: f32, target_size: f32| {
         if size > 0.0 {

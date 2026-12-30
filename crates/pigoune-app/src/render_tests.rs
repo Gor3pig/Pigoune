@@ -2365,6 +2365,7 @@ fn editor_panels() {
     crate::editor::panel_tests::a_tool_keeps_its_settings_on_the_next_image();
     crate::editor::panel_tests::the_keyboard_copies_the_annotated_image_once();
     crate::editor::panel_tests::an_export_never_proposes_the_name_of_the_original();
+    crate::editor::panel_tests::the_zoom_keys_are_those_of_the_preview();
     crate::editor::panel_tests::the_value_of_a_slider_stands_next_to_its_name();
     crate::editor::panel_tests::a_setting_changed_on_an_annotation_serves_the_next_one();
     crate::editor::panel_tests::the_panel_only_offers_the_options_that_change_something();

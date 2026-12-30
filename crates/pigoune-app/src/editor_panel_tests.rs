@@ -896,3 +896,42 @@ pub fn an_export_never_proposes_the_name_of_the_original() {
         "{proposed}"
     );
 }
+
+pub fn the_zoom_keys_are_those_of_the_preview() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let (window, editor) = shown_editor();
+    let zoom = || editor.imp().zoom_view.zoom();
+    let none = gdk::ModifierType::empty();
+    let control = gdk::ModifierType::CONTROL_MASK;
+    let shift = gdk::ModifierType::SHIFT_MASK;
+    let press = |key, modifiers| editor.handle_key(key, modifiers) == glib::Propagation::Stop;
+    let whole = zoom();
+    for (bigger, smaller, held) in [
+        (gdk::Key::plus, gdk::Key::minus, none),
+        (gdk::Key::plus, gdk::Key::minus, control),
+        (gdk::Key::plus, gdk::Key::minus, shift),
+        (gdk::Key::KP_Add, gdk::Key::KP_Subtract, control),
+        (gdk::Key::equal, gdk::Key::KP_Subtract, none),
+    ] {
+        assert!(press(bigger, held) && zoom() > whole);
+        assert!(press(smaller, held) && (zoom() - whole).abs() < 1e-6);
+    }
+    for (actual, fit, held) in [
+        (gdk::Key::_1, gdk::Key::_0, none),
+        (gdk::Key::_1, gdk::Key::_0, control),
+        (gdk::Key::KP_1, gdk::Key::KP_0, none),
+    ] {
+        assert!(press(actual, held) && (zoom() - 1.0).abs() < 1e-6);
+        assert!(press(fit, held) && (zoom() - whole).abs() < 1e-6);
+    }
+    assert!(!press(gdk::Key::plus, gdk::ModifierType::ALT_MASK));
+
+    editor.choose_tool(EditorTool::Text);
+    let at = crate::zoom_math::Point { x: 20.0, y: 20.0 };
+    editor.handle_pointer(PointerEvent::Press(at));
+    editor.handle_pointer(PointerEvent::Release(at));
+    assert!(!press(gdk::Key::plus, none), "a plus is typed in the text");
+    assert!((zoom() - whole).abs() < 1e-6);
+    window.close();
+}

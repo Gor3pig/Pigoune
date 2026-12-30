@@ -798,7 +798,10 @@ You can still annotate, crop or move an annotation: click it on the image to go 
 #### Draw precisely
 
 - Hold <kbd>Shift</kbd> while drawing for straight lines at multiples of 45 degrees, and for perfect squares or circles.
+- Hold <kbd>Shift</kbd> before starting a **Pen** or **Highlighter** stroke to draw it perfectly straight.
+- Hold <kbd>Shift</kbd> while moving an annotation to keep it on one line, or while pulling a corner to keep its proportions.
 - Hold <kbd>Alt</kbd> while moving to switch off the guides that align an annotation with the image and with the other annotations.
+- <kbd>+</kbd> and <kbd>-</kbd> zoom, <kbd>0</kbd> fits the image to the window and <kbd>1</kbd> shows it at its actual size, as in the preview. The mouse wheel zooms too, and dragging with the middle button moves a zoomed image whatever the tool.
 - Undo and redo work as everywhere: <kbd>Ctrl</kbd>+<kbd>Z</kbd> and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>.
 
 #### Select and edit
@@ -1234,6 +1237,8 @@ Press <kbd>Ctrl</kbd>+<kbd>?</kbd> to see the shortcuts of Pigoune. Most of them
 | Duplicate the selected annotation | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> |
 | Delete the selected annotation | <kbd>Delete</kbd> |
 | Move the selected annotation | Arrow keys |
+| Zoom in, zoom out | <kbd>+</kbd> / <kbd>-</kbd> |
+| Fit to window, actual size | <kbd>0</kbd> / <kbd>1</kbd> |
 | Show or hide the editor panel | <kbd>F9</kbd> |
 
 The letters of the tools are listed in [Annotate](#annotate).

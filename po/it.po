@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 11:28+0100\n"
+"POT-Creation-Date: 2026-12-30 11:37+0100\n"
 "PO-Revision-Date: 2026-10-06 10:06+0200\n"
 "Last-Translator: Gor3pig\n"
 "Language-Team: Italian\n"
@@ -2736,6 +2736,15 @@ msgctxt "around a screenshot"
 msgid "Frame"
 msgstr "Cornice"
 
+#: crates/pigoune-app/src/gesture_slider.rs:32
+#: crates/pigoune-app/src/asset_preview.rs:1603
+#: crates/pigoune-app/src/analysis_progress.rs:33
+#: crates/pigoune-app/src/library_info_dialog.rs:940
+#: crates/pigoune-app/src/wallpaper_dialog.rs:699
+#, rust-format
+msgid "{percent}%"
+msgstr "{percent}%"
+
 #: crates/pigoune-app/src/list_columns.rs:39
 #: crates/pigoune-app/src/window.rs:1038
 #: crates/pigoune-app/ui/grid-header.blp:224
@@ -3040,12 +3049,12 @@ msgstr "Impossibile esportare l’immagine"
 msgid "Image exported"
 msgstr "Immagine esportata"
 
-#: crates/pigoune-app/src/editor.rs:2828
+#: crates/pigoune-app/src/editor.rs:2845
 #, rust-format
 msgid "{tool}: Defaults"
 msgstr "{tool}: valori predefiniti"
 
-#: crates/pigoune-app/src/editor.rs:2933
+#: crates/pigoune-app/src/editor.rs:2950
 #, rust-format
 msgid "{tool} (stays active)"
 msgstr "{tool} (resta attivo)"
@@ -5835,12 +5844,14 @@ msgstr "%-d %B %Y alle %H:%M"
 
 #: crates/pigoune-app/ui/asset-preview.blp:13
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:220
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:314
 #: crates/pigoune-app/ui/editor.blp:118
 msgid "Fit to Window"
 msgstr "Adatta alla finestra"
 
 #: crates/pigoune-app/ui/asset-preview.blp:18
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:225
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:319
 msgid "Actual Size"
 msgstr "Dimensione reale"
 
@@ -5881,6 +5892,7 @@ msgstr "Zoom"
 
 #: crates/pigoune-app/ui/asset-preview.blp:128
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:215
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:309
 #: crates/pigoune-app/ui/editor.blp:109
 #: crates/pigoune-app/ui/wallpaper-dialog.blp:95
 msgid "Zoom Out"
@@ -5888,6 +5900,7 @@ msgstr "Riduci"
 
 #: crates/pigoune-app/ui/asset-preview.blp:139
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:210
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:304
 #: crates/pigoune-app/ui/editor.blp:128
 #: crates/pigoune-app/ui/wallpaper-dialog.blp:121
 msgid "Zoom In"
@@ -6003,14 +6016,6 @@ msgid "The full-size image could not be loaded: showing its thumbnail"
 msgstr ""
 "Impossibile caricare l'immagine a dimensione reale: viene mostrata la "
 "miniatura"
-
-#: crates/pigoune-app/src/asset_preview.rs:1603
-#: crates/pigoune-app/src/analysis_progress.rs:33
-#: crates/pigoune-app/src/library_info_dialog.rs:940
-#: crates/pigoune-app/src/wallpaper_dialog.rs:699
-#, rust-format
-msgid "{percent}%"
-msgstr "{percent}%"
 
 #: crates/pigoune-app/src/asset_preview.rs:1710
 #, rust-format
@@ -7963,7 +7968,7 @@ msgid "Blue"
 msgstr "Blu"
 
 #: crates/pigoune-app/ui/preferences-dialog.blp:9
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:310
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:330
 msgid "General"
 msgstr "Generale"
 
@@ -8424,29 +8429,29 @@ msgstr "Elimina l’annotazione selezionata"
 msgid "Move the Selected Annotation"
 msgstr "Sposta l’annotazione selezionata"
 
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:304
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:324
 msgid "Show or Hide the Editor Panel"
 msgstr "Mostra o nascondi il pannello dell’editor"
 
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:313
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:333
 msgid "Show Keyboard Shortcuts"
 msgstr "Mostra le scorciatoie da tastiera"
 
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:318
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:338
 #: crates/pigoune-app/src/shortcuts.rs:325
 msgid "Help"
 msgstr "Aiuto"
 
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:323
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:343
 #: crates/pigoune-app/src/shortcuts.rs:324
 msgid "Preferences"
 msgstr "Preferenze"
 
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:328
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:348
 msgid "Close the Window"
 msgstr "Chiudi la finestra"
 
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:333
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:353
 #: crates/pigoune-app/src/shortcuts.rs:326
 msgid "Quit"
 msgstr "Esci"

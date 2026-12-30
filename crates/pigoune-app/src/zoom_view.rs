@@ -664,6 +664,66 @@ impl PigouneZoomView {
         }
     }
 
+    fn start_pulling(&self) {
+        let imp = self.imp();
+        imp.drag_start.set(imp.center.get());
+        imp.dragging.set(true);
+        self.update_cursor();
+    }
+
+    fn pull(&self, offset_x: f64, offset_y: f64) {
+        let imp = self.imp();
+        if offset_x != 0.0 || offset_y != 0.0 {
+            imp.fits.set(false);
+        }
+        let start = imp.drag_start.get();
+        let zoom = imp.zoom.get();
+        let pulled = Point {
+            x: start.x - offset_x / zoom,
+            y: start.y - offset_y / zoom,
+        };
+        imp.center.set(zoom_math::clamp_center(
+            pulled,
+            self.view_size(),
+            imp.image.get(),
+            zoom,
+        ));
+        self.queue_draw();
+    }
+
+    fn stop_pulling(&self) {
+        self.imp().dragging.set(false);
+        self.update_cursor();
+    }
+
+    fn listen_to_the_middle_button(&self) {
+        let drag = gtk::GestureDrag::new();
+        drag.set_button(gdk::BUTTON_MIDDLE);
+        drag.connect_drag_begin(glib::clone!(
+            #[weak(rename_to = view)]
+            self,
+            move |gesture, _, _| {
+                if view.imp().claimed.get() || view.imp().dragging.get() {
+                    gesture.set_state(gtk::EventSequenceState::Denied);
+                    return;
+                }
+                gesture.set_state(gtk::EventSequenceState::Claimed);
+                view.start_pulling();
+            }
+        ));
+        drag.connect_drag_update(glib::clone!(
+            #[weak(rename_to = view)]
+            self,
+            move |_, offset_x, offset_y| view.pull(offset_x, offset_y)
+        ));
+        drag.connect_end(glib::clone!(
+            #[weak(rename_to = view)]
+            self,
+            move |_, _| view.stop_pulling()
+        ));
+        self.add_controller(drag);
+    }
+
     fn listen_to_drag(&self) {
         let drag = gtk::GestureDrag::new();
         drag.connect_drag_begin(glib::clone!(
@@ -680,9 +740,7 @@ impl PigouneZoomView {
                 if claimed {
                     return;
                 }
-                imp.drag_start.set(imp.center.get());
-                imp.dragging.set(true);
-                view.update_cursor();
+                view.start_pulling();
             }
         ));
         drag.connect_drag_end(glib::clone!(
@@ -699,8 +757,7 @@ impl PigouneZoomView {
                     view.send_pointer(PointerEvent::Release(point));
                     return;
                 }
-                imp.dragging.set(false);
-                view.update_cursor();
+                view.stop_pulling();
             }
         ));
         drag.connect_drag_update(glib::clone!(
@@ -717,22 +774,7 @@ impl PigouneZoomView {
                     view.send_pointer(PointerEvent::Drag(point));
                     return;
                 }
-                if offset_x != 0.0 || offset_y != 0.0 {
-                    imp.fits.set(false);
-                }
-                let start = imp.drag_start.get();
-                let zoom = imp.zoom.get();
-                let pulled = Point {
-                    x: start.x - offset_x / zoom,
-                    y: start.y - offset_y / zoom,
-                };
-                imp.center.set(zoom_math::clamp_center(
-                    pulled,
-                    view.view_size(),
-                    imp.image.get(),
-                    zoom,
-                ));
-                view.queue_draw();
+                view.pull(offset_x, offset_y);
             }
         ));
         drag.connect_cancel(glib::clone!(
@@ -744,8 +786,7 @@ impl PigouneZoomView {
                     view.send_pointer(PointerEvent::Cancel);
                     return;
                 }
-                imp.dragging.set(false);
-                view.update_cursor();
+                view.stop_pulling();
             }
         ));
         self.add_controller(drag);
@@ -803,6 +844,7 @@ impl PigouneZoomView {
         self.add_controller(wheel);
 
         self.listen_to_drag();
+        self.listen_to_the_middle_button();
 
         let pinch = gtk::GestureZoom::new();
         pinch.connect_begin(glib::clone!(
