@@ -1532,6 +1532,56 @@ fn rig_with_a_second_capture(rig: &Rig, color: [u8; 4]) -> (Rig, Companion) {
     (with_second, file)
 }
 
+fn a_placed_picture_is_drawn_where_it_stands_and_a_blur_above_hides_it(rig: &Rig) {
+    let plain = rig.export(&AnnotationDocument::default());
+    let (rig, file) = rig_with_a_second_capture(rig, [200, 40, 60, 255]);
+    let place = Rect {
+        x: 20.0,
+        y: 30.0,
+        width: 40.0,
+        height: 30.0,
+    };
+    let picture = Shape::of_a_picture(file, place);
+    let alone = |shape: Shape| {
+        AnnotationDocument::new(
+            None,
+            vec![pigoune_core::annotations::AnnotationObject::new(1, shape)],
+        )
+    };
+    let result = rig.export(&alone(picture.clone()));
+    assert!(near(result.at(40, 45), [200, 40, 60, 255], 3));
+    for (x, y) in [(18, 45), (62, 45), (40, 28), (40, 62)] {
+        assert_eq!(result.at(x, y), plain.at(x, y), "nothing around it");
+    }
+    let faint = rig.export(&alone(picture.with_option("opacity", number_to_value(0.0))));
+    assert_eq!(faint.at(40, 45), plain.at(40, 45));
+    let shaded = rig.export(&alone(picture.with_option("shadow", Value::Bool(true))));
+    assert_ne!(shaded.at(40, 62), plain.at(40, 62));
+
+    let cover = Shape::new("pixelate", Geometry::Box(place), Options::new())
+        .with_option("cover", Value::from("solid"));
+    let covered = AnnotationDocument::new(
+        None,
+        vec![
+            pigoune_core::annotations::AnnotationObject::new(1, picture.clone()),
+            pigoune_core::annotations::AnnotationObject::new(2, cover),
+        ],
+    );
+    assert!(!near(
+        rig.export(&covered).at(40, 45),
+        [200, 40, 60, 255],
+        40
+    ));
+
+    let lost = Companion::of(b"lost", pigoune_core::annotations::CompanionFormat::Png);
+    let missing = rig.export(&alone(Shape::of_a_picture(lost, place)));
+    assert_eq!(
+        missing.at(40, 45),
+        plain.at(40, 45),
+        "a lost picture is no failure"
+    );
+}
+
 fn a_second_capture_stands_beside_the_first_without_touching_it(rig: &Rig) {
     let plain = rig.export(&masked_and_annotated());
     let (rig, file) = rig_with_a_second_capture(rig, [200, 40, 60, 255]);
@@ -2206,8 +2256,12 @@ fn has_several_fonts(rig: &Rig) -> bool {
 
 fn an_option_is_offered_exactly_when_it_changes_the_drawing(rig: &Rig) {
     let has_several_fonts = has_several_fonts(rig);
+    let (rig, picture) = rig_with_a_second_capture(rig, [200, 40, 60, 255]);
     for tool in definitions() {
-        for shape in settings_to_try(tool) {
+        for mut shape in settings_to_try(tool) {
+            if shape.is_a_picture() {
+                shape = shape.with_option("picture", Value::from(picture.file_name()));
+            }
             let before = rig.export(&document(vec![shape.clone()]));
             for spec in tool.options {
                 if spec.kind == OptionKind::Text || is_set_by_handle(spec.id) {
@@ -2374,6 +2428,7 @@ fn editor_panels() {
     crate::editor::panel_tests::the_number_of_a_badge_is_shown_and_can_be_chosen();
     crate::editor::panel_tests::an_annotation_is_copied_and_pasted_with_the_keyboard();
     crate::editor::panel_tests::several_annotations_are_handled_together();
+    crate::editor::panel_tests::an_image_of_the_library_is_placed_on_the_edited_one();
     crate::editor::panel_tests::the_settings_of_the_tools_survive_a_restart_until_they_are_reset();
     crate::editor::panel_tests::the_height_given_to_the_properties_survives_a_restart();
     crate::editor::panel_tests::the_value_of_a_slider_stands_next_to_its_name();
@@ -2636,6 +2691,7 @@ fn dressed_pictures(rig: &Rig) {
     a_shadow_leaves_no_gap_around_the_corners_of_a_frame(rig);
     a_shadow_goes_on_where_only_the_background_is_left(rig);
     cards_never_stick_out_below_a_window_with_a_transparent_edge(rig);
+    a_placed_picture_is_drawn_where_it_stands_and_a_blur_above_hides_it(rig);
     a_second_capture_stands_beside_the_first_without_touching_it(rig);
     a_fan_turns_both_captures_and_never_shows_what_is_masked(rig);
     a_missing_second_capture_leaves_an_empty_card(rig);

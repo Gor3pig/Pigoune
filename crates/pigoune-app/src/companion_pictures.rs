@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use gtk::{gdk, glib};
-use pigoune_core::annotations::{AnnotationDocument, Color, Companion, CompanionFormat};
+use pigoune_core::annotations::{AnnotationDocument, Color, Companion, CompanionFormat, Shape};
 use pigoune_core::{CacheFile, CompanionPicture, cache_file, companion_path, open_plain_file};
 
 use crate::image_conversion;
@@ -23,6 +23,7 @@ pub struct CompanionPictures {
 impl CompanionPictures {
     pub async fn load(folder: &Path, document: &AnnotationDocument) -> Self {
         let mut pictures = Self::default();
+        let placed = document.placed_companions();
         for companion in document.companions() {
             let file = companion_path(folder, companion);
             if cache_file(&file) != CacheFile::Plain {
@@ -32,7 +33,10 @@ impl CompanionPictures {
                 Some(image) => pictures.hold(HeldPicture {
                     companion,
                     texture: image.texture,
-                    content: None,
+                    content: placed
+                        .contains(&companion)
+                        .then(|| whole_content(&file, companion))
+                        .flatten(),
                 }),
                 None => pictures.is_unsettled |= may_be_read_later(&file, companion),
             }
@@ -62,11 +66,7 @@ impl CompanionPictures {
     }
 
     pub fn complete_from_a_draft(&mut self, folder: &Path, document: &AnnotationDocument) {
-        for picture in Self::of_a_draft(folder, document).held {
-            if self.texture_of(picture.companion).is_none() {
-                self.hold(picture);
-            }
-        }
+        self.hold_what_is_missing(Self::of_a_draft(folder, document).held);
     }
 
     pub fn hold(&mut self, picture: HeldPicture) {
@@ -82,6 +82,23 @@ impl CompanionPictures {
             .map(|picture| &picture.texture)
     }
 
+    pub fn placed_by(&self, shapes: &[Shape]) -> Vec<HeldPicture> {
+        let files: Vec<_> = shapes.iter().filter_map(Shape::placed_picture).collect();
+        self.held
+            .iter()
+            .filter(|picture| files.contains(&picture.companion))
+            .cloned()
+            .collect()
+    }
+
+    pub fn hold_what_is_missing(&mut self, pictures: Vec<HeldPicture>) {
+        for picture in pictures {
+            if self.texture_of(picture.companion).is_none() {
+                self.hold(picture);
+            }
+        }
+    }
+
     pub fn to_store(&self, document: &AnnotationDocument) -> Vec<CompanionPicture> {
         let named = document.companions();
         self.held
@@ -95,6 +112,16 @@ impl CompanionPictures {
             })
             .collect()
     }
+}
+
+fn whole_content(file: &Path, companion: Companion) -> Option<glib::Bytes> {
+    let mut content = Vec::new();
+    open_plain_file(file)
+        .and_then(|mut file| std::io::Read::read_to_end(&mut file, &mut content))
+        .ok()?;
+    companion
+        .describes(&content)
+        .then(|| glib::Bytes::from_owned(content))
 }
 
 fn may_be_read_later(file: &Path, companion: Companion) -> bool {

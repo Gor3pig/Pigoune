@@ -105,7 +105,10 @@ impl ItemDraft {
     }
 
     pub fn keep(&self, document: &AnnotationDocument, pictures: &[CompanionPicture]) {
-        if self.kept().is_some_and(|kept| kept == *document) {
+        if self
+            .kept()
+            .is_some_and(|kept| kept.same_content_as(document))
+        {
             return;
         }
         let draft = self.draft();

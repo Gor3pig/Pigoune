@@ -755,11 +755,18 @@ Les outils sont dans le panneau de l’éditeur, à droite (dans une fenêtre é
 | Crayon, Surligneur | <kbd>P</kbd>, <kbd>H</kbd> | Traits à main levée, lissés |
 | Flou, Pixelisation | <kbd>B</kbd>, <kbd>X</kbd> | Cacher une information privée : l’effet s’applique à tout ce qui est dessiné en dessous. **Pixelisation** peut aussi la couvrir d’une couleur unie |
 | Projecteur | <kbd>S</kbd> | Assombrir tout sauf un rectangle, un rectangle arrondi ou un ovale |
+| Image | <kbd>I</kbd> | Poser une autre image de votre bibliothèque, comme un logo ou une icône, sur celle-ci |
 | Habillage | <kbd>D</kbd> | Entourer l’image d’un fond, d’une marge, de coins arrondis et d’une ombre |
 
 <kbd>Suppr</kbd> supprime l’annotation sélectionnée. Pour en choisir plusieurs avec l’outil **Sélection**, maintenez <kbd>Ctrl</kbd> et cliquez sur chacune, dans l’image ou dans les calques, ou appuyez sur <kbd>Ctrl</kbd>+<kbd>A</kbd> pour les choisir toutes. Celles qui sont masquées ou verrouillées sont laissées de côté. Vous pouvez ensuite les déplacer, les dupliquer, les copier ou les supprimer ensemble, ou leur donner la même couleur, et une seule annulation remet tout en place. <kbd>Échap</kbd> les désélectionne.
 
 **Rogner** fonctionne avec des proportions libres ou fixes : tracez le cadre directement sur l’image, ou tirez ses bords, puis cliquez sur **Appliquer** ou appuyez sur <kbd>Entrée</kbd> pour rogner, sur **Annuler** ou <kbd>Échap</kbd> pour renoncer. **Réinitialiser** revient à l’image entière.
+
+#### Poser une image
+
+**Image** ouvre votre bibliothèque : choisissez un logo, une icône ou n’importe quelle image fixe, et elle apparaît au milieu, prête à être déplacée. Tirez un coin pour changer sa taille, toujours en gardant ses proportions, et la poignée ronde pour la tourner. Ses réglages sont l’opacité, la rotation et l’ombre. Les zones transparentes restent transparentes.
+
+Pigoune garde une copie réduite avec vos annotations : rien ne change si vous modifiez ou supprimez plus tard l’image posée.
 
 #### Les réglages d’un outil
 
@@ -865,7 +872,7 @@ Pigoune en tient compte :
 - Glisser une telle image hors de Pigoune est refusé tant que vous n’avez pas réaffiché les effets masqués : Pigoune ne propose pas de continuer quand même.
 - L’export de toute la bibliothèque donne chaque original **et** une copie de chaque image annotée : les originaux peuvent donc contenir des choses qui ne sont plus visibles sur les copies annotées. Pigoune vous le rappelle et vous demande de confirmer avant d’exporter : les originaux ne peuvent pas être laissés de côté.
 - Ce que vous retirez avec **Rogner** n’est pas effacé non plus : cela reste dans l’original, et un nouveau rognage peut le faire revenir. Partagez une copie ou un export, jamais l’original.
-- L’**habillage** d’une image peut en montrer une autre. Il en garde une copie, telle qu’elle était quand vous l’avez choisie : si vous y floutez quelque chose plus tard, l’habillage la montre toujours sans ce flou. Choisissez-la de nouveau pour la mettre à jour.
+- L’**habillage** d’une image peut en montrer une autre, et l’outil **Image** en pose une autre dessus. Les deux gardent une copie de cette image, telle qu’elle était quand vous l’avez choisie : si vous y floutez quelque chose plus tard, la copie la montre toujours sans ce flou. Choisissez-la de nouveau pour la mettre à jour.
 - **Afficher dans Fichiers** ne pose pas cette question : il montre une copie de l’image annotée dans votre gestionnaire de fichiers, où elle peut ensuite être ouverte ou copiée. Vérifiez d’abord les effets masqués si cela compte pour vous.
 
 ### Garder le résultat

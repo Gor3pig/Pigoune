@@ -3,7 +3,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use serde_json::Value;
 
 use super::options::{OptionKind, Options};
-use super::tools::{CELL, CURVE, RADIUS, ROTATION, STEP_NUMBER, ToolDefinition, definition};
+use super::tools::{
+    CELL, CURVE, PICTURE, RADIUS, ROTATION, STEP_NUMBER, ToolDefinition, definition,
+};
 
 type OptionKey = (&'static str, &'static str);
 
@@ -105,6 +107,7 @@ impl ToolMemory {
 
 fn belongs_to_one_annotation(tool: &ToolDefinition, id: &str) -> bool {
     tool.hides_content
+        || tool.kind == PICTURE.kind
         || id == ROTATION.id
         || id == CURVE.id
         || id == STEP_NUMBER.id

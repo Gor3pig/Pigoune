@@ -1116,7 +1116,8 @@ pub fn the_empty_panel_and_the_kept_tool_explain_themselves() {
     assert!(hint());
     for tool in EditorTool::ALL {
         editor.choose_tool(tool);
-        assert_eq!(hint(), tool == EditorTool::Select, "{}", tool.label());
+        let is_back_to_select = [EditorTool::Select, EditorTool::Picture].contains(&tool);
+        assert_eq!(hint(), is_back_to_select, "{}", tool.label());
     }
     editor.choose_tool(EditorTool::Rectangle);
     draw_a_rectangle(&editor);
@@ -1426,5 +1427,65 @@ pub fn several_annotations_are_handled_together() {
     assert_eq!(how_many_chosen(&editor), 0);
     editor.handle_key(gdk::Key::a, control);
     assert_eq!(how_many_chosen(&editor), 0, "not in the middle of a crop");
+    window.close();
+}
+
+fn plain_picture(color: [u8; 4]) -> gdk::Texture {
+    let bytes = glib::Bytes::from_owned(color.repeat(40 * 20));
+    gdk::MemoryTexture::new(40, 20, gdk::MemoryFormat::R8g8b8a8, &bytes, 40 * 4).upcast()
+}
+
+pub fn an_image_of_the_library_is_placed_on_the_edited_one() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let (window, editor) = shown_editor();
+    let control = gdk::ModifierType::CONTROL_MASK;
+    let asked = Rc::new(RefCell::new(Vec::new()));
+    let heard = asked.clone();
+    editor.connect_picture_wanted(move |usage| heard.borrow_mut().push(usage));
+    let place = |name: &str| {
+        let expected = editor
+            .expect_picture(super::PictureUse::Placed)
+            .named(name.to_owned());
+        let picture = plain_picture([20, 200, 40, 255]);
+        let placed = glib::MainContext::default().block_on(editor.use_picture(&picture, &expected));
+        editor.picture_settled();
+        placed
+    };
+    let stored = || {
+        let drawing = editor.imp().drawing.borrow();
+        let companions = editor.imp().companions.borrow();
+        companions.to_store(drawing.session.document()).len()
+    };
+    let count = || editor.imp().drawing.borrow().session.count();
+
+    editor.handle_key(gdk::Key::i, gdk::ModifierType::empty());
+    settle(100);
+    assert_eq!(*asked.borrow(), [super::PictureUse::Placed]);
+    assert_eq!(state(&editor).tool, EditorTool::Select);
+    editor.handle_key(gdk::Key::i, gdk::ModifierType::empty());
+    settle(100);
+    assert_eq!(asked.borrow().len(), 2, "it can be asked for again");
+
+    assert!(place("Logo"));
+    assert_eq!((count(), stored()), (1, 1));
+    assert_eq!(editor.imp().style_group.title(), "Image");
+    assert_eq!(editor.layers_view().rows[0].label, "Logo");
+    let rows: Vec<_> = editor
+        .imp()
+        .option_rows
+        .borrow()
+        .iter()
+        .map(|row| row.id)
+        .collect();
+    assert_eq!(rows, ["opacity", "rotation", "shadow"]);
+
+    editor.imp().last_output_key.set(None);
+    editor.handle_key(gdk::Key::c, control);
+    editor.open_texture(&texture());
+    assert_eq!((count(), stored()), (0, 0));
+    editor.imp().last_output_key.set(None);
+    editor.handle_key(gdk::Key::v, control);
+    assert_eq!((count(), stored()), (1, 1), "the copy brings its picture");
     window.close();
 }

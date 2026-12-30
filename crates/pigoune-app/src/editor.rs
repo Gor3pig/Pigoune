@@ -20,7 +20,7 @@ use crate::annotation_render::{self, HANDLE_REACH_PIXELS};
 use crate::asset_preview::zoom_text;
 use crate::capture_draft;
 use crate::color_sampler;
-use crate::companion_pictures::CompanionPictures;
+use crate::companion_pictures::{CompanionPictures, HeldPicture};
 use crate::custom_color_swatch::ask_for_a_color;
 use crate::editor_options::{self, Notify, OptionEvent, OptionRow};
 use crate::editor_tool::EditorTool;
@@ -166,7 +166,7 @@ mod imp {
         pub divider_to_restore: Cell<bool>,
         pub last_refusal: Cell<Option<Instant>>,
         pub canvas_description: RefCell<String>,
-        pub copied_annotation: RefCell<Option<(Vec<super::Shape>, u64)>>,
+        pub copied_annotation: RefCell<Option<super::CopiedAnnotations>>,
         pub reset_tool_button: RefCell<Option<gtk::Button>>,
         pub divider_dragged: Cell<bool>,
         pub had_room_for_backdrop: Cell<bool>,
@@ -881,7 +881,10 @@ impl PigouneEditor {
                 #[weak(rename_to = editor)]
                 self,
                 move |button| {
-                    if button.is_active() {
+                    if button.is_active() && tool == EditorTool::Picture {
+                        editor.choose_tool(EditorTool::Select);
+                        editor.ask_for_a_picture(PictureUse::Placed);
+                    } else if button.is_active() {
                         editor.imp().active_tool.set(tool);
                         editor.tool_changed();
                     }
@@ -2813,15 +2816,25 @@ impl PigouneEditor {
             gettext("Annotations copied: {count}").replace("{count}", &selected.len().to_string())
         };
         let image = imp.draft_generation.get();
-        imp.copied_annotation.replace(Some((selected, image)));
+        let pictures = imp.companions.borrow().placed_by(&selected);
+        imp.copied_annotation.replace(Some(CopiedAnnotations {
+            shapes: selected,
+            image,
+            pictures,
+        }));
         self.notice(&copied);
     }
 
     fn paste_the_annotation(&self) {
         let imp = self.imp();
-        let Some((mut shapes, image)) = imp.copied_annotation.borrow().clone() else {
+        let Some(copied) = imp.copied_annotation.borrow().clone() else {
             return;
         };
+        let CopiedAnnotations {
+            mut shapes,
+            image,
+            pictures,
+        } = copied;
         if self.is_cropping() {
             return;
         }
@@ -2834,6 +2847,7 @@ impl PigouneEditor {
                 *shape = shape.hiding_as_much_as_a_new_one(width.min(height));
             }
         }
+        imp.companions.borrow_mut().hold_what_is_missing(pictures);
         {
             let mut drawing = imp.drawing.borrow_mut();
             let area = visible_area((width, height), drawing.session.crop());
@@ -3516,6 +3530,13 @@ pub mod panel_tests;
 #[cfg(test)]
 #[path = "editor_backdrop_tests.rs"]
 pub mod backdrop_tests;
+
+#[derive(Debug, Clone)]
+pub struct CopiedAnnotations {
+    shapes: Vec<Shape>,
+    image: u64,
+    pictures: Vec<HeldPicture>,
+}
 
 fn selected_together(count: usize) -> String {
     gettext("Selected annotations: {count}").replace("{count}", &count.to_string())

@@ -39,10 +39,11 @@ pub use geometry::{
     ArrowHead, Handle, HitMode, TEXT_BACKDROP_SHARE, TEXT_OUTLINE_SHARE, arrow_curve_control,
     arrow_head, constrained_end, curve_control, curve_point, curve_polyline, dash_pattern,
     estimated_text_extent, handles, handles_with_extent, head_size_factor, hit, hit_in_mode,
-    hit_with_extent, next_stroke_point, points_bounds, rect_between, resized, resized_with_extent,
-    rotate_point, rotated_bounds, rotation_handle, rotation_of, rounded_spot_radius, shape_bounds,
-    shape_from_anchor, shape_from_drag, shape_from_points, shape_pivot, shown_handles, simplified,
-    text_ink_margin, text_visual_bounds, translated, turned_points, turns_by_option,
+    hit_with_extent, next_stroke_point, place_for_a_picture, points_bounds, rect_between, resized,
+    resized_with_extent, rotate_point, rotated_bounds, rotation_handle, rotation_of,
+    rounded_spot_radius, shape_bounds, shape_from_anchor, shape_from_drag, shape_from_points,
+    shape_pivot, shown_handles, simplified, text_ink_margin, text_visual_bounds, translated,
+    turned_points, turns_by_option,
 };
 pub use ink::{Ink, Nib, ink_ellipse, ink_line, ink_outline, ink_rectangle};
 pub use interaction::{CursorKind, Interaction, RigidFrame, Tool, Turning};
@@ -68,11 +69,11 @@ pub use tools::{
     DIMMING, ELLIPSE, FILL, FILL_OPACITY, FONT_FAMILY, FONT_FAMILY_CHOICES, FONT_SIZE,
     GROUP_SETTINGS, GeometryKind, HEAD, HEAD_CHOICES, HEAD_SIZE, HEAD_SIZE_CHOICES, HIGHEST_STEP,
     HIGHLIGHT_COLOR, HIGHLIGHT_OPACITY, HIGHLIGHT_WIDTH, HIGHLIGHTER, ITALIC, LETTERING,
-    LETTERING_CHOICES, LINE, OPACITY, Outline, PEN, PIXELATE, RADIUS, RECTANGLE, ROTATION,
-    ROUGHNESS, SEQUENCE, SEQUENCE_CHOICES, SHADOW, SHAFT, SHAFT_CHOICES, SMOOTH, SPOT_SHAPE,
-    SPOT_SHAPE_CHOICES, SPOTLIGHT, STEP, STEP_NUMBER, TAIL_X, TAIL_Y, TEXT, TEXT_BACKGROUND,
-    TEXT_BACKGROUND_CHOICES, TEXT_OUTLINE, ToolDefinition, WIDTH, definition, definitions,
-    is_set_by_handle,
+    LETTERING_CHOICES, LINE, OPACITY, Outline, PEN, PICTURE, PICTURE_FILE, PIXELATE, RADIUS,
+    RECTANGLE, ROTATION, ROUGHNESS, SEQUENCE, SEQUENCE_CHOICES, SHADOW, SHAFT, SHAFT_CHOICES,
+    SMOOTH, SPOT_SHAPE, SPOT_SHAPE_CHOICES, SPOTLIGHT, STEP, STEP_NUMBER, TAIL_X, TAIL_Y, TEXT,
+    TEXT_BACKGROUND, TEXT_BACKGROUND_CHOICES, TEXT_OUTLINE, ToolDefinition, WIDTH, definition,
+    definitions, is_set_by_handle,
 };
 
 pub const DOCUMENT_VERSION: u32 = 1;
@@ -370,6 +371,16 @@ impl AnnotationDocument {
         self.dressing
             .iter()
             .flat_map(Dressing::companions)
+            .chain(self.placed_companions())
+            .collect()
+    }
+
+    #[must_use]
+    pub fn placed_companions(&self) -> Vec<Companion> {
+        self.objects
+            .iter()
+            .filter_map(AnnotationObject::shape)
+            .filter_map(Shape::placed_picture)
             .collect()
     }
 

@@ -3,7 +3,8 @@ use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 
 use pigoune_core::annotations::{
-    AnnotationDocument, Background, Color, Companion, CompanionFormat, Dressing,
+    AnnotationDocument, AnnotationObject, Background, Color, Companion, CompanionFormat, Dressing,
+    Rect, Shape,
 };
 use pigoune_core::{
     AssetCommand, AssetId, CompanionPicture, ImportOutcome, Library, companion_path,
@@ -345,4 +346,69 @@ fn a_picture_never_replaces_an_original_that_has_its_name() {
     );
     assert_eq!(fs::read(&original).expect("still there"), content);
     saved.expect_err("the picture has no place of its own");
+}
+
+fn with_placed(picture: &CompanionPicture) -> AnnotationDocument {
+    let place = Rect {
+        x: 1.0,
+        y: 2.0,
+        width: 30.0,
+        height: 20.0,
+    };
+    let shape = Shape::of_a_picture(picture.companion, place);
+    AnnotationDocument::new(None, vec![AnnotationObject::new(1, shape)])
+}
+
+#[test]
+fn a_picture_placed_on_an_image_lives_and_leaves_with_its_annotation() {
+    let mut fixture = Fixture::new();
+    let id = fixture.import("a.png");
+    let before = fs::read(fixture.original(id)).expect("original");
+    let (logo, background) = (picture(b"a logo"), picture(b"a background"));
+    let mut document = with_placed(&logo);
+    document.objects[0].state.hidden = true;
+    document.dressing = dressed_with(&background).dressing;
+    let pictures = [logo.clone(), background.clone()];
+    for _ in 0..2 {
+        fixture
+            .library
+            .save_annotations_with(id, &document, &pictures)
+            .expect("saved");
+    }
+    assert!(fixture.kept(id, &logo).is_file(), "even a hidden one");
+    assert!(fixture.kept(id, &background).is_file());
+    assert_eq!(fixture.unrecorded(), Vec::<PathBuf>::new());
+    let stored = fixture.library.annotation_document(id).expect("read");
+    assert_eq!(stored.as_ref(), Some(&document));
+
+    fixture
+        .library
+        .save_annotations(id, &with_placed(&logo))
+        .expect("saved without its background");
+    assert!(fixture.kept(id, &logo).is_file());
+    assert!(!fixture.kept(id, &background).exists());
+    fixture
+        .library
+        .save_annotations(id, &AnnotationDocument::default())
+        .expect("emptied");
+    assert!(!fixture.kept(id, &logo).exists());
+    assert_eq!(fs::read(fixture.original(id)).expect("original"), before);
+}
+
+#[test]
+fn a_damaged_copy_is_written_again() {
+    let mut fixture = Fixture::new();
+    let id = fixture.import("a.png");
+    let logo = picture(b"a logo");
+    let save = |fixture: &mut Fixture| {
+        fixture
+            .library
+            .save_annotations_with(id, &with_placed(&logo), std::slice::from_ref(&logo))
+            .expect("saved");
+    };
+    save(&mut fixture);
+    fs::write(fixture.kept(id, &logo), "damaged").expect("damaged");
+    save(&mut fixture);
+    let kept = fs::read(fixture.kept(id, &logo)).expect("kept");
+    assert_eq!(kept, logo.content);
 }

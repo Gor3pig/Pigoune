@@ -9,11 +9,12 @@ use gettextrs::gettext;
 use gtk::{gdk, gio, glib, graphene, gsk};
 use pigoune_core::annotations::{
     Background, CaptureFrame, CaptureLayout, Color, Dressing, DressingMemory, Edges, EditSession,
-    MATCHED_GRADIENTS, SavedStyles, matched_gradients, surprising_dressing, two_captures_fit,
+    MATCHED_GRADIENTS, SavedStyles, Shape, matched_gradients, place_for_a_picture,
+    surprising_dressing, two_captures_fit,
 };
 use pigoune_core::{AssetId, dominant_colors};
 
-use super::{PigouneEditor, image_point, point_to_f32, visible_area};
+use super::{DUPLICATE_OFFSET, PigouneEditor, image_point, point_to_f32, visible_area};
 use crate::annotation_export::{self, Dressed, Paint};
 use crate::asset_colors;
 use crate::backdrop_panel::{BackdropChange, BackdropEvent, BackdropPanel, Offered};
@@ -43,6 +44,7 @@ const DARK_CHECK: gdk::RGBA = gdk::RGBA::new(0.835, 0.835, 0.855, 1.0);
 pub enum PictureUse {
     Background,
     Second(CaptureLayout),
+    Placed,
 }
 
 #[derive(Debug)]
@@ -50,9 +52,20 @@ pub struct ExpectedPicture {
     usage: PictureUse,
     number: u32,
     image: (u64, Option<AssetId>),
+    name: String,
+}
+
+impl ExpectedPicture {
+    pub fn named(self, name: String) -> Self {
+        Self { name, ..self }
+    }
 }
 
 type Gradients = [Background; MATCHED_GRADIENTS];
+
+fn side_of(pixels: i32) -> f32 {
+    point_to_f32(f64::from(pixels))
+}
 
 fn append_checks(snapshot: &gtk::Snapshot, area: &graphene::Rect) {
     let (left, top) = (area.x(), area.y());
@@ -395,8 +408,9 @@ impl PigouneEditor {
             _ => &[],
         };
         for usage in replaced {
-            let last = self.last_request(*usage);
-            last.set(last.get().wrapping_add(1));
+            if let Some(last) = self.last_request(*usage) {
+                last.set(last.get().wrapping_add(1));
+            }
         }
     }
 
@@ -421,7 +435,7 @@ impl PigouneEditor {
             .is_some_and(|dressing| dressing.second.is_some())
     }
 
-    fn ask_for_a_picture(&self, usage: PictureUse) {
+    pub(super) fn ask_for_a_picture(&self, usage: PictureUse) {
         glib::idle_add_local_once(glib::clone!(
             #[weak(rename_to = editor)]
             self,
@@ -438,12 +452,15 @@ impl PigouneEditor {
         let imp = self.imp();
         imp.pending_pictures.set(imp.pending_pictures.get() + 1);
         self.show_pending_pictures();
-        let last = self.last_request(usage);
-        last.set(last.get().wrapping_add(1));
+        let number = self.last_request(usage).map_or(0, |last| {
+            last.set(last.get().wrapping_add(1));
+            last.get()
+        });
         ExpectedPicture {
             usage,
-            number: last.get(),
+            number,
             image: self.shown_picture(),
+            name: String::new(),
         }
     }
 
@@ -466,23 +483,55 @@ impl PigouneEditor {
         }
     }
 
-    fn last_request(&self, usage: PictureUse) -> &Cell<u32> {
+    fn last_request(&self, usage: PictureUse) -> Option<&Cell<u32>> {
         match usage {
-            PictureUse::Background => &self.imp().background_request,
-            PictureUse::Second(_) => &self.imp().second_request,
+            PictureUse::Background => Some(&self.imp().background_request),
+            PictureUse::Second(_) => Some(&self.imp().second_request),
+            PictureUse::Placed => None,
         }
     }
 
     fn is_still_expected(&self, expected: &ExpectedPicture) -> bool {
         self.shown_picture() == expected.image
-            && self.last_request(expected.usage).get() == expected.number
+            && self
+                .last_request(expected.usage)
+                .is_none_or(|last| last.get() == expected.number)
     }
 
     pub async fn use_picture(&self, texture: &gdk::Texture, expected: &ExpectedPicture) -> bool {
         match expected.usage {
             PictureUse::Background => self.use_as_background(texture, expected).await,
             PictureUse::Second(layout) => self.use_as_second(texture, layout, expected).await,
+            PictureUse::Placed => self.place_on_the_image(texture, expected).await,
         }
+    }
+
+    async fn place_on_the_image(&self, texture: &gdk::Texture, expected: &ExpectedPicture) -> bool {
+        let Some(picture) = HeldPicture::second_from(texture).await else {
+            return false;
+        };
+        if !self.is_still_expected(expected) {
+            return true;
+        }
+        let imp = self.imp();
+        self.commit_text();
+        if imp.active_tool.get() != EditorTool::Select {
+            self.choose_tool(EditorTool::Select);
+        }
+        let (width, height) = (picture.texture.width(), picture.texture.height());
+        let file = picture.companion;
+        imp.companions.borrow_mut().hold(picture);
+        {
+            let mut drawing = imp.drawing.borrow_mut();
+            let area = visible_area(imp.image_size.get(), drawing.session.crop());
+            let place = place_for_a_picture(side_of(width), side_of(height), area);
+            let shape = Shape::of_a_picture(file, place);
+            drawing
+                .session
+                .place(&shape, &expected.name, DUPLICATE_OFFSET);
+        }
+        self.after_edit();
+        true
     }
 
     async fn use_as_second(

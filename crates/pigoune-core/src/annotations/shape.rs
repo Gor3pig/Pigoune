@@ -5,9 +5,10 @@ use super::ink::Nib;
 use super::options::{Options, number_to_value};
 use super::sketch::{Hand, Roughness, SEED_OPTION};
 use super::tools::{
-    CELL, COVER, GeometryKind, LARGEST_CELL, RADIUS, STEP_NUMBER, ToolDefinition, definition,
+    CELL, COVER, GeometryKind, LARGEST_CELL, PICTURE, PICTURE_FILE, RADIUS, STEP_NUMBER,
+    ToolDefinition, definition,
 };
-use super::{Color, Point, Rect};
+use super::{Color, Companion, Point, Rect};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Geometry {
@@ -37,6 +38,25 @@ impl Shape {
     #[must_use]
     pub fn definition(&self) -> Option<&'static ToolDefinition> {
         definition(&self.kind)
+    }
+
+    #[must_use]
+    pub fn of_a_picture(file: Companion, place: Rect) -> Self {
+        let mut options = Options::defaults(PICTURE.options);
+        options.set(PICTURE_FILE.id, Value::from(file.file_name()));
+        Self::new(PICTURE.kind, Geometry::Box(place), options)
+    }
+
+    #[must_use]
+    pub fn is_a_picture(&self) -> bool {
+        self.kind == PICTURE.kind
+    }
+
+    #[must_use]
+    pub fn placed_picture(&self) -> Option<Companion> {
+        self.is_a_picture()
+            .then(|| Companion::parse(self.text(PICTURE_FILE.id)))
+            .flatten()
     }
 
     #[must_use]

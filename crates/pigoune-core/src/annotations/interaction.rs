@@ -384,7 +384,7 @@ impl Interaction {
                     x: point.x + grabbed.0,
                     y: point.y + grabbed.1,
                 };
-                if constrained {
+                if constrained || original.is_a_picture() {
                     point = geometry::proportional_target(original, *handle, point);
                 }
                 session.preview(geometry::resized_with_extent(

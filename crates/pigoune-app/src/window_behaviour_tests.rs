@@ -5699,6 +5699,65 @@ fn a_background_from_the_library_outlives_the_image_it_came_from() {
     );
 }
 
+fn a_placed_image_outlives_a_crash_and_the_image_it_came_from() {
+    let folder = Folder::new("placed-image");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let editor = window.imp().editor.get();
+    let edited = edit_the_first_image(window);
+    let chosen = ids(window)[1];
+    let asset = window
+        .still_images_found("")
+        .into_iter()
+        .find(|asset| asset.id() == chosen)
+        .expect("offered");
+    let main_loop = gtk::glib::MainContext::default();
+    main_loop.block_on(window.use_backdrop_picture(&asset, PictureUse::Placed));
+    let placed = || {
+        let drawing = editor.imp().drawing.borrow();
+        drawing.session.document().placed_companions()
+    };
+    pump_until(|| placed().len() == 1);
+    let file = placed()[0];
+    let is_drawn = || {
+        let companions = editor.imp().companions.borrow();
+        companions.texture_of(file).is_some()
+    };
+    let name = editor.imp().drawing.borrow().session.document().objects[0]
+        .state
+        .name
+        .clone();
+    assert_eq!(name, Some(asset.display_name()));
+    editor.picture_settled();
+    editor.flush_draft();
+    window.close_editor();
+    window.offer_draft();
+    answer_about_the_annotations(window, "resume");
+    pump_until(|| window.is_editing());
+    assert_eq!(placed(), [file]);
+    assert!(is_drawn(), "it is back after a crash");
+
+    {
+        let editor = editor.clone();
+        gtk::glib::spawn_future_local(async move { editor.request_save().await });
+    }
+    pump_until(|| !window.is_editing());
+    window.imp().asset_grid.select_asset(chosen);
+    window.trash_selected();
+    {
+        let mut library = window.imp().library.borrow_mut();
+        let library = library.as_mut().expect("open");
+        library.empty_trash().expect("emptied");
+    }
+    window.refresh_grid();
+    window.imp().asset_grid.select_asset(edited);
+    annotate_the_selected_image(window);
+    pump_until(|| window.is_editing());
+    assert_eq!(placed(), [file]);
+    assert!(is_drawn(), "it no longer needs the image it came from");
+}
+
 fn a_picture_with_a_hidden_blur_is_used_only_after_a_question() {
     let folder = Folder::new("hidden-blur-background");
     let rig = opened(&folder);
@@ -5740,31 +5799,33 @@ fn a_picture_with_a_hidden_blur_is_used_only_after_a_question() {
         .into_iter()
         .find(|asset| asset.id() == chosen)
         .expect("offered");
-    let has_picture = || {
+    let used = || {
         let drawing = editor.imp().drawing.borrow();
-        !drawing.session.document().companions().is_empty()
+        drawing.session.document().companions().len()
     };
-    for (answer, is_used) in [("cancel", false), ("anyway", true)] {
+    for (usage, answer, expected) in [
+        (PictureUse::Background, "cancel", 0),
+        (PictureUse::Background, "anyway", 1),
+        (PictureUse::Placed, "cancel", 1),
+        (PictureUse::Placed, "anyway", 2),
+    ] {
+        let before = used();
         let (asker, asset) = (window.clone(), asset.clone());
         gtk::glib::spawn_future_local(async move {
-            asker
-                .use_backdrop_picture(&asset, PictureUse::Background)
-                .await;
+            asker.use_backdrop_picture(&asset, usage).await;
         });
         pump_until(|| window.visible_dialog().is_some());
         let question = window
             .visible_dialog()
             .and_downcast::<adw::AlertDialog>()
             .expect("a question");
-        assert!(!has_picture(), "nothing is used before the answer");
+        assert_eq!(used(), before, "nothing is used before the answer");
         question.emit_by_name::<()>("response", &[&answer]);
         question.force_close();
-        if is_used {
-            pump_until(has_picture);
-        } else {
-            pump(SHORT);
-        }
-        assert_eq!(has_picture(), is_used, "{answer}");
+        pump_until(|| window.visible_dialog().is_none());
+        pump_until(|| used() == expected);
+        pump(SHORT);
+        assert_eq!(used(), expected, "{usage:?} {answer}");
     }
 }
 
@@ -6403,7 +6464,7 @@ fn files_that_cannot_be_deleted_are_told_even_in_another_library() {
     assert!(last_toast().starts_with(&name), "{}", last_toast());
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 192] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 193] = [
     (
         "the_unsaved_annotations_of_an_image_survive_a_crash",
         the_unsaved_annotations_of_an_image_survive_a_crash,
@@ -6427,6 +6488,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 192] = [
     (
         "a_picture_with_a_hidden_blur_is_used_only_after_a_question",
         a_picture_with_a_hidden_blur_is_used_only_after_a_question,
+    ),
+    (
+        "a_placed_image_outlives_a_crash_and_the_image_it_came_from",
+        a_placed_image_outlives_a_crash_and_the_image_it_came_from,
     ),
     (
         "a_second_capture_is_saved_and_comes_back_with_its_image",

@@ -7590,6 +7590,7 @@ impl PigouneWindow {
             title: match usage {
                 PictureUse::Background => gettext("Choose a Background Image"),
                 PictureUse::Second(_) => gettext("Choose the Second Capture"),
+                PictureUse::Placed => gettext("Choose an Image to Place"),
             },
             search,
             thumbnails: self.imp().asset_grid.thumbnails(),
@@ -7616,7 +7617,7 @@ impl PigouneWindow {
         {
             return;
         }
-        let expected = editor.expect_picture(usage);
+        let expected = editor.expect_picture(usage).named(asset.display_name());
         let loaded = match asset.display_file(self).await {
             Some(file) => thumbnails::load_shown(&file, image_conversion::SECOND_SIDE).await,
             None => None,

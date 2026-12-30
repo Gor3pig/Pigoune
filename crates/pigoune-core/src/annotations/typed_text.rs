@@ -107,6 +107,7 @@ fn is_opaque(cover: &Shape, text: &Shape) -> bool {
             cover.stroke_color().a == OPAQUE
                 && cover.number(WIDTH.id) * 2.0 >= text.number(FONT_SIZE.id)
         }
+        "picture" => cover.number(OPACITY.id) >= 1.0,
         _ => cover.hides_content() || cover.fill_color().is_some_and(|fill| fill.a == OPAQUE),
     }
 }

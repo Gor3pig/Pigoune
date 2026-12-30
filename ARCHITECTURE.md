@@ -225,7 +225,9 @@ to change it.
     content (`annotations/companion.rs`: any other name is refused, so a document can never point
     outside that folder). The copy is written before the document and removed with the next save
     that no longer names it; it follows the asset in the backups, the trash and the drafts, and the
-    library check does not report it. The blurred background is drawn from the image with
+    library check does not report it. An image placed by the Image tool (the `picture` annotation)
+    is kept in the same way: `AnnotationDocument::companions` lists both, hidden annotations
+    included, and copying such an annotation to another image takes its picture along. The blurred background is drawn from the image with
     its blurs and pixelations only: no other annotation shows in it, and what is masked cannot come
     back. A format (square, 16:9, banner)
     only adds background, up to a size that can be drawn. The frames (`annotations/capture_frames.rs`)

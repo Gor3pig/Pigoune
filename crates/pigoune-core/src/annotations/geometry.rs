@@ -40,6 +40,34 @@ pub enum Handle {
     Rotate,
 }
 
+impl Handle {
+    fn is_a_corner(self) -> bool {
+        matches!(
+            self,
+            Self::TopLeft | Self::TopRight | Self::BottomLeft | Self::BottomRight
+        )
+    }
+}
+
+const LARGEST_PLACED_SHARE: f32 = 1.0 / 3.0;
+const SMALLEST_PLACED_SHARE: f32 = 1.0 / 12.0;
+
+#[must_use]
+pub fn place_for_a_picture(width: f32, height: f32, area: Rect) -> Rect {
+    let (width, height) = (width.max(1.0), height.max(1.0));
+    let most = (area.width * LARGEST_PLACED_SHARE / width)
+        .min(area.height * LARGEST_PLACED_SHARE / height);
+    let least = area.width.min(area.height) * SMALLEST_PLACED_SHARE / width.max(height);
+    let scale = 1.0_f32.max(least).min(most);
+    let (width, height) = (width * scale, height * scale);
+    Rect {
+        x: area.x + (area.width - width) / 2.0,
+        y: area.y + (area.height - height) / 2.0,
+        width,
+        height,
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ArrowHead {
     pub tip: Point,
@@ -532,12 +560,7 @@ pub fn shown_handles(
     let angle = rotation_of(shape);
     box_handles(apart)
         .into_iter()
-        .filter(|(handle, _)| {
-            matches!(
-                handle,
-                Handle::TopLeft | Handle::TopRight | Handle::BottomLeft | Handle::BottomRight
-            )
-        })
+        .filter(|(handle, _)| handle.is_a_corner())
         .map(|(handle, at)| {
             let seen = pivot.map_or(at, |pivot| rotate_point(at, pivot, angle));
             (handle, seen)
@@ -558,6 +581,9 @@ fn unturned_handles(shape: &Shape, extent: Option<(f32, f32)>) -> Vec<(Handle, P
                 && let Some(tip) = bubble_tail(shape)
             {
                 found.push((Handle::Tail, tip));
+            }
+            if shape.is_a_picture() {
+                found.retain(|(handle, _)| handle.is_a_corner());
             }
             found
         }
@@ -1024,7 +1050,7 @@ fn hit_unturned(
             on_shaft || on_arrow_head(shape, *from, *to, point, tolerance)
         }
         (Geometry::Box(_), Outline::Bubble) => bubble_hit(shape, point, reach),
-        (Geometry::Box(bounds), Outline::Region) => {
+        (Geometry::Box(bounds), Outline::Region | Outline::Picture) => {
             let rect = normalized(*bounds);
             contains(expanded(rect, tolerance), point)
         }

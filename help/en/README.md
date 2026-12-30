@@ -755,11 +755,18 @@ The tools are in the editor panel, on the right (in a narrow window, in the pane
 | Pen, Highlighter | <kbd>P</kbd>, <kbd>H</kbd> | Smoothed freehand strokes |
 | Blur, Pixelate | <kbd>B</kbd>, <kbd>X</kbd> | Hide private information: the effect applies to everything drawn below it. **Pixelate** can also cover it with a plain color |
 | Spotlight | <kbd>S</kbd> | Dims everything but a rectangle, a rounded rectangle or an oval |
+| Image | <kbd>I</kbd> | Places another image of your library, such as a logo or an icon, on this one |
 | Backdrop | <kbd>D</kbd> | Surrounds the image with a background, a margin, rounded corners and a shadow |
 
 <kbd>Delete</kbd> removes the selected annotation. To choose several with the **Select** tool, hold <kbd>Ctrl</kbd> and click each of them, in the image or in the layers, or press <kbd>Ctrl</kbd>+<kbd>A</kbd> to choose them all. Hidden and locked ones are left out. You can then move, duplicate, copy or delete them together, or give them the same color, and a single undo brings everything back. <kbd>Esc</kbd> lets them go.
 
 **Crop** works with free or fixed proportions: draw the frame directly on the image, or pull its edges, then click **Apply** or press <kbd>Enter</kbd> to crop, **Cancel** or <kbd>Esc</kbd> to give up. **Reset** goes back to the whole image.
+
+#### Place an image
+
+**Image** opens your library: choose a logo, an icon or any still image, and it appears in the middle, ready to be moved. Pull a corner to change its size, which always keeps its proportions, and the round handle to turn it. Its settings are the opacity, the rotation and the shadow. Transparent areas stay transparent.
+
+Pigoune keeps a reduced copy with your annotations, so nothing changes if you later edit or delete the image you placed.
 
 #### Settings of a tool
 
@@ -865,7 +872,7 @@ Pigoune takes this into account:
 - Dragging such an image out of Pigoune is refused until you show the hidden effects again, with no option to continue anyway.
 - Exporting the whole library gives every original **and** a copy of each annotated image, so the originals may contain things that are no longer visible on the annotated copies. Pigoune reminds you of this and asks you to confirm before it exports: the originals cannot be left out.
 - What you remove with **Crop** is not erased either: it stays in the original, and a new crop can bring it back. Share a copy or an export, never the original.
-- The **backdrop** of an image can show another one. It keeps a copy of that picture as it was when you chose it: if you blur something on it later, the backdrop still shows it without the blur. Choose the picture again to bring it up to date.
+- The **backdrop** of an image can show another one, and the **Image** tool places another one on it. Both keep a copy of that picture as it was when you chose it: if you blur something on it later, the copy still shows it without the blur. Choose the picture again to bring it up to date.
 - **Show in Files** does not ask this question: it reveals a copy of the annotated image in your file manager, where it can then be opened or copied. Check the hidden effects first if that matters.
 
 ### Keep the result

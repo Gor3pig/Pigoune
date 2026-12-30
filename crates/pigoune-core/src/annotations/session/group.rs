@@ -296,6 +296,24 @@ impl EditSession {
         self.add_copies(&shapes)
     }
 
+    pub fn place(&mut self, shape: &Shape, name: &str, step: f32) -> bool {
+        if self.gesture.is_some() {
+            return false;
+        }
+        let mut shape = shape.clone();
+        while self.is_already_there(&shape) {
+            shape = geometry::translated(&shape, step, step);
+        }
+        let id = self.document.reserve_id();
+        let mut object = AnnotationObject::new(id, shape);
+        object.state.name = Some(name.trim().to_owned()).filter(|name| !name.is_empty());
+        let index = self.document.objects.len();
+        self.document.objects.push(object.clone());
+        self.record(Edit::Added { index, object });
+        self.choose(Some(id));
+        true
+    }
+
     fn is_already_there(&self, shape: &Shape) -> bool {
         self.document
             .objects

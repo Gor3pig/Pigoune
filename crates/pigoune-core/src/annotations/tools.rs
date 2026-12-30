@@ -18,6 +18,7 @@ pub enum Outline {
     Ellipse,
     Segment,
     Region,
+    Picture,
     Stroke,
     Disc,
     TextBox,
@@ -674,7 +675,22 @@ pub const BUBBLE: ToolDefinition = ToolDefinition {
     ],
 };
 
-pub const DEFINITIONS: [&ToolDefinition; 12] = [
+pub const PICTURE_FILE: OptionSpec = OptionSpec {
+    id: "picture",
+    kind: OptionKind::Text,
+    default: DefaultValue::Text(""),
+    shown_if: None,
+};
+
+pub const PICTURE: ToolDefinition = ToolDefinition {
+    kind: "picture",
+    geometry: GeometryKind::Box,
+    outline: Outline::Picture,
+    hides_content: false,
+    options: &[PICTURE_FILE, OPACITY, ROTATION, SHADOW],
+};
+
+pub const DEFINITIONS: [&ToolDefinition; 13] = [
     &RECTANGLE,
     &ELLIPSE,
     &LINE,
@@ -687,6 +703,7 @@ pub const DEFINITIONS: [&ToolDefinition; 12] = [
     &PIXELATE,
     &SPOTLIGHT,
     &BUBBLE,
+    &PICTURE,
 ];
 
 #[must_use]

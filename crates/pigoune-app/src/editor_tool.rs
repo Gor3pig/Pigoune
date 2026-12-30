@@ -1,7 +1,7 @@
 use gettextrs::gettext;
 use pigoune_core::annotations::{
-    ARROW, BLUR, BUBBLE, ELLIPSE, HIGHLIGHTER, LINE, PEN, PIXELATE, RECTANGLE, SPOTLIGHT, STEP,
-    TEXT, ToolDefinition,
+    ARROW, BLUR, BUBBLE, ELLIPSE, HIGHLIGHTER, LINE, PEN, PICTURE, PIXELATE, RECTANGLE, SPOTLIGHT,
+    STEP, TEXT, ToolDefinition,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -21,11 +21,12 @@ pub enum EditorTool {
     Pixelate,
     Spotlight,
     Bubble,
+    Picture,
     Backdrop,
 }
 
 impl EditorTool {
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 16] = [
         Self::Select,
         Self::Crop,
         Self::Rectangle,
@@ -40,11 +41,15 @@ impl EditorTool {
         Self::Pixelate,
         Self::Spotlight,
         Self::Bubble,
+        Self::Picture,
         Self::Backdrop,
     ];
 
     pub fn creates(self) -> bool {
-        !matches!(self, Self::Select | Self::Crop | Self::Backdrop)
+        !matches!(
+            self,
+            Self::Select | Self::Crop | Self::Picture | Self::Backdrop
+        )
     }
 
     pub fn shortcut(self) -> char {
@@ -63,6 +68,7 @@ impl EditorTool {
             Self::Pixelate => 'x',
             Self::Spotlight => 's',
             Self::Bubble => 'u',
+            Self::Picture => 'i',
             Self::Backdrop => 'd',
         }
     }
@@ -88,6 +94,7 @@ impl EditorTool {
             Self::Pixelate => "pixelate",
             Self::Spotlight => "spotlight",
             Self::Bubble => "bubble",
+            Self::Picture => "picture",
             Self::Backdrop => "backdrop",
         }
     }
@@ -108,6 +115,7 @@ impl EditorTool {
             Self::Pixelate => "grid-four-symbolic",
             Self::Spotlight => "flashlight-symbolic",
             Self::Bubble => "chat-circle-symbolic",
+            Self::Picture => "image-symbolic",
             Self::Backdrop => "selection-background-symbolic",
         }
     }
@@ -128,6 +136,7 @@ impl EditorTool {
             Self::Pixelate => gettext("Pixelate"),
             Self::Spotlight => gettext("Spotlight"),
             Self::Bubble => gettext("Bubble"),
+            Self::Picture => gettext("Image"),
             Self::Backdrop => gettext("Backdrop"),
         }
     }
@@ -153,6 +162,7 @@ impl EditorTool {
             Self::Pixelate => Some(&PIXELATE),
             Self::Spotlight => Some(&SPOTLIGHT),
             Self::Bubble => Some(&BUBBLE),
+            Self::Picture => Some(&PICTURE),
             _ => None,
         }
     }
@@ -171,6 +181,7 @@ impl EditorTool {
             "pixelate" => Some(Self::Pixelate),
             "spotlight" => Some(Self::Spotlight),
             "bubble" => Some(Self::Bubble),
+            "picture" => Some(Self::Picture),
             _ => None,
         }
     }

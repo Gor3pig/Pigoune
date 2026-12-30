@@ -56,9 +56,20 @@ pub(super) fn keep_beside_the_original(
             return Err(LibraryError::AlreadyExists(destination));
         }
         storage_guard::prepare_asset_folder(root, id)?;
+        if is_kept_already(&destination, picture.companion) {
+            continue;
+        }
         cache_guard::write_beside_original(&destination, &picture.content)?;
     }
     Ok(())
+}
+
+fn is_kept_already(file: &Path, companion: Companion) -> bool {
+    let mut content = Vec::new();
+    crate::open_plain_file(file)
+        .and_then(|mut file| std::io::Read::read_to_end(&mut file, &mut content))
+        .is_ok()
+        && companion.describes(&content)
 }
 
 pub(super) fn keep_in_staging(

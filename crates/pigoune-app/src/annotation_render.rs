@@ -119,7 +119,7 @@ pub struct Draw<'a> {
 
 type Renderer = fn(&gtk::Snapshot, &Shape, &Draw);
 
-const RENDERERS: [(&str, Renderer); 12] = [
+const RENDERERS: [(&str, Renderer); 13] = [
     ("rectangle", draw_rectangle),
     ("ellipse", draw_ellipse),
     ("line", draw_line),
@@ -132,6 +132,7 @@ const RENDERERS: [(&str, Renderer); 12] = [
     ("pixelate", draw_pixelate),
     ("spotlight", draw_spotlight),
     ("bubble", draw_bubble),
+    ("picture", draw_picture),
 ];
 
 #[cfg(test)]
@@ -365,6 +366,23 @@ fn draw_rectangle(snapshot: &gtk::Snapshot, shape: &Shape, _draw: &Draw) {
             draw_closed_ink(snapshot, shape, &ink_rectangle(bounds, radius, shape.nib()));
         }
     }
+}
+
+fn draw_picture(snapshot: &gtk::Snapshot, shape: &Shape, draw: &Draw) {
+    let texture = shape
+        .placed_picture()
+        .zip(draw.scene)
+        .and_then(|(file, scene)| scene.backdrop.companions.texture_of(file));
+    let (Some(texture), Some(place)) = (texture, box_of(shape)) else {
+        return;
+    };
+    snapshot.push_opacity(f64::from(shape.number("opacity")));
+    snapshot.append_scaled_texture(
+        texture,
+        gsk::ScalingFilter::Trilinear,
+        &graphene_rect(place),
+    );
+    snapshot.pop();
 }
 
 fn draw_ellipse(snapshot: &gtk::Snapshot, shape: &Shape, _draw: &Draw) {
