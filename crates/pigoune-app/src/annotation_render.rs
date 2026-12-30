@@ -46,8 +46,17 @@ pub const HANDLE_REACH_PIXELS: f32 = 9.0;
 
 type TileKey = ([u32; 5], u64);
 
+struct Tracing {
+    shape: Shape,
+    ordinal: u32,
+    fonts: u32,
+    node: Option<gsk::RenderNode>,
+    last_used: u64,
+}
+
 #[derive(Default)]
 pub struct PixelCache {
+    tracings: RefCell<Vec<Tracing>>,
     tiles: RefCell<HashMap<TileKey, (gdk::Texture, u64)>>,
     frame: Cell<u64>,
     is_translucent: Cell<Option<bool>>,
@@ -56,6 +65,7 @@ pub struct PixelCache {
 impl PixelCache {
     pub fn clear(&self) {
         self.tiles.borrow_mut().clear();
+        self.tracings.borrow_mut().clear();
         self.is_translucent.set(None);
     }
 
@@ -68,6 +78,9 @@ impl PixelCache {
         self.tiles
             .borrow_mut()
             .retain(|_, (_, last_used)| *last_used == drawn);
+        self.tracings
+            .borrow_mut()
+            .retain(|tracing| tracing.last_used == drawn);
         self.frame.set(drawn + 1);
     }
 
@@ -94,6 +107,41 @@ impl PixelCache {
         }
         tiles.insert(key, (tile.clone(), frame));
         Some(tile)
+    }
+
+    #[cfg(test)]
+    pub fn tracings(&self) -> Vec<usize> {
+        let tracings = self.tracings.borrow();
+        let nodes = tracings.iter().filter_map(|tracing| tracing.node.as_ref());
+        nodes.map(|node| node.as_ptr().addr()).collect()
+    }
+
+    fn tracing(
+        &self,
+        shape: &Shape,
+        draw: &Draw,
+        trace: impl FnOnce(&gtk::Snapshot),
+    ) -> Option<gsk::RenderNode> {
+        let (frame, fonts) = (self.frame.get(), draw.pango.serial());
+        let mut tracings = self.tracings.borrow_mut();
+        let known = tracings.iter_mut().find(|known| {
+            known.ordinal == draw.ordinal && known.fonts == fonts && known.shape == *shape
+        });
+        if let Some(known) = known {
+            known.last_used = frame;
+            return known.node.clone();
+        }
+        let snapshot = gtk::Snapshot::new();
+        trace(&snapshot);
+        let node = snapshot.to_node();
+        tracings.push(Tracing {
+            shape: shape.clone(),
+            ordinal: draw.ordinal,
+            fonts,
+            node: node.clone(),
+            last_used: frame,
+        });
+        node
     }
 
     fn is_translucent(&self, texture: &gdk::Texture) -> bool {
@@ -704,17 +752,31 @@ pub fn append_shape(
         ordinal,
         scene,
     };
-    let turned = turn_around_pivot(snapshot, shape, context);
-    if shape.toggle("shadow") && shape.choice("shadow_style") != "hard" {
-        snapshot.push_shadow(&[drop_shadow(scene)]);
-        renderer(snapshot, shape, &draw);
-        snapshot.pop();
-    } else {
-        renderer(snapshot, shape, &draw);
+    let trace = |snapshot: &gtk::Snapshot| {
+        let turned = turn_around_pivot(snapshot, shape, context);
+        if shape.toggle("shadow") && shape.choice("shadow_style") != "hard" {
+            snapshot.push_shadow(&[drop_shadow(scene)]);
+            renderer(snapshot, shape, &draw);
+            snapshot.pop();
+        } else {
+            renderer(snapshot, shape, &draw);
+        }
+        if turned {
+            snapshot.restore();
+        }
+    };
+    match scene.filter(|_| !depends_on_pixels(shape)) {
+        Some(scene) => {
+            if let Some(node) = scene.backdrop.cache.tracing(shape, &draw, trace) {
+                snapshot.append_node(&node);
+            }
+        }
+        None => trace(snapshot),
     }
-    if turned {
-        snapshot.restore();
-    }
+}
+
+fn depends_on_pixels(shape: &Shape) -> bool {
+    covers_what_lies_below(shape) || matches!(shape.kind.as_str(), "spotlight" | "picture")
 }
 
 fn turn_around_pivot(snapshot: &gtk::Snapshot, shape: &Shape, context: &pango::Context) -> bool {

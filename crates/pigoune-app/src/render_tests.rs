@@ -2639,6 +2639,42 @@ fn near_enough(one: [u8; 4], other: [u8; 4]) -> bool {
     near(one, other, 2)
 }
 
+fn an_annotation_that_does_not_change_is_traced_once(rig: &Rig) {
+    let rig = Rig {
+        renderer: rig.renderer.clone(),
+        context: rig.context.clone(),
+        texture: rig.texture.clone(),
+        cache: PixelCache::default(),
+        companions: CompanionPictures::default(),
+    };
+    let still = [
+        boxed("rectangle", 5.0, 5.0, 40.0, 20.0, &[]),
+        boxed(
+            "ellipse",
+            60.0,
+            5.0,
+            40.0,
+            20.0,
+            &[("shadow", Value::from(true))],
+        ),
+    ];
+    let draw = |left: f32| {
+        rig.cache.start_a_frame();
+        let mut shapes = still.to_vec();
+        shapes.push(boxed("rectangle", left, 40.0, 30.0, 20.0, &[]));
+        annotation_export::final_texture(&rig.backdrop(), &document(shapes), &rig.context)
+            .expect("drawn");
+        rig.cache.tracings()
+    };
+    let first = draw(10.0);
+    assert_eq!(first.len(), 3);
+    for step in 1_u8..20 {
+        let next = draw(10.0 + f32::from(step));
+        assert_eq!(next[..2], first[..2], "the same drawing serves again");
+        assert!(next.len() <= 4, "{} drawings kept", next.len());
+    }
+}
+
 fn a_blur_being_moved_keeps_no_trace_of_its_former_places(rig: &Rig) {
     let rig = Rig {
         renderer: rig.renderer.clone(),
@@ -2711,6 +2747,7 @@ fn a_blur_takes_no_white_from_cells_outside_the_image(rig: &Rig) {
 fn masks_are_opaque_and_cheap(rig: &Rig) {
     a_blur_takes_no_white_from_cells_outside_the_image(rig);
     a_mask_draws_no_light_outline_on_a_dark_area(rig);
+    an_annotation_that_does_not_change_is_traced_once(rig);
     a_blur_being_moved_keeps_no_trace_of_its_former_places(rig);
     a_pixelation_hides_everything_up_to_the_edges_of_the_image(rig);
     a_pixelation_far_larger_than_the_image_still_hides_it(rig);

@@ -74,11 +74,21 @@ fn page<'a>(
 }
 
 fn paint_picture_itself(snapshot: &gtk::Snapshot, texture: &gdk::Texture) {
-    snapshot.append_scaled_texture(
-        texture,
-        gsk::ScalingFilter::Nearest,
-        &graphene::Rect::new(0.0, 0.0, pixels(texture.width()), pixels(texture.height())),
-    );
+    snapshot.append_scaled_texture(texture, gsk::ScalingFilter::Nearest, &extent_of(texture));
+}
+
+fn paint_reduced_picture(
+    snapshot: &gtk::Snapshot,
+    texture: &gdk::Texture,
+    shown: &graphene::Rect,
+    scale: f32,
+) {
+    let place = seen_at(&extent_of(texture), shown, scale);
+    snapshot.append_scaled_texture(texture, gsk::ScalingFilter::Trilinear, &place);
+}
+
+fn extent_of(texture: &gdk::Texture) -> graphene::Rect {
+    graphene::Rect::new(0.0, 0.0, pixels(texture.width()), pixels(texture.height()))
 }
 
 pub fn blurred_capture(
@@ -203,16 +213,22 @@ impl Composition {
         let Some(texture) = page.backdrop.map(|backdrop| backdrop.texture) else {
             return;
         };
+        let is_reduced = scale < 1.0;
         let enter = |snapshot: &gtk::Snapshot| {
-            if scale < 1.0 {
+            if is_reduced {
                 snapshot.scale(scale, scale);
             }
             snapshot.translate(&graphene::Point::new(-shown.x(), -shown.y()));
         };
         let capture = seen_at(&self.capture_on_the_image(), shown, scale);
         let Some(outline) = self.outline(&capture, scale) else {
+            if is_reduced {
+                paint_reduced_picture(snapshot, texture, shown, scale);
+            }
             enter(snapshot);
-            paint_picture_itself(snapshot, texture);
+            if !is_reduced {
+                paint_picture_itself(snapshot, texture);
+            }
             page.append(snapshot);
             return;
         };
@@ -222,8 +238,15 @@ impl Composition {
         let Some(edge) = self.edge(&outline, texture, &enter, scale, &behind) else {
             return;
         };
+        if is_reduced {
+            push_outline(snapshot, &outline);
+            paint_reduced_picture(snapshot, texture, shown, scale);
+            snapshot.pop();
+        }
         page.append_around(snapshot, &edge, |snapshot| {
-            paint_picture_itself(snapshot, texture);
+            if !is_reduced {
+                paint_picture_itself(snapshot, texture);
+            }
         });
     }
 

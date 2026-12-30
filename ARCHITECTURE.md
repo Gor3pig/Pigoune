@@ -200,6 +200,10 @@ to change it.
     pixelation stays an annotation like the others: it can be moved, changed, hidden and undone at
     any time, and a hidden one is only reported when the image leaves Pigoune (a dialog before a
     copy, an export or an opening with another application, a refusal to drag it out; see below).
+  - **Still annotations.** The drawing of an annotation that depends on nothing below it is kept from
+    one frame to the next in the `PixelCache` and dropped as soon as a frame does without it. GTK
+    keeps a picture of every path it meets for a while: tracing all of them again at each frame
+    filled the memory with identical pictures.
   - **The final image.** The final image (`annotation_export.rs`) replays the same drawing on the
     untouched image: the crop picks the region, and the result is rendered and read back tile by
     tile (`tiled_render.rs`, 2048 pixels at most; a yielding variant keeps the window responsive for
