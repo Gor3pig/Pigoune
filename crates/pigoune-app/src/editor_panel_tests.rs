@@ -675,6 +675,42 @@ pub fn a_tool_keeps_its_settings_on_the_next_image() {
     assert!(!editor.needs_saving(), "a setting is not an annotation");
 }
 
+fn titles_of_the_sliders(editor: &PigouneEditor) -> Vec<String> {
+    editor
+        .imp()
+        .option_rows
+        .borrow()
+        .iter()
+        .filter_map(|row| row.widget.downcast_ref::<adw::ActionRow>())
+        .map(|row| row.title().replace('\u{2007}', ""))
+        .filter(|title| title.contains("<span"))
+        .collect()
+}
+
+pub fn the_value_of_a_slider_stands_next_to_its_name() {
+    let _ = adw::init();
+    let _ = gtk::gio::resources_register_include!("pigoune.gresource");
+    let editor: PigouneEditor = glib::Object::new();
+    editor.open_texture(&texture());
+    draw_a_rectangle(&editor);
+    let shows = |name: &str, value: &str| {
+        titles_of_the_sliders(&editor)
+            .iter()
+            .any(|title| title.starts_with(name) && title.contains(&format!(">{value}<")))
+    };
+    assert!(shows("Opacity", "100%") && shows("Thickness", "6\u{a0}px"));
+
+    editor.apply_option("opacity", &Value::from(0.98));
+    editor.after_edit();
+    assert!(shows("Opacity", "98%"));
+
+    assert!(editor.undo());
+    assert!(shows("Opacity", "100%"), "undoing shows the former value");
+
+    editor.choose_tool(EditorTool::Steps);
+    assert!(shows("Badge Size", "48\u{a0}px"), "the width of the badge");
+}
+
 pub fn a_setting_changed_on_an_annotation_serves_the_next_one() {
     let _ = adw::init();
     let _ = gtk::gio::resources_register_include!("pigoune.gresource");

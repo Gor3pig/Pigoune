@@ -765,6 +765,7 @@ Chaque outil de dessin garde les derniers réglages utilisés, d’une image à 
 
 - **Type de trait** choisit un trait continu, en tirets ou pointillé, pour les rectangles, ellipses, lignes, bulles, le crayon et les flèches à tige régulière.
 - **Aspect du tracé** (Précis, Esquissé ou Très esquissé) donne aux rectangles, ellipses, lignes, flèches et bulles l’allure d’un dessin fait à la main. Rectangles, ellipses, lignes et bulles sont tracés comme au feutre : un trait qui s’épaissit et s’affine, avec un second plus fin quand le trait est continu ; une flèche tremble seulement un peu.
+- La valeur d’un curseur est écrite à côté de son nom, par exemple **Opacité 98 %**.
 - Une forme garde le même tracé à chaque ouverture, et sa copie est identique à l’original.
 - Les flèches peuvent être régulières ou effilées. Une flèche avec une pointe aux deux extrémités est toujours régulière.
 - Un réglage qui ne changerait rien n’est pas affiché : par exemple, **Taille de la pointe** disparaît quand la flèche n’a pas de pointe.

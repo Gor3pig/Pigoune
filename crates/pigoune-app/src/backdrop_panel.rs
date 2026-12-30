@@ -12,7 +12,7 @@ use pigoune_core::annotations::{
 use crate::backdrop_styles::{BackdropStyles, StyleEvent};
 use crate::backdrop_swatches::{BackdropSwatches, PictureSwatches};
 use crate::frame_menu::FrameMenu;
-use crate::gesture_slider::{self, GestureSlider, SliderEvent};
+use crate::gesture_slider::{self, GestureSlider, SliderEvent, SliderUnit};
 
 const MATCHED: &str = "matched";
 const PICTURE: &str = "picture";
@@ -272,12 +272,13 @@ fn plain_row(child: &impl IsA<gtk::Widget>) -> gtk::ListBoxRow {
 
 fn slider(
     title: &str,
+    unit: SliderUnit,
     largest: u32,
     notify: &Notify,
     change: fn(u32) -> BackdropChange,
 ) -> GestureSlider {
     let notify = notify.clone();
-    gesture_slider::new(title, (0.0, f64::from(largest)), 0.0, move |event| {
+    gesture_slider::new(title, unit, (0.0, f64::from(largest)), 0.0, move |event| {
         notify(match event {
             SliderEvent::Begin => BackdropEvent::SeriesBegin,
             SliderEvent::End => BackdropEvent::SeriesEnd,
@@ -454,18 +455,21 @@ impl BackdropPanel {
         [
             slider(
                 &gettext("Margin"),
+                SliderUnit::Percent,
                 LARGEST_MARGIN,
                 notify,
                 BackdropChange::Margin,
             ),
             slider(
                 &gettext("Rounded Corners"),
+                SliderUnit::None,
                 LARGEST_CORNERS,
                 notify,
                 BackdropChange::Corners,
             ),
             slider(
                 &gettext("Shadow"),
+                SliderUnit::Percent,
                 STRONGEST_SHADOW,
                 notify,
                 BackdropChange::Shadow,

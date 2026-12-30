@@ -7,6 +7,7 @@ crates/pigoune-app/src/application.rs
 crates/pigoune-app/src/backdrop_panel.rs
 crates/pigoune-app/src/editor_backdrop.rs
 crates/pigoune-app/src/frame_menu.rs
+crates/pigoune-app/src/gesture_slider.rs
 crates/pigoune-app/src/list_columns.rs
 crates/pigoune-app/src/list_columns_menu.rs
 crates/pigoune-app/src/list_footer.rs

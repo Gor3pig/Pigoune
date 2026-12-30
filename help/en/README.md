@@ -765,6 +765,7 @@ Every drawing tool keeps the last settings you used, from one image to the next,
 
 - **Line Type** chooses a solid, dashed or dotted stroke, for rectangles, ellipses, lines, bubbles, the pen and arrows with an even shaft.
 - **Hand-Drawn Look** (Precise, Sketchy or Very Sketchy) gives rectangles, ellipses, lines, arrows and speech bubbles the look of a drawing made by hand. Rectangles, ellipses, lines and bubbles are drawn as if with a felt-tip pen: a stroke that swells and thins out, with a finer second one when the line is solid; an arrow only trembles slightly.
+- The value of a slider is written next to its name, for example **Opacity 98%**.
 - A shape keeps the same look every time you open it, and a copy looks exactly like the original.
 - Arrows can be even or tapered. An arrow with a head at both ends is always even.
 - A setting that would change nothing is not shown: for example, **Arrowhead Size** disappears when the arrow has no head.

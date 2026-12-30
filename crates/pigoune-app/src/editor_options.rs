@@ -8,7 +8,7 @@ use pigoune_core::annotations::{
 };
 
 use crate::editor_palette;
-use crate::gesture_slider::{self, GestureSlider, SliderEvent};
+use crate::gesture_slider::{self, GestureSlider, SliderEvent, SliderUnit};
 
 #[derive(Debug, Clone)]
 pub enum OptionEvent {
@@ -171,6 +171,16 @@ fn build_row(spec: &'static OptionSpec, names_its_palette: bool, notify: &Notify
     }
 }
 
+fn unit_of(spec: &OptionSpec) -> SliderUnit {
+    match (spec.id, spec.kind) {
+        (_, OptionKind::Opacity) => SliderUnit::Percent,
+        ("rotation", _) => SliderUnit::Degrees,
+        ("curve", _) => SliderUnit::None,
+        ("size", _) => SliderUnit::PixelsAcross,
+        _ => SliderUnit::Pixels,
+    }
+}
+
 fn title_of(spec: &OptionSpec) -> String {
     option_label(spec.id).unwrap_or_else(|| spec.id.to_owned())
 }
@@ -278,6 +288,7 @@ fn slider_row(
     let sender = notify.clone();
     let slider = gesture_slider::new(
         &title_of(spec),
+        unit_of(spec),
         (f64::from(min), f64::from(max)),
         f64::from(default),
         move |event| {
