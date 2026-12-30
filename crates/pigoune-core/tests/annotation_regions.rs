@@ -222,6 +222,7 @@ fn scenario_six_after_a_crop_regions_keep_their_coordinates() {
 #[test]
 fn scenario_seven_grabbing_works_at_every_zoom() {
     for reach in [36.0_f32, 9.0, 1.125] {
+        let move_by = reach.max(10.0);
         for kind in REGION_KINDS {
             let mut session = EditSession::new(AnnotationDocument::default());
             let id = session.add(boxed(kind, 100.0, 100.0, 400.0, 300.0));
@@ -232,24 +233,30 @@ fn scenario_seven_grabbing_works_at_every_zoom() {
                 Tool::Select,
                 reach,
                 point(300.0, 250.0),
-                point(310.0, 250.0),
+                point(300.0 + move_by, 250.0),
             );
-            assert!(near(bounds(&session, id).x, 110.0), "{kind} at {reach}");
+            assert!(
+                near(bounds(&session, id).x, 100.0 + move_by),
+                "{kind} at {reach}"
+            );
 
             session.select(None);
             drag_with(
                 &mut session,
                 drawing(kind),
                 reach,
-                point(110.0 + reach * 0.5, 250.0),
-                point(110.0 + reach * 0.5 + 40.0, 330.0),
+                point(100.0 + move_by + reach * 0.5, 250.0),
+                point(100.0 + move_by + reach * 0.5 + 40.0, 330.0),
             );
             assert_eq!(
                 session.count(),
                 2,
                 "a drawing tool draws: {kind} at {reach}"
             );
-            assert!(near(bounds(&session, id).x, 110.0), "{kind} at {reach}");
+            assert!(
+                near(bounds(&session, id).x, 100.0 + move_by),
+                "{kind} at {reach}"
+            );
         }
     }
 }

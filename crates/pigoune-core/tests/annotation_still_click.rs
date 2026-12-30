@@ -1,6 +1,6 @@
 use pigoune_core::annotations::{
     AnnotationDocument, EditSession, Geometry, Interaction, Options, Point, Rect, Shape, Snapping,
-    Tool, arrow_curve_control, hit,
+    Tool, arrow_curve_control, definition, hit,
 };
 use serde_json::json;
 
@@ -168,5 +168,124 @@ fn both_heads_of_a_curved_arrow_are_where_they_are_drawn() {
             corner.y + dy * 1.0 + (tip.y - corner.y) * 0.05,
         );
         assert!(hit(&arrow, inside, 1.0), "the head at {tip:?} is grabbed");
+    }
+}
+
+const REACH_AT_A_THIRD: f32 = 27.0;
+
+fn gesture(interaction: &mut Interaction, session: &mut EditSession, tool: Tool, path: &[Point]) {
+    let options = match tool {
+        Tool::Draw(sheet) => Options::defaults(sheet.options),
+        _ => Options::new(),
+    };
+    interaction.press(session, tool, &options, path[0], REACH_AT_A_THIRD);
+    for step in &path[1..] {
+        interaction.drag(session, *step);
+    }
+    interaction.release(session, path[path.len() - 1]);
+}
+
+fn drawing(kind: &str) -> Tool {
+    Tool::Draw(definition(kind).expect("tool"))
+}
+
+#[test]
+fn a_shaking_click_never_moves_an_object() {
+    let mut session = EditSession::new(AnnotationDocument::default());
+    session.add(rectangle(400.0));
+    let near = session.add(rectangle(397.0));
+    session.mark_saved();
+
+    gesture(
+        &mut snapping_interaction(),
+        &mut session,
+        Tool::Select,
+        &[
+            point(450.0, 230.0),
+            point(453.0, 232.0),
+            point(455.0, 228.0),
+        ],
+    );
+
+    assert_eq!(session.selected(), Some(near));
+    assert!((left_of(&session, near) - 397.0).abs() < f32::EPSILON);
+    assert!(!session.is_modified());
+}
+
+#[test]
+fn a_shaking_click_never_resizes_nor_turns_an_object() {
+    let mut session = EditSession::new(AnnotationDocument::default());
+    let id = session.add(rectangle(300.0));
+    session.select(Some(id));
+    session.mark_saved();
+
+    for start in [point(300.0, 200.0), point(350.0, 119.0)] {
+        gesture(
+            &mut Interaction::new(),
+            &mut session,
+            Tool::Select,
+            &[start, point(start.x + 6.0, start.y + 4.0)],
+        );
+        assert!(!session.is_modified(), "{start:?}");
+    }
+}
+
+#[test]
+fn a_move_starts_from_the_place_that_was_pressed() {
+    let mut session = EditSession::new(AnnotationDocument::default());
+    let id = session.add(rectangle(300.0));
+
+    gesture(
+        &mut Interaction::new(),
+        &mut session,
+        Tool::Select,
+        &[
+            point(350.0, 230.0),
+            point(355.0, 230.0),
+            point(362.0, 230.0),
+            point(351.0, 230.0),
+        ],
+    );
+
+    assert!((left_of(&session, id) - 301.0).abs() < f32::EPSILON);
+}
+
+#[test]
+fn a_shaking_click_draws_no_shape_in_an_image_shown_small() {
+    for kind in ["rectangle", "ellipse", "line", "arrow", "blur", "bubble"] {
+        let mut session = EditSession::new(AnnotationDocument::default());
+        let mut interaction = Interaction::new();
+
+        gesture(
+            &mut interaction,
+            &mut session,
+            drawing(kind),
+            &[point(100.0, 100.0), point(104.0, 105.0)],
+        );
+        assert_eq!(session.count(), 0, "{kind}");
+
+        gesture(
+            &mut interaction,
+            &mut session,
+            drawing(kind),
+            &[point(100.0, 100.0), point(112.0, 110.0)],
+        );
+        assert_eq!(session.count(), 1, "{kind}");
+    }
+}
+
+#[test]
+fn small_strokes_and_steps_are_still_drawn_in_an_image_shown_small() {
+    for kind in ["pen", "highlighter", "step"] {
+        let mut session = EditSession::new(AnnotationDocument::default());
+
+        gesture(
+            &mut Interaction::new(),
+            &mut session,
+            drawing(kind),
+            &[point(100.0, 100.0), point(104.0, 105.0)],
+        );
+
+        assert_eq!(session.count(), 1, "{kind}");
     }
 }

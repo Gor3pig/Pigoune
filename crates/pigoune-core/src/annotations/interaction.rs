@@ -4,8 +4,10 @@ use super::session::EditSession;
 use super::snapping::{self, Guide, Snapping};
 use super::tools::{GeometryKind, ToolDefinition};
 
-const ROTATION_STEP: f32 = 15.0;
 use super::{Options, Point, Rect, Shape};
+
+const ROTATION_STEP: f32 = 15.0;
+const STILL_SHARE_OF_REACH: f32 = 1.0 / 3.0;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Tool {
@@ -67,6 +69,7 @@ pub struct Interaction {
     state: State,
     pending: Option<Shape>,
     still_at: Option<Point>,
+    still_radius: f32,
     constrained: bool,
     temporary_select: bool,
     snapping: Option<Snapping>,
@@ -79,6 +82,7 @@ impl Default for Interaction {
             state: State::Idle,
             pending: None,
             still_at: None,
+            still_radius: 0.0,
             constrained: false,
             temporary_select: false,
             snapping: None,
@@ -163,6 +167,7 @@ impl Interaction {
     ) -> bool {
         self.cancel(session);
         session.settle_open_gesture();
+        self.still_radius = reach * STILL_SHARE_OF_REACH;
         if self.acts_as_select(tool) {
             self.still_at = Some(point);
             return self.press_select(session, point, reach);
@@ -217,7 +222,11 @@ impl Interaction {
     }
 
     pub fn drag(&mut self, session: &mut EditSession, point: Point) {
-        if self.still_at == Some(point) {
+        let still_radius = self.still_radius;
+        if self
+            .still_at
+            .is_some_and(|start| farthest_side(start, point) < still_radius || start == point)
+        {
             return;
         }
         self.still_at = None;
@@ -244,7 +253,9 @@ impl Interaction {
                     } else {
                         point
                     };
-                    self.pending = geometry::shape_from_drag(definition, *from, end, options);
+                    self.pending = (farthest_side(*from, end) >= still_radius)
+                        .then(|| geometry::shape_from_drag(definition, *from, end, options))
+                        .flatten();
                 }
             }
             State::Moving {
@@ -369,6 +380,10 @@ impl Interaction {
             CursorKind::Default
         }
     }
+}
+
+fn farthest_side(from: Point, to: Point) -> f32 {
+    (to.x - from.x).abs().max((to.y - from.y).abs())
 }
 
 fn angle_to(pivot: Point, point: Point) -> f32 {
