@@ -209,7 +209,8 @@ impl Drop for Shown {
 pub fn every_overflow_test(renderer: &gsk::Renderer) {
     an_annotation_dragged_over_the_margin_shows_there(renderer);
     what_is_drawn_in_the_margin_shows_while_it_is_drawn(renderer);
-    a_mask_being_drawn_cuts_what_it_covers_at_once(renderer);
+    a_mask_being_drawn_leaves_the_margin_as_it_is(renderer);
+    a_mask_drawn_in_the_margin_hides_what_is_there(renderer);
     the_editor_shows_what_the_result_shows(renderer);
     nothing_is_drawn_outside_the_margin(renderer);
 }
@@ -271,29 +272,72 @@ fn what_is_drawn_in_the_margin_shows_while_it_is_drawn(renderer: &gsk::Renderer)
     );
 }
 
-fn a_mask_being_drawn_cuts_what_it_covers_at_once(renderer: &gsk::Renderer) {
+fn a_mask_being_drawn_leaves_the_margin_as_it_is(renderer: &gsk::Renderer) {
     let shown = Shown::new(document(
         plain_backdrop(),
         None,
         vec![block("rectangle", -40.0, 60.0, 120.0, 40.0)],
     ));
-    let in_the_margin = |photo: &Photo| photo.red_places().iter().any(|(x, _)| *x < MARGIN - 1);
-    assert!(in_the_margin(&shown.on_screen(renderer)));
+    let in_the_margin = |photo: &Photo| {
+        let places = photo.red_places();
+        places.iter().filter(|(x, _)| *x < MARGIN - 1).count()
+    };
+    let before = in_the_margin(&shown.on_screen(renderer));
+    assert!(before > 100, "{before}");
     shown.editor.choose_tool(EditorTool::Blur);
     let at = |x: f64, y: f64| crate::zoom_math::Point { x, y };
     shown
         .editor
-        .handle_pointer(PointerEvent::Press(at(60.0, 40.0)));
+        .handle_pointer(PointerEvent::Press(at(0.0, 40.0)));
     shown
         .editor
         .handle_pointer(PointerEvent::Drag(at(120.0, 120.0)));
-    assert!(!in_the_margin(&shown.on_screen(renderer)), "while drawing");
+    let during = in_the_margin(&shown.on_screen(renderer));
+    assert!(during >= before / 2, "while drawing: {during}");
     shown
         .editor
         .handle_pointer(PointerEvent::Release(at(120.0, 120.0)));
     shown.select_nothing();
-    assert!(!in_the_margin(&shown.on_screen(renderer)), "once drawn");
-    assert!(!in_the_margin(&shown.result()), "in the result");
+    let after = in_the_margin(&shown.on_screen(renderer));
+    assert!(after >= before, "once drawn: {before} {after}");
+    assert_eq!(in_the_margin(&shown.result()), after, "in the result");
+}
+
+fn a_mask_drawn_in_the_margin_hides_what_is_there(renderer: &gsk::Renderer) {
+    for tool in [EditorTool::Blur, EditorTool::Pixelate] {
+        let shown = Shown::new(document(
+            plain_backdrop(),
+            None,
+            vec![
+                block("rectangle", -60.0, 98.0, 40.0, 2.0)
+                    .with_option("width", number_to_value(1.0)),
+                badge(200.0, 100.0),
+            ],
+        ));
+        let in_the_margin = |photo: &Photo| {
+            let places = photo.red_places();
+            places.iter().filter(|(x, _)| *x < MARGIN - 1).count()
+        };
+        assert!(in_the_margin(&shown.result()) > 70);
+        shown.editor.choose_tool(tool);
+        shown.drag((-76.0, 50.0), (-4.0, 150.0));
+        shown.select_nothing();
+        assert_eq!(
+            shown
+                .editor
+                .imp()
+                .drawing
+                .borrow()
+                .session
+                .document()
+                .objects
+                .len(),
+            3
+        );
+        let left = in_the_margin(&shown.on_screen(renderer));
+        let in_the_result = in_the_margin(&shown.result());
+        assert_eq!((left, in_the_result), (0, 0));
+    }
 }
 
 fn the_editor_shows_what_the_result_shows(renderer: &gsk::Renderer) {
@@ -322,12 +366,15 @@ fn the_editor_shows_what_the_result_shows(renderer: &gsk::Renderer) {
     ];
     for (index, (dressing, crop)) in scenes.into_iter().enumerate() {
         let shapes = vec![
+            block("spotlight", 330.0, 10.0, 110.0, 60.0),
             badge(0.0, 100.0),
             badge(40.0, 60.0),
             badge(200.0, 20.0),
             block("rectangle", 300.0, 140.0, 140.0, 40.0),
             block("blur", 180.0, 90.0, 60.0, 40.0),
             badge(210.0, 230.0),
+            block("blur", -40.0, 150.0, 90.0, 40.0),
+            block("pixelate", 60.0, -30.0, 60.0, 50.0),
         ];
         let shown = Shown::new(document(dressing, crop, shapes));
         shown.editor.choose_tool(EditorTool::Backdrop);
@@ -335,7 +382,7 @@ fn the_editor_shows_what_the_result_shows(renderer: &gsk::Renderer) {
         shown.editor.imp().zoom_view.show_actual_size();
         let (screen, result) = (shown.on_screen(renderer), shown.result());
         let apart = screen.differences(&result);
-        assert!(apart < 2000, "scene {index}: {apart} pixels apart");
+        assert!(apart < 2500, "scene {index}: {apart} pixels apart");
         let (on_screen, in_the_result) = (screen.red_places(), result.red_places());
         assert!(
             on_screen.len().abs_diff(in_the_result.len()) < in_the_result.len() / 25 + 20,

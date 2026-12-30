@@ -31,6 +31,9 @@ const SELECTION_COLOR: (f32, f32, f32) = (0.21, 0.52, 0.89);
 const UNDERLINE_COLOR: gdk::RGBA = gdk::RGBA::new(1.0, 1.0, 1.0, 0.7);
 const GUIDE_COLOR: (f32, f32, f32) = (0.93, 0.22, 0.55);
 const BLUR_REACH_PER_RADIUS: f32 = 2.0;
+const BLUR_STEPS_PER_RADIUS: f32 = 8.0;
+const LONGEST_BLUR_STEP: f32 = 8.0;
+const HAIR: f32 = 0.01;
 const SELECTION_PADDING: f32 = 6.0;
 const SELECTION_DASH: [f32; 2] = [5.0, 4.0];
 const CROP_LINE_WIDTH: f32 = 2.0;
@@ -54,6 +57,10 @@ impl PixelCache {
     pub fn clear(&self) {
         self.tiles.borrow_mut().clear();
         self.is_translucent.set(None);
+    }
+
+    pub fn forget_the_tiles(&self) {
+        self.tiles.borrow_mut().clear();
     }
 
     pub fn start_a_frame(&self) {
@@ -221,6 +228,28 @@ pub struct Edge<'a> {
     pub on_the_image: gsk::RoundedRect,
     pub picture: (u32, u32),
     pub enter: &'a dyn Fn(&gtk::Snapshot),
+    pub scale: f32,
+    pub behind: &'a Behind<'a>,
+}
+
+type PaintBehind<'a> = Box<dyn Fn(&gtk::Snapshot, &Seen) + 'a>;
+
+pub struct Behind<'a> {
+    pub paint: PaintBehind<'a>,
+    pub room: graphene::Rect,
+    pub is_clear: bool,
+    pub signature: u64,
+}
+
+pub struct Part {
+    pub area: graphene::Rect,
+    pub scale: f32,
+    pub reach: f32,
+}
+
+pub struct Seen<'a> {
+    pub part: &'a Part,
+    pub shown: Option<graphene::Rect>,
 }
 
 impl Page<'_> {
@@ -237,6 +266,16 @@ impl Page<'_> {
         edge: &Edge,
         picture: impl Fn(&gtk::Snapshot),
     ) {
+        self.append_the_first(self.document.objects.len() + 1, snapshot, edge, &picture);
+    }
+
+    fn append_the_first(
+        &self,
+        count: usize,
+        snapshot: &gtk::Snapshot,
+        edge: &Edge,
+        picture: &dyn Fn(&gtk::Snapshot),
+    ) {
         let open = || {
             push_outline(snapshot, edge.shown);
             snapshot.save();
@@ -249,7 +288,7 @@ impl Page<'_> {
         open();
         picture(snapshot);
         let mut is_open = true;
-        for index in 0..=self.document.objects.len() {
+        for index in 0..count {
             if let Some(node) = self.beyond(edge, index) {
                 if is_open {
                     close();
@@ -274,27 +313,54 @@ impl Page<'_> {
 
     pub fn bounds_beyond(&self, edge: &Edge) -> Option<graphene::Rect> {
         (0..=self.document.objects.len())
-            .filter_map(|index| self.beyond(edge, index))
-            .map(|node| node.bounds())
+            .filter_map(|index| match self.mask_at(index) {
+                Some(mask) => self.reach_of_a_mask(edge, index, mask),
+                None if self.is_a_spotlight(index) => Some(edge.behind.room),
+                None => Some(self.beyond(edge, index)?.bounds()),
+            })
             .reduce(|all, bounds| all.union(&bounds))
     }
 
+    fn is_a_spotlight(&self, index: usize) -> bool {
+        self.shape_at(index)
+            .is_some_and(|shape| shape.kind == "spotlight")
+    }
+
+    fn shape_at(&self, index: usize) -> Option<&Shape> {
+        match self.document.objects.get(index) {
+            Some(object) => object.shape().filter(|_| object.is_rendered()),
+            None => self.being_drawn,
+        }
+    }
+
+    fn mask_at(&self, index: usize) -> Option<&Shape> {
+        self.shape_at(index).filter(|shape| shape.hides_content())
+    }
+
+    fn may_overflow(&self, edge: &Edge, index: usize) -> bool {
+        if index < self.document.objects.len() {
+            let overflow = Overflow {
+                document: self.document,
+                picture: Some(edge.picture),
+                measure: &|shape| measure_text(self.context, shape),
+            };
+            return overflow.allows(index);
+        }
+        self.document.shown_dressing().is_some()
+            && self
+                .being_drawn
+                .is_some_and(|shape| shape.definition().is_some())
+    }
+
     fn beyond(&self, edge: &Edge, index: usize) -> Option<gsk::RenderNode> {
-        let overflow = Overflow {
-            document: self.document,
-            picture: Some(edge.picture),
-            measure: &|shape| measure_text(self.context, shape),
-            being_drawn: self.being_drawn,
-        };
-        let may_overflow = if index < self.document.objects.len() {
-            overflow.allows(index)
-        } else {
-            self.document.shown_dressing().is_some()
-                && self
-                    .being_drawn
-                    .is_some_and(|shape| !shape.belongs_to_the_image())
-        };
-        if !may_overflow {
+        if let Some(mask) = self.mask_at(index) {
+            self.reach_of_a_mask(edge, index, mask)?;
+            return self.mask_over_the_margin(edge, index, mask);
+        }
+        if self.is_a_spotlight(index) {
+            return self.veil_over_the_canvas(edge, index, self.shape_at(index)?);
+        }
+        if !self.may_overflow(edge, index) {
             return None;
         }
         let alone = gtk::Snapshot::new();
@@ -302,6 +368,253 @@ impl Page<'_> {
         alone
             .to_node()
             .filter(|node| !edge.on_the_image.contains_rect(node.bounds()))
+    }
+
+    fn reach_of_a_mask(&self, edge: &Edge, index: usize, mask: &Shape) -> Option<graphene::Rect> {
+        let covered = graphene_rect(rotated_bounds(mask, None)?);
+        let image = edge.on_the_image.bounds().inset_r(-HAIR, -HAIR);
+        let is_over_the_margin = !image.contains_rect(&covered) && self.may_overflow(edge, index);
+        (is_over_the_margin || self.hides_what_leaves_the_image(edge, index, &covered))
+            .then_some(covered)
+    }
+
+    fn hides_what_leaves_the_image(
+        &self,
+        edge: &Edge,
+        upto: usize,
+        covered: &graphene::Rect,
+    ) -> bool {
+        !edge.on_the_image.contains_rect(*covered)
+            && (0..upto)
+                .filter(|index| {
+                    self.shape_at(*index)
+                        .is_some_and(|shape| !covers_what_lies_below(shape))
+                })
+                .filter_map(|index| self.beyond(edge, index))
+                .filter_map(|node| node.bounds().intersection(covered))
+                .any(|hidden| !edge.on_the_image.contains_rect(hidden))
+    }
+
+    fn mask_over_the_margin(
+        &self,
+        edge: &Edge,
+        index: usize,
+        mask: &Shape,
+    ) -> Option<gsk::RenderNode> {
+        let snapshot = gtk::Snapshot::new();
+        if mask.kind == "blur" {
+            self.blur_over_the_margin(&snapshot, edge, index, mask)?;
+        } else if mask.covers_with_one_color() {
+            draw_solid_cover(&snapshot, mask, shape_bounds(mask)?);
+        } else {
+            self.cells_over_the_margin(&snapshot, edge, index, mask)?;
+        }
+        snapshot.to_node()
+    }
+
+    fn blur_over_the_margin(
+        &self,
+        snapshot: &gtk::Snapshot,
+        edge: &Edge,
+        index: usize,
+        mask: &Shape,
+    ) -> Option<()> {
+        let region = shape_bounds(mask)?;
+        let radius = mask.number("radius");
+        let step = (radius / BLUR_STEPS_PER_RADIUS)
+            .max(1.0 / edge.scale)
+            .floor()
+            .clamp(1.0, LONGEST_BLUR_STEP);
+        let reach = radius * BLUR_REACH_PER_RADIUS + step;
+        let around = |area: &graphene::Rect| area.inset_r(-reach, -reach);
+        let covered = graphene_rect(rotated_bounds(mask, None)?);
+        let seen = around(&covered).intersection(&around(&edge.behind.room))?;
+        let (left, top) = (
+            (seen.x() / step).floor() * step,
+            (seen.y() / step).floor() * step,
+        );
+        let steps = |from: f32, to: f32| ((to - from) / step).ceil().max(1.0) * step;
+        let part = Part {
+            area: graphene::Rect::new(
+                left,
+                top,
+                steps(left, seen.x() + seen.width()),
+                steps(top, seen.y() + seen.height()),
+            ),
+            scale: 1.0 / step,
+            reach,
+        };
+        let below = self.everything_below(edge, index, &part)?;
+        push_region_clip(snapshot, mask, region);
+        snapshot.push_blur(f64::from(radius));
+        snapshot.append_scaled_texture(&below, gsk::ScalingFilter::Linear, &part.area);
+        snapshot.pop();
+        snapshot.pop();
+        Some(())
+    }
+
+    fn cells_over_the_margin(
+        &self,
+        snapshot: &gtk::Snapshot,
+        edge: &Edge,
+        index: usize,
+        mask: &Shape,
+    ) -> Option<()> {
+        let region = shape_bounds(mask)?;
+        let cell = mask.number("cell").max(1.0);
+        let whole = rotated_bounds(mask, None)?;
+        let seen = cells_over(whole, cell, &edge.behind.room)?;
+        let cells = |length: f32| (length / cell).ceil().max(1.0) * cell;
+        let part = Part {
+            area: graphene::Rect::new(seen.x, seen.y, cells(seen.width), cells(seen.height)),
+            scale: 1.0 / cell,
+            reach: cell * 2.0,
+        };
+        let below = self.everything_below(edge, index, &part)?;
+        push_region_clip(snapshot, mask, region);
+        snapshot.append_scaled_texture(&below, gsk::ScalingFilter::Nearest, &part.area);
+        snapshot.pop();
+        Some(())
+    }
+
+    fn veil_over_the_canvas(
+        &self,
+        edge: &Edge,
+        index: usize,
+        spot: &Shape,
+    ) -> Option<gsk::RenderNode> {
+        self.document.shown_dressing()?;
+        let region = shape_bounds(spot)?;
+        let (width, height) = (edge.behind.room.width(), edge.behind.room.height());
+        let canvas = edge.behind.room.inset_r(-width, -height);
+        let snapshot = gtk::Snapshot::new();
+        if edge.behind.is_clear {
+            snapshot.push_mask(gsk::MaskMode::Alpha);
+            self.append_what_can_be_dimmed(&snapshot, edge, index);
+            snapshot.pop();
+        }
+        let color = gdk::RGBA::new(0.0, 0.0, 0.0, spot.number("dimming"));
+        let hole = spot_path(spot, region);
+        if self.may_overflow(edge, index) {
+            let veil = gsk::PathBuilder::new();
+            veil.add_rect(&canvas);
+            veil.add_path(&hole);
+            snapshot.append_fill(&veil.to_path(), gsk::FillRule::EvenOdd, &color);
+        } else {
+            snapshot.push_mask(gsk::MaskMode::InvertedAlpha);
+            push_outline(&snapshot, &edge.on_the_image);
+            snapshot.append_fill(&hole, gsk::FillRule::Winding, &gdk::RGBA::BLACK);
+            snapshot.pop();
+            snapshot.pop();
+            snapshot.append_color(&color, &canvas);
+            snapshot.pop();
+        }
+        if edge.behind.is_clear {
+            snapshot.pop();
+        }
+        snapshot.to_node()
+    }
+
+    fn append_what_can_be_dimmed(&self, snapshot: &gtk::Snapshot, edge: &Edge, upto: usize) {
+        let Some(backdrop) = self.backdrop else {
+            return;
+        };
+        let mut document = self.document.clone();
+        document.objects.truncate(upto);
+        document
+            .objects
+            .retain(|object| object.shape().is_none_or(|shape| shape.kind != "spotlight"));
+        let page = Page {
+            document: &document,
+            skipped: self.skipped,
+            being_drawn: None,
+            ..*self
+        };
+        let part = Part {
+            area: edge.behind.room,
+            scale: edge.scale,
+            reach: 0.0,
+        };
+        snapshot.save();
+        snapshot.translate(&graphene::Point::new(part.area.x(), part.area.y()));
+        snapshot.scale(1.0 / part.scale, 1.0 / part.scale);
+        let seen = Seen {
+            part: &part,
+            shown: None,
+        };
+        let picture = |snapshot: &gtk::Snapshot| {
+            if backdrop.cache.is_translucent(backdrop.texture) {
+                append_smoothly(snapshot, backdrop.texture);
+            } else {
+                snapshot.append_color(&gdk::RGBA::BLACK, &whole_texture(backdrop.texture));
+            }
+        };
+        page.paint_everything_below(snapshot, edge, document.objects.len(), &seen, &picture);
+        snapshot.restore();
+    }
+
+    fn everything_below(&self, edge: &Edge, upto: usize, part: &Part) -> Option<gdk::Texture> {
+        let backdrop = self.backdrop?;
+        let scene = self.scene(upto)?;
+        let area = &part.area;
+        let place = Rect {
+            x: area.x(),
+            y: area.y(),
+            width: area.width(),
+            height: area.height(),
+        };
+        let (place, objects) = tile_key(place, part.scale, &scene);
+        let mut hasher = DefaultHasher::new();
+        (objects, edge.behind.signature).hash(&mut hasher);
+        let page = Page {
+            skipped: None,
+            being_drawn: None,
+            ..*self
+        };
+        let most = most_tiles(&scene);
+        backdrop.cache.tile((place, hasher.finish()), most, || {
+            tiled_render::render(
+                backdrop.renderer,
+                whole_side(area.width() * part.scale),
+                whole_side(area.height() * part.scale),
+                &|tile, shown| {
+                    let shown = *shown;
+                    tile.append_color(&gdk::RGBA::WHITE, &shown);
+                    let shown = Some(shown);
+                    let seen = Seen { part, shown };
+                    page.paint_everything_below(tile, edge, upto, &seen, &|snapshot| {
+                        append_smoothly(snapshot, backdrop.texture);
+                    });
+                },
+            )
+        })
+    }
+
+    fn paint_everything_below(
+        &self,
+        snapshot: &gtk::Snapshot,
+        edge: &Edge,
+        upto: usize,
+        seen: &Seen,
+        picture: &dyn Fn(&gtk::Snapshot),
+    ) {
+        let part = seen.part;
+        let (area, scale) = (&part.area, part.scale);
+        (edge.behind.paint)(snapshot, seen);
+        let shown = seen_in_part(&edge.on_the_image, part);
+        let enter = |snapshot: &gtk::Snapshot| {
+            snapshot.scale(scale, scale);
+            snapshot.translate(&graphene::Point::new(-area.x(), -area.y()));
+        };
+        let inner = Edge {
+            shown: &shown,
+            on_the_image: edge.on_the_image,
+            picture: edge.picture,
+            enter: &enter,
+            scale,
+            behind: edge.behind,
+        };
+        self.append_the_first(upto, snapshot, &inner, picture);
     }
 
     fn append_part(&self, snapshot: &gtk::Snapshot, index: usize) {
@@ -352,6 +665,28 @@ impl Page<'_> {
             upto,
         })
     }
+}
+
+fn seen_in_part(outline: &gsk::RoundedRect, part: &Part) -> gsk::RoundedRect {
+    let (bounds, scale) = (outline.bounds(), part.scale);
+    let place = graphene::Rect::new(
+        (bounds.x() - part.area.x()) * scale,
+        (bounds.y() - part.area.y()) * scale,
+        bounds.width() * scale,
+        bounds.height() * scale,
+    );
+    let [first, second, third, fourth] = outline
+        .corner()
+        .map(|corner| graphene::Size::new(corner.width() * scale, corner.height() * scale));
+    gsk::RoundedRect::new(place, first, second, third, fourth)
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "the side of a part of the canvas fits in an i32"
+)]
+fn whole_side(side: f32) -> i32 {
+    side.round().max(1.0) as i32
 }
 
 pub fn append_shape(
@@ -1234,17 +1569,25 @@ fn draw_below(
     }
 }
 
+fn spot_path(shape: &Shape, region: Rect) -> gsk::Path {
+    match shape.choice("spot") {
+        "ellipse" => ellipse_path(region),
+        "rounded" => rounded_rectangle_path(region, rounded_spot_radius(region)),
+        _ => {
+            let builder = gsk::PathBuilder::new();
+            builder.add_rect(&graphene_rect(region));
+            builder.to_path()
+        }
+    }
+}
+
 fn draw_spotlight(snapshot: &gtk::Snapshot, shape: &Shape, draw: &Draw) {
     let (Some(scene), Some(region)) = (draw.scene, shape_bounds(shape)) else {
         return;
     };
     let veil = gsk::PathBuilder::new();
     veil.add_rect(&whole_texture(scene.backdrop.texture));
-    match shape.choice("spot") {
-        "ellipse" => veil.add_path(&ellipse_path(region)),
-        "rounded" => veil.add_path(&rounded_rectangle_path(region, rounded_spot_radius(region))),
-        _ => veil.add_rect(&graphene_rect(region)),
-    }
+    veil.add_path(&spot_path(shape, region));
     snapshot.append_fill(
         &veil.to_path(),
         gsk::FillRule::EvenOdd,
@@ -1355,6 +1698,11 @@ const NEVER_TRANSLUCENT: [gdk::MemoryFormat; 5] = [
     gdk::MemoryFormat::G8,
     gdk::MemoryFormat::G16,
 ];
+
+fn append_smoothly(snapshot: &gtk::Snapshot, texture: &gdk::Texture) {
+    let filter = gsk::ScalingFilter::Trilinear;
+    snapshot.append_scaled_texture(texture, filter, &whole_texture(texture));
+}
 
 fn lets_light_through(texture: &gdk::Texture) -> bool {
     if NEVER_TRANSLUCENT.contains(&texture.format()) {
@@ -1488,13 +1836,17 @@ fn fill_the_cells_that_stick_out(snapshot: &gtk::Snapshot, scene: &Scene, region
 }
 
 fn part_over_the_image(region: Rect, cell: f32, texture: &gdk::Texture) -> Option<Rect> {
-    let along = |start: f32, length: f32, side: i32| {
-        let cells_before = ((-start / cell).floor() - 1.0).max(0.0);
+    cells_over(region, cell, &whole_texture(texture))
+}
+
+fn cells_over(region: Rect, cell: f32, place: &graphene::Rect) -> Option<Rect> {
+    let along = |start: f32, length: f32, from: f32, side: f32| {
+        let cells_before = (((from - start) / cell).floor() - 1.0).max(0.0);
         let first = start + cells_before * cell;
-        (first, (start + length).min(pixels(side) + cell) - first)
+        (first, (start + length).min(from + side + cell) - first)
     };
-    let (x, width) = along(region.x, region.width, texture.width());
-    let (y, height) = along(region.y, region.height, texture.height());
+    let (x, width) = along(region.x, region.width, place.x(), place.width());
+    let (y, height) = along(region.y, region.height, place.y(), place.height());
     (width > 0.0 && height > 0.0).then_some(Rect {
         x,
         y,

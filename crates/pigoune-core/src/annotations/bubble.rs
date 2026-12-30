@@ -429,7 +429,7 @@ fn with_tail(body: &[Point], centre: Point, tip: Point, curved: bool) -> Vec<Poi
     outline
 }
 
-pub(super) fn inside(polygon: &[Point], point: Point) -> bool {
+fn inside(polygon: &[Point], point: Point) -> bool {
     let mut crossings = false;
     for (index, from) in polygon.iter().enumerate() {
         let to = polygon[(index + 1) % polygon.len()];
@@ -442,7 +442,7 @@ pub(super) fn inside(polygon: &[Point], point: Point) -> bool {
     crossings
 }
 
-pub(super) fn distance_to_segment(point: Point, from: Point, to: Point) -> f32 {
+fn distance_to_segment(point: Point, from: Point, to: Point) -> f32 {
     let (dx, dy) = (to.x - from.x, to.y - from.y);
     let length_squared = dx * dx + dy * dy;
     let along = if length_squared == 0.0 {

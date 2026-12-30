@@ -276,7 +276,6 @@ impl EditSession {
             document: &self.document,
             picture: self.picture,
             measure: &|shape| self.text_extent(shape),
-            being_drawn: None,
         })
     }
 

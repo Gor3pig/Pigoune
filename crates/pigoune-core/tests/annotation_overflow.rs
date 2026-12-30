@@ -73,7 +73,6 @@ fn overflowing(document: &AnnotationDocument) -> Vec<bool> {
         document,
         picture: Some(PICTURE),
         measure: &estimated_text_extent,
-        being_drawn: None,
     };
     (0..document.objects.len())
         .map(|index| overflow.allows(index))
@@ -88,15 +87,15 @@ fn drag(session: &mut EditSession, from: Point, to: Point) {
 }
 
 #[test]
-fn every_annotation_overflows_except_the_masks_and_the_spotlight() {
+fn every_annotation_overflows() {
     let kinds = [
         ("rectangle", true),
         ("ellipse", true),
         ("bubble", true),
         ("picture", true),
-        ("blur", false),
-        ("pixelate", false),
-        ("spotlight", false),
+        ("blur", true),
+        ("pixelate", true),
+        ("spotlight", true),
     ];
     for (kind, expected) in kinds {
         let drawn = document(None, vec![boxed(kind, -50.0, 200.0, 100.0, 60.0)]);
@@ -119,61 +118,21 @@ fn nothing_overflows_without_a_backdrop() {
 }
 
 #[test]
-fn an_annotation_that_a_mask_covers_stays_cut() {
-    let secret = words("Secret code 1234", 900.0, 400.0);
+fn an_annotation_that_a_mask_touches_still_overflows() {
+    let mask = |kind: &str| boxed(kind, 0.0, 380.0, 60.0, 60.0);
     for kind in ["blur", "pixelate"] {
-        let mask = boxed(kind, 880.0, 390.0, 60.0, 60.0);
-        let under = document(None, vec![secret.clone(), mask.clone()]);
-        assert_eq!(overflowing(&under), vec![false, false], "{kind}");
-        let above = document(None, vec![mask, secret.clone()]);
-        assert_eq!(overflowing(&above), vec![false, true], "{kind}");
-        let mut unmasked = under;
-        unmasked.objects[1].state.hidden = true;
-        assert_eq!(overflowing(&unmasked), vec![true, false], "{kind}");
+        for shape in [
+            words("Title", -30.0, 400.0),
+            badge(0.0, 400.0),
+            arrow(at(-60.0, 400.0), at(300.0, 400.0)),
+            boxed("rectangle", -30.0, 390.0, 100.0, 40.0),
+            boxed("bubble", -30.0, 390.0, 100.0, 40.0),
+            boxed("picture", -30.0, 390.0, 100.0, 40.0),
+        ] {
+            let drawn = document(None, vec![shape, mask(kind)]);
+            assert_eq!(overflowing(&drawn), vec![true, true], "{kind}");
+        }
     }
-}
-
-#[test]
-fn a_mask_counts_only_when_it_touches_the_ink() {
-    let mask = boxed("blur", 100.0, 100.0, 60.0, 40.0);
-    let far = arrow(at(-60.0, 40.0), at(300.0, 400.0));
-    let across = arrow(at(-60.0, 120.0), at(300.0, 120.0));
-    let around = boxed("rectangle", -30.0, 50.0, 400.0, 200.0);
-    let filled = around.with_option("fill", Value::Bool(true));
-    let tip = arrow(at(-60.0, 60.0), at(130.0, 95.0));
-    for (shape, expected) in [
-        (far, true),
-        (across, false),
-        (around, true),
-        (filled, false),
-        (tip, false),
-        (badge(90.0, 90.0), false),
-        (badge(20.0, 20.0), true),
-    ] {
-        let drawn = document(None, vec![shape.clone(), mask.clone()]);
-        assert_eq!(overflowing(&drawn)[0], expected, "{shape:?}");
-    }
-}
-
-#[test]
-fn a_turned_mask_covers_what_lies_under_its_turned_place() {
-    let mask =
-        boxed("blur", 100.0, 100.0, 200.0, 20.0).with_option("rotation", number_to_value(90.0));
-    let drawn = document(None, vec![badge(200.0, 30.0), badge(110.0, 110.0), mask]);
-    assert_eq!(overflowing(&drawn), vec![false, true, false]);
-}
-
-#[test]
-fn a_mask_being_drawn_cuts_at_once() {
-    let drawn = document(None, vec![badge(0.0, 0.0)]);
-    let mask = boxed("blur", 0.0, 0.0, 50.0, 50.0);
-    let overflow = Overflow {
-        document: &drawn,
-        picture: Some(PICTURE),
-        measure: &estimated_text_extent,
-        being_drawn: Some(&mask),
-    };
-    assert!(!overflow.allows(0));
 }
 
 #[test]
@@ -474,30 +433,18 @@ fn coming_back_from_the_edge_of_the_crop_leaves_no_trace() {
 #[test]
 fn the_words_that_leave_a_bubble_count_as_its_ink() {
     let long = ["Un texte assez long"; 8].join("\n");
-    let bubble = boxed("bubble", -120.0, 300.0, 200.0, 100.0)
+    let inside = boxed("bubble", 100.0, 300.0, 200.0, 100.0)
         .with_option("content", Value::from(long.as_str()))
         .with_option("font_size", number_to_value(32.0));
-    let mask = boxed("blur", 0.0, 450.0, 60.0, 60.0);
-    let masked = document(None, vec![bubble.clone(), mask.clone()]);
-    assert_eq!(overflowing(&masked), vec![false, false]);
-    let short = bubble.with_option("content", Value::from("Oui"));
-    let free = document(None, vec![short, mask]);
-    assert_eq!(overflowing(&free), vec![true, false]);
-    let mut inside = bubble;
-    inside.geometry = Geometry::Box(Rect {
-        x: 100.0,
-        y: 300.0,
-        width: 200.0,
-        height: 100.0,
-    });
     let crop = Crop {
         x: 0,
         y: 0,
         width: 1000,
         height: 460,
     };
-    let cropped = document(Some(crop), vec![inside]);
-    assert_eq!(overflowing(&cropped), vec![false]);
+    let short = inside.with_option("content", Value::from("Oui"));
+    let cropped = document(Some(crop), vec![inside, short]);
+    assert_eq!(overflowing(&cropped), vec![false, true]);
 }
 
 #[test]
@@ -552,7 +499,6 @@ fn a_letter_wider_than_its_bubble_counts_as_its_ink() {
         document: &drawn,
         picture: Some(PICTURE),
         measure: &|_| (180.0, 240.0),
-        being_drawn: None,
     };
     assert!(!overflow.allows(0));
 }
@@ -599,4 +545,32 @@ fn wide_letters_fill_more_rows_of_a_bubble() {
     };
     assert!(found(vec![bubble.clone()]));
     assert!(!found(vec![bubble, last_row]));
+}
+
+#[test]
+fn a_spotlight_in_the_margin_is_picked_and_a_cut_one_is_not() {
+    let spot = || boxed("spotlight", -90.0, 200.0, 60.0, 60.0);
+    let free = session(None, vec![spot()]);
+    assert_eq!(free.pick(at(-60.0, 230.0), 6.0), Some(1));
+    let cut = session(
+        Some(crop_from(300)),
+        vec![boxed("spotlight", 250.0, 200.0, 100.0, 60.0)],
+    );
+    assert_eq!(cut.pick(at(270.0, 230.0), 6.0), None);
+    assert_eq!(cut.pick(at(320.0, 230.0), 6.0), Some(1));
+}
+
+#[test]
+fn a_text_dimmed_by_a_cut_spotlight_is_not_found() {
+    let dark =
+        boxed("spotlight", 100.0, 200.0, 400.0, 100.0).with_option("dimming", number_to_value(1.0));
+    let mut drawn = session(
+        Some(crop_from(300)),
+        vec![words("Secret", 350.0, 220.0), dark],
+    );
+    assert_eq!(drawn.document().visible_typed_texts(1000, 800), ["Secret"]);
+    drawn.select(Some(1));
+    drawn.nudge_selected(-200.0, 0.0);
+    assert!(overflowing(drawn.document())[0]);
+    assert!(drawn.document().visible_typed_texts(1000, 800).is_empty());
 }

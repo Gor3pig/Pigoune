@@ -8,14 +8,14 @@ use adw::subclass::prelude::*;
 use gettextrs::gettext;
 use gtk::{gdk, gio, glib, graphene, gsk};
 use pigoune_core::annotations::{
-    Background, CaptureFrame, CaptureLayout, Color, Dressing, DressingMemory, Edges, EditSession,
-    MATCHED_GRADIENTS, SavedStyles, Shape, matched_gradients, place_for_a_picture,
-    surprising_dressing, two_captures_fit,
+    AnnotationDocument, Background, CaptureFrame, CaptureLayout, Color, Dressing, DressingMemory,
+    Edges, EditSession, MATCHED_GRADIENTS, SavedStyles, Shape, matched_gradients,
+    place_for_a_picture, surprising_dressing, two_captures_fit,
 };
 use pigoune_core::{AssetId, dominant_colors};
 
 use super::{DUPLICATE_OFFSET, PigouneEditor, image_point, point_to_f32, visible_area};
-use crate::annotation_export::{self, Dressed, Paint};
+use crate::annotation_export::{self, Dressed, Paint, Sight};
 use crate::asset_colors;
 use crate::backdrop_panel::{BackdropChange, BackdropEvent, BackdropPanel, Offered};
 use crate::backdrop_styles::{self, StyleEvent};
@@ -647,6 +647,7 @@ impl PigouneEditor {
             .flatten()?;
         imp.blurred_capture
             .replace(Some((document, texture.clone())));
+        imp.pixel_cache.forget_the_tiles();
         Some(texture)
     }
 
@@ -807,6 +808,30 @@ impl PigouneEditor {
         Some(framing)
     }
 
+    pub(super) fn dressed(&self, document: &AnnotationDocument) -> Option<Dressed> {
+        let imp = self.imp();
+        let dressing = document.shown_dressing()?;
+        let (width, height) = document
+            .crop
+            .map_or(imp.image_size.get(), |crop| (crop.width, crop.height));
+        let paint = if dressing.background == Background::Blur {
+            self.blurred_background().map_or(
+                Paint::Plain(Background::Color {
+                    color: PENDING_BLUR,
+                }),
+                Paint::Picture,
+            )
+        } else {
+            annotation_export::paint_of(dressing, &imp.companions.borrow())
+        };
+        Some(Dressed {
+            paint,
+            style: dressing.frame,
+            frame: self.while_working(dressing).frame(width, height),
+            second: annotation_export::second_of(dressing, &imp.companions.borrow()),
+        })
+    }
+
     fn draw_backdrop(
         &self,
         snapshot: &gtk::Snapshot,
@@ -819,38 +844,23 @@ impl PigouneEditor {
         if drawing.crop_editor.is_some() {
             return;
         }
-        let Some(dressing) = drawing.session.document().shown_dressing() else {
+        let document = drawing.session.document();
+        let Some(dressed) = self.dressed(document) else {
             return;
         };
-        let crop = drawing.session.crop();
-        let (width, height) = crop.map_or(imp.image_size.get(), |crop| (crop.width, crop.height));
-        if dressing.background == Background::Transparent {
+        if matches!(dressed.paint, Paint::Plain(Background::Transparent)) {
             append_checks(snapshot, canvas);
         }
-        let paint = if dressing.background == Background::Blur {
-            self.blurred_background().map_or(
-                Paint::Plain(Background::Color {
-                    color: PENDING_BLUR,
-                }),
-                Paint::Picture,
-            )
-        } else {
-            annotation_export::paint_of(dressing, &imp.companions.borrow())
-        };
-        let shown_dressing = self.while_working(dressing);
-        let dressed = Dressed {
-            paint,
-            style: dressing.frame,
-            frame: shown_dressing.frame(width, height),
-            second: annotation_export::second_of(dressing, &imp.companions.borrow()),
-        };
+        let renderer = self.native().and_then(|native| native.renderer());
         annotation_export::append_backdrop(
             snapshot,
             &dressed,
             canvas,
             shown.bounds(),
             point_to_f32(zoom),
-            None,
+            renderer
+                .as_ref()
+                .and_then(|renderer| Sight::of(renderer, Some(*canvas))),
         );
     }
 }

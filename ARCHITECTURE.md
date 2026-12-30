@@ -249,15 +249,22 @@ to change it.
     shows, the part of it that is the image and the radius of its corners; the editor draws the
     background and the shadow under the image with the code of the final image. The final image draws the
     background and the shadow first, then the image and its annotations. `annotations::Overflow`
-    is the only place that decides whether an annotation may go over the margin: never a mask nor
-    the spotlight, never an annotation whose ink touches a mask above it, and never one that a side
-    moved by the crop leaves outside. The crop an annotation was placed in is kept with it when it
-    goes past that crop (`placed_in`), so moving it shows it again and undoing hides it; a wider crop
-    widens that place, so that a narrower one leaves the annotation outside. The
-    drawing, the click and the text search all ask it. `Page::append_around` draws what stays on the
-    image under one clip at its corners, and only what goes past them outside of it: a masked region
-    never reaches the margin, and an image where nothing sticks out is drawn as if annotations could
-    not overflow; without a dressing the drawing is exactly the one above. The
+    is the only place that decides whether an annotation may go over the margin: every one may,
+    except one that a side moved by the crop leaves outside. The crop an annotation was
+    placed in is kept with it when it goes past that crop (`placed_in`), so moving it shows it again
+    and undoing hides it; a wider crop widens that place, so that a narrower one leaves the
+    annotation outside. The drawing, the click and the text search all ask it. `Page::append_around`
+    draws what stays on the image under one clip at its corners, and only what goes past them outside
+    of it, so an image where nothing sticks out is drawn as if annotations could not overflow;
+    without a dressing the drawing is exactly the one above. A blur or a pixelation that leaves the
+    rectangle of the capture, or that covers an annotation going past a round corner, no longer works on the image alone but on everything below it, painted
+    by `Behind` (background, shadow, frames, second capture), then the image and the earlier
+    annotations, into a texture kept in the `PixelCache`. That texture is always opaque, white under a
+    transparent background, and its background goes further than the canvas, so that nothing sharp
+    can show through the soft edges of a blur. With a backdrop, a spotlight dims the whole final
+    image; on a transparent background its veil is masked by what is drawn below it, so empty places
+    stay empty. The Cairo renderer forgets the sides of a tilted shadow and turns a tilted blur
+    twice, so there the shadow of a tilted capture is a small picture that is turned (`Sight`). The
     shadow is computed at the size of the result, because a blur does not follow the scale of a
     snapshot. `AnnotationDocument::final_size` is the only place that turns a crop and a dressing
     into the size of the result. A dressing that this version cannot read is kept untouched and not

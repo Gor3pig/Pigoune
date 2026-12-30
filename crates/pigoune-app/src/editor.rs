@@ -1619,11 +1619,19 @@ impl PigouneEditor {
             snapshot.restore();
             return;
         }
+        let area = visible_area(imp.image_size.get(), page.document.crop);
+        let capture = graphene::Rect::new(area.x, area.y, area.width, area.height);
+        let (Some(dressed), Some(backdrop)) = (self.dressed(page.document), page.backdrop) else {
+            return;
+        };
+        let behind = annotation_export::what_lies_behind(&dressed, capture, backdrop.renderer);
         let edge = annotation_render::Edge {
             shown,
             on_the_image: seen_on_the_image(shown, whole, scale),
             picture: imp.image_size.get(),
             enter: &enter,
+            scale,
+            behind: &behind,
         };
         snapshot.save();
         imp.zoom_view.push_canvas(snapshot, shown);

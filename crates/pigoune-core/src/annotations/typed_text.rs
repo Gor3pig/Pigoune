@@ -50,7 +50,24 @@ impl AnnotationDocument {
                 .iter()
                 .filter(|object| object.is_rendered())
                 .filter_map(AnnotationObject::shape)
-                .any(|cover| hides(cover, shape, area))
+                .any(|cover| {
+                    hides(cover, shape, area) || self.leaves_in_the_dark(cover, area, picture)
+                })
+    }
+
+    fn leaves_in_the_dark(&self, cover: &Shape, area: Rect, picture: Crop) -> bool {
+        is_a_dark_spotlight(cover)
+            && self.crop.is_some_and(|crop| {
+                !is_inside(area, place_of(crop)) && self.overflow(picture).is_cut_by_the_crop(cover)
+            })
+    }
+
+    const fn overflow(&self, picture: Crop) -> Overflow<'_> {
+        Overflow {
+            document: self,
+            picture: Some((picture.width, picture.height)),
+            measure: &roomy_extent,
+        }
     }
 
     fn shows_on_the_backdrop(&self, index: usize, area: Rect, picture: Crop) -> bool {
@@ -65,13 +82,7 @@ impl AnnotationDocument {
             width: length(frame.width),
             height: length(frame.height),
         };
-        let overflow = Overflow {
-            document: self,
-            picture: Some((picture.width, picture.height)),
-            measure: &roomy_extent,
-            being_drawn: None,
-        };
-        is_inside(area, canvas) && overflow.allows(index)
+        is_inside(area, canvas) && self.overflow(picture).allows(index)
     }
 }
 
@@ -172,9 +183,13 @@ fn hides(cover: &Shape, text: &Shape, area: Rect) -> bool {
         return false;
     };
     if cover.kind == "spotlight" {
-        return cover.number(DIMMING.id) >= DARKEST_DIMMING && !is_inside(area, covered);
+        return is_a_dark_spotlight(cover) && !is_inside(area, covered);
     }
     is_opaque(cover, text) && overlap(area, covered)
+}
+
+fn is_a_dark_spotlight(shape: &Shape) -> bool {
+    shape.kind == "spotlight" && shape.number(DIMMING.id) >= DARKEST_DIMMING
 }
 
 fn is_opaque(cover: &Shape, text: &Shape) -> bool {

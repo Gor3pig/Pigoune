@@ -1355,7 +1355,7 @@ fn a_second_capture_goes_with_the_annotated_image(rig: &Rig) {
     let fan = Dressing::new(Background::Color { color: NAVY }, 10, 0, 0)
         .with_second(Some(second))
         .with_layout(CaptureLayout::Fan);
-    for kind in ["rectangle", "blur", "pixelate", "spotlight"] {
+    for kind in ["rectangle", "blur", "pixelate"] {
         let annotated = document(vec![boxed(kind, 40.0, 30.0, 120.0, 60.0, &[])]);
         looks_like_a_flat_copy(&rig, &annotated, &fan);
     }
@@ -1367,10 +1367,10 @@ fn a_blurred_backdrop_shows_the_masks_but_no_other_annotation(rig: &Rig) {
     for mask in ["blur", "pixelate"] {
         let masked = document(vec![region(mask)]);
         looks_like_a_flat_copy(rig, &masked, &blurred);
-        let annotated = document(vec![region("rectangle"), region(mask), region("spotlight")]);
+        let annotated = document(vec![region("rectangle"), region(mask)]);
         backdrop_of_the_first_equals_the_second(rig, &annotated, &masked, &blurred);
     }
-    for kind in ["rectangle", "ellipse", "spotlight"] {
+    for kind in ["rectangle", "ellipse"] {
         let annotated = document(vec![region(kind)]);
         let bare = AnnotationDocument::default();
         backdrop_of_the_first_equals_the_second(rig, &annotated, &bare, &blurred);
@@ -1473,6 +1473,49 @@ fn a_shadow_goes_on_where_only_the_background_is_left(rig: &Rig) {
         let (last, next) = (result.at(tile_end, middle), result.at(tile_end + 1, middle));
         assert!(near(last, next, 4), "{last:?} {next:?}");
         assert!(next[2] < 200, "{next:?} is darkened by the shadow");
+    }
+}
+
+fn a_tilted_capture_keeps_its_shadow_on_every_side(rig: &Rig) {
+    let (mut rig, second) = grey_rig(rig);
+    let companions = rig.companions.clone();
+    rig = rig_with(&rig, plain_texture(1200, 720, |_, _| [128, 128, 128, 255]));
+    rig.companions = companions;
+    let straight = Dressing::new(Background::Transparent, 20, 0, 60);
+    let fan = straight
+        .clone()
+        .with_second(Some(second))
+        .with_layout(CaptureLayout::Fan);
+    let whole = |length: f64| {
+        format!("{length:.0}")
+            .parse::<i32>()
+            .expect("a place on the picture")
+    };
+    let around = |dressing: &Dressing| {
+        let frame = dressing.frame(1200, 720);
+        let shadow = frame.shadow.expect("a shadow");
+        let result = rig.export(&dressed(document(vec![]), dressing.clone()));
+        let (sin, cos) = frame.tilt.to_radians().sin_cos();
+        let (left, top) = (f64::from(frame.left) + 600.0, f64::from(frame.top) + 360.0);
+        let alpha = |across: f64, down: f64| {
+            let x = left + across * cos - down * sin;
+            let y = top + across * sin + down * cos;
+            result.at(whole(x), whole(y))[3]
+        };
+        let away = shadow.blur / 6.0;
+        [
+            alpha(-300.0, 360.0 + away),
+            alpha(0.0, 360.0 + away),
+            alpha(300.0, 360.0 + away),
+            alpha(-600.0 - away, -100.0),
+            alpha(-600.0 - away, 200.0),
+            alpha(0.0, 0.0),
+        ]
+    };
+    let (expected, tilted) = (around(&straight), around(&fan));
+    assert!(expected.iter().all(|alpha| *alpha > 15), "{expected:?}");
+    for (one, other) in expected.iter().zip(&tilted) {
+        assert!(one.abs_diff(*other) < 25, "{expected:?} {tilted:?}");
     }
 }
 
@@ -2695,6 +2738,7 @@ fn dressed_pictures(rig: &Rig) {
     the_tabs_of_a_browser_follow_its_round_corners(rig);
     a_shadow_leaves_no_gap_around_the_corners_of_a_frame(rig);
     a_shadow_goes_on_where_only_the_background_is_left(rig);
+    a_tilted_capture_keeps_its_shadow_on_every_side(rig);
     cards_never_stick_out_below_a_window_with_a_transparent_edge(rig);
     a_placed_picture_is_drawn_where_it_stands_and_a_blur_above_hides_it(rig);
     a_second_capture_stands_beside_the_first_without_touching_it(rig);
@@ -2708,11 +2752,21 @@ fn dressed_pictures(rig: &Rig) {
 
 fn annotations_over_the_backdrop(rig: &Rig) {
     an_annotation_shows_over_the_margin_in_every_drawing(rig);
-    what_a_mask_covers_never_reaches_the_margin(rig);
+    a_mask_hides_what_it_covers_and_nothing_in_the_margin(rig);
     a_mask_hides_as_much_with_an_annotation_over_the_margin(rig);
     a_crop_keeps_out_of_the_margin_what_it_left_outside(rig);
-    the_words_that_leave_a_bubble_are_masked_with_it(rig);
-    the_masks_and_the_spotlight_stay_on_the_image(rig);
+    a_mask_over_the_margin_hides_everything_below_it(rig);
+    a_mask_over_the_margin_lets_nothing_through(rig);
+    a_mask_smooths_the_edge_of_the_image(rig);
+    a_mask_at_a_round_corner_hides_what_leaves_it(rig);
+    a_mask_cut_by_a_crop_still_hides_what_is_moved_below_it(rig);
+    a_great_mask_keeps_the_shadow_everywhere(rig);
+    a_mask_cut_by_a_crop_stays_on_the_image(rig);
+    the_spotlight_dims_the_shadow_everywhere(rig);
+    the_spotlight_dims_the_whole_backdrop(rig);
+    the_spotlight_leaves_what_is_empty_transparent(rig);
+    the_spotlight_cut_by_a_crop_lights_only_the_image(rig);
+    a_mask_keeps_the_dimming_of_a_spotlight_below_it(rig);
 }
 
 fn is_plain_red([red, green, blue, _]: [u8; 4]) -> bool {
@@ -2802,31 +2856,35 @@ fn an_annotation_shows_over_the_margin_in_every_drawing(rig: &Rig) {
     }
 }
 
-fn what_a_mask_covers_never_reaches_the_margin(rig: &Rig) {
+fn a_mask_hides_what_it_covers_and_nothing_in_the_margin(rig: &Rig) {
     let (rig, second) = grey_rig(rig);
-    let secret = red_block(-20.0, 40.0, 60.0, 30.0);
+    let block = red_block(-20.0, 40.0, 60.0, 30.0);
     let solid = [("cover", Value::from("solid"))];
     let cover = boxed("pixelate", 0.0, 30.0, 60.0, 50.0, &solid);
     for dressing in backdrops_to_try(second) {
-        let shapes = vec![secret.clone(), cover.clone()];
-        let hidden = dressed(document(shapes), dressing.clone());
-        for drawing in every_drawing(&rig, &hidden) {
-            assert!(red_share(&drawing) < f64::EPSILON);
+        let shapes = vec![block.clone(), cover.clone()];
+        let covered = dressed(document(shapes), dressing);
+        for drawing in every_drawing(&rig, &covered) {
+            assert!(red_share(&drawing) > 0.001);
         }
-        let above = dressed(document(vec![cover.clone(), secret.clone()]), dressing);
-        assert!(red_share(&rig.export(&above)) > 0.01);
     }
     let navy = Dressing::new(Background::Color { color: NAVY }, 25, 0, 0);
-    for kind in ["blur", "pixelate"] {
-        let mask = boxed(kind, 20.0, 30.0, 60.0, 50.0, &[]);
-        let shapes = vec![secret.clone(), mask];
-        let result = rig.export(&dressed(document(shapes), navy.clone()));
-        let margin = (result.width - 200) / 2;
-        for x in 0..margin {
-            for y in 0..result.height {
-                assert_eq!(result.at(x, y), [NAVY.r, NAVY.g, NAVY.b, 255], "{kind}");
+    let bare = rig.export(&dressed(document(vec![block.clone()]), navy.clone()));
+    let margin = (bare.width - 200) / 2;
+    let whole = [("blur", &[][..]), ("pixelate", &[]), ("pixelate", &solid)];
+    for (kind, options) in whole {
+        let mask = boxed(kind, 0.0, 30.0, 60.0, 50.0, options);
+        let result = rig.export(&dressed(document(vec![block.clone(), mask]), navy.clone()));
+        for y in 0..result.height {
+            for x in 0..margin {
+                assert_eq!(result.at(x, y), bare.at(x, y), "{kind}: {x} {y}");
             }
         }
+        let under_the_mask = (32..78).flat_map(|y| (2..58).map(move |x| (x, y)));
+        let red = under_the_mask
+            .filter(|(x, y)| is_plain_red(result.at(x + margin, y + margin)))
+            .count();
+        assert!(options.is_empty() || red == 0, "{kind}: {red}");
     }
 }
 
@@ -2874,49 +2932,306 @@ fn a_crop_keeps_out_of_the_margin_what_it_left_outside(rig: &Rig) {
     }
 }
 
-fn the_words_that_leave_a_bubble_are_masked_with_it(rig: &Rig) {
-    let (rig, _) = grey_rig(rig);
-    let bubble = |words: &str| {
-        let red = Color {
-            r: 235,
-            g: 10,
-            b: 10,
-            a: 255,
-        };
-        let options = [
-            ("content", Value::from(words)),
-            ("font_size", number_to_value(14.0)),
-            ("fill_color", color_to_value(red)),
-        ];
-        boxed("bubble", -20.0, 30.0, 70.0, 30.0, &options)
-    };
-    let long = bubble("One two three four five six seven eight nine ten");
-    let (_, height) = annotation_render::measure_text(&rig.context, &long);
-    assert!(height > 60.0, "the words leave the bubble: {height}");
-    let mask = boxed("blur", 0.0, 75.0, 30.0, 6.0, &[]);
-    let navy = Dressing::new(Background::Color { color: NAVY }, 25, 0, 0);
-    let in_the_margin = |shape: Shape| {
-        let shapes = vec![shape, mask.clone()];
-        let result = rig.export(&dressed(document(shapes), navy.clone()));
-        let margin = (result.width - 200) / 2;
-        (0..margin - 1)
-            .flat_map(|x| (0..result.height).map(move |y| (x, y)))
-            .filter(|(x, y)| result.at(*x, *y) != [NAVY.r, NAVY.g, NAVY.b, 255])
-            .count()
-    };
-    assert_eq!(in_the_margin(long), 0);
-    assert!(in_the_margin(bubble("One")) > 100);
+fn every_mask(x: f32, y: f32, width: f32, height: f32) -> [Shape; 3] {
+    let solid = [("cover", Value::from("solid"))];
+    let wide = [("radius", number_to_value(16.0))];
+    let cells = [("cell", number_to_value(12.0))];
+    [("blur", &wide), ("pixelate", &cells), ("pixelate", &solid)]
+        .map(|(kind, options)| boxed(kind, x, y, width, height, options))
 }
 
-fn the_masks_and_the_spotlight_stay_on_the_image(rig: &Rig) {
-    let navy = Dressing::new(Background::Color { color: NAVY }, 20, 0, 0);
-    for kind in ["blur", "pixelate", "spotlight"] {
-        let region = boxed(kind, -20.0, -20.0, 120.0, 80.0, &[]);
-        let result = rig.export(&dressed(document(vec![region]), navy.clone()));
-        for place in 0..result.width {
-            for (x, y) in [(place, 5), (place, 22), (place, result.height - 3)] {
-                assert_eq!(result.at(x, y), [NAVY.r, NAVY.g, NAVY.b, 255], "{kind}");
+fn a_mask_over_the_margin_hides_everything_below_it(rig: &Rig) {
+    let (rig, second) = grey_rig(rig);
+    let thin = |y: f32| red_block(-18.0, y, 60.0, 3.0);
+    let lines = || vec![thin(44.0), thin(54.0), thin(64.0)];
+    let mut dressings = backdrops_to_try(second);
+    dressings.push(Dressing::new(Background::Transparent, 25, 10, 0));
+    for (index, dressing) in dressings.into_iter().enumerate() {
+        let bare = dressed(document(lines()), dressing.clone());
+        assert!(red_share(&rig.export(&bare)) > 0.003, "{index}");
+        for mask in every_mask(-26.0, 34.0, 80.0, 44.0) {
+            for angle in [0.0, 12.0] {
+                let mask = mask.with_option("rotation", number_to_value(angle));
+                let mut shapes = lines();
+                shapes.push(mask.clone());
+                let hidden = dressed(document(shapes), dressing.clone());
+                for (drawing, picture) in every_drawing(&rig, &hidden).iter().enumerate() {
+                    let share = red_share(picture);
+                    assert!(
+                        share < f64::EPSILON,
+                        "backdrop {index}, {}, turned {angle}, drawing {drawing}: {share}",
+                        mask.kind
+                    );
+                }
             }
+        }
+    }
+}
+
+fn a_mask_over_the_margin_lets_nothing_through(rig: &Rig) {
+    let (rig, _) = grey_rig(rig);
+    let clear = Dressing::new(Background::Transparent, 25, 0, 0);
+    for mask in every_mask(-60.0, -60.0, 100.0, 90.0) {
+        let shapes = vec![red_block(-20.0, -20.0, 40.0, 40.0), mask.clone()];
+        let result = rig.export(&dressed(document(shapes), clear.clone()));
+        let (across, down) = ((result.width - 200) / 2, (result.height - 120) / 2);
+        for y in 0..down + 28 {
+            for x in 0..across + 38 {
+                assert_eq!(result.at(x, y)[3], 255, "{}: {x} {y}", mask.kind);
+            }
+        }
+        assert_eq!(result.at(across + 60, 3)[3], 0, "{}", mask.kind);
+    }
+}
+
+fn a_mask_smooths_the_edge_of_the_image(rig: &Rig) {
+    let (rig, _) = grey_rig(rig);
+    let navy = Dressing::new(Background::Color { color: NAVY }, 25, 0, 0);
+    let bare = rig.export(&dressed(document(vec![]), navy.clone()));
+    let margin = (bare.width - 200) / 2;
+    let step = |picture: &Picture, y: i32| {
+        let (outside, inside) = (picture.at(margin - 1, y), picture.at(margin, y));
+        inside[0].abs_diff(outside[0])
+    };
+    let [blur, ..] = every_mask(-20.0, 30.0, 60.0, 40.0);
+    let blurred = rig.export(&dressed(document(vec![blur]), navy));
+    let middle = margin + 50;
+    assert!(step(&bare, middle) > 90);
+    assert!(step(&blurred, middle) < 20, "{}", step(&blurred, middle));
+    assert_eq!(step(&blurred, margin + 5), step(&bare, margin + 5));
+    assert_eq!(
+        blurred.at(margin + 150, middle),
+        bare.at(margin + 150, middle)
+    );
+    assert_eq!(blurred.at(2, 2), bare.at(2, 2));
+}
+
+fn a_mask_at_a_round_corner_hides_what_leaves_it(rig: &Rig) {
+    let (rig, _) = grey_rig(rig);
+    let round = Dressing::new(Background::Color { color: NAVY }, 25, 60, 0);
+    let line = red_block(2.0, 2.0, 60.0, 3.0);
+    let bare = dressed(document(vec![line.clone()]), round.clone());
+    assert!(red_share(&rig.export(&bare)) > 0.001);
+    for mask in every_mask(0.0, 0.0, 90.0, 40.0) {
+        let hidden = dressed(document(vec![line.clone(), mask.clone()]), round.clone());
+        let share = red_share(&rig.export(&hidden));
+        assert!(share < f64::EPSILON, "{}: {share}", mask.kind);
+    }
+}
+
+fn a_mask_cut_by_a_crop_still_hides_what_is_moved_below_it(rig: &Rig) {
+    let (rig, _) = grey_rig(rig);
+    let navy = Dressing::new(Background::Color { color: NAVY }, 25, 0, 0);
+    for mask in every_mask(90.0, 30.0, 110.0, 40.0) {
+        let shapes = vec![red_block(100.0, 45.0, 80.0, 3.0), mask.clone()];
+        let mut session = EditSession::new(dressed(document(shapes), navy.clone()));
+        session.set_picture_size(200, 120);
+        session.set_crop(Some(Crop {
+            x: 0,
+            y: 0,
+            width: 160,
+            height: 120,
+        }));
+        let cut = rig.export(session.document());
+        assert!(red_share(&cut) < f64::EPSILON, "{}", mask.kind);
+        session.select(Some(1));
+        session.nudge_selected(1.0, 0.0);
+        let moved = red_share(&rig.export(session.document()));
+        assert!(moved < f64::EPSILON, "{}: {moved}", mask.kind);
+    }
+}
+
+fn a_great_mask_keeps_the_shadow_everywhere(rig: &Rig) {
+    let grey = plain_texture(2400, 300, |_, _| [128, 128, 128, 255]);
+    let rig = rig_with(rig, grey);
+    let white = Color {
+        r: 255,
+        g: 255,
+        b: 255,
+        a: 255,
+    };
+    let dressing = Dressing::new(Background::Color { color: white }, 25, 0, 100);
+    let bare = rig.export(&dressed(document(vec![]), dressing.clone()));
+    let radius = [("radius", number_to_value(8.0))];
+    let mask = boxed("blur", 380.0, -200.0, 2300.0, 700.0, &radius);
+    let result = rig.export(&dressed(document(vec![mask]), dressing));
+    let (across, down) = ((bare.width - 2400) / 2, (bare.height - 300) / 2);
+    for beyond in [14, 17, 20] {
+        let (x, y) = (across + 2400 + beyond, down + 200);
+        assert!(
+            bare.at(x, y)[0] < 250,
+            "there is a shadow: {:?}",
+            bare.at(x, y)
+        );
+        assert!(
+            near(bare.at(x, y), result.at(x, y), 12),
+            "{beyond}: {:?} {:?}",
+            bare.at(x, y),
+            result.at(x, y)
+        );
+    }
+}
+
+fn a_mask_cut_by_a_crop_stays_on_the_image(rig: &Rig) {
+    let (rig, _) = grey_rig(rig);
+    let navy = Dressing::new(Background::Color { color: NAVY }, 25, 0, 0);
+    for mask in every_mask(90.0, 30.0, 110.0, 40.0) {
+        let below = red_block(-20.0, 45.0, 120.0, 10.0);
+        let mut cut = dressed(document(vec![below, mask.clone()]), navy.clone());
+        cut.crop = Some(Crop {
+            x: 0,
+            y: 0,
+            width: 160,
+            height: 120,
+        });
+        let result = rig.export(&cut);
+        let right = (result.width - 160) / 2 + 160;
+        let plain = [NAVY.r, NAVY.g, NAVY.b, 255];
+        for x in right..result.width {
+            for y in 0..result.height {
+                assert_eq!(result.at(x, y), plain, "{}: {x} {y}", mask.kind);
+            }
+        }
+    }
+}
+
+fn the_spotlight_dims_the_shadow_everywhere(rig: &Rig) {
+    let rig = rig_with(rig, plain_texture(1880, 940, |_, _| [90, 90, 90, 255]));
+    let clear = Dressing::new(Background::Transparent, 8, 0, 100);
+    let away = half_dimmed(-900.0, -900.0, 20.0, 20.0);
+    let bare = rig.export(&dressed(document(vec![]), clear.clone()));
+    let result = rig.export(&dressed(document(vec![away]), clear));
+    let tile_end = 2047;
+    let middle = result.height / 2;
+    let (last, next) = (result.at(tile_end, middle), result.at(tile_end + 1, middle));
+    assert!(bare.at(tile_end + 1, middle)[3] > 10, "there is a shadow");
+    assert!(last[3] > bare.at(tile_end, middle)[3] + 10, "{last:?}");
+    assert!(last[3].abs_diff(next[3]) <= 4, "{last:?} {next:?}");
+    assert!(near(last, next, 8), "{last:?} {next:?}");
+}
+
+fn half_dimmed(x: f32, y: f32, width: f32, height: f32) -> Shape {
+    let options = [("dimming", number_to_value(0.5))];
+    boxed("spotlight", x, y, width, height, &options)
+}
+
+fn halved([red, green, blue, alpha]: [u8; 4]) -> [u8; 4] {
+    [red / 2, green / 2, blue / 2, alpha]
+}
+
+fn the_spotlight_dims_the_whole_backdrop(rig: &Rig) {
+    let (rig, second) = grey_rig(rig);
+    let mut dressings = backdrops_to_try(second);
+    dressings.push(Dressing::new(Background::Blur, 25, 10, 0));
+    for (index, dressing) in dressings.into_iter().enumerate() {
+        let bare = every_drawing(&rig, &dressed(document(vec![]), dressing.clone()));
+        let away = half_dimmed(-900.0, -900.0, 20.0, 20.0);
+        let dimmed = every_drawing(&rig, &dressed(document(vec![away]), dressing.clone()));
+        let inside = half_dimmed(-15.0, 40.0, 60.0, 30.0);
+        let lit = every_drawing(&rig, &dressed(document(vec![inside]), dressing));
+        for (drawing, ((bare, dimmed), lit)) in bare.iter().zip(&dimmed).zip(&lit).enumerate() {
+            let (mut wrong, mut bright, mut all, mut far) = (0, 0, 0, 0);
+            for y in 0..bare.height {
+                for x in 0..bare.width {
+                    let (sharp, dark, spot) = (bare.at(x, y), dimmed.at(x, y), lit.at(x, y));
+                    wrong += i32::from(!near(dark, halved(sharp), 3));
+                    far += i32::from(!near(dark, halved(sharp), 40));
+                    bright += i32::from(near(spot, sharp, 3) && !near(spot, dark, 3));
+                    all += 1;
+                }
+            }
+            assert!(
+                far == 0 && wrong * 50 < all,
+                "backdrop {index}, drawing {drawing}: {wrong} {far}"
+            );
+            assert!(
+                bright > 100,
+                "backdrop {index}, drawing {drawing}: {bright}"
+            );
+        }
+        let (bare, lit) = (&bare[0], &lit[0]);
+        let count = (0..bare.height)
+            .flat_map(|y| (0..bare.width).map(move |x| (x, y)))
+            .filter(|(x, y)| near(bare.at(*x, *y), lit.at(*x, *y), 1))
+            .count();
+        assert!((1500..2000).contains(&count), "backdrop {index}: {count}");
+    }
+}
+
+fn the_spotlight_leaves_what_is_empty_transparent(rig: &Rig) {
+    let (rig, second) = grey_rig(rig);
+    let clear = Dressing::new(Background::Transparent, 25, 10, 40);
+    let fan = clear
+        .clone()
+        .with_second(Some(second))
+        .with_layout(CaptureLayout::Fan);
+    for dressing in [clear, fan] {
+        let block = red_block(-20.0, 40.0, 60.0, 30.0);
+        let bare = dressed(document(vec![block.clone()]), dressing.clone());
+        let spots = vec![
+            block,
+            half_dimmed(120.0, 20.0, 30.0, 30.0),
+            half_dimmed(-900.0, -900.0, 20.0, 20.0),
+        ];
+        let lit = dressed(document(spots), dressing);
+        for (bare, lit) in every_drawing(&rig, &bare)
+            .iter()
+            .zip(&every_drawing(&rig, &lit))
+        {
+            let (mut darker, mut stained) = (0, 0);
+            for y in 0..bare.height {
+                for x in 0..bare.width {
+                    let (before, after) = (bare.at(x, y), lit.at(x, y));
+                    stained += i32::from(before[3] == 0 && after[3] > 2);
+                    if before[3] == 255 {
+                        darker += i32::from(after[0] < before[0] / 2 + 6);
+                    }
+                }
+            }
+            assert!(stained * 200 < bare.width * bare.height, "{stained}");
+            assert!(darker * 3 > bare.width * bare.height / 2, "{darker}");
+        }
+    }
+}
+
+fn the_spotlight_cut_by_a_crop_lights_only_the_image(rig: &Rig) {
+    let (rig, _) = grey_rig(rig);
+    let navy = Dressing::new(Background::Color { color: NAVY }, 25, 0, 0);
+    let mut cut = dressed(document(vec![half_dimmed(20.0, 30.0, 60.0, 40.0)]), navy);
+    cut.crop = Some(Crop {
+        x: 50,
+        y: 0,
+        width: 150,
+        height: 120,
+    });
+    let result = rig.export(&cut);
+    let (across, down) = ((result.width - 150) / 2, (result.height - 120) / 2);
+    let sharp = [NAVY.r, NAVY.g, NAVY.b, 255];
+    assert_eq!(result.at(across + 10, down + 50), [128, 128, 128, 255]);
+    assert!(near(
+        result.at(across + 60, down + 50),
+        [64, 64, 64, 255],
+        2
+    ));
+    for x in 0..across {
+        assert!(near(result.at(x, down + 50), halved(sharp), 2), "{x}");
+    }
+}
+
+fn a_mask_keeps_the_dimming_of_a_spotlight_below_it(rig: &Rig) {
+    let (rig, _) = grey_rig(rig);
+    let navy = Dressing::new(Background::Color { color: NAVY }, 25, 0, 0);
+    let away = half_dimmed(-900.0, -900.0, 20.0, 20.0);
+    let dimmed = rig.export(&dressed(document(vec![away.clone()]), navy.clone()));
+    for mask in &every_mask(-60.0, -60.0, 60.0, 90.0)[..2] {
+        let both = dressed(document(vec![away.clone(), mask.clone()]), navy.clone());
+        let result = rig.export(&both);
+        for y in 0..60 {
+            assert!(
+                near(result.at(0, y), dimmed.at(0, y), 3),
+                "{}: {y}",
+                mask.kind
+            );
         }
     }
 }

@@ -1,12 +1,12 @@
 use serde_json::Value;
 
-use super::bubble::{bubble_parts, bubble_words_box, distance_to_segment, inside};
+use super::bubble::{bubble_parts, bubble_words_box};
 use super::geometry::{
     arrow_curve_control, arrow_head, curve_polyline, head_size_factor, ink_drift, normalized,
-    rotate_point, rotation_of, shape_bounds, shape_pivot, text_visual_bounds,
+    points_bounds, rotate_point, rotation_of, shape_pivot, text_visual_bounds,
 };
 use super::tools::Outline;
-use super::{AnnotationDocument, AnnotationObject, Crop, Geometry, Point, Rect, Shape};
+use super::{AnnotationDocument, Crop, Geometry, Point, Rect, Shape};
 
 const PLACED_IN: &str = "placed_in";
 const SQUARE_CORNER: f32 = 0.75;
@@ -18,7 +18,6 @@ pub struct Overflow<'a> {
     pub document: &'a AnnotationDocument,
     pub picture: Option<(u32, u32)>,
     pub measure: &'a dyn Fn(&Shape) -> (f32, f32),
-    pub being_drawn: Option<&'a Shape>,
 }
 
 impl Overflow<'_> {
@@ -28,9 +27,8 @@ impl Overflow<'_> {
             return false;
         };
         self.document.shown_dressing().is_some()
-            && !shape.belongs_to_the_image()
+            && shape.definition().is_some()
             && !self.is_cut_by_the_crop(shape)
-            && !self.is_masked(index, shape)
     }
 
     #[must_use]
@@ -38,7 +36,7 @@ impl Overflow<'_> {
         let Some(crop) = self.document.crop else {
             return false;
         };
-        let Some(ink) = Trace::of(shape, self.measure).bounds() else {
+        let Some(ink) = ink_bounds(shape, self.measure) else {
             return false;
         };
         let now = Sides::of(crop);
@@ -49,22 +47,6 @@ impl Overflow<'_> {
             || (ink.y < now.top && now.top > then.top)
             || (ink.x + ink.width > now.right && now.right < then.right)
             || (ink.y + ink.height > now.bottom && now.bottom < then.bottom)
-    }
-
-    fn is_masked(&self, index: usize, shape: &Shape) -> bool {
-        let mut masks = self.document.objects[index + 1..]
-            .iter()
-            .filter(|object| object.is_rendered())
-            .filter_map(AnnotationObject::shape)
-            .chain(self.being_drawn)
-            .filter(|above| above.hides_content())
-            .filter_map(corners_of_a_box)
-            .peekable();
-        if masks.peek().is_none() {
-            return false;
-        }
-        let trace = Trace::of(shape, self.measure);
-        masks.any(|mask| trace.touches(&mask))
     }
 }
 
@@ -116,116 +98,47 @@ fn pixels(length: u32) -> f32 {
     f32::from(u16::try_from(length).unwrap_or(u16::MAX))
 }
 
-struct Part {
-    points: Vec<Point>,
-    is_solid: bool,
-}
-
-struct Trace {
-    parts: Vec<Part>,
-    reach: f32,
-}
-
-impl Trace {
-    fn of(shape: &Shape, measure: &dyn Fn(&Shape) -> (f32, f32)) -> Self {
-        let outline = shape.definition().map(|definition| definition.outline);
-        let has_words = matches!(outline, Some(Outline::TextBox | Outline::Bubble));
-        let extent = has_words.then(|| measure(shape));
-        let line = shape.number("width") * SQUARE_CORNER + tremor(shape);
-        let (mut parts, reach) = match (&shape.geometry, outline) {
-            (Geometry::Box(bounds), Some(Outline::Ellipse)) => (
-                vec![ellipse(normalized(*bounds), shape.toggle("fill"))],
+fn ink_bounds(shape: &Shape, measure: &dyn Fn(&Shape) -> (f32, f32)) -> Option<Rect> {
+    let outline = shape.definition().map(|definition| definition.outline);
+    let has_words = matches!(outline, Some(Outline::TextBox | Outline::Bubble));
+    let extent = has_words.then(|| measure(shape));
+    let line = shape.number("width") * SQUARE_CORNER + tremor(shape);
+    let (mut points, reach) = match (&shape.geometry, outline) {
+        (Geometry::Box(bounds), Some(Outline::Ellipse)) => (ellipse(normalized(*bounds)), line),
+        (Geometry::Box(bounds), Some(Outline::Rectangle)) => (corners(normalized(*bounds)), line),
+        (Geometry::Box(_), Some(Outline::Bubble)) => {
+            let words = extent.and_then(|extent| bubble_words_box(shape, extent));
+            let parts = bubble_parts(shape).unwrap_or_default();
+            let points = parts.into_iter().flatten();
+            (
+                points.chain(words.into_iter().flat_map(corners)).collect(),
                 line,
-            ),
-            (Geometry::Box(bounds), Some(Outline::Rectangle)) => {
-                (vec![frame(normalized(*bounds), shape.toggle("fill"))], line)
-            }
-            (Geometry::Box(_), Some(Outline::Bubble)) => {
-                let solid = |points| Part {
-                    points,
-                    is_solid: true,
-                };
-                let parts = bubble_parts(shape).unwrap_or_default();
-                let words = extent.and_then(|extent| bubble_words_box(shape, extent));
-                (
-                    parts
-                        .into_iter()
-                        .map(solid)
-                        .chain(words.map(|words| frame(words, true)))
-                        .collect(),
-                    line,
-                )
-            }
-            (Geometry::Box(bounds), _) => (vec![frame(normalized(*bounds), true)], 0.0),
-            (Geometry::TwoPoints { from, to }, _) => (segment(shape, *from, *to), line),
-            (Geometry::Polyline(points), _) => (vec![stroke(points.clone())], line),
-            (Geometry::Anchor(at), Some(Outline::Disc)) => {
-                (vec![stroke(vec![*at])], reach_of_a_badge(shape))
-            }
-            (Geometry::Anchor(_), _) => {
-                let bounds = extent.and_then(|extent| text_visual_bounds(shape, extent));
-                (
-                    bounds
-                        .map(|bounds| frame(bounds, true))
-                        .into_iter()
-                        .collect(),
-                    0.0,
-                )
-            }
-        };
-        let angle = rotation_of(shape);
-        if angle.abs() > f32::EPSILON
-            && let Some(pivot) = shape_pivot(shape, extent)
-        {
-            for point in parts.iter_mut().flat_map(|part| &mut part.points) {
-                *point = rotate_point(*point, pivot, angle);
-            }
+            )
         }
-        Self { parts, reach }
+        (Geometry::Box(bounds), _) => (corners(normalized(*bounds)), 0.0),
+        (Geometry::TwoPoints { from, to }, _) => (segment(shape, *from, *to), line),
+        (Geometry::Polyline(points), _) => (points.clone(), line),
+        (Geometry::Anchor(at), Some(Outline::Disc)) => (vec![*at], reach_of_a_badge(shape)),
+        (Geometry::Anchor(_), _) => {
+            let bounds = extent.and_then(|extent| text_visual_bounds(shape, extent));
+            (bounds.map(corners).unwrap_or_default(), 0.0)
+        }
+    };
+    let angle = rotation_of(shape);
+    if angle.abs() > f32::EPSILON
+        && let Some(pivot) = shape_pivot(shape, extent)
+    {
+        for point in &mut points {
+            *point = rotate_point(*point, pivot, angle);
+        }
     }
-
-    fn bounds(&self) -> Option<Rect> {
-        let points = || self.parts.iter().flat_map(|part| &part.points);
-        points().next()?;
-        let left = points().map(|point| point.x).fold(f32::INFINITY, f32::min);
-        let top = points().map(|point| point.y).fold(f32::INFINITY, f32::min);
-        let right = points()
-            .map(|point| point.x)
-            .fold(f32::NEG_INFINITY, f32::max);
-        let bottom = points()
-            .map(|point| point.y)
-            .fold(f32::NEG_INFINITY, f32::max);
-        Some(Rect {
-            x: left - self.reach,
-            y: top - self.reach,
-            width: right - left + 2.0 * self.reach,
-            height: bottom - top + 2.0 * self.reach,
-        })
-    }
-
-    fn touches(&self, mask: &[Point]) -> bool {
-        self.parts.iter().any(|part| {
-            let is_around =
-                part.is_solid && mask.iter().any(|corner| inside(&part.points, *corner));
-            is_around || part.sides().any(|side| self.side_touches(side, mask))
-        })
-    }
-
-    fn side_touches(&self, (from, to): (Point, Point), mask: &[Point]) -> bool {
-        inside(mask, from)
-            || inside(mask, to)
-            || around(mask).any(|(start, end)| {
-                cross_each_other((from, to), (start, end))
-                    || [
-                        distance_to_segment(from, start, end),
-                        distance_to_segment(to, start, end),
-                        distance_to_segment(start, from, to),
-                        distance_to_segment(end, from, to),
-                    ]
-                    .iter()
-                    .any(|distance| *distance <= self.reach)
-            })
-    }
+    let bounds = points_bounds(&points)?;
+    Some(Rect {
+        x: bounds.x - reach,
+        y: bounds.y - reach,
+        width: bounds.width + 2.0 * reach,
+        height: bounds.height + 2.0 * reach,
+    })
 }
 
 fn tremor(shape: &Shape) -> f32 {
@@ -245,47 +158,6 @@ fn reach_of_a_badge(shape: &Shape) -> f32 {
     }
 }
 
-impl Part {
-    fn sides(&self) -> impl Iterator<Item = (Point, Point)> {
-        let alone = (self.points.len() == 1).then(|| (self.points[0], self.points[0]));
-        self.points
-            .windows(2)
-            .map(|pair| (pair[0], pair[1]))
-            .chain(alone)
-    }
-}
-
-fn around(corners: &[Point]) -> impl Iterator<Item = (Point, Point)> {
-    corners
-        .iter()
-        .enumerate()
-        .map(|(index, corner)| (*corner, corners[(index + 1) % corners.len()]))
-}
-
-fn cross_each_other(first: (Point, Point), second: (Point, Point)) -> bool {
-    let side = |line: (Point, Point), point: Point| {
-        (line.1.x - line.0.x) * (point.y - line.0.y) - (line.1.y - line.0.y) * (point.x - line.0.x)
-    };
-    side(first, second.0) * side(first, second.1) < 0.0
-        && side(second, first.0) * side(second, first.1) < 0.0
-}
-
-fn closed(mut points: Vec<Point>, is_solid: bool) -> Part {
-    points.extend(points.first().copied());
-    Part { points, is_solid }
-}
-
-fn stroke(points: Vec<Point>) -> Part {
-    Part {
-        points,
-        is_solid: false,
-    }
-}
-
-fn frame(rect: Rect, is_solid: bool) -> Part {
-    closed(corners(rect), is_solid)
-}
-
 fn corners(rect: Rect) -> Vec<Point> {
     let (right, bottom) = (rect.x + rect.width, rect.y + rect.height);
     [
@@ -298,9 +170,9 @@ fn corners(rect: Rect) -> Vec<Point> {
     .to_vec()
 }
 
-fn ellipse(rect: Rect, is_solid: bool) -> Part {
+fn ellipse(rect: Rect) -> Vec<Point> {
     let (half_width, half_height) = (rect.width / 2.0, rect.height / 2.0);
-    let points = (0..ELLIPSE_CORNERS)
+    (0..ELLIPSE_CORNERS)
         .map(|index| {
             let angle = f32::from(index) / f32::from(ELLIPSE_CORNERS) * std::f32::consts::TAU;
             Point {
@@ -308,22 +180,20 @@ fn ellipse(rect: Rect, is_solid: bool) -> Part {
                 y: rect.y + half_height + half_height * angle.sin(),
             }
         })
-        .collect();
-    closed(points, is_solid)
+        .collect()
 }
 
-fn segment(shape: &Shape, from: Point, to: Point) -> Vec<Part> {
+fn segment(shape: &Shape, from: Point, to: Point) -> Vec<Point> {
     let control = arrow_curve_control(shape);
-    let shaft = control.map_or_else(
+    let mut points = control.map_or_else(
         || vec![from, to],
         |control| curve_polyline(from, control, to),
     );
-    let mut parts = vec![stroke(shaft)];
     let head = shape.choice("head");
     let mut add_head = |towards: Point, tip: Point| {
         let size = head_size_factor(shape.choice("head_size"));
         let head = arrow_head(towards, tip, shape.number("width"), size);
-        parts.push(closed(vec![head.tip, head.left, head.right], true));
+        points.extend([head.tip, head.left, head.right]);
     };
     if shape.kind == "arrow" && head != "none" {
         add_head(control.unwrap_or(from), to);
@@ -331,17 +201,7 @@ fn segment(shape: &Shape, from: Point, to: Point) -> Vec<Part> {
             add_head(control.unwrap_or(to), from);
         }
     }
-    parts
-}
-
-fn corners_of_a_box(shape: &Shape) -> Option<Vec<Point>> {
-    let rect = shape_bounds(shape)?;
-    let pivot = shape_pivot(shape, None)?;
-    let angle = rotation_of(shape);
-    let turned = corners(rect)
-        .into_iter()
-        .map(|corner| rotate_point(corner, pivot, angle));
-    Some(turned.collect())
+    points
 }
 
 impl Shape {
