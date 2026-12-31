@@ -14,6 +14,7 @@ use crate::collection_places::SharedCollection;
 use crate::group_mosaic;
 use crate::launch_failure;
 use crate::settings;
+use crate::shown_name;
 use crate::tag_editor::{PigouneTagEditor, SharedTag};
 use crate::thumbnails::{self, ThumbnailCache};
 
@@ -194,7 +195,7 @@ mod imp {
         fn constructed(&self) {
             self.parent_constructed();
             self.obj().save_edits_when_done();
-            self.obj().shorten_long_names();
+            crate::shown_name::shorten(&self.name_label);
             self.obj().show_full_name_on_hover();
             self.obj().finish_renaming_on_outside_clicks();
             self.obj().watch_tab_in_the_name();
@@ -213,47 +214,21 @@ glib::wrapper! {
 
 #[gtk::template_callbacks]
 impl PigouneAssetDetails {
-    fn shown_name(&self) -> Option<gtk::Label> {
-        let name_label = self.imp().name_label.get();
-        let mut pending: Vec<gtk::Widget> = name_label.first_child().into_iter().collect();
-        while let Some(widget) = pending.pop() {
-            if let Ok(label) = widget.clone().downcast::<gtk::Label>() {
-                return Some(label);
-            }
-            pending.extend(widget.first_child());
-            pending.extend(widget.next_sibling());
-        }
-        None
-    }
-
-    fn shorten_long_names(&self) {
-        if let Some(label) = self.shown_name() {
-            label.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        }
-    }
-
     fn show_full_name_on_hover(&self) {
         let rename_hint = gettext("Rename");
-        self.imp().name_label.connect_query_tooltip(glib::clone!(
-            #[weak(rename_to = details)]
-            self,
-            #[upgrade_or]
-            false,
-            move |name_label, _, _, _, tooltip| {
+        self.imp()
+            .name_label
+            .connect_query_tooltip(move |name_label, _, _, _, tooltip| {
                 if name_label.is_editing() {
                     return false;
                 }
-                let shortened = details
-                    .shown_name()
-                    .is_some_and(|label| label.layout().is_ellipsized());
-                if shortened {
+                if shown_name::is_shortened(name_label) {
                     tooltip.set_text(Some(&name_label.text()));
                 } else {
                     tooltip.set_text(Some(&rename_hint));
                 }
                 true
-            }
-        ));
+            });
     }
 
     fn finish_renaming_on_outside_clicks(&self) {

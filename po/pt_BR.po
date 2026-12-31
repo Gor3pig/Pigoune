@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-31 12:21+0100\n"
+"POT-Creation-Date: 2026-12-31 15:15+0100\n"
 "PO-Revision-Date: 2026-10-06 10:06+0200\n"
 "Last-Translator: Gor3pig\n"
 "Language-Team: Portuguese (Brazil)\n"
@@ -2538,7 +2538,7 @@ msgstr "Esta imagem é grande demais para ser mostrada com uma segunda captura."
 
 #: crates/pigoune-app/src/backdrop_panel.rs:375
 #: crates/pigoune-app/src/editor_tool.rs:140
-#: crates/pigoune-app/src/layers_panel.rs:455
+#: crates/pigoune-app/src/layers_panel.rs:456
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:428
 msgid "Backdrop"
 msgstr "Decoração"
@@ -2580,7 +2580,7 @@ msgstr "Tons"
 
 #: crates/pigoune-app/src/backdrop_panel.rs:442
 #: crates/pigoune-app/src/editor_tool.rs:139
-#: crates/pigoune-app/src/layers_panel.rs:330
+#: crates/pigoune-app/src/layers_panel.rs:331
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:423
 #: crates/pigoune-app/ui/wallpaper-dialog.blp:397
 msgid "Image"
@@ -2967,36 +2967,36 @@ msgid "_Save"
 msgstr "_Salvar"
 
 #: crates/pigoune-app/src/editor.rs:927
-#: crates/pigoune-app/src/layers_panel.rs:144
+#: crates/pigoune-app/src/layers_panel.rs:145
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:309
 msgid "Bring to Front"
 msgstr "Trazer para a frente"
 
 #: crates/pigoune-app/src/editor.rs:932
-#: crates/pigoune-app/src/layers_panel.rs:145
+#: crates/pigoune-app/src/layers_panel.rs:146
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:299
 msgid "Bring Forward"
 msgstr "Avançar uma camada"
 
 #: crates/pigoune-app/src/editor.rs:937
-#: crates/pigoune-app/src/layers_panel.rs:146
+#: crates/pigoune-app/src/layers_panel.rs:147
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:304
 msgid "Send Backward"
 msgstr "Recuar uma camada"
 
 #: crates/pigoune-app/src/editor.rs:942
-#: crates/pigoune-app/src/layers_panel.rs:147
+#: crates/pigoune-app/src/layers_panel.rs:148
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:314
 msgid "Send to Back"
 msgstr "Enviar para trás"
 
 #: crates/pigoune-app/src/editor.rs:966
-#: crates/pigoune-app/src/layers_panel.rs:141
+#: crates/pigoune-app/src/layers_panel.rs:142
 msgid "Duplicate"
 msgstr "Duplicar"
 
 #: crates/pigoune-app/src/editor.rs:967
-#: crates/pigoune-app/src/layers_panel.rs:162
+#: crates/pigoune-app/src/layers_panel.rs:163
 msgid "Delete"
 msgstr "Excluir"
 
@@ -3052,7 +3052,7 @@ msgid "This text is locked"
 msgstr "Este texto está bloqueado"
 
 #: crates/pigoune-app/src/editor.rs:2408
-#: crates/pigoune-app/src/layers_panel.rs:321
+#: crates/pigoune-app/src/layers_panel.rs:322
 #: crates/pigoune-app/ui/editor.blp:139
 msgid "No annotations"
 msgstr "Sem anotações"
@@ -3512,7 +3512,7 @@ msgid "White"
 msgstr "Branco"
 
 #: crates/pigoune-app/src/editor_tool.rs:126
-#: crates/pigoune-app/src/layers_panel.rs:333
+#: crates/pigoune-app/src/layers_panel.rs:334
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:358
 #: crates/pigoune-app/ui/editor.blp:311
 msgid "Crop"
@@ -3681,48 +3681,48 @@ msgstr[1] ""
 "\n"
 "{list}"
 
-#: crates/pigoune-app/src/layers_panel.rs:140
-#: crates/pigoune-app/src/asset_details.rs:236
+#: crates/pigoune-app/src/layers_panel.rs:141
+#: crates/pigoune-app/src/asset_details.rs:218
 msgid "Rename"
 msgstr "Renomear"
 
-#: crates/pigoune-app/src/layers_panel.rs:151
-#: crates/pigoune-app/src/layers_panel.rs:611
+#: crates/pigoune-app/src/layers_panel.rs:152
+#: crates/pigoune-app/src/layers_panel.rs:614
 msgid "Show"
 msgstr "Mostrar"
 
-#: crates/pigoune-app/src/layers_panel.rs:153
-#: crates/pigoune-app/src/layers_panel.rs:611
+#: crates/pigoune-app/src/layers_panel.rs:154
+#: crates/pigoune-app/src/layers_panel.rs:614
 msgid "Hide"
 msgstr "Ocultar"
 
-#: crates/pigoune-app/src/layers_panel.rs:156
-#: crates/pigoune-app/src/layers_panel.rs:618
+#: crates/pigoune-app/src/layers_panel.rs:157
+#: crates/pigoune-app/src/layers_panel.rs:621
 msgid "Unlock"
 msgstr "Desbloquear"
 
-#: crates/pigoune-app/src/layers_panel.rs:158
-#: crates/pigoune-app/src/layers_panel.rs:618
+#: crates/pigoune-app/src/layers_panel.rs:159
+#: crates/pigoune-app/src/layers_panel.rs:621
 msgid "Lock"
 msgstr "Bloquear"
 
-#: crates/pigoune-app/src/layers_panel.rs:451
+#: crates/pigoune-app/src/layers_panel.rs:452
 msgid "No backdrop"
 msgstr "Sem decoração"
 
-#: crates/pigoune-app/src/layers_panel.rs:464
+#: crates/pigoune-app/src/layers_panel.rs:465
 msgid "Show the Backdrop"
 msgstr "Mostrar a decoração"
 
-#: crates/pigoune-app/src/layers_panel.rs:466
+#: crates/pigoune-app/src/layers_panel.rs:467
 msgid "Hide the Backdrop"
 msgstr "Ocultar a decoração"
 
-#: crates/pigoune-app/src/layers_panel.rs:591
+#: crates/pigoune-app/src/layers_panel.rs:592
 msgid "Drag to Reorder"
 msgstr "Arraste para reordenar"
 
-#: crates/pigoune-app/src/layers_panel.rs:664
+#: crates/pigoune-app/src/layers_panel.rs:667
 #, rust-format
 msgid "{action}: {name}"
 msgstr "{action}: {name}"
@@ -4348,16 +4348,16 @@ msgstr "_Restaurar"
 #: crates/pigoune-app/src/window.rs:3861
 #: crates/pigoune-app/src/asset_preview.rs:648
 #: crates/pigoune-app/src/asset_preview.rs:1671
-#: crates/pigoune-app/src/asset_details.rs:715
-#: crates/pigoune-app/src/asset_details.rs:790
+#: crates/pigoune-app/src/asset_details.rs:690
+#: crates/pigoune-app/src/asset_details.rs:765
 msgid "Remove from Favorites"
 msgstr "Remover dos favoritos"
 
 #: crates/pigoune-app/src/window.rs:3863
 #: crates/pigoune-app/src/asset_preview.rs:652
 #: crates/pigoune-app/src/asset_preview.rs:1673
-#: crates/pigoune-app/src/asset_details.rs:717
-#: crates/pigoune-app/src/asset_details.rs:792
+#: crates/pigoune-app/src/asset_details.rs:692
+#: crates/pigoune-app/src/asset_details.rs:767
 msgid "Add to Favorites"
 msgstr "Adicionar aos favoritos"
 
@@ -4400,7 +4400,7 @@ msgstr "Remover de todas as coleções"
 #: crates/pigoune-app/ui/asset-details.blp:298
 #: crates/pigoune-app/ui/asset-preview.blp:109
 #: crates/pigoune-app/src/asset_preview.rs:1099
-#: crates/pigoune-app/src/asset_details.rs:740
+#: crates/pigoune-app/src/asset_details.rs:715
 msgid "Annotate…"
 msgstr "Anotar…"
 
@@ -5887,12 +5887,12 @@ msgid "Note and Credits"
 msgstr "Nota e créditos"
 
 #: crates/pigoune-app/ui/asset-details.blp:428
-#: crates/pigoune-app/src/asset_details.rs:940
+#: crates/pigoune-app/src/asset_details.rs:915
 msgid "Note"
 msgstr "Nota"
 
 #: crates/pigoune-app/ui/asset-details.blp:454
-#: crates/pigoune-app/src/asset_details.rs:941
+#: crates/pigoune-app/src/asset_details.rs:916
 msgid "Source"
 msgstr "Fonte"
 
@@ -5901,12 +5901,12 @@ msgid "Open the Link"
 msgstr "Abrir o link"
 
 #: crates/pigoune-app/ui/asset-details.blp:471
-#: crates/pigoune-app/src/asset_details.rs:942
+#: crates/pigoune-app/src/asset_details.rs:917
 msgid "License"
 msgstr "Licença"
 
 #: crates/pigoune-app/ui/asset-details.blp:475
-#: crates/pigoune-app/src/asset_details.rs:943
+#: crates/pigoune-app/src/asset_details.rs:918
 msgid "Author"
 msgstr "Autor"
 
@@ -8760,28 +8760,28 @@ msgctxt "resource color"
 msgid "Gray"
 msgstr "Cinza"
 
-#: crates/pigoune-app/src/asset_details.rs:399
+#: crates/pigoune-app/src/asset_details.rs:374
 msgid "Unable to Open the Link"
 msgstr "Não foi possível abrir o link"
 
-#: crates/pigoune-app/src/asset_details.rs:637
+#: crates/pigoune-app/src/asset_details.rs:612
 msgid "Nothing filled in yet"
 msgstr "Nada preenchido ainda"
 
-#: crates/pigoune-app/src/asset_details.rs:673
-#: crates/pigoune-app/src/asset_details.rs:700
+#: crates/pigoune-app/src/asset_details.rs:648
+#: crates/pigoune-app/src/asset_details.rs:675
 #, rust-format
 msgid "{count} asset selected"
 msgid_plural "{count} assets selected"
 msgstr[0] "{count} item selecionado"
 msgstr[1] "{count} itens selecionados"
 
-#: crates/pigoune-app/src/asset_details.rs:800
+#: crates/pigoune-app/src/asset_details.rs:775
 #, rust-format
 msgid "Added on {date}"
 msgstr "Adicionado em {date}"
 
-#: crates/pigoune-app/src/asset_details.rs:922
+#: crates/pigoune-app/src/asset_details.rs:897
 #: crates/pigoune-app/src/duplicates_page.rs:1210
 #, rust-format
 msgid "{count} tag"
@@ -8789,7 +8789,7 @@ msgid_plural "{count} tags"
 msgstr[0] "{count} etiqueta"
 msgstr[1] "{count} etiquetas"
 
-#: crates/pigoune-app/src/asset_details.rs:928
+#: crates/pigoune-app/src/asset_details.rs:903
 #: crates/pigoune-app/src/duplicates_page.rs:1200
 #, rust-format
 msgid "{count} collection"
@@ -8797,7 +8797,7 @@ msgid_plural "{count} collections"
 msgstr[0] "{count} coleção"
 msgstr[1] "{count} coleções"
 
-#: crates/pigoune-app/src/asset_details.rs:933
+#: crates/pigoune-app/src/asset_details.rs:908
 #, rust-format
 msgid "{tags}, {collections}"
 msgstr "{tags}, {collections}"

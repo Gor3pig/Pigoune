@@ -8,6 +8,7 @@ use pigoune_core::annotations::LayerMove;
 
 use crate::held_modifiers::held;
 use crate::rename_click::{NameClick, starts_renaming};
+use crate::shown_name;
 
 const HANDLE_ICON: &str = "list-drag-handle-symbolic";
 const IMAGE_ICON: &str = "image-x-generic-symbolic";
@@ -597,6 +598,8 @@ impl LayersPanel {
         label.set_hexpand(true);
         label.set_halign(gtk::Align::Fill);
         label.set_can_target(false);
+        shown_name::shorten(&label);
+        show_full_name_on_hover(&content, &label);
         if layer.hidden {
             icon.set_opacity(0.4);
             label.set_opacity(0.4);
@@ -858,6 +861,23 @@ fn whole_pixels(value: f64) -> i32 {
 )]
 fn single(value: f64) -> f32 {
     value as f32
+}
+
+fn show_full_name_on_hover(content: &gtk::Box, label: &gtk::EditableLabel) {
+    content.set_has_tooltip(true);
+    content.connect_query_tooltip(glib::clone!(
+        #[weak]
+        label,
+        #[upgrade_or]
+        false,
+        move |_, _, _, _, tooltip| {
+            let shortened = shown_name::is_shortened(&label);
+            if shortened {
+                tooltip.set_text(Some(&label.text()));
+            }
+            shortened
+        }
+    ));
 }
 
 fn over(label: &gtk::EditableLabel, area: &gtk::Box, x: f64, y: f64) -> bool {

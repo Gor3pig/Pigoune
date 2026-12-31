@@ -114,6 +114,7 @@ fn at(x: f64, y: f64) -> Point {
 }
 
 pub fn every_detail_test() {
+    a_long_layer_name_is_shortened_and_leaves_the_panel_as_wide();
     a_layer_name_being_typed_is_kept_when_saving();
     enter_reaches_the_row_of_the_panel_that_has_the_focus();
     a_picture_that_arrives_during_a_move_is_placed_after_it();
@@ -126,6 +127,50 @@ pub fn every_detail_test() {
     a_resumed_background_is_offered_again();
     the_row_of_the_backdrop_keeps_the_focus_once_it_is_added();
     the_focus_stays_on_the_eye_of_the_same_layer();
+}
+
+fn a_long_layer_name_is_shortened_and_leaves_the_panel_as_wide() {
+    const LONG: &str = "The button that sends the message to every member of the team at once";
+    let (window, editor) = shown(document(vec![
+        shape(&RECTANGLE, 10.0),
+        shape(&RECTANGLE, 30.0),
+    ]));
+    let widths = || {
+        let imp = editor.imp();
+        let list = imp.layers_list.measure(gtk::Orientation::Horizontal, -1).0;
+        (list, imp.layers_scroller.width())
+    };
+    settle_until(|| editor.imp().layers_scroller.width() > 200);
+    let before = widths();
+    assert!(before.1 > 200, "the list is laid out: {before:?}");
+    let id = editor.imp().drawing.borrow().session.document().objects[0].id;
+    editor.layer_action(LayerAction::Rename(id, Some(LONG.to_owned())));
+    let names = || {
+        let mut found = Vec::<gtk::EditableLabel>::new();
+        every(editor.upcast_ref(), &mut found);
+        found
+    };
+    settle_until(|| names().iter().all(|name| name.width() > 0));
+    let names = names();
+    assert_eq!(widths(), before);
+    let long = names
+        .iter()
+        .find(|name| name.text() == LONG)
+        .expect("the whole name is kept");
+    assert!(crate::shown_name::is_shortened(long));
+    let others = names.iter().filter(|name| name.text() != LONG);
+    assert!(
+        others
+            .clone()
+            .all(|name| !crate::shown_name::is_shortened(name))
+    );
+    assert_eq!(others.count(), 1);
+    long.start_editing();
+    settle(100);
+    assert_eq!(long.text(), LONG);
+    assert_eq!(widths(), before, "nor while it is typed");
+    long.stop_editing(false);
+    window.destroy();
 }
 
 fn a_layer_name_being_typed_is_kept_when_saving() {
