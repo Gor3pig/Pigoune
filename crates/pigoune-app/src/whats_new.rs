@@ -170,6 +170,46 @@ fn points_of_version_3_2() -> Vec<Point> {
     ]
 }
 
+fn points_of_version_4_4() -> Vec<Point> {
+    vec![
+        Point {
+            icon: "selection-background-symbolic",
+            title: gettext("Dress Up Your Screenshots"),
+            text: gettext(
+                "The new Backdrop tool of the annotation editor adds a background, a margin, a shadow and one of 33 frames, from a window to an instant photo.",
+            ),
+        },
+        Point {
+            icon: "view-dual-symbolic",
+            title: gettext("Two Images as One"),
+            text: gettext(
+                "Show a second image beside yours or fanned out behind it. Arrows, texts and blurs go over both, and over the margin too.",
+            ),
+        },
+        Point {
+            icon: "edit-copy-symbolic",
+            title: gettext("Annotate Faster"),
+            text: gettext(
+                "Select several annotations together, copy them to another image, and place an image of your library on top. Each tool keeps its settings.",
+            ),
+        },
+        Point {
+            icon: "view-conceal-symbolic",
+            title: gettext("Hide What Is Private"),
+            text: gettext(
+                "Cover private information with a plain color, the surest choice: nothing of what is under it stays in the exported image.",
+            ),
+        },
+        Point {
+            icon: "document-revert-symbolic",
+            title: gettext("Nothing Lost After a Crash"),
+            text: gettext(
+                "If Pigoune stops unexpectedly, it offers to resume the annotations you had not saved.",
+            ),
+        },
+    ]
+}
+
 fn points_of_version_4_3() -> Vec<Point> {
     vec![
         Point {
@@ -409,6 +449,7 @@ fn points_of_version_2_12() -> Vec<Point> {
 
 fn points_of(version: &str) -> Vec<Point> {
     match version {
+        "4.4.0" => points_of_version_4_4(),
         "4.3.0" => points_of_version_4_3(),
         "4.2.0" => points_of_version_4_2(),
         VERSION_OF_THE_TEXT_IN_IMAGES => points_of_version_4_1(),
@@ -744,6 +785,15 @@ mod tests {
     fn the_news_of_version_four_two_are_four_complete_points() {
         let points = points_of("4.2.0");
         assert_eq!(points.len(), 4);
+        for point in &points {
+            assert!(!point.icon.is_empty() && !point.title.is_empty() && !point.text.is_empty());
+        }
+    }
+
+    #[test]
+    fn the_news_of_version_four_four_are_five_complete_points() {
+        let points = points_of("4.4.0");
+        assert_eq!(points.len(), 5);
         for point in &points {
             assert!(!point.icon.is_empty() && !point.title.is_empty() && !point.text.is_empty());
         }
