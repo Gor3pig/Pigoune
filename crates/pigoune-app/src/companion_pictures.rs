@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use gtk::prelude::*;
 use gtk::{gdk, glib};
 use pigoune_core::annotations::{AnnotationDocument, Color, Companion, CompanionFormat, Shape};
 use pigoune_core::{CacheFile, CompanionPicture, cache_file, companion_path, open_plain_file};
@@ -80,6 +81,17 @@ impl CompanionPictures {
             .iter()
             .find(|picture| picture.companion == companion)
             .map(|picture| &picture.texture)
+    }
+
+    pub fn proportions(&self) -> Vec<(Companion, f64)> {
+        self.held
+            .iter()
+            .map(|picture| {
+                let texture = &picture.texture;
+                let proportion = f64::from(texture.width()) / f64::from(texture.height());
+                (picture.companion, proportion)
+            })
+            .collect()
     }
 
     pub fn placed_by(&self, shapes: &[Shape]) -> Vec<HeldPicture> {

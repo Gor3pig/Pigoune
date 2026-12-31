@@ -16,6 +16,7 @@ use pigoune_core::annotations::{
     sketch_line, sketch_outline, sketched_curve, step_label, text_visual_bounds,
 };
 
+use crate::capture_frame::turn;
 use crate::companion_pictures::CompanionPictures;
 use crate::fonts::CARTOON_FAMILY;
 use crate::tiled_render;
@@ -34,6 +35,7 @@ const BLUR_REACH_PER_RADIUS: f32 = 2.0;
 const BLUR_STEPS_PER_RADIUS: f32 = 8.0;
 const LONGEST_BLUR_STEP: f32 = 8.0;
 const HAIR: f32 = 0.01;
+const WHOLE_IMAGE_SLACK: f32 = 0.1;
 const SELECTION_PADDING: f32 = 6.0;
 const SELECTION_DASH: [f32; 2] = [5.0, 4.0];
 const CROP_LINE_WIDTH: f32 = 2.0;
@@ -274,10 +276,116 @@ pub struct Page<'a> {
 pub struct Edge<'a> {
     pub shown: &'a gsk::RoundedRect,
     pub on_the_image: gsk::RoundedRect,
+    pub leaning: Option<Leaning>,
     pub picture: (u32, u32),
     pub enter: &'a dyn Fn(&gtk::Snapshot),
     pub scale: f32,
     pub behind: &'a Behind<'a>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Leaning {
+    pub card: graphene::Rect,
+    pub tilt: f32,
+}
+
+impl Edge<'_> {
+    fn open_the_image(&self, snapshot: &gtk::Snapshot) {
+        snapshot.save();
+        let Some(leaning) = self.leaning else {
+            push_outline(snapshot, self.shown);
+            snapshot.save();
+            (self.enter)(snapshot);
+            return;
+        };
+        (self.enter)(snapshot);
+        turn(snapshot, &leaning.card, leaning.tilt);
+        push_outline(snapshot, &self.on_the_image);
+        snapshot.save();
+        turn(snapshot, &leaning.card, -leaning.tilt);
+    }
+
+    fn append_the_picture(&self, snapshot: &gtk::Snapshot, picture: &dyn Fn(&gtk::Snapshot)) {
+        snapshot.save();
+        if let Some(leaning) = self.leaning {
+            turn(snapshot, &leaning.card, leaning.tilt);
+        }
+        picture(snapshot);
+        snapshot.restore();
+    }
+
+    fn within_the_image(&self, snapshot: &gtk::Snapshot, draw: impl Fn(&gtk::Snapshot)) {
+        snapshot.save();
+        if let Some(leaning) = self.leaning {
+            turn(snapshot, &leaning.card, leaning.tilt);
+        }
+        push_outline(snapshot, &self.on_the_image);
+        snapshot.save();
+        if let Some(leaning) = self.leaning {
+            turn(snapshot, &leaning.card, -leaning.tilt);
+        }
+        draw(snapshot);
+        snapshot.restore();
+        snapshot.pop();
+        snapshot.restore();
+    }
+
+    fn laid_flat(&self, point: Point) -> Point {
+        self.leaning.map_or(point, |leaning| {
+            let middle = leaning.card.center();
+            let middle = Point {
+                x: middle.x(),
+                y: middle.y(),
+            };
+            rotate_point(point, middle, -leaning.tilt)
+        })
+    }
+
+    fn covers(&self, area: &graphene::Rect) -> bool {
+        if self.leaning.is_none() {
+            return self.on_the_image.contains_rect(*area);
+        }
+        let area = Rect {
+            x: area.x(),
+            y: area.y(),
+            width: area.width(),
+            height: area.height(),
+        };
+        corners_of(area).into_iter().all(|corner| {
+            let corner = self.laid_flat(corner);
+            self.on_the_image
+                .contains_point(graphene::Point::new(corner.x, corner.y))
+        })
+    }
+
+    fn has_the_whole_of(&self, mask: &Shape) -> bool {
+        let Some(region) = shape_bounds(mask) else {
+            return false;
+        };
+        let seen = |corner: Point| {
+            shape_pivot(mask, None).map_or(corner, |pivot| {
+                rotate_point(corner, pivot, rotation_of(mask))
+            })
+        };
+        let image = self
+            .on_the_image
+            .bounds()
+            .inset_r(-WHOLE_IMAGE_SLACK, -WHOLE_IMAGE_SLACK);
+        corners_of(region).into_iter().all(|corner| {
+            let corner = self.laid_flat(seen(corner));
+            image.contains_point(&graphene::Point::new(corner.x, corner.y))
+        })
+    }
+
+    fn holds(&self, area: &graphene::Rect) -> bool {
+        self.leaning.is_none() && self.on_the_image.contains_rect(*area)
+    }
+}
+
+fn close_the_image(snapshot: &gtk::Snapshot) {
+    snapshot.restore();
+    snapshot.pop();
+    snapshot.restore();
 }
 
 type PaintBehind<'a> = Box<dyn Fn(&gtk::Snapshot, &Seen) + 'a>;
@@ -324,22 +432,13 @@ impl Page<'_> {
         edge: &Edge,
         picture: &dyn Fn(&gtk::Snapshot),
     ) {
-        let open = || {
-            push_outline(snapshot, edge.shown);
-            snapshot.save();
-            (edge.enter)(snapshot);
-        };
-        let close = || {
-            snapshot.restore();
-            snapshot.pop();
-        };
-        open();
-        picture(snapshot);
+        edge.open_the_image(snapshot);
+        edge.append_the_picture(snapshot, picture);
         let mut is_open = true;
         for index in 0..count {
             if let Some(node) = self.beyond(edge, index) {
                 if is_open {
-                    close();
+                    close_the_image(snapshot);
                     is_open = false;
                 }
                 snapshot.save();
@@ -349,24 +448,14 @@ impl Page<'_> {
                 continue;
             }
             if !is_open {
-                open();
+                edge.open_the_image(snapshot);
                 is_open = true;
             }
             self.append_part(snapshot, index);
         }
         if is_open {
-            close();
+            close_the_image(snapshot);
         }
-    }
-
-    pub fn bounds_beyond(&self, edge: &Edge) -> Option<graphene::Rect> {
-        (0..=self.document.objects.len())
-            .filter_map(|index| match self.mask_at(index) {
-                Some(mask) => self.reach_of_a_mask(edge, index, mask),
-                None if self.is_a_spotlight(index) => Some(edge.behind.room),
-                None => Some(self.beyond(edge, index)?.bounds()),
-            })
-            .reduce(|all, bounds| all.union(&bounds))
     }
 
     fn is_a_spotlight(&self, index: usize) -> bool {
@@ -402,8 +491,16 @@ impl Page<'_> {
 
     fn beyond(&self, edge: &Edge, index: usize) -> Option<gsk::RenderNode> {
         if let Some(mask) = self.mask_at(index) {
-            self.reach_of_a_mask(edge, index, mask)?;
-            return self.mask_over_the_margin(edge, index, mask);
+            if !self.reads_the_whole_canvas(edge, index, mask) {
+                return None;
+            }
+            let node = self.mask_over_the_margin(edge, index, mask)?;
+            if !self.keeps_the_shape_of_the_image(edge, index, mask) {
+                return Some(node);
+            }
+            let clipped = gtk::Snapshot::new();
+            edge.within_the_image(&clipped, |snapshot| snapshot.append_node(&node));
+            return clipped.to_node();
         }
         if self.is_a_spotlight(index) {
             return self.veil_over_the_canvas(edge, index, self.shape_at(index)?);
@@ -413,17 +510,32 @@ impl Page<'_> {
         }
         let alone = gtk::Snapshot::new();
         self.append_part(&alone, index);
-        alone
-            .to_node()
-            .filter(|node| !edge.on_the_image.contains_rect(node.bounds()))
+        alone.to_node().filter(|node| !edge.holds(&node.bounds()))
     }
 
-    fn reach_of_a_mask(&self, edge: &Edge, index: usize, mask: &Shape) -> Option<graphene::Rect> {
-        let covered = graphene_rect(rotated_bounds(mask, None)?);
+    fn reads_the_whole_canvas(&self, edge: &Edge, index: usize, mask: &Shape) -> bool {
+        let Some(covered) = rotated_bounds(mask, None).map(graphene_rect) else {
+            return false;
+        };
         let image = edge.on_the_image.bounds().inset_r(-HAIR, -HAIR);
-        let is_over_the_margin = !image.contains_rect(&covered) && self.may_overflow(edge, index);
-        (is_over_the_margin || self.hides_what_leaves_the_image(edge, index, &covered))
-            .then_some(covered)
+        let reaches_the_backdrop = !image.contains_rect(&covered) || self.shows_the_backdrop();
+        edge.leaning.is_some()
+            || (reaches_the_backdrop && self.may_overflow(edge, index))
+            || self.hides_what_leaves_the_image(edge, index, &covered)
+    }
+
+    fn shows_the_backdrop(&self) -> bool {
+        self.backdrop
+            .is_some_and(|backdrop| backdrop.cache.is_translucent(backdrop.texture))
+    }
+
+    fn keeps_the_shape_of_the_image(&self, edge: &Edge, index: usize, mask: &Shape) -> bool {
+        let Some(covered) = rotated_bounds(mask, None).map(graphene_rect) else {
+            return false;
+        };
+        let is_cut = edge.leaning.is_some() && !self.may_overflow(edge, index);
+        (is_cut || edge.has_the_whole_of(mask))
+            && !self.hides_what_leaves_the_image(edge, index, &covered)
     }
 
     fn hides_what_leaves_the_image(
@@ -432,7 +544,7 @@ impl Page<'_> {
         upto: usize,
         covered: &graphene::Rect,
     ) -> bool {
-        !edge.on_the_image.contains_rect(*covered)
+        !edge.covers(covered)
             && (0..upto)
                 .filter(|index| {
                     self.shape_at(*index)
@@ -440,7 +552,7 @@ impl Page<'_> {
                 })
                 .filter_map(|index| self.beyond(edge, index))
                 .filter_map(|node| node.bounds().intersection(covered))
-                .any(|hidden| !edge.on_the_image.contains_rect(hidden))
+                .any(|hidden| !edge.covers(&hidden))
     }
 
     fn mask_over_the_margin(
@@ -550,9 +662,9 @@ impl Page<'_> {
             snapshot.append_fill(&veil.to_path(), gsk::FillRule::EvenOdd, &color);
         } else {
             snapshot.push_mask(gsk::MaskMode::InvertedAlpha);
-            push_outline(&snapshot, &edge.on_the_image);
-            snapshot.append_fill(&hole, gsk::FillRule::Winding, &gdk::RGBA::BLACK);
-            snapshot.pop();
+            edge.within_the_image(&snapshot, |snapshot| {
+                snapshot.append_fill(&hole, gsk::FillRule::Winding, &gdk::RGBA::BLACK);
+            });
             snapshot.pop();
             snapshot.append_color(&color, &canvas);
             snapshot.pop();
@@ -657,6 +769,7 @@ impl Page<'_> {
         let inner = Edge {
             shown: &shown,
             on_the_image: edge.on_the_image,
+            leaning: edge.leaning,
             picture: edge.picture,
             enter: &enter,
             scale,
@@ -1709,31 +1822,24 @@ fn covers_what_lies_below(shape: &Shape) -> bool {
         .is_some_and(|definition| definition.outline == Outline::Region)
 }
 
+fn corners_of(region: Rect) -> [Point; 4] {
+    let (right, bottom) = (region.x + region.width, region.y + region.height);
+    [
+        (region.x, region.y),
+        (right, region.y),
+        (right, bottom),
+        (region.x, bottom),
+    ]
+    .map(|(x, y)| Point { x, y })
+}
+
 fn turned_region_path(shape: &Shape, region: Rect) -> gsk::Path {
     let angle = rotation_of(shape);
     let pivot = shape_pivot(shape, None).unwrap_or(Point {
         x: region.x + region.width / 2.0,
         y: region.y + region.height / 2.0,
     });
-    let corners = [
-        Point {
-            x: region.x,
-            y: region.y,
-        },
-        Point {
-            x: region.x + region.width,
-            y: region.y,
-        },
-        Point {
-            x: region.x + region.width,
-            y: region.y + region.height,
-        },
-        Point {
-            x: region.x,
-            y: region.y + region.height,
-        },
-    ]
-    .map(|corner| rotate_point(corner, pivot, angle));
+    let corners = corners_of(region).map(|corner| rotate_point(corner, pivot, angle));
     let builder = gsk::PathBuilder::new();
     builder.move_to(corners[0].x, corners[0].y);
     for corner in &corners[1..] {
@@ -1761,7 +1867,7 @@ const NEVER_TRANSLUCENT: [gdk::MemoryFormat; 5] = [
     gdk::MemoryFormat::G16,
 ];
 
-fn append_smoothly(snapshot: &gtk::Snapshot, texture: &gdk::Texture) {
+pub fn append_smoothly(snapshot: &gtk::Snapshot, texture: &gdk::Texture) {
     let filter = gsk::ScalingFilter::Trilinear;
     snapshot.append_scaled_texture(texture, filter, &whole_texture(texture));
 }

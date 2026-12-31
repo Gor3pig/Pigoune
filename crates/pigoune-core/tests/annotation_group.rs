@@ -143,6 +143,7 @@ fn a_group_keeps_its_axis_and_follows_the_guides() {
             height: 400.0,
         },
         tolerance: 6.0,
+        captures: [None, None],
     }));
     press(&mut interaction, &mut session, at(10.0, 30.0), false);
     interaction.drag(&mut session, at(3.0, 80.0));

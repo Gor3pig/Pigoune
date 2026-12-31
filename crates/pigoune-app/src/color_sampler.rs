@@ -19,17 +19,22 @@ pub fn pixel_color(
         gsk::ScalingFilter::Nearest,
         &graphene::Rect::new(0.0, 0.0, whole(width), whole(height)),
     );
-    let node = snapshot.to_node()?;
-    let sample = renderer.render_texture(&node, Some(&graphene::Rect::new(0.0, 0.0, 1.0, 1.0)));
+    let mut color = color_of(renderer, &snapshot.to_node()?)?;
+    color.a = OPAQUE;
+    Some(color)
+}
+
+pub fn color_of(renderer: &gsk::Renderer, node: &gsk::RenderNode) -> Option<Color> {
+    let sample = renderer.render_texture(node, Some(&graphene::Rect::new(0.0, 0.0, 1.0, 1.0)));
     let mut downloader = gdk::TextureDownloader::new(&sample);
     downloader.set_format(gdk::MemoryFormat::R8g8b8a8);
     let (bytes, _) = downloader.download_bytes();
     match bytes.as_ref() {
-        [red, green, blue, ..] => Some(Color {
+        [red, green, blue, alpha, ..] => Some(Color {
             r: *red,
             g: *green,
             b: *blue,
-            a: OPAQUE,
+            a: *alpha,
         }),
         _ => None,
     }

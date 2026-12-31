@@ -10,6 +10,7 @@ pub struct Guide {
 pub struct Snapping {
     pub tolerance: f32,
     pub area: Rect,
+    pub captures: [Option<Rect>; 2],
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -40,7 +41,9 @@ pub fn snap_move(moving: Rect, others: &[Rect], snapping: Snapping) -> Snap {
     let area = snapping.area;
     let mut horizontal_targets = lines_of(area.x, area.width).to_vec();
     let mut vertical_targets = lines_of(area.y, area.height).to_vec();
-    for other in others.iter().filter(|other| overlaps(area, other)) {
+    let captures = snapping.captures.iter().flatten();
+    let others = others.iter().filter(|other| overlaps(area, other));
+    for other in captures.chain(others) {
         horizontal_targets.extend(lines_of(other.x, other.width));
         vertical_targets.extend(lines_of(other.y, other.height));
     }

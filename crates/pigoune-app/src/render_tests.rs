@@ -1352,13 +1352,53 @@ fn cards_never_stick_out_below_a_window_with_a_transparent_edge(rig: &Rig) {
 
 fn a_second_capture_goes_with_the_annotated_image(rig: &Rig) {
     let (rig, second) = rig_with_a_second_capture(rig, [200, 40, 60, 255]);
+    let with_two = |layout| {
+        Dressing::new(Background::Color { color: NAVY }, 10, 0, 0)
+            .with_second(Some(second))
+            .with_layout(layout)
+    };
+    for kind in ["rectangle", "blur", "pixelate"] {
+        let annotated = document(vec![boxed(kind, 40.0, 30.0, 120.0, 60.0, &[])]);
+        looks_like_a_flat_copy(&rig, &annotated, &with_two(CaptureLayout::Side));
+    }
+}
+
+fn what_was_drawn_before_a_fan_leans_with_the_capture(rig: &Rig) {
+    let (rig, second) = rig_with_a_second_capture(rig, [200, 40, 60, 255]);
     let fan = Dressing::new(Background::Color { color: NAVY }, 10, 0, 0)
         .with_second(Some(second))
         .with_layout(CaptureLayout::Fan);
-    for kind in ["rectangle", "blur", "pixelate"] {
-        let annotated = document(vec![boxed(kind, 40.0, 30.0, 120.0, 60.0, &[])]);
-        looks_like_a_flat_copy(&rig, &annotated, &fan);
+    for kind in ["rectangle", "arrow", "blur"] {
+        let shape = match kind {
+            "arrow" => segment("arrow", (40.0, 90.0), (160.0, 30.0), &[]),
+            _ => boxed(kind, 40.0, 30.0, 120.0, 60.0, &[]),
+        };
+        let annotated = document(vec![shape]);
+        let mut session = EditSession::new(annotated.clone());
+        session.set_picture_size(200, 120);
+        assert!(session.set_dressing(Some(fan.clone())));
+        let mut flat = rig_with(&rig, plain_copy(&rig.export(&annotated)));
+        flat.companions = rig.companions.clone();
+        let live = rig.export(session.document());
+        let expected = flat.export(&dressed(AnnotationDocument::default(), fan.clone()));
+        let far = far_pixels(&live, &expected);
+        assert!(far < 60, "{kind}: {far} pixels are elsewhere");
+        let untouched = rig.export(&dressed(annotated, fan.clone()));
+        assert!(far_pixels(&untouched, &expected) > 300, "{kind}");
     }
+}
+
+fn far_pixels(first: &Picture, second: &Picture) -> usize {
+    assert_eq!((first.width, first.height), (second.width, second.height));
+    let (first, second) = (
+        first.data.as_chunks::<4>().0,
+        second.data.as_chunks::<4>().0,
+    );
+    first
+        .iter()
+        .zip(second)
+        .filter(|(one, other)| one.iter().zip(*other).any(|(a, b)| a.abs_diff(*b) > 90))
+        .count()
 }
 
 fn a_blurred_backdrop_shows_the_masks_but_no_other_annotation(rig: &Rig) {
@@ -2460,6 +2500,7 @@ fn mosaic_lists() {
 fn editor_panels(renderer: &gsk::Renderer) {
     crate::editor::details_tests::every_detail_test();
     crate::editor::backdrop_tests::every_backdrop_test();
+    crate::editor::final_image_tests::every_final_image_test();
     crate::editor::overflow_tests::every_overflow_test(renderer);
     crate::editor::panel_tests::the_panels_only_change_what_is_visible();
     crate::editor::panel_tests::hiding_an_effect_shows_nothing_and_leaves_the_canvas_alone();
@@ -2772,6 +2813,7 @@ fn dressed_pictures(rig: &Rig) {
     a_small_capture_is_blurred_too(rig);
     every_frame_has_its_own_look(rig);
     a_second_capture_goes_with_the_annotated_image(rig);
+    what_was_drawn_before_a_fan_leans_with_the_capture(rig);
     a_blurred_backdrop_shows_the_masks_but_no_other_annotation(rig);
     the_tabs_of_a_browser_follow_its_round_corners(rig);
     a_shadow_leaves_no_gap_around_the_corners_of_a_frame(rig);

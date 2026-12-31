@@ -2,7 +2,7 @@ use pigoune_core::annotations::{
     AnnotationDocument, Background, CanvasFormat, CaptureFrame, CaptureLayout, Color, Companion,
     CompanionFormat, Crop, Dressing, EditSession, Geometry, Interaction, LayerMove, OptionKind,
     Options, Point, Rect, Shape, Tool, Value, color_to_value, definition, definitions,
-    estimated_text_extent, number_to_value, place_for_a_picture, rotated_bounds,
+    estimated_text_extent, number_to_value, place_for_a_picture, rotated_bounds, shape_bounds,
 };
 
 const PICTURE: (u32, u32) = (1000, 800);
@@ -77,6 +77,16 @@ impl Dice {
         Companion::of(&content, CompanionFormat::Png)
     }
 
+    fn crop(&mut self) -> Option<Crop> {
+        let crop = Crop {
+            x: self.below(500),
+            y: self.below(400),
+            width: 20 + self.below(480),
+            height: 20 + self.below(380),
+        };
+        (!self.one_in(4)).then_some(crop)
+    }
+
     fn dressing(&mut self) -> Dressing {
         let background = match self.below(5) {
             0 => Background::Transparent,
@@ -108,7 +118,7 @@ impl Dice {
                 CaptureFrame::InstantPhoto,
             ]))
             .with_second(second)
-            .with_layout(self.pick(&[CaptureLayout::Side, CaptureLayout::Fan]))
+            .with_layout(self.pick(&CaptureLayout::ALL))
     }
 }
 
@@ -116,6 +126,9 @@ fn started(document: AnnotationDocument) -> EditSession {
     let mut session = EditSession::new(document);
     session.set_picture_size(PICTURE.0, PICTURE.1);
     session.set_text_measurer(estimated_text_extent);
+    let proportions = [0.4, 1.25, 1.6, 3.0];
+    let companions = (0_u8..).map(|name| Companion::of(&[name], CompanionFormat::Png));
+    session.know_proportions(companions.zip(proportions).collect());
     session
 }
 
@@ -233,17 +246,21 @@ fn an_action(
             session.place(&picture, "Logo", 20.0);
         }
         18 => {
-            let crop = Crop {
-                x: dice.below(500),
-                y: dice.below(400),
-                width: 20 + dice.below(480),
-                height: 20 + dice.below(380),
-            };
-            session.set_crop((!dice.one_in(4)).then_some(crop));
+            let crop = dice.crop();
+            session.set_crop(crop);
         }
-        19 | 20 => {
+        19 => {
             let dressing = dice.dressing();
             session.set_dressing((!dice.one_in(5)).then_some(dressing));
+        }
+        20 => {
+            if let Some(dressing) = session.dressing().cloned() {
+                let second = dressing.second.or_else(|| Some(dice.companion()));
+                let dressing = dressing
+                    .with_second(second)
+                    .with_layout(dice.pick(&CaptureLayout::ALL));
+                session.set_dressing(Some(dressing));
+            }
         }
         21 => {
             session.move_selected(dice.pick(&moves));
@@ -263,6 +280,77 @@ fn an_action(
                 session.reorder_next_to(id, target, dice.one_in(2));
             }
         }
+    }
+}
+
+fn belongs_to_another_look(shape: &Shape) -> bool {
+    let resting = shape.options.get("rests_on");
+    resting.is_some_and(|resting| {
+        ["shown_in", "left"]
+            .iter()
+            .any(|mark| resting.get(mark).is_some())
+    })
+}
+
+fn middle_and_width(shape: &Shape) -> Option<(f32, f32, f32)> {
+    let bounds = rotated_bounds(shape, Some(estimated_text_extent(shape)))
+        .or_else(|| shape_bounds(shape))?;
+    Some((
+        bounds.x + bounds.width / 2.0,
+        bounds.y + bounds.height / 2.0,
+        bounds.width,
+    ))
+}
+
+fn is_over_such_a_picture(mask: &Shape, shapes: &[&Shape]) -> bool {
+    let Some((x, y, _)) = middle_and_width(mask).filter(|_| mask.hides_content()) else {
+        return false;
+    };
+    let pictures = shapes.iter().filter(|shape| shape.kind == "picture");
+    pictures
+        .filter(|picture| belongs_to_another_look(picture))
+        .filter_map(|picture| rotated_bounds(picture, None))
+        .any(|around| {
+            (around.x..=around.x + around.width).contains(&x)
+                && (around.y..=around.y + around.height).contains(&y)
+        })
+}
+
+fn places(session: &EditSession) -> Vec<(f32, f32, f32, bool)> {
+    let objects = &session.document().objects;
+    let shapes: Vec<&Shape> = objects.iter().filter_map(|object| object.shape()).collect();
+    let places = shapes.iter().filter_map(|shape| {
+        let (x, y, width) = middle_and_width(shape)?;
+        let is_elsewhere = belongs_to_another_look(shape) || is_over_such_a_picture(shape, &shapes);
+        Some((x, y, width, is_elsewhere))
+    });
+    places.collect()
+}
+
+fn another_look_and_back(dice: &mut Dice, session: &mut EditSession, story: &str) {
+    let Some(shown) = session.dressing().cloned().filter(|shown| !shown.hidden) else {
+        return;
+    };
+    let before = places(session);
+    let area = session.crop();
+    let other = shown.second.map(|_| dice.companion());
+    for _ in 0..=dice.below(4) {
+        let second = if dice.one_in(3) { other } else { shown.second };
+        let look = dice.dressing().with_second(second);
+        session.set_dressing((!dice.one_in(6)).then_some(look));
+        if dice.one_in(3) {
+            session.set_crop(dice.crop());
+        }
+    }
+    session.set_crop(area);
+    session.set_dressing(Some(shown));
+    let compared = places(session).into_iter().zip(before);
+    for (now, start) in compared.filter(|(_, start)| !start.3) {
+        let gap = (now.0 - start.0)
+            .abs()
+            .max((now.1 - start.1).abs())
+            .max((now.2 - start.2).abs());
+        assert!(gap < 0.5, "{story}: {start:?} came back at {now:?}");
     }
 }
 
@@ -382,6 +470,11 @@ fn a_long_session(seed: u32, steps: u32) -> AnnotationDocument {
         an_action(&mut dice, &mut session, &mut interaction, &mut copied);
         interaction.cancel(&mut session);
         check(&session, &saved, &story);
+        if dice.one_in(10) {
+            another_look_and_back(&mut dice, &mut session, &story);
+            check(&session, &saved, &story);
+            continue;
+        }
         let after = session.document().clone();
         if !after.same_content_as(&before) {
             assert!(session.undo(), "{story}: a change cannot be undone");

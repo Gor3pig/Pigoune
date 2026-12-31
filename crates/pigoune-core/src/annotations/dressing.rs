@@ -1,7 +1,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::{CaptureFrame, Color, Companion, Crop};
+use super::arrangement::pixels;
+use super::{CaptureFrame, Color, Companion, Crop, Rect};
 
 pub const LARGEST_MARGIN: u32 = 20;
 pub const LARGEST_CORNERS: u32 = 60;
@@ -446,6 +447,25 @@ pub fn two_captures_fit(width: u32, height: u32) -> bool {
             );
             wide.max(high) <= LONGEST_CANVAS_SIDE && wide * high <= MOST_CANVAS_PIXELS
         })
+}
+
+pub(super) fn final_canvas(area: Crop, dressing: Option<&Dressing>) -> Rect {
+    let (left, top) = (pixels(area.x), pixels(area.y));
+    let Some(dressing) = dressing else {
+        return Rect {
+            x: left,
+            y: top,
+            width: pixels(area.width),
+            height: pixels(area.height),
+        };
+    };
+    let frame = dressing.frame(area.width, area.height);
+    Rect {
+        x: left - pixels(frame.left),
+        y: top - pixels(frame.top),
+        width: pixels(frame.width),
+        height: pixels(frame.height),
+    }
 }
 
 #[must_use]

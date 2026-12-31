@@ -212,8 +212,12 @@ fn a_picture_that_arrives_while_a_crop_is_drawn_waits_for_it() {
     settle(400);
     assert!(editor.is_cropping(), "the frame was taken away");
     editor.handle_pointer(PointerEvent::Release(at(90.0, 70.0)));
+    settle(300);
+    assert!(editor.is_cropping(), "the frame waits to be applied");
+    editor.finish_cropping(true);
     settle_until(|| pictures(&editor) == 1);
     assert_eq!(pictures(&editor), 1);
+    assert!(editor.imp().drawing.borrow().session.crop().is_some());
     window.destroy();
 }
 

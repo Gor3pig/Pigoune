@@ -3,8 +3,8 @@ use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 
 use pigoune_core::annotations::{
-    AnnotationDocument, AnnotationObject, Background, Color, Companion, CompanionFormat, Dressing,
-    Rect, Shape,
+    AnnotationDocument, AnnotationObject, Background, CaptureLayout, Color, Companion,
+    CompanionFormat, Dressing, EditSession, Geometry, Options, Rect, Shape, definition,
 };
 use pigoune_core::{
     AssetCommand, AssetId, CompanionPicture, ImportOutcome, Library, companion_path,
@@ -411,4 +411,56 @@ fn a_damaged_copy_is_written_again() {
     save(&mut fixture);
     let kept = fs::read(fixture.kept(id, &logo)).expect("kept");
     assert_eq!(kept, logo.content);
+}
+
+#[test]
+fn a_second_capture_leaves_even_when_an_annotation_remembers_it() {
+    let mut fixture = Fixture::new();
+    let id = fixture.import("a.png");
+    let (first, other) = (picture(b"a private capture"), picture(b"another one"));
+    let color = Color {
+        r: 1,
+        g: 2,
+        b: 3,
+        a: 255,
+    };
+    let beside = |second: &CompanionPicture| {
+        Dressing::new(Background::Color { color }, 8, 0, 0)
+            .with_layout(CaptureLayout::Side)
+            .with_second(Some(second.companion))
+    };
+    let mut document = AnnotationDocument::default();
+    document.dressing = Some(beside(&first));
+    let mut session = EditSession::new(document);
+    session.set_picture_size(1000, 800);
+    let proportions = vec![(first.companion, 1.25), (other.companion, 1.25)];
+    session.know_proportions(proportions);
+    let place = Rect {
+        x: 1400.0,
+        y: 200.0,
+        width: 60.0,
+        height: 40.0,
+    };
+    let options = Options::defaults(definition("rectangle").expect("a tool").options);
+    session.add(Shape::new("rectangle", Geometry::Box(place), options));
+    let pictures = [first.clone(), other.clone()];
+    let mut save = |session: &EditSession| {
+        let saved = fixture
+            .library
+            .save_annotations_with(id, session.document(), &pictures);
+        saved.expect("saved");
+        [&first, &other].map(|picture| fixture.kept(id, picture).is_file())
+    };
+    assert_eq!(save(&session), [true, false]);
+    session.set_dressing(Some(beside(&other)));
+    let text = session.document().to_json().expect("written");
+    assert!(
+        text.contains(&first.companion.to_string()),
+        "its place is known"
+    );
+    assert_eq!(save(&session), [false, true]);
+    session.set_dressing(None);
+    assert_eq!(save(&session), [false, false]);
+    session.set_dressing(Some(beside(&first)));
+    assert_eq!(save(&session), [true, false]);
 }

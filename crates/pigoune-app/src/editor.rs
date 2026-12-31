@@ -10,8 +10,7 @@ use gtk::{gdk, gio, glib, graphene, gsk, pango};
 use pigoune_core::annotations::{
     AnnotationDocument, COLOR, Color, Crop, CropEditor, CropRatio, CursorKind, EditSession,
     GROUP_SETTINGS, Geometry, Handle, LayerMove, Options, Point, Rect, STEP, STEP_NUMBER, Shape,
-    Snapping, Tool, ToolDefinition, ToolMemory, Value, bubble_text_box, layer_entries,
-    value_to_color,
+    Tool, ToolDefinition, ToolMemory, Value, bubble_text_box, layer_entries, value_to_color,
 };
 use pigoune_core::{AssetId, CompanionPicture, Rgb, write_new_file};
 
@@ -232,6 +231,7 @@ mod imp {
         pub item_draft: RefCell<Option<crate::item_draft::ItemDraft>>,
         pub export_name: RefCell<Option<String>>,
         pub is_sending_the_image: Cell<bool>,
+        pub keeps_the_canvas: Cell<bool>,
         pub last_output_key: Cell<Option<(gtk::gdk::Key, Instant)>>,
         pub saving: Cell<bool>,
         pub tool_memory: RefCell<ToolMemory>,
@@ -454,6 +454,7 @@ impl PigouneEditor {
             let (width, height) = self.imp().image_size.get();
             session.set_picture_size(width, height);
             self.imp().drawing.borrow_mut().session = session;
+            self.share_the_proportions();
             self.offer_the_current_picture();
             self.show_session_crop();
             self.after_edit();
@@ -1548,8 +1549,13 @@ impl PigouneEditor {
                 cache: &imp.pixel_cache,
                 companions: &companions,
             });
+        let flat = drawing
+            .crop_editor
+            .is_some()
+            .then(|| drawing.session.document_while_cropping())
+            .flatten();
         let page = annotation_render::Page {
-            document: drawing.session.document(),
+            document: flat.as_ref().unwrap_or(drawing.session.document()),
             context: &context,
             backdrop: backdrop.as_ref(),
             skipped: editing.and_then(|edit| edit.id),
@@ -1561,7 +1567,10 @@ impl PigouneEditor {
             drawing.interaction.guides(),
             whole,
             scale,
-            visible_area(imp.image_size.get(), drawing.session.crop()),
+            drawing
+                .session
+                .canvas()
+                .unwrap_or_else(|| visible_area(imp.image_size.get(), drawing.session.crop())),
         );
         if let Some(crop) = &drawing.crop_editor {
             annotation_render::append_crop(snapshot, crop, whole, scale);
@@ -1629,13 +1638,14 @@ impl PigouneEditor {
         let edge = annotation_render::Edge {
             shown,
             on_the_image: seen_on_the_image(shown, whole, scale),
+            leaning: annotation_export::leaning_of(&dressed.frame, &capture),
             picture: imp.image_size.get(),
             enter: &enter,
             scale,
             behind: &behind,
         };
         snapshot.save();
-        imp.zoom_view.push_canvas(snapshot, shown);
+        imp.zoom_view.push_canvas(snapshot);
         page.append_around(snapshot, &edge, |_| {});
         snapshot.pop();
         snapshot.restore();
@@ -1716,6 +1726,28 @@ impl PigouneEditor {
         imp.zoom_view.set_cursor_override(None);
     }
 
+    fn color_at(&self, at: Point) -> Option<Color> {
+        let dressed = {
+            let drawing = self.imp().drawing.borrow();
+            let document = drawing.session.document();
+            let area = visible_area(self.imp().image_size.get(), document.crop);
+            self.dressed(document).map(|dressed| (dressed, area))
+        };
+        self.with_backdrop(|backdrop| match &dressed {
+            Some((dressed, area)) => {
+                let capture = graphene::Rect::new(area.x, area.y, area.width, area.height);
+                annotation_export::color_under(
+                    backdrop,
+                    dressed,
+                    capture,
+                    graphene::Point::new(at.x, at.y),
+                )
+            }
+            None => color_sampler::pixel_color(backdrop.renderer, backdrop.texture, at.x, at.y),
+        })
+        .flatten()
+    }
+
     fn handle_picking_pointer(&self, event: PointerEvent) -> bool {
         let imp = self.imp();
         match event {
@@ -1723,17 +1755,7 @@ impl PigouneEditor {
                 imp.picking_pressed.set(true);
                 if let Some(id) = imp.picking_color.take() {
                     imp.zoom_view.set_cursor_override(None);
-                    let sampled = self
-                        .with_backdrop(|backdrop| {
-                            color_sampler::pixel_color(
-                                backdrop.renderer,
-                                backdrop.texture,
-                                point_to_f32(point.x),
-                                point_to_f32(point.y),
-                            )
-                        })
-                        .flatten();
-                    if let Some(color) = sampled {
+                    if let Some(color) = self.color_at(image_point(point)) {
                         self.apply_option(id, &editor_options::color_value(color));
                         self.update_panel();
                     }
@@ -1757,16 +1779,16 @@ impl PigouneEditor {
         if imp.picking_color.get().is_some() || imp.picking_pressed.get() {
             return self.handle_picking_pointer(event);
         }
-        if imp.active_tool.get() == EditorTool::Crop {
-            return self.handle_crop_pointer(event);
+        let claimed = match imp.active_tool.get() {
+            EditorTool::Crop => self.handle_crop_pointer(event),
+            EditorTool::Text => self.handle_text_pointer(event),
+            EditorTool::Backdrop => self.handle_backdrop_pointer(event),
+            _ => self.handle_object_pointer(event),
+        };
+        if matches!(event, PointerEvent::Release(_) | PointerEvent::Cancel) {
+            self.give_the_canvas_its_room_back();
         }
-        if imp.active_tool.get() == EditorTool::Text {
-            return self.handle_text_pointer(event);
-        }
-        if imp.active_tool.get() == EditorTool::Backdrop {
-            return self.handle_backdrop_pointer(event);
-        }
-        self.handle_object_pointer(event)
+        claimed
     }
 
     fn handle_object_pointer(&self, event: PointerEvent) -> bool {
@@ -1913,11 +1935,12 @@ impl PigouneEditor {
         drawing
             .interaction
             .set_temporary_select(imp.zoom_view.ctrl_held());
-        let area = visible_area(imp.image_size.get(), drawing.session.crop());
-        let snapping = (!imp.zoom_view.alt_held()).then(|| Snapping {
-            tolerance: point_to_f32(SNAP_PIXELS / imp.zoom_view.zoom().max(0.01)),
-            area,
-        });
+        let tolerance = point_to_f32(SNAP_PIXELS / imp.zoom_view.zoom().max(0.01));
+        let snapping = if imp.zoom_view.alt_held() {
+            None
+        } else {
+            drawing.session.snapping(tolerance)
+        };
         drawing.interaction.set_snapping(snapping);
     }
 
@@ -2562,7 +2585,16 @@ impl PigouneEditor {
         if imp.is_sending_the_image.replace(true) {
             return;
         }
+        let generation = imp.draft_generation.get();
         if self.output_is_allowed(operation).await {
+            if self.imp().pending_pictures.get() > 0 {
+                self.commit_what_is_shown();
+            }
+            self.wait_for_pictures().await;
+            if imp.draft_generation.get() != generation {
+                imp.is_sending_the_image.set(false);
+                return;
+            }
             match operation {
                 Operation::Export => self.export_image().await,
                 _ => self.copy_image(),
@@ -2668,6 +2700,7 @@ impl PigouneEditor {
         let Ok(file) = dialog.save_future(window.as_ref()).await else {
             return;
         };
+        self.wait_for_pictures().await;
         let Some(texture) = self.final_texture() else {
             self.show_output_failure(&gettext("Unable to Export the Image"));
             return;
@@ -2721,6 +2754,11 @@ impl PigouneEditor {
         modifiers: gdk::ModifierType,
     ) -> glib::Propagation {
         if !self.is_mapped() {
+            return glib::Propagation::Proceed;
+        }
+        if self.a_menu_has_the_keyboard()
+            && (held(modifiers) - gdk::ModifierType::SHIFT_MASK).is_empty()
+        {
             return glib::Propagation::Proceed;
         }
         if key == gdk::Key::F9 && held(modifiers).is_empty() && self.toggle_sidebar() {
@@ -2798,6 +2836,13 @@ impl PigouneEditor {
         } else {
             glib::Propagation::Proceed
         }
+    }
+
+    fn a_menu_has_the_keyboard(&self) -> bool {
+        self.root()
+            .and_then(|root| root.focus())
+            .and_then(|focus| focus.ancestor(gtk::Popover::static_type()))
+            .is_some_and(|menu| menu.is_visible() && menu.is_ancestor(self))
     }
 
     fn zoom_by_key(&self, key: gdk::Key, modifiers: gdk::ModifierType) -> bool {
@@ -2921,9 +2966,11 @@ impl PigouneEditor {
             }
         }
         imp.companions.borrow_mut().hold_what_is_missing(pictures);
+        self.share_the_proportions();
         {
             let mut drawing = imp.drawing.borrow_mut();
-            let area = visible_area((width, height), drawing.session.crop());
+            let canvas = drawing.session.canvas();
+            let area = canvas.unwrap_or_else(|| visible_area((width, height), None));
             drawing.session.paste(&shapes, area, DUPLICATE_OFFSET);
         }
         self.after_edit();
@@ -2999,18 +3046,20 @@ impl PigouneEditor {
     }
 
     fn move_in_history(&self, step: fn(&mut EditSession) -> bool) -> bool {
-        let (done, crop_changed) = {
+        let (done, crop_changed, dressing) = {
             let mut drawing = self.imp().drawing.borrow_mut();
             if drawing.interaction.is_active() {
                 return false;
             }
             let before = drawing.session.crop();
+            let dressing = drawing.session.dressing().cloned();
             let done = step(&mut drawing.session);
-            (done, drawing.session.crop() != before)
+            (done, drawing.session.crop() != before, dressing)
         };
         if !done {
             return false;
         }
+        self.remember_the_restored_backdrop(dressing.as_ref());
         if self.is_cropping() {
             self.reload_crop_editor();
         } else if crop_changed {
@@ -3661,6 +3710,10 @@ pub mod overflow_tests;
 #[cfg(test)]
 #[path = "editor_backdrop_tests.rs"]
 pub mod backdrop_tests;
+
+#[cfg(test)]
+#[path = "editor_final_image_tests.rs"]
+pub mod final_image_tests;
 
 #[derive(Debug, Clone)]
 pub struct CopiedAnnotations {

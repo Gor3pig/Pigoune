@@ -91,14 +91,15 @@ pub fn every_backdrop_test() {
     a_layout_asks_for_a_second_capture_then_shows_it();
     a_style_or_a_surprise_changes_everything_at_once_and_one_undo_takes_it_back();
     a_kept_style_is_offered_again_until_it_is_deleted();
-    a_fan_lies_flat_while_annotating();
+    a_fan_stays_open_while_annotating_and_lies_flat_to_crop();
+    a_text_is_typed_straight_over_a_fan();
     every_frame_is_offered_and_can_be_undone();
     the_last_chosen_picture_wins_even_when_an_earlier_one_is_slower();
     saving_waits_for_a_picture_being_prepared();
     a_slider_left_without_a_word_does_not_swallow_the_next_change();
     nothing_is_selected_after_undoing_in_the_backdrop_tool();
     the_tool_shows_a_hidden_backdrop_again_even_when_it_is_already_open();
-    a_click_on_a_tilted_annotation_selects_it_without_moving_it();
+    an_annotation_is_dragged_over_the_second_capture_of_a_fan();
     the_image_family_asks_for_a_picture_then_offers_it_again();
     a_picture_leaves_with_its_image_and_is_handed_over_to_be_saved();
     a_background_chosen_during_a_preparation_stays();
@@ -124,6 +125,14 @@ fn settle() {
     let context = glib::MainContext::default();
     while context.pending() {
         context.iteration(false);
+    }
+}
+
+fn settle_for(duration_ms: u64) {
+    let started = std::time::Instant::now();
+    while started.elapsed() < std::time::Duration::from_millis(duration_ms) {
+        settle();
+        std::thread::sleep(std::time::Duration::from_millis(2));
     }
 }
 
@@ -287,27 +296,68 @@ fn a_kept_style_is_offered_again_until_it_is_deleted() {
     assert_eq!(panel_does(&next, |panel| panel.styles().buttons()).len(), 4);
 }
 
-fn a_fan_lies_flat_while_annotating() {
+fn a_fan_stays_open_while_annotating_and_lies_flat_to_crop() {
     let editor = editor();
     editor.choose_tool(EditorTool::Backdrop);
-    let alone = editor.imp().zoom_view.framing();
     give_a_second_capture(&editor, CaptureLayout::Fan);
     let fanned = editor.imp().zoom_view.framing().expect("a frame");
     assert!(fanned.tilt < -1.0);
-    editor.choose_tool(EditorTool::Arrow);
-    assert_eq!(editor.imp().zoom_view.framing(), alone, "flat to annotate");
-    editor.choose_tool(EditorTool::Backdrop);
+    for tool in EditorTool::ALL {
+        if matches!(tool, EditorTool::Picture | EditorTool::Crop) {
+            continue;
+        }
+        editor.choose_tool(tool);
+        assert_eq!(
+            editor.imp().zoom_view.framing(),
+            Some(fanned),
+            "{tool:?} closes the fan"
+        );
+    }
+    editor.choose_tool(EditorTool::Crop);
+    assert_eq!(editor.imp().zoom_view.framing(), None, "flat to crop");
+    editor.choose_tool(EditorTool::Select);
     assert_eq!(editor.imp().zoom_view.framing(), Some(fanned));
-    editor.backdrop_event(BackdropEvent::Changed(BackdropChange::Layout(
-        CaptureLayout::Side,
-    )));
-    let beside = editor.imp().zoom_view.framing();
-    editor.choose_tool(EditorTool::Arrow);
-    assert_eq!(
-        editor.imp().zoom_view.framing(),
-        beside,
-        "nothing to flatten"
+}
+
+fn a_text_is_typed_straight_over_a_fan() {
+    let editor = editor();
+    editor.choose_tool(EditorTool::Backdrop);
+    give_a_second_capture(&editor, CaptureLayout::Fan);
+    let window = gtk::Window::builder()
+        .default_width(1200)
+        .default_height(800)
+        .child(&editor)
+        .build();
+    window.present();
+    settle_for(300);
+    editor.choose_tool(EditorTool::Text);
+    let at = crate::zoom_math::Point { x: 160.0, y: 40.0 };
+    editor.handle_pointer(PointerEvent::Press(at));
+    editor.handle_pointer(PointerEvent::Release(at));
+    let imp = editor.imp();
+    let canvas = imp.canvas_overlay.get();
+    canvas.snapshot_child(&imp.zoom_view.get(), &gtk::Snapshot::new());
+    settle();
+    canvas.allocate(canvas.width(), canvas.height(), -1, None);
+    let field = imp.text_view.get();
+    assert!(field.is_visible());
+    let view = &imp.zoom_view;
+    let seen = |x: f32, y: f32| {
+        let point = field
+            .compute_point(&view.get(), &gtk::graphene::Point::new(x, y))
+            .expect("the same window");
+        view.view_to_image(f64::from(point.x()), f64::from(point.y()))
+    };
+    let (start, end) = (seen(4.0, 2.0), seen(104.0, 2.0));
+    assert!(
+        (start.x - at.x).hypot(start.y - at.y) * view.zoom() < 1.5,
+        "the text starts at {start:?} instead of {at:?}"
     );
+    assert!(
+        (end.y - start.y).abs() * view.zoom() < 0.5,
+        "the line of the text leans: {start:?} {end:?}"
+    );
+    window.destroy();
 }
 
 fn the_wheel_never_changes_a_slider() {
@@ -609,7 +659,7 @@ fn the_tool_shows_a_hidden_backdrop_again_even_when_it_is_already_open() {
     assert_eq!(editor.backdrop_state(), BackdropState::Shown);
 }
 
-fn a_click_on_a_tilted_annotation_selects_it_without_moving_it() {
+fn an_annotation_is_dragged_over_the_second_capture_of_a_fan() {
     let editor = editor();
     let area = Rect {
         x: 150.0,
@@ -627,16 +677,30 @@ fn a_click_on_a_tilted_annotation_selects_it_without_moving_it() {
     editor.after_edit();
     editor.choose_tool(EditorTool::Backdrop);
     give_a_second_capture(&editor, CaptureLayout::Fan);
-    let before = editor.imp().drawing.borrow().session.document().clone();
-    let inside = crate::zoom_math::Point { x: 170.0, y: 95.0 };
-    let away = crate::zoom_math::Point { x: 60.0, y: 40.0 };
+    let fanned = editor.imp().zoom_view.framing();
+    let area = {
+        let drawing = editor.imp().drawing.borrow();
+        let shape = drawing.session.shape_of(id).expect("kept");
+        pigoune_core::annotations::shape_bounds(shape).expect("a place")
+    };
+    let inside = crate::zoom_math::Point {
+        x: f64::from(area.x + 20.0),
+        y: f64::from(area.y + 15.0),
+    };
+    let away = crate::zoom_math::Point { x: 260.0, y: 40.0 };
     assert!(editor.handle_pointer(PointerEvent::Press(inside)));
     editor.handle_pointer(PointerEvent::Drag(away));
     editor.handle_pointer(PointerEvent::Release(away));
     assert_eq!(tool(&editor), EditorTool::Select);
+    assert_eq!(editor.imp().zoom_view.framing(), fanned);
     let drawing = editor.imp().drawing.borrow();
     assert_eq!(drawing.session.selected(), Some(id));
-    assert_eq!(*drawing.session.document(), before, "nothing has moved");
+    let moved = drawing.session.shape_of(id).expect("kept").geometry.clone();
+    let Geometry::Box(moved) = moved else {
+        panic!("another kind of place: {moved:?}");
+    };
+    assert!((moved.x - 240.0).abs() < 8.0, "{moved:?}");
+    assert!((moved.y - 25.0).abs() < 8.0, "{moved:?}");
 }
 
 fn the_image_family_asks_for_a_picture_then_offers_it_again() {

@@ -1,5 +1,6 @@
 use serde_json::Value;
 
+use super::arrangement::{Pose, carried, pixels};
 use super::bubble::{bubble_parts, bubble_words_box};
 use super::geometry::{
     arrow_curve_control, arrow_head, curve_polyline, head_size_factor, ink_drift, normalized,
@@ -35,6 +36,14 @@ impl Overflow<'_> {
     pub fn is_cut_by_the_crop(&self, shape: &Shape) -> bool {
         let Some(crop) = self.document.crop else {
             return false;
+        };
+        let flat;
+        let shape = match self.document.pose_of_the_first(self.picture) {
+            Some(pose) => {
+                flat = carried(shape, pose, Pose::FLAT, self.measure);
+                &flat
+            }
+            None => shape,
         };
         let Some(ink) = ink_bounds(shape, self.measure) else {
             return false;
@@ -92,10 +101,6 @@ fn around_both(first: Crop, second: Crop) -> Crop {
         width: right - x,
         height: bottom - y,
     }
-}
-
-fn pixels(length: u32) -> f32 {
-    f32::from(u16::try_from(length).unwrap_or(u16::MAX))
 }
 
 fn ink_bounds(shape: &Shape, measure: &dyn Fn(&Shape) -> (f32, f32)) -> Option<Rect> {

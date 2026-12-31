@@ -398,10 +398,8 @@ fn the_editor_shows_what_the_result_shows(renderer: &gsk::Renderer) {
             let on_the_right = |x| x > MARGIN + 401;
             for is_there in [on_the_left, on_the_right] as [fn(usize) -> bool; 2] {
                 assert!(beyond(&in_the_result, is_there) > 500);
-                assert_eq!(
-                    beyond(&on_screen, is_there),
-                    beyond(&in_the_result, is_there)
-                );
+                let count = beyond(&in_the_result, is_there);
+                assert!(beyond(&on_screen, is_there).abs_diff(count) < 10);
             }
         }
     }

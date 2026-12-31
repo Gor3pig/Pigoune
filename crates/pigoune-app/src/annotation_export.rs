@@ -7,11 +7,15 @@ use pigoune_core::annotations::{
     AnnotationDocument, Background, CaptureFrame, Color, DressedFrame, Dressing, Shadow,
 };
 
-use crate::annotation_render::{Backdrop, Behind, Edge, Page};
+use crate::annotation_render::{
+    Backdrop, Behind, Edge, Leaning, Page, Part, Seen, append_smoothly, measure_text,
+};
 use crate::capture_frame::{Placement, append_filled, append_frame, turn};
+use crate::color_sampler;
 use crate::companion_pictures::CompanionPictures;
 use crate::image_conversion;
 use crate::tiled_render;
+use crate::zoom_math::SHARP_PIXELS_FROM;
 use crate::zoom_view::push_outline;
 
 const BLURRED_FROM: i32 = 1024;
@@ -39,12 +43,6 @@ struct Composition {
     capture: (i32, i32),
     size: (i32, i32),
     dressed: Option<Dressed>,
-    flat: Option<Flat>,
-}
-
-struct Flat {
-    texture: gdk::Texture,
-    beyond: Option<graphene::Rect>,
 }
 
 fn pixels(value: i32) -> f32 {
@@ -136,7 +134,6 @@ fn composition(
         capture: (width, height),
         size: (width, height),
         dressed: None,
-        flat: None,
     };
     if let Some(dressing) = document.shown_dressing() {
         let frame = dressing.frame(u32::try_from(width).ok()?, u32::try_from(height).ok()?);
@@ -145,7 +142,12 @@ fn composition(
             i32::try_from(frame.height).ok()?,
         );
         let paint = if dressing.background == Background::Blur {
-            Paint::Picture(blurred_capture(backdrop, document, context)?)
+            let picture = (
+                u32::try_from(backdrop.texture.width()).ok()?,
+                u32::try_from(backdrop.texture.height()).ok()?,
+            );
+            let flat = document.laid_flat(picture, &|shape| measure_text(context, shape));
+            Paint::Picture(blurred_capture(backdrop, &flat, context)?)
         } else {
             paint_of(dressing, backdrop.companions)
         };
@@ -160,12 +162,6 @@ fn composition(
 }
 
 impl Composition {
-    fn is_tilted(&self) -> bool {
-        self.dressed
-            .as_ref()
-            .is_some_and(|dressed| dressed.frame.tilt != 0.0)
-    }
-
     fn paint(
         &self,
         snapshot: &gtk::Snapshot,
@@ -179,28 +175,8 @@ impl Composition {
             let sight = Sight::of(backdrop.renderer, Some(*shown));
             self.paint_dressing(snapshot, scale, dressed, sight);
         }
-        if let Some(flat) = &self.flat {
-            self.paint_flat(snapshot, scale, flat);
-            return;
-        }
         let whole = self.capture_on_the_image();
         self.paint_page(snapshot, scale, &whole, &page(backdrop, document, context));
-    }
-
-    fn paint_flat(&self, snapshot: &gtk::Snapshot, scale: f32, flat: &Flat) {
-        let capture = self.capture_on_the_image();
-        let area = flat.beyond.unwrap_or(capture);
-        let place = seen_at(&area, &capture, scale);
-        let outline = self
-            .outline(&self.capture_area(scale), scale)
-            .filter(|_| flat.beyond.is_none());
-        if let Some(outline) = &outline {
-            push_outline(snapshot, outline);
-        }
-        snapshot.append_scaled_texture(&flat.texture, gsk::ScalingFilter::Trilinear, &place);
-        if outline.is_some() {
-            snapshot.pop();
-        }
     }
 
     fn paint_page(
@@ -238,13 +214,16 @@ impl Composition {
         let Some(edge) = self.edge(&outline, texture, &enter, scale, &behind) else {
             return;
         };
-        if is_reduced {
+        let leans = edge.leaning.is_some();
+        if is_reduced && !leans {
             push_outline(snapshot, &outline);
             paint_reduced_picture(snapshot, texture, shown, scale);
             snapshot.pop();
         }
         page.append_around(snapshot, &edge, |snapshot| {
-            if !is_reduced {
+            if leans {
+                append_smoothly(snapshot, texture);
+            } else if !is_reduced {
                 paint_picture_itself(snapshot, texture);
             }
         });
@@ -263,9 +242,11 @@ impl Composition {
         scale: f32,
         behind: &'a Behind<'a>,
     ) -> Option<Edge<'a>> {
+        let capture = self.capture_on_the_image();
         Some(Edge {
             shown,
-            on_the_image: self.outline(&self.capture_on_the_image(), 1.0)?,
+            on_the_image: self.outline(&capture, 1.0)?,
+            leaning: leaning_of(&self.dressed.as_ref()?.frame, &capture),
             picture: (
                 u32::try_from(texture.width()).ok()?,
                 u32::try_from(texture.height()).ok()?,
@@ -292,32 +273,6 @@ impl Composition {
             pixels(self.top),
             pixels(width),
             pixels(height),
-        )
-    }
-
-    fn reach_beyond(&self, page: &Page) -> Option<graphene::Rect> {
-        let capture = self.capture_on_the_image();
-        let outline = self.outline(&capture, 1.0)?;
-        let behind = self.behind(page)?;
-        let edge = self.edge(&outline, page.backdrop?.texture, &|_| {}, 1.0, &behind)?;
-        let drawn = page.bounds_beyond(&edge)?.intersection(&behind.room)?;
-        Some(drawn.union(&capture).round_extents())
-    }
-
-    fn flat_beyond(
-        &self,
-        page: &Page,
-        area: graphene::Rect,
-        longest_side: i32,
-    ) -> Option<gdk::Texture> {
-        let longest = self.capture.0.max(self.capture.1);
-        let scale = pixels(longest_side.min(longest)) / pixels(longest);
-        let side = |length: f32| side_of(length * scale).max(1);
-        tiled_render::render(
-            page.backdrop?.renderer,
-            side(area.width()),
-            side(area.height()),
-            &|snapshot, _| self.paint_page(snapshot, scale, &area, page),
         )
     }
 
@@ -349,9 +304,14 @@ impl Composition {
             ..sight
         });
         append_backdrop(snapshot, dressed, &canvas, &capture, scale, sight);
-        let placement = Placement::new(frame, &capture, scale);
-        turn(snapshot, &placement.card().rect(), length(frame.tilt));
     }
+}
+
+pub fn leaning_of(frame: &DressedFrame, capture: &graphene::Rect) -> Option<Leaning> {
+    (frame.tilt != 0.0).then(|| Leaning {
+        card: Placement::new(frame, capture, 1.0).card().rect(),
+        tilt: length(frame.tilt),
+    })
 }
 
 pub fn what_lies_behind<'a>(
@@ -361,27 +321,21 @@ pub fn what_lies_behind<'a>(
 ) -> Behind<'a> {
     let renderer = renderer.clone();
     let frame = &dressed.frame;
-    let tilt = length(frame.tilt);
-    let card = Placement::new(frame, &capture, 1.0).card().rect();
     let mut hasher = DefaultHasher::new();
     format!("{dressed:?}{capture:?}").hash(&mut hasher);
     Behind {
-        room: seen_from(&card, tilt, &canvas_around(frame, &capture, 1.0)),
+        room: canvas_around(frame, &capture, 1.0),
         is_clear: matches!(dressed.paint, Paint::Plain(Background::Transparent)),
         signature: hasher.finish(),
         paint: Box::new(move |snapshot, seen| {
             let part = seen.part;
             let place = seen_at(&capture, &part.area, part.scale);
             let canvas = canvas_around(frame, &place, part.scale);
-            let card = Placement::new(frame, &place, part.scale).card().rect();
             let side = |side: f32| side * part.scale;
-            let sight = Sight::of(&renderer, seen.shown).map(|sight| sight.turned(&card, -tilt));
+            let sight = Sight::of(&renderer, seen.shown);
             let further = canvas.inset_r(-side(part.reach), -side(part.reach));
-            snapshot.save();
-            turn(snapshot, &card, -tilt);
             paint_background(snapshot, &dressed.paint, &further, &canvas);
             append_backdrop(snapshot, dressed, &canvas, &place, part.scale, sight);
-            snapshot.restore();
         }),
     }
 }
@@ -403,14 +357,6 @@ fn seen_at(area: &graphene::Rect, shown: &graphene::Rect, scale: f32) -> graphen
         area.width() * scale,
         area.height() * scale,
     )
-}
-
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "the sides of an image fit easily in i32"
-)]
-fn side_of(side: f32) -> i32 {
-    side.round() as i32
 }
 
 #[derive(Clone, Copy)]
@@ -476,7 +422,12 @@ fn paint_second(
     snapshot.save();
     turn(snapshot, &placement.card().rect(), tilt);
     push_outline(snapshot, &placement.outline());
-    append_filled(snapshot, &area, dressed.second.as_ref());
+    let filter = if tilt == 0.0 && f64::from(scale) >= SHARP_PIXELS_FROM {
+        gsk::ScalingFilter::Nearest
+    } else {
+        gsk::ScalingFilter::Trilinear
+    };
+    append_filled(snapshot, &area, dressed.second.as_ref(), filter);
     snapshot.pop();
     snapshot.restore();
 }
@@ -672,42 +623,17 @@ fn paint_shadow(snapshot: &gtk::Snapshot, outline: &gsk::RoundedRect, shadow: Sh
     );
 }
 
-async fn drawn_yielding(
-    composition: &Composition,
-    backdrop: &Backdrop<'_>,
-    document: &AnnotationDocument,
-    context: &pango::Context,
-) -> Option<gdk::Texture> {
-    let (width, height) = composition.size;
-    tiled_render::render_yielding(backdrop.renderer, width, height, &|snapshot, shown| {
-        composition.paint(snapshot, 1.0, shown, backdrop, document, context);
-    })
-    .await
-}
-
 pub async fn final_texture_yielding(
     backdrop: &Backdrop<'_>,
     document: &AnnotationDocument,
     context: &pango::Context,
 ) -> Option<gdk::Texture> {
-    let mut whole = composition(backdrop, document, context)?;
-    if whole.is_tilted() {
-        let page = page(backdrop, document, context);
-        let beyond = whole.reach_beyond(&page);
-        let texture = if let Some(area) = beyond {
-            let (width, height) = (side_of(area.width()), side_of(area.height()));
-            tiled_render::render_yielding(backdrop.renderer, width, height, &|snapshot, _| {
-                whole.paint_page(snapshot, 1.0, &area, &page);
-            })
-            .await?
-        } else {
-            let plain = document.undressed();
-            let flat = composition(backdrop, &plain, context)?;
-            drawn_yielding(&flat, backdrop, &plain, context).await?
-        };
-        whole.flat = Some(Flat { texture, beyond });
-    }
-    drawn_yielding(&whole, backdrop, document, context).await
+    let composition = composition(backdrop, document, context)?;
+    let (width, height) = composition.size;
+    tiled_render::render_yielding(backdrop.renderer, width, height, &|snapshot, shown| {
+        composition.paint(snapshot, 1.0, shown, backdrop, document, context);
+    })
+    .await
 }
 
 pub fn reduced_texture(
@@ -716,16 +642,7 @@ pub fn reduced_texture(
     context: &pango::Context,
     longest_side: i32,
 ) -> Option<gdk::Texture> {
-    let mut composition = composition(backdrop, document, context)?;
-    if composition.is_tilted() {
-        let page = page(backdrop, document, context);
-        let beyond = composition.reach_beyond(&page);
-        let texture = match beyond {
-            Some(area) => composition.flat_beyond(&page, area, longest_side)?,
-            None => reduced_texture(backdrop, &document.undressed(), context, longest_side)?,
-        };
-        composition.flat = Some(Flat { texture, beyond });
-    }
+    let composition = composition(backdrop, document, context)?;
     let (width, height) = composition.size;
     let longest = width.max(height);
     let target = longest_side.min(longest);
@@ -746,18 +663,50 @@ pub fn final_texture(
     document: &AnnotationDocument,
     context: &pango::Context,
 ) -> Option<gdk::Texture> {
-    let mut composition = composition(backdrop, document, context)?;
-    if composition.is_tilted() {
-        let page = page(backdrop, document, context);
-        let beyond = composition.reach_beyond(&page);
-        let texture = match beyond {
-            Some(area) => composition.flat_beyond(&page, area, i32::MAX)?,
-            None => final_texture(backdrop, &document.undressed(), context)?,
-        };
-        composition.flat = Some(Flat { texture, beyond });
-    }
+    let composition = composition(backdrop, document, context)?;
     let (width, height) = composition.size;
     tiled_render::render(backdrop.renderer, width, height, &|snapshot, shown| {
         composition.paint(snapshot, 1.0, shown, backdrop, document, context);
     })
+}
+
+pub fn color_under(
+    backdrop: &Backdrop,
+    dressed: &Dressed,
+    capture: graphene::Rect,
+    at: graphene::Point,
+) -> Option<Color> {
+    let behind = what_lies_behind(dressed, capture, backdrop.renderer);
+    if !behind.room.contains_point(&at) {
+        return None;
+    }
+    let part = Part {
+        area: graphene::Rect::new(at.x().floor(), at.y().floor(), 1.0, 1.0),
+        scale: 1.0,
+        reach: 0.0,
+    };
+    let pixel = graphene::Rect::new(0.0, 0.0, 1.0, 1.0);
+    let snapshot = gtk::Snapshot::new();
+    let seen = Seen {
+        part: &part,
+        shown: Some(pixel),
+    };
+    (behind.paint)(&snapshot, &seen);
+    snapshot.translate(&graphene::Point::new(-part.area.x(), -part.area.y()));
+    let leaning = leaning_of(&dressed.frame, &capture);
+    if let Some(leaning) = leaning {
+        turn(&snapshot, &leaning.card, leaning.tilt);
+    }
+    push_outline(
+        &snapshot,
+        &Placement::new(&dressed.frame, &capture, 1.0).outline(),
+    );
+    if leaning.is_some() {
+        append_smoothly(&snapshot, backdrop.texture);
+    } else {
+        paint_picture_itself(&snapshot, backdrop.texture);
+    }
+    snapshot.pop();
+    let seen = color_sampler::color_of(backdrop.renderer, &snapshot.to_node()?)?;
+    (seen.a > 0).then_some(Color { a: u8::MAX, ..seen })
 }

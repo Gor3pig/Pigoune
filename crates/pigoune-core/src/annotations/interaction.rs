@@ -610,8 +610,10 @@ fn shift_to_snap(
         .document()
         .objects
         .iter()
-        .filter(|object| !moving.contains(&object.id) && object.is_rendered())
-        .filter_map(|object| object.shape())
+        .enumerate()
+        .filter(|(_, object)| !moving.contains(&object.id) && object.is_rendered())
+        .filter(|(index, object)| session.is_visible(*index, object))
+        .filter_map(|(_, object)| object.shape())
         .filter(|shape| geometry::rotation_of(shape).abs() <= f32::EPSILON)
         .filter_map(geometry::shape_bounds)
         .collect();

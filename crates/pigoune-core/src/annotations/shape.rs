@@ -98,7 +98,10 @@ impl Shape {
     pub fn number(&self, id: &str) -> f32 {
         self.definition()
             .and_then(|definition| definition.spec(id))
-            .map_or(0.0, |spec| self.options.number(spec))
+            .map_or(0.0, |spec| {
+                self.shrunk_number(spec)
+                    .unwrap_or_else(|| self.options.number(spec))
+            })
     }
 
     #[must_use]

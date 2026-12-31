@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{Background, CanvasFormat, CaptureFrame, CaptureLayout, Dressing, DressingMemory};
+use super::{Background, CanvasFormat, CaptureFrame, Dressing, DressingMemory};
 
 pub const LONGEST_STYLE_NAME: usize = 40;
 pub const MOST_STYLES: usize = 12;
@@ -13,12 +13,6 @@ const MARGINS: [u32; 4] = [6, 8, 10, 13];
 const CORNERS: [u32; 3] = [10, 20, 32];
 const SHADOWS: [u32; 3] = [35, 55, 75];
 const ONE_FRAME_IN: usize = 3;
-const LAYOUTS: [CaptureLayout; 4] = [
-    CaptureLayout::One,
-    CaptureLayout::One,
-    CaptureLayout::Side,
-    CaptureLayout::Fan,
-];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DressingStyle {
@@ -52,7 +46,9 @@ impl DressingStyle {
                 CanvasFormat::Wide,
             ),
             Self::Announcement => (
-                pictures.first().copied().or_else(|| gradient(CONTRASTING)),
+                picture_of(current)
+                    .or_else(|| pictures.first().copied())
+                    .or_else(|| gradient(CONTRASTING)),
                 [11, 28, 80],
                 CaptureFrame::Window,
                 CanvasFormat::Wide,
@@ -67,18 +63,21 @@ impl DressingStyle {
     }
 }
 
+fn picture_of(dressing: &Dressing) -> Option<Background> {
+    dressing.background_companion().map(|_| dressing.background)
+}
+
 #[must_use]
 pub fn surprising_dressing(
     current: &Dressing,
     gradients: &[Background],
     pictures: &[Background],
     frames: &[CaptureFrame],
-    takes_two: bool,
     mut pick: impl FnMut(usize) -> usize,
 ) -> Dressing {
     let mut drawn = current.clone();
     for _ in 0..TRIES {
-        drawn = drawn_at_random(current, gradients, pictures, frames, takes_two, &mut pick);
+        drawn = drawn_at_random(current, gradients, pictures, frames, &mut pick);
         if drawn != *current {
             break;
         }
@@ -91,7 +90,6 @@ fn drawn_at_random(
     gradients: &[Background],
     pictures: &[Background],
     frames: &[CaptureFrame],
-    takes_two: bool,
     pick: &mut impl FnMut(usize) -> usize,
 ) -> Dressing {
     let family = match pick(4) {
@@ -109,9 +107,6 @@ fn drawn_at_random(
     } else {
         one_of(frames, pick).unwrap_or(current.frame)
     };
-    if takes_two && dressing.second.is_some() {
-        dressing.layout = one_of(&LAYOUTS, pick).unwrap_or(current.layout);
-    }
     dressing
 }
 
@@ -278,6 +273,18 @@ mod tests {
         }
         let announced = DressingStyle::Announcement.applied_to(&current, &gradients, &[picture()]);
         assert_eq!(announced.background, picture());
+        let other = Background::Picture {
+            file: Companion::of(b"other", CompanionFormat::Jpeg),
+            tint: Color {
+                r: 9,
+                g: 9,
+                b: 9,
+                a: 255,
+            },
+        };
+        let pictured = current.clone().with_background(other);
+        let kept = DressingStyle::Announcement.applied_to(&pictured, &gradients, &[picture()]);
+        assert_eq!(kept.background, other, "the picture in place stays");
         assert_eq!(announced.format, CanvasFormat::Wide);
     }
 
@@ -288,13 +295,12 @@ mod tests {
         let mut dressing = with_a_second_capture();
         let mut backgrounds = std::collections::HashSet::new();
         let mut frames = std::collections::HashSet::new();
-        for turn in 0..200 {
+        for _ in 0..200 {
             let next = surprising_dressing(
                 &dressing,
                 &gradients,
                 &[picture()],
                 &CaptureFrame::suited_to(1600, 1000),
-                turn % 2 == 0,
                 |count| {
                     seed = seed
                         .wrapping_mul(6_364_136_223_846_793_005)
@@ -304,7 +310,10 @@ mod tests {
             );
             assert_ne!(next, dressing);
             assert!((6..=LARGEST_MARGIN).contains(&next.margin));
-            assert_eq!(next.second, dressing.second);
+            assert_eq!(
+                (next.second, next.layout),
+                (dressing.second, dressing.layout)
+            );
             assert_ne!(next.background, Background::Transparent);
             frames.insert(next.frame);
             backgrounds.insert(format!("{:?}", next.background));
@@ -318,7 +327,7 @@ mod tests {
     fn a_surprise_never_fails_even_with_a_stuck_dice_or_nothing_to_offer() {
         let current = Dressing::new(Background::Transparent, 6, 10, 35);
         for face in [0, 1, 2, 3, usize::MAX] {
-            let _ = surprising_dressing(&current, &[], &[], &[], true, |_| face);
+            let _ = surprising_dressing(&current, &[], &[], &[], |_| face);
         }
     }
 

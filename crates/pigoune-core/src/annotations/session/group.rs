@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use super::{Edit, EditSession, Gesture, Series};
+use super::{Edit, EditSession, Gesture, Release, Series};
 use crate::annotations::geometry;
 use crate::annotations::tools::STEP_NUMBER;
 use crate::annotations::{AnnotationObject, Rect, SEED_OPTION, Shape, seed_for_object};
@@ -133,8 +133,13 @@ impl EditSession {
         let Some(gesture) = self.gesture.clone() else {
             return;
         };
-        let moved =
-            |before: &Shape| self.settled(geometry::translated(before, dx, dy), before, false);
+        let moved = |before: &Shape| {
+            self.settled(
+                geometry::translated(before, dx, dy),
+                before,
+                Release::OnTheSecond,
+            )
+        };
         let chosen = moved(&gesture.before);
         let others: Vec<(u32, Shape)> = gesture
             .others
@@ -180,7 +185,7 @@ impl EditSession {
             .selected_with_shapes()
             .into_iter()
             .filter_map(|(id, before)| {
-                let after = self.settled(change(id, &before), &before, false);
+                let after = self.settled(change(id, &before), &before, Release::OnTheSecond);
                 (after != before).then_some((id, before, after))
             })
             .collect();
@@ -307,7 +312,8 @@ impl EditSession {
             .into_iter()
             .map(|shape| {
                 let copy = geometry::translated(shape, offset, offset);
-                self.settled(copy, shape, false)
+                self.settled(copy, shape, Release::Nowhere)
+                    .waiting_like(shape)
             })
             .collect();
         self.add_copies(&copies)
@@ -328,7 +334,7 @@ impl EditSession {
         }
         let shapes: Vec<Shape> = shapes
             .iter()
-            .map(|shape| self.freshly_placed(shape))
+            .map(|shape| self.freshly_placed(&shape.resting_nowhere()))
             .collect();
         self.add_copies(&shapes)
     }
@@ -342,7 +348,7 @@ impl EditSession {
             shape = geometry::translated(&shape, step, step);
         }
         let id = self.document.reserve_id();
-        let mut object = AnnotationObject::new(id, self.freshly_placed(&shape));
+        let mut object = AnnotationObject::new(id, self.freshly_placed(&shape.resting_nowhere()));
         object.state.name = Some(name.trim().to_owned()).filter(|name| !name.is_empty());
         let index = self.document.objects.len();
         self.document.objects.push(object.clone());

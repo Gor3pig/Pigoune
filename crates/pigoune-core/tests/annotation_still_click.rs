@@ -40,6 +40,7 @@ fn snapping_interaction() -> Interaction {
             width: 1000.0,
             height: 800.0,
         },
+        captures: [None, None],
     }));
     interaction
 }

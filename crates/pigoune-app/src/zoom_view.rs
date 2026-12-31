@@ -52,22 +52,6 @@ pub struct Framing {
     pub tilt: f64,
 }
 
-impl Framing {
-    fn straightened(&self, point: Point) -> Point {
-        let shown = self.shown;
-        let middle = Point {
-            x: shown.x + (shown.width + self.around.right - self.around.left) / 2.0,
-            y: shown.y + (shown.height + self.around.bottom - self.around.top) / 2.0,
-        };
-        let (sine, cosine) = (-self.tilt).to_radians().sin_cos();
-        let (across, down) = (point.x - middle.x, point.y - middle.y);
-        Point {
-            x: middle.x + across * cosine - down * sine,
-            y: middle.y + across * sine + down * cosine,
-        }
-    }
-}
-
 mod imp {
     use std::cell::{Cell, RefCell};
 
@@ -236,13 +220,9 @@ impl PigouneZoomView {
         let bounds = self.image_bounds();
         let zoom = self.zoom();
         let origin = self.imp().crop_origin.get();
-        let point = Point {
+        Point {
             x: (x - f64::from(bounds.x())) / zoom + origin.x,
             y: (y - f64::from(bounds.y())) / zoom + origin.y,
-        };
-        match self.imp().framing.get() {
-            Some(framing) if framing.tilt != 0.0 => framing.straightened(point),
-            _ => point,
         }
     }
 
@@ -631,6 +611,7 @@ impl PigouneZoomView {
         if imp.shows_pixel_grid.get() && zoom_math::shows_pixel_grid(zoom, imp.is_vector.get()) {
             self.draw_pixel_grid(snapshot, &bounds, zoom);
         }
+        snapshot.restore();
         if imp.shows_bounds.get() {
             draw_bounds(snapshot, &bounds, &self.color());
         }
@@ -638,7 +619,6 @@ impl PigouneZoomView {
         if let Some(overlay) = overlay {
             overlay(snapshot, &shown, &whole, zoom);
         }
-        snapshot.restore();
     }
 
     fn is_tilted(&self) -> bool {
@@ -668,15 +648,8 @@ impl PigouneZoomView {
         Some((card, point_to_f32(framing.tilt)))
     }
 
-    pub fn push_canvas(&self, snapshot: &gtk::Snapshot, shown: &gsk::RoundedRect) {
-        let turned = self.tilted_card(shown, self.imp().zoom.get());
-        if let Some((card, tilt)) = &turned {
-            turn(snapshot, card, -tilt);
-        }
+    pub fn push_canvas(&self, snapshot: &gtk::Snapshot) {
         snapshot.push_clip(&self.image_bounds());
-        if let Some((card, tilt)) = &turned {
-            turn(snapshot, card, *tilt);
-        }
     }
 
     fn start_pulling(&self) {

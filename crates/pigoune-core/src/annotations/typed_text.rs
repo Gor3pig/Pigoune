@@ -1,4 +1,6 @@
+use super::arrangement::{Pose, carried};
 use super::bubble::bubble_words_box;
+use super::dressing::final_canvas;
 use super::{
     AnnotationDocument, AnnotationObject, BUBBLE_FILL, CONTENT, Crop, DIMMING, FONT_SIZE, Geometry,
     OPACITY, Overflow, Rect, Shape, TEXT_BACKGROUND, WIDTH, estimated_text_extent, rotated_bounds,
@@ -40,9 +42,14 @@ impl AnnotationDocument {
         let Some(area) = area_of_the_words(shape) else {
             return false;
         };
+        let pose = self.pose_of_the_first(Some((picture.width, picture.height)));
+        let flat = pose.map(|pose| carried(shape, pose, Pose::FLAT, &roomy_extent));
+        let flat = flat.as_ref().unwrap_or(shape);
         let is_in_the_picture = match self.crop {
-            Some(crop) => is_inside(area, place_of(crop)),
-            None => bounds_of(shape, estimated_text_extent(shape))
+            Some(crop) => {
+                area_of_the_words(flat).is_some_and(|area| is_inside(area, place_of(crop)))
+            }
+            None => bounds_of(flat, estimated_text_extent(flat))
                 .is_some_and(|area| overlap(area, place_of(picture))),
         };
         (is_in_the_picture || self.shows_on_the_backdrop(index, area, picture))
@@ -74,14 +81,7 @@ impl AnnotationDocument {
         let Some(dressing) = self.shown_dressing() else {
             return false;
         };
-        let capture = self.crop.unwrap_or(picture);
-        let frame = dressing.frame(capture.width, capture.height);
-        let canvas = Rect {
-            x: length(capture.x) - length(frame.left),
-            y: length(capture.y) - length(frame.top),
-            width: length(frame.width),
-            height: length(frame.height),
-        };
+        let canvas = final_canvas(self.crop.unwrap_or(picture), Some(dressing));
         is_inside(area, canvas) && self.overflow(picture).allows(index)
     }
 }

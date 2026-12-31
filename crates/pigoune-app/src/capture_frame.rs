@@ -220,6 +220,7 @@ pub fn append_filled(
     snapshot: &gtk::Snapshot,
     area: &graphene::Rect,
     texture: Option<&gdk::Texture>,
+    filter: gsk::ScalingFilter,
 ) {
     let Some(texture) = texture else {
         snapshot.append_color(&MISSING_CAPTURE, area);
@@ -229,7 +230,7 @@ pub fn append_filled(
     let scale = (area.width() / width).max(area.height() / height);
     snapshot.append_scaled_texture(
         texture,
-        gsk::ScalingFilter::Trilinear,
+        filter,
         &graphene::Rect::new(area.x(), area.y(), width * scale, height * scale),
     );
 }

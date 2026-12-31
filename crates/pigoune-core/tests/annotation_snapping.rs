@@ -1,6 +1,6 @@
 use pigoune_core::annotations::{
-    AnnotationDocument, EditSession, Geometry, Guide, Interaction, Options, Point, RECTANGLE, Rect,
-    Shape, Snapping, Tool, snap_move,
+    AnnotationDocument, Crop, EditSession, Geometry, Guide, Interaction, Options, Point, RECTANGLE,
+    Rect, Shape, Snapping, Tool, snap_move,
 };
 
 fn rect(x: f32, y: f32, width: f32, height: f32) -> Rect {
@@ -20,6 +20,7 @@ fn space(tolerance: f32) -> Snapping {
     Snapping {
         tolerance,
         area: rect(0.0, 0.0, 1000.0, 600.0),
+        captures: [None, None],
     }
 }
 
@@ -178,6 +179,7 @@ fn a_cropped_image_snaps_to_the_edges_and_center_of_the_crop() {
     let cropped = Snapping {
         tolerance: 5.0,
         area: rect(200.0, 100.0, 400.0, 300.0),
+        captures: [None, None],
     };
 
     let edge = snap_move(rect(203.0, 150.0, 50.0, 50.0), &[], cropped);
@@ -206,6 +208,7 @@ fn objects_outside_the_crop_are_not_snapping_targets() {
     let cropped = Snapping {
         tolerance: 5.0,
         area: rect(200.0, 100.0, 400.0, 300.0),
+        captures: [None, None],
     };
     let hidden = rect(20.0, 120.0, 100.0, 100.0);
 
@@ -228,4 +231,37 @@ fn guides_stay_inside_the_crop() {
     );
 
     assert_eq!((from.x, from.y, to.x, to.y), (300.0, 100.0, 300.0, 400.0));
+}
+
+#[test]
+fn an_annotation_hidden_by_the_crop_attracts_nothing() {
+    for (is_cropped, expected) in [(false, 240.0), (true, 238.0)] {
+        let (mut session, moving) = session_with_two_rectangles();
+        session.set_picture_size(800, 600);
+        session.select(Some(1));
+        assert!(session.nudge_selected(0.0, -200.0));
+        session.set_crop(is_cropped.then_some(Crop {
+            x: 0,
+            y: 0,
+            width: 290,
+            height: 600,
+        }));
+        let mut interaction = Interaction::new();
+        interaction.set_snapping(Some(space(8.0)));
+        let start = Point { x: 110.0, y: 100.0 };
+        interaction.press(&mut session, Tool::Select, &Options::new(), start, 4.0);
+        assert_eq!(session.selected(), Some(moving));
+        interaction.drag(
+            &mut session,
+            Point {
+                x: start.x + 138.0,
+                y: start.y + 37.0,
+            },
+        );
+        let moved = session.shape_of(moving).expect("a shape");
+        let Geometry::Box(moved) = moved.geometry else {
+            panic!("a box");
+        };
+        assert!(near(moved.x, expected), "{is_cropped}: {}", moved.x);
+    }
 }

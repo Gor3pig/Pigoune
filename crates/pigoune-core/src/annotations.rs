@@ -1,3 +1,4 @@
+mod arrangement;
 mod bubble;
 mod capture_frames;
 mod companion;
@@ -359,6 +360,14 @@ impl AnnotationDocument {
         self.objects
             .iter()
             .filter(|object| object.shape().is_some_and(Shape::hides_content))
+    }
+
+    fn change_shapes(&mut self, change: impl Fn(&Shape) -> Shape) {
+        for object in &mut self.objects {
+            if let ObjectContent::Known { shape, .. } = &mut object.content {
+                *shape = change(shape);
+            }
+        }
     }
 
     #[must_use]

@@ -276,6 +276,7 @@ fn shift_moves_along_one_axis_even_near_a_guide() {
             width: 800.0,
             height: 256.0,
         },
+        captures: [None, None],
     });
     let across = rect_of(&dragged(
         boxed(0.0),

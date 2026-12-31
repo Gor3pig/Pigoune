@@ -243,9 +243,19 @@ to change it.
     `frame_boards.rs`, `frame_effects.rs`) and the tools of `frame_pen.rs` and `frame_hand.rs`
     (lines that look drawn by hand, always the same for the same image);
     `frame_menu.rs` offers them with previews made by the same code. A second capture is another companion,
-    shown beside the image or fanned out with it; the image is then flattened before it is turned,
-    with room for the annotations that stick out of it,
-    and the editor lays it flat again whenever another tool is chosen. Ready-made and saved styles
+    shown beside the image or fanned out with it: the two captures are then turned,
+    and nothing else is: annotations, handles, guides and the field where a text is typed stay
+    straight in the coordinates of the final image (`Leaning`). Only the crop tool lays the image
+    flat, without what belongs to the second capture (`EditSession::document_while_cropping`). `annotations::arrangement` knows where the two captures
+    are; when the backdrop or the crop changes, `EditSession` carries each annotation with the
+    capture below its center (a blur centered in the margin with the capture it hides), scales its
+    lengths with it, or keeps it at the edge of the frame or margin it was near, in the same change
+    of the history. `rests_on` keeps the place the user chose and its arrangement, so each
+    adaptation starts from there, and an annotation whose capture left waits for it, even when
+    other captures (the last four) took its place in the meantime; moving the
+    annotation forgets it. `arrangement::stacked` keeps together what is stacked: a blur follows
+    the placed picture below its center, and what a blur hides follows the blur, but two annotations
+    that only meet because the backdrop changed stay apart. Ready-made and saved styles
     (`dressing_styles.rs`, kept in the `editor-backdrop-styles` setting) never contain a picture:
     it belongs to one image. A picture whose blur or pixelation is hidden is only used after the
     same question as an export, saving waits for a picture being prepared, and a result is not
@@ -257,8 +267,9 @@ to change it.
     is the only place that decides whether an annotation may go over the margin: every one may,
     except one that a side moved by the crop leaves outside. The crop an annotation was
     placed in is kept with it when it goes past that crop (`placed_in`), so moving it shows it again
-    and undoing hides it; a wider crop widens that place, so that a narrower one leaves the
-    annotation outside. The drawing, the click and the text search all ask it. `Page::append_around`
+    and undoing hides it; a wider crop widens that place, so that a narrower one leaves an
+    annotation of the image outside. A crop never cuts what lies on the second capture or in the
+    margin. The drawing, the click and the text search all ask it. `Page::append_around`
     draws what stays on the image under one clip at its corners, and only what goes past them outside
     of it, so an image where nothing sticks out is drawn as if annotations could not overflow;
     without a dressing the drawing is exactly the one above. A blur or a pixelation that leaves the
@@ -370,7 +381,7 @@ to change it.
     has a shadow toggle that wraps its drawing in a shadow node scaled to the image width; masks,
     spotlight and highlighter have none. Every color row of the panel ends with an eyedropper
     (`OptionEvent::PickColor`): the next press on the canvas samples the pixel under the pointer by
-    rendering it alone into a 1 by 1 texture (`color_sampler.rs`, so the whole image is never read
+    rendering it alone, with the backdrop when it has one, into a 1 by 1 texture (`color_sampler.rs`, so the whole image is never read
     back) and sets the color of the option that asked, through the usual path; Escape cancels. A
     color that is not in the palette leaves every swatch unchecked.
   - **Snapping and layers.** Moving an object snaps it to guides (`annotations::snapping`, pure and
@@ -409,7 +420,8 @@ to change it.
     eight squares keeps its four corners, slightly apart from the letters (`shown_handles`, shared
     by the drawing and the pointer; dragging one never makes the shape jump). A press that trembles
     by a third of the reach of a handle is still a click. Snapping and guides use the
-    visible frame (the crop, or the whole image) as `Snapping::area`. The arrow keys nudge the
+    final image (the crop, or the whole image, with its backdrop) as `Snapping::area`, and the
+    captures that are not turned. The arrow keys nudge the
     selection (a series of nudges of the same object is one undo step) and Ctrl+Shift+D duplicates
     it (Ctrl+D stays the favorite shortcut of the library) (`EditSession::nudge_selected`,
     `duplicate_selected`), unless the focus is in the settings panel, whose scrolled window reports

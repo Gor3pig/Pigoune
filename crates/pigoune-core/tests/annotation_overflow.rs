@@ -371,7 +371,7 @@ fn crop_from(x: u32) -> Crop {
 }
 
 #[test]
-fn a_crop_widened_then_narrowed_leaves_nothing_behind() {
+fn a_crop_widened_then_narrowed_keeps_what_is_in_the_margin() {
     for widened in [None, Some(crop_from(100))] {
         let mut session = session(Some(crop_from(300)), Vec::new());
         session.add(badge(290.0, 300.0));
@@ -385,7 +385,7 @@ fn a_crop_widened_then_narrowed_leaves_nothing_behind() {
         assert_eq!(overflowing(session.document()), vec![true], "just placed");
         session.set_crop(widened);
         session.set_crop(Some(crop_from(200)));
-        assert_eq!(overflowing(session.document()), vec![false], "left outside");
+        assert_eq!(overflowing(session.document()), vec![true], "still there");
         for _ in 0..6 {
             assert!(session.undo());
         }

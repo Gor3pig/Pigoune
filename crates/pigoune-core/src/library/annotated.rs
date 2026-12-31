@@ -14,7 +14,7 @@ use super::{
 };
 use crate::annotations::AnnotationDocument;
 
-pub const RENDER_VERSION: u32 = 9;
+pub const RENDER_VERSION: u32 = 10;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AnnotationRender {
@@ -99,6 +99,7 @@ impl Library {
         pictures: &[CompanionPicture],
     ) -> Result<(), AnnotatedError> {
         let stored_document = document.to_json()?;
+        let named = document.without_remembered_places().to_json()?;
         let asset = self.asset(id)?.ok_or(AnnotatedError::AssetNotFound(id))?;
         companions::keep_beside_the_original(
             &self.root,
@@ -114,7 +115,7 @@ impl Library {
             write_document(&transaction, id, &stored_document)?;
         }
         transaction.commit()?;
-        companions::forget_unused(&self.root, id, &asset.stored_path, &stored_document);
+        companions::forget_unused(&self.root, id, &asset.stored_path, &named);
         details_store::forget(&mut self.connection, &[id]);
         forget_thumbnails(&self.root, id);
         Ok(())

@@ -406,7 +406,7 @@ pub fn rotate_point(point: Point, pivot: Point, degrees: f32) -> Point {
     }
 }
 
-fn unturned_box(shape: &Shape, extent: Option<(f32, f32)>) -> Option<Rect> {
+pub(super) fn unturned_box(shape: &Shape, extent: Option<(f32, f32)>) -> Option<Rect> {
     match &shape.geometry {
         Geometry::Box(rect) => Some(normalized(*rect)),
         Geometry::TwoPoints { .. } | Geometry::Polyline(_) => shape_bounds(shape),
