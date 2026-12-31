@@ -635,6 +635,9 @@ My logos.pigoune/
   A library created by a newer version of Pigoune is refused with a clear message.
 - SQLite runs with `journal_mode=DELETE` and `synchronous=FULL`: a library is a single file at
   rest and survives power failures.
+- Nothing deleted can be read again in the library: `secure_delete` overwrites what leaves
+  `library.db`, and emptying the trash, by hand or after thirty days, also compacts the file, which
+  removes what an older version left in it.
 - A write cut short by a crash or a power cut leaves a journal, which SQLite undoes at the next opening
   after asking whether another program is still writing. The document portal of Flatpak answers that
   question with an input/output error, even while another program does write, and its locks do not tell

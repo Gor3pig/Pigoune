@@ -64,6 +64,7 @@ pub fn configure_connection(connection: &Connection) -> Result<(), LibraryError>
     connection.pragma_update(None, "foreign_keys", true)?;
     connection.pragma_update(None, "journal_mode", "DELETE")?;
     connection.pragma_update(None, "synchronous", "FULL")?;
+    connection.pragma_update(None, "secure_delete", true)?;
     connection.busy_timeout(std::time::Duration::from_secs(5))?;
     connection.pragma_update(None, "cache_size", -PAGE_CACHE_KIB)?;
     Ok(())

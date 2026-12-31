@@ -122,6 +122,7 @@ impl Library {
         details_store::forget(&mut self.connection, &removed);
         if !removed.is_empty() || removed_collections > 0 {
             self.history.clear();
+            let _ = self.connection.execute_batch("VACUUM main");
         }
         Ok(DiscardedFiles {
             root: self.root.clone(),
