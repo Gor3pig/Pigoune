@@ -294,7 +294,7 @@ to change it.
     made from the original and the document and kept in the cache (see the annotated assets below).
     Leaving the editor with unsaved changes asks for a confirmation. A capture that is being edited
     survives a crash or a closed window: shortly after each change the editor writes a draft in the
-    cache folder (`capture_draft.rs`: the untouched image as a PNG and the document, the document
+    data folder (`capture_draft.rs`: the untouched image as a PNG and the document, the document
     being written to a temporary file first and then renamed), the window flushes it when it is
     closed during an edit, and the next time a library is shown Pigoune offers to resume it (the
     restored session counts as unsaved) or to discard it; saving, discarding and leaving without
@@ -324,7 +324,7 @@ to change it.
     screenshot (`screenshot.rs`) asks the Screenshot portal for an interactive capture over the
     session bus, as the wallpaper code does with its portal: the window hides while the portal
     chooses the area, the answer (a file URI, a cancellation or a failure) is waited for through a
-    channel, the file is read and removed, and the image goes to the editor like a pasted one; no
+    channel, the file is read (and removed only when the setting described below is on), and the image goes to the editor like a pasted one; no
     Flatpak permission is needed. The same request is reachable from the import menu and a
     customizable shortcut (Ctrl+Shift+S), from the command line (`pigoune --capture`, forwarded to
     the running instance or served by a fresh one that reopens the last library whatever the
@@ -336,7 +336,7 @@ to change it.
     segment snaps to the multiples of 45 degrees. Shift already held when a pen or a highlighter
     stroke starts makes it straight; pressed later, it changes nothing. While a shape is moved it
     keeps one axis, guides included, and on a corner handle it keeps the proportions
-    (`geometry::proportional_target`). A rectangle, an ellipse, a text, a bubble, a blur
+    (`geometry::proportional_target`). A rectangle, an ellipse, a text, a bubble, a placed image, a blur
     and a pixelation have a `rotation` option (degrees clockwise from -180 to 180, 0 by default,
     around the center of their box, which for a text is the box measured by the interface); a line,
     an arrow, a pen stroke and a highlighter have no angle, and turning one moves its points around
@@ -383,7 +383,7 @@ to change it.
     (`OptionEvent::PickColor`): the next press on the canvas samples the pixel under the pointer by
     rendering it alone, with the backdrop when it has one, into a 1 by 1 texture (`color_sampler.rs`, so the whole image is never read
     back) and sets the color of the option that asked, through the usual path; Escape cancels. A
-    color that is not in the palette leaves every swatch unchecked.
+    color that is not in the palette checks the free color swatch, which shows it.
   - **Snapping and layers.** Moving an object snaps it to guides (`annotations::snapping`, pure and
     tested): its left, middle and right lines (top, middle and bottom for the other axis) are pulled
     onto the edges and middle of the image and of the other objects when closer than 6 screen
@@ -472,8 +472,8 @@ to change it.
     where their names also show (`show_tools`), the whole sidebar can be hidden (button of the left
     header, F9; the save, copy and capture buttons then move to the left header like in a narrow
     window), and none of it touches the session, the selection or the active tool
-    (`editor_panel_tests.rs`). Two states are remembered in the settings (`editor-sidebar-hidden`,
-    `editor-tools-expanded` for the narrow layout). A message never takes a place in the layout of
+    (`editor_panel_tests.rs`). Three states are remembered in the settings (`editor-sidebar-hidden`,
+    `editor-tools-expanded` for the narrow layout, `editor-properties-height`). A message never takes a place in the layout of
     the canvas, because a banner would resize it and refit the zoom: the information goes through
     the toasts of the window and the questions are modal dialogs, and a test fails if a banner comes
     back into the editor. Hiding a blur or a pixelation layer shows nothing at all (a test counts

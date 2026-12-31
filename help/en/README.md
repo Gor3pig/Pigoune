@@ -760,17 +760,17 @@ The tools are in the editor panel, on the right (in a narrow window, in the pane
 
 <kbd>Delete</kbd> removes the selected annotation. To choose several with the **Select** tool, hold <kbd>Ctrl</kbd> and click each of them, in the image or in the layers, or press <kbd>Ctrl</kbd>+<kbd>A</kbd> to choose them all. Hidden and locked ones are left out. You can then move, duplicate, copy or delete them together, or give them the same color, and a single undo brings everything back. <kbd>Esc</kbd> lets them go.
 
-**Crop** works with free or fixed proportions: draw the frame directly on the image, or pull its edges, then click **Apply** or press <kbd>Enter</kbd> to crop, **Cancel** or <kbd>Esc</kbd> to give up. Choosing another tool also drops a frame you have not applied. **Reset** goes back to the whole image: use it first to draw a new frame on an image that is already cropped.
+**Crop** works with free or fixed proportions: draw the frame directly on the image, or pull its edges, then click **Apply** or press <kbd>Enter</kbd> to crop, **Cancel** or <kbd>Esc</kbd> to give up. Choosing another tool also drops a frame you have not applied, while saving, copying or exporting applies it. **Reset** goes back to the whole image: use it first to draw a new frame on an image that is already cropped.
 
 #### Place an image
 
-**Image** opens your library: choose a logo, an icon or any still image, and it appears in the middle, ready to be moved. Pull a corner to change its size, which always keeps its proportions, and the round handle to turn it. Its settings are the opacity, the rotation and the shadow. Transparent areas stay transparent.
+**Image** opens your library: choose a logo, an icon or any still image, and it appears in the middle, ready to be moved. Pull a corner to change its size, which always keeps its proportions, and the round handle to turn it. Its settings are the opacity, the rotation and the shadow, which are not kept for the next image you place. Transparent areas stay transparent.
 
 Pigoune keeps a reduced copy with your annotations, so nothing changes if you later edit or delete the image you placed.
 
 #### Settings of a tool
 
-Every drawing tool keeps the last settings you used, from one image to the next, even after you close Pigoune: color (one of the eight, any other with the multicolored button, or one taken from the image with the eyedropper, which reads the backdrop too), opacity, thickness, shadow and more. A setting changed while an annotation is selected applies to that annotation, and the next one you draw with the same tool starts with it. The rotation, the curve of an arrow and the strength of a blur or a pixelation stay with their annotation, and a new image never starts with a weaker blur or pixelation than usual. On an image larger than Full HD, strokes, texts and step badges start larger so that they stay readable, as long as you have not chosen their size yourself. When a tool is chosen and no annotation is selected, **Reset** brings back its original settings. The text tool also has font, size, bold, italic, background, bubble and outline.
+Every drawing tool keeps the last settings you used, from one image to the next, even after you close Pigoune: color (one of the eight, any other with the multicolored button, or one taken from the image with the eyedropper, which reads the backdrop too), opacity, thickness, shadow and more. A setting changed while an annotation is selected applies to that annotation, and the next one you draw with the same tool starts with it. The rotation, the curve of an arrow and the strength of a blur or a pixelation stay with their annotation, and a new image never starts with a weaker blur or pixelation than usual. On an image whose shorter side is over 1080 pixels, strokes, texts and step badges start larger so that they stay readable, as long as you have not chosen their size yourself. When a tool is chosen and no annotation is selected, **Reset** brings back its original settings. The text tool also has font, size, bold, italic, background, bubble and outline.
 
 - **Line Type** chooses a solid, dashed or dotted stroke, for rectangles, ellipses, lines, bubbles, the pen and arrows with an even shaft.
 - **Hand-Drawn Look** (Precise, Sketchy or Very Sketchy) gives rectangles, ellipses, lines, arrows and speech bubbles the look of a drawing made by hand. Rectangles, ellipses, lines and bubbles are drawn as if with a felt-tip pen: a stroke that swells and thins out, with a finer second one when the line is solid; an arrow only trembles slightly.
@@ -783,11 +783,13 @@ Every drawing tool keeps the last settings you used, from one image to the next,
 
 A new image opens without a backdrop, and an image saved with one opens with it. Choose **Backdrop**, or click its row at the bottom of the **Layers** panel, to add one with the last settings you used, which Pigoune remembers even after you close it (except pictures: a background picture or a second capture stays with its image). The image is updated as you change them:
 
+<img src="../../data/screenshots/17.png" alt="Two screenshots in window frames, fanned out on a blue and purple background, with an arrow going from one to the other, two numbered steps, a blurred email address and a caption in the margin" width="720">
+
 - **Styles**: **Plain**, **Tutorial** and **Announcement** set everything at once. The **+** button saves the current settings under a name of your choice, up to 12 styles, and the cross next to it deletes the style. **Surprise Me** tries another look; **Undo** brings the previous one back.
 - **Background**: **Matched** offers six gradients made from the colors of your image, **Image** uses a picture of your library, **Color** offers plain colors or a transparent background, and **Blur** uses your own image, enlarged and blurred, without the annotations you added to it. What you masked with **Blur** or **Pixelate** stays masked, but a filled shape is left out like the other annotations: if you used one to hide something, choose another background.
 - **Frame** opens a menu of 33 frames with a preview of each: **Windows** (window, browser, code editor, video player…), **Devices** (laptop, tablet, phone, retro television, handheld console…), **Paper and Objects** (instant photo, notebook, cork board, chalkboard…) and **Effects** (glass, stack of cards, neon, comic…). A check marks the chosen one. The menu stays open while you try them; with the keyboard, the arrow keys move between frames and <kbd>Tab</kbd> closes the menu and goes to the next setting. The frame goes around the image and does not cover it; the tablet, the phone and the television only round its corners. The console puts its buttons at the sides of a wide image and below a tall one.
 - **Margin**, **Rounded Corners** and **Shadow** follow the size of the image, so a small and a large screenshot get the same look. Some frames, such as the phone or the stamp, set the corners themselves: **Rounded Corners** is then grayed out.
-- **Captures** shows a second image of your library with yours, **Side by Side** or as a **Fan**. It takes the shape of yours: what does not fit at the right or at the bottom is not shown. Everything behaves like one single image: annotations can go anywhere, straight on the screen, even over the slanted images of a fan. Only the **Crop** tool shows your image alone and flat, because it only cuts that one.
+- **Captures** shows a second image of your library with yours, **Side by Side** or as a **Fan**. It takes the shape of yours: what does not fit at the right or at the bottom is not shown. Everything behaves like one single image: annotations can go anywhere, straight on the screen, even over the slanted images of a fan. Only the **Crop** tool shows your image alone and flat, because it only cuts that one. On a very large image, **Captures** is grayed out.
 - **Format** adds background around the image to make it square, 16:9 or a wide banner. The image itself is never cut.
 - **Final Size** gives the size of the saved image, margin included.
 - Annotations can go over the margin, the frame and the second capture: drag one there, or draw it there directly. Only what goes past the edge of the final image is cut. **Blur** and **Pixelate** go there too and hide everything below them, but only what they cover: check that nothing private is left beside them. On a transparent background, what they cover in the margin becomes white. **Spotlight** lights any place you choose and dims all the rest of the final image, background and frame included; empty places of a transparent background stay empty. An annotation left outside by a crop is cut at the edge of the image, until you move it by itself or onto the second capture.
@@ -826,6 +828,7 @@ A new annotation stays selected: you can move it, resize it by its handles and c
 - To move a blur, a pixelation or a spotlight, drag it by its inside with the **Select** tool.
 - The arrow keys nudge the selection by one pixel (ten with <kbd>Shift</kbd>).
 - <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> duplicates it.
+- <kbd>Ctrl</kbd>+<kbd>C</kbd> copies it and <kbd>Ctrl</kbd>+<kbd>V</kbd> pastes it, even on another image.
 
 #### Resize and turn
 
@@ -1251,7 +1254,10 @@ Press <kbd>Ctrl</kbd>+<kbd>?</kbd> to see the shortcuts of Pigoune. Most of them
 | Select all annotations | <kbd>Ctrl</kbd>+<kbd>A</kbd> |
 | Copy the selected annotation, then paste it, even on another image | <kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>V</kbd> |
 | Duplicate the selected annotation | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> |
-| Delete the selected annotation | <kbd>Delete</kbd> |
+| Delete the selected annotation | <kbd>Delete</kbd> or <kbd>Backspace</kbd> |
+| Bring forward, send backward | <kbd>Ctrl</kbd>+<kbd>]</kbd> / <kbd>Ctrl</kbd>+<kbd>[</kbd> |
+| Bring to front, send to back | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>]</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>[</kbd> |
+| Rename the layer selected in the list | <kbd>F2</kbd> |
 | Move the selected annotation | Arrow keys |
 | Zoom in, zoom out | <kbd>+</kbd> / <kbd>-</kbd> |
 | Fit to window, actual size | <kbd>0</kbd> / <kbd>1</kbd> |

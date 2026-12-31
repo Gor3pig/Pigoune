@@ -57,7 +57,7 @@ rangée et agréable à parcourir. Vos fichiers d’origine ne sont jamais touch
 </td>
 <td width="33%" valign="top">
 
-**Annoter**<br>Faites une capture d’écran ou ouvrez une image, ajoutez flèches, texte, bulles de BD, flou ou un logo de votre bibliothèque, puis un habillage prêt à partager ; l’original n’est jamais touché.
+**Annoter**<br>Faites une capture d’écran ou ouvrez une image, ajoutez flèches, texte, bulles de BD, flou ou un logo de votre bibliothèque, puis un habillage prêt à partager, seule ou à côté d’une seconde image ; l’original n’est jamais touché.
 
 </td>
 <td width="33%" valign="top">
