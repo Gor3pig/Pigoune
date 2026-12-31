@@ -111,6 +111,7 @@ impl PigouneAssetGrid {
             if let Some(activity) = imp.activity.get() {
                 activity.notice_scrolling(list.widget());
             }
+            self.resize_with_control_scroll(list.widget());
             list.show_density(&self.list_density());
             self.link_layout_with(&list);
             self.link_sort_with(&list);

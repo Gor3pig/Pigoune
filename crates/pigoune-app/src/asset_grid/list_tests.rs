@@ -300,6 +300,29 @@ pub fn the_enlarge_and_shrink_actions_step_the_list_size_and_leave_the_grid_alon
     window.close();
 }
 
+pub fn the_wheel_with_ctrl_steps_the_list_size_and_leaves_the_others_alone() {
+    let (window, grid, _assets) = grid_in_a_window(900);
+    let (tile_size, mosaic_size) = (grid.tile_size(), grid.mosaic_size());
+    grid.set_list_thumbnail_size("small".to_owned());
+    grid.set_view_mode("list");
+    settle(300);
+    grid.resize_by_scrolling(-1.0, gdk::ScrollUnit::Wheel);
+    assert_eq!(grid.list_thumbnail_size(), "medium");
+    grid.resize_by_scrolling(-3.0, gdk::ScrollUnit::Wheel);
+    assert_eq!(grid.list_thumbnail_size(), "large", "no larger than large");
+    grid.resize_by_scrolling(30.0, gdk::ScrollUnit::Surface);
+    assert_eq!(grid.list_thumbnail_size(), "large", "a small gesture");
+    grid.resize_by_scrolling(1.0, gdk::ScrollUnit::Wheel);
+    assert_eq!(grid.list_thumbnail_size(), "medium");
+    assert_eq!(grid.tile_size(), tile_size);
+    assert_eq!(grid.mosaic_size(), mosaic_size);
+    grid.set_view_mode("grid");
+    grid.resize_by_scrolling(-1.0, gdk::ScrollUnit::Wheel);
+    assert_eq!(grid.tile_size(), tile_size + 16, "the grid keeps its steps");
+    assert_eq!(grid.list_thumbnail_size(), "medium");
+    window.close();
+}
+
 pub fn a_list_built_after_the_size_was_chosen_starts_with_it() {
     let (window, grid, _assets) = grid_in_a_window(900);
     grid.set_list_thumbnail_size("large".to_owned());

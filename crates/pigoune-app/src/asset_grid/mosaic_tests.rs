@@ -1,6 +1,6 @@
 use adw::subclass::prelude::ObjectSubclassIsExt;
-use gtk::glib;
 use gtk::prelude::*;
+use gtk::{gdk, glib};
 
 use super::PigouneAssetGrid;
 use super::view_tests::{id, object, selected_ids, settle};
@@ -230,6 +230,22 @@ pub fn the_three_sizes_set_the_row_height_and_the_zoom_actions_step_them() {
         "the grid size is left alone"
     );
     assert_eq!(grid.list_thumbnail_size(), list_before);
+    window.close();
+}
+
+pub fn the_wheel_with_ctrl_steps_the_mosaic_rows_and_leaves_the_others_alone() {
+    let (window, grid) = shown_grid();
+    show_mosaic(&grid);
+    let (tile_size, list_size) = (grid.tile_size(), grid.list_thumbnail_size());
+    grid.set_mosaic_size("medium".to_owned());
+    grid.resize_by_scrolling(-1.0, gdk::ScrollUnit::Wheel);
+    assert_eq!(grid.mosaic_size(), "large");
+    grid.resize_by_scrolling(2.0, gdk::ScrollUnit::Wheel);
+    assert_eq!(grid.mosaic_size(), "small");
+    grid.resize_by_scrolling(1.0, gdk::ScrollUnit::Wheel);
+    assert_eq!(grid.mosaic_size(), "small", "no smaller than small");
+    assert_eq!(grid.tile_size(), tile_size);
+    assert_eq!(grid.list_thumbnail_size(), list_size);
     window.close();
 }
 

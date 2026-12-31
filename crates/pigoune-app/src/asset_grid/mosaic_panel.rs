@@ -45,6 +45,7 @@ impl PigouneAssetGrid {
             if let Some(activity) = imp.activity.get() {
                 activity.notice_scrolling(&scrolled_window);
             }
+            self.resize_with_control_scroll(&scrolled_window);
             let panel = MosaicPanel {
                 scrolled_window,
                 view,

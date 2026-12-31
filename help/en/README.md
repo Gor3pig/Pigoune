@@ -427,7 +427,7 @@ Browse the assets as a grid, a mosaic or a list, then open the detailed preview 
 
 ### The grid
 
-- **Size**: change the thumbnail size with the slider or the - and + buttons above the grid (only the buttons remain when the window is not wide enough), or with <kbd>Ctrl</kbd>+<kbd>+</kbd> and <kbd>Ctrl</kbd>+<kbd>-</kbd>. The slider sets the smallest size: thumbnails grow slightly so that each row fills the whole width of the window.
+- **Size**: change the thumbnail size with the slider or the - and + buttons above the grid (only the buttons remain when the window is not wide enough), with <kbd>Ctrl</kbd>+<kbd>+</kbd> and <kbd>Ctrl</kbd>+<kbd>-</kbd>, or by turning the mouse wheel while holding <kbd>Ctrl</kbd>. The slider sets the smallest size: thumbnails grow slightly so that each row fills the whole width of the window.
 - **Sort**: use the sort button to order the grid by date added, name, type, dimensions, size, date created, date modified, tags, collections or favorite. **Reverse Order** in the same menu flips it.
 - **Animations**: animated GIF, PNG and WebP images play when you hover over them, unless your system is set to reduce animations.
 
@@ -440,7 +440,7 @@ The mosaic shows every thumbnail with its real proportions, packed in rows that 
 - **Select**: click, <kbd>Ctrl</kbd>+click and <kbd>Shift</kbd>+click work as in the grid. To select several thumbnails at once, press on an empty area and draw a rectangle; hold <kbd>Ctrl</kbd> to add to the selection.
 - **Keyboard**: the arrow keys move between thumbnails (<kbd>Up</kbd> and <kbd>Down</kbd> go to the closest thumbnail in the row above or below), <kbd>Home</kbd>, <kbd>End</kbd>, <kbd>Page Up</kbd> and <kbd>Page Down</kbd> jump further, <kbd>Space</kbd> opens the preview and <kbd>F2</kbd> renames.
 - **Same actions as the grid**: the right-click menu, dragging to a collection or out of Pigoune, and deleting work in the same way.
-- **Size and spacing**: the height of the rows (Small, Medium or Large) and the space between thumbnails (Tight, Normal or Spacious) are set in [Preferences](#display). <kbd>Ctrl</kbd>+<kbd>+</kbd> and <kbd>Ctrl</kbd>+<kbd>-</kbd> step through the sizes.
+- **Size and spacing**: the height of the rows (Small, Medium or Large) and the space between thumbnails (Tight, Normal or Spacious) are set in [Preferences](#display). <kbd>Ctrl</kbd>+<kbd>+</kbd> and <kbd>Ctrl</kbd>+<kbd>-</kbd>, or the mouse wheel with <kbd>Ctrl</kbd> held, step through the sizes.
 
 ### The list
 
@@ -452,7 +452,7 @@ The list shows one asset per row, with its thumbnail and its details in columns.
 - **Tags**: they appear as small pills. As many as fit are shown, followed by a count such as **+2**; hover over it to see them all.
 - **Dates**: **Created** and **Modified** are the dates of the original file when it was imported, shown without the time. They show a dash for assets imported before Pigoune 4.0, and when the file system does not know the creation date.
 - **Sort**: click the title of any column but the thumbnail to sort by it, and click again to reverse the order. The sort button does the same. Assets without tags, collections or a date always come last, and sorting by favorite puts the favorites first.
-- **Thumbnail size and row height**: **Thumbnail Size** and **Row Density** are set in [Preferences](#display). <kbd>Ctrl</kbd>+<kbd>+</kbd> and <kbd>Ctrl</kbd>+<kbd>-</kbd> step through the thumbnail sizes.
+- **Thumbnail size and row height**: **Thumbnail Size** and **Row Density** are set in [Preferences](#display). <kbd>Ctrl</kbd>+<kbd>+</kbd> and <kbd>Ctrl</kbd>+<kbd>-</kbd>, or the mouse wheel with <kbd>Ctrl</kbd> held, step through the thumbnail sizes.
 - **Rows behave like thumbnails**: select with <kbd>Ctrl</kbd>+click, <kbd>Shift</kbd>+click or <kbd>Ctrl</kbd>+<kbd>A</kbd>, open the preview with <kbd>Space</kbd> or a double-click, rename with <kbd>F2</kbd>, use the same right-click menu, and drag rows out of Pigoune or onto a collection in the sidebar. Animated images play when you hover over a row.
 - **Footer**: a line under the list gives the number and the total size of the assets shown, and of those selected. Turn it off with **Show the List Footer** in **Preferences**.
 - **Keyboard**: <kbd>Shift</kbd>+<kbd>Tab</kbd> goes from the rows to the column titles. The arrow keys move between titles, <kbd>Enter</kbd> sorts, <kbd>Menu</kbd> or <kbd>Shift</kbd>+<kbd>F10</kbd> opens the columns menu and <kbd>Tab</kbd> goes back to the rows.
@@ -1216,7 +1216,7 @@ Press <kbd>Ctrl</kbd>+<kbd>?</kbd> to see the shortcuts of Pigoune. Most of them
 | Detailed preview | <kbd>Space</kbd> or <kbd>Enter</kbd> |
 | Select all / deselect all | <kbd>Ctrl</kbd>+<kbd>A</kbd> / <kbd>Esc</kbd> |
 | Copy | <kbd>Ctrl</kbd>+<kbd>C</kbd> |
-| Larger / smaller thumbnails | <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> |
+| Larger / smaller thumbnails | <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd>, or <kbd>Ctrl</kbd>+mouse wheel |
 | Grid / mosaic / list | <kbd>Ctrl</kbd>+<kbd>1</kbd> / <kbd>Ctrl</kbd>+<kbd>2</kbd> / <kbd>Ctrl</kbd>+<kbd>3</kbd> |
 | Context menu | <kbd>Menu</kbd> or <kbd>Shift</kbd>+<kbd>F10</kbd> |
 

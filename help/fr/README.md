@@ -427,7 +427,7 @@ Parcourez les éléments en grille, en mosaïque ou en liste, puis ouvrez l’ap
 
 ### La grille
 
-- **Taille** : changez la taille des vignettes avec le curseur ou les boutons - et + au-dessus de la grille (seuls les boutons restent quand la fenêtre n’est pas assez large), ou avec <kbd>Ctrl</kbd>+<kbd>+</kbd> et <kbd>Ctrl</kbd>+<kbd>-</kbd>. Le curseur fixe la taille minimale : les vignettes grandissent légèrement pour que chaque rangée occupe toute la largeur de la fenêtre.
+- **Taille** : changez la taille des vignettes avec le curseur ou les boutons - et + au-dessus de la grille (seuls les boutons restent quand la fenêtre n’est pas assez large), avec <kbd>Ctrl</kbd>+<kbd>+</kbd> et <kbd>Ctrl</kbd>+<kbd>-</kbd>, ou en tournant la molette de la souris avec <kbd>Ctrl</kbd> enfoncée. Le curseur fixe la taille minimale : les vignettes grandissent légèrement pour que chaque rangée occupe toute la largeur de la fenêtre.
 - **Tri** : le bouton de tri ordonne la grille par date d’ajout, nom, type, dimensions, poids, date de création, date de modification, tags, collections ou favori. **Ordre inverse**, dans le même menu, classe dans l’autre sens.
 - **Animations** : les GIF, PNG et WebP animés s’animent au survol, sauf si votre système est réglé pour réduire les animations.
 
@@ -440,7 +440,7 @@ La mosaïque montre les vignettes avec leurs vraies proportions, rangées sur de
 - **Sélectionner** : le clic, <kbd>Ctrl</kbd>+clic et <kbd>Maj</kbd>+clic fonctionnent comme dans la grille. Pour sélectionner plusieurs vignettes d’un coup, appuyez sur un espace vide et tracez un rectangle ; gardez <kbd>Ctrl</kbd> enfoncée pour ajouter à la sélection.
 - **Clavier** : les flèches passent d’une vignette à l’autre (<kbd>Haut</kbd> et <kbd>Bas</kbd> vont à la vignette la plus proche de la ligne du dessus ou du dessous), <kbd>Début</kbd> et <kbd>Fin</kbd> mènent à la première et à la dernière vignette, <kbd>Page préc.</kbd> et <kbd>Page suiv.</kbd> avancent d’un écran, <kbd>Espace</kbd> ouvre l’aperçu et <kbd>F2</kbd> renomme.
 - **Mêmes actions que la grille** : le menu du clic droit, le glisser vers une collection ou hors de Pigoune, et la suppression fonctionnent de la même façon.
-- **Taille et espacement** : la hauteur des lignes (Petite, Moyenne ou Grande) et l’espace entre les vignettes (Serré, Normal ou Aéré) se règlent dans les [Préférences](#affichage). <kbd>Ctrl</kbd>+<kbd>+</kbd> et <kbd>Ctrl</kbd>+<kbd>-</kbd> passent d’une taille à l’autre.
+- **Taille et espacement** : la hauteur des lignes (Petite, Moyenne ou Grande) et l’espace entre les vignettes (Serré, Normal ou Aéré) se règlent dans les [Préférences](#affichage). <kbd>Ctrl</kbd>+<kbd>+</kbd> et <kbd>Ctrl</kbd>+<kbd>-</kbd>, ou la molette de la souris avec <kbd>Ctrl</kbd> enfoncée, passent d’une taille à l’autre.
 
 ### La liste
 
@@ -452,7 +452,7 @@ La liste montre un élément par ligne, avec sa vignette et ses détails en colo
 - **Tags** : ils apparaissent en petites pastilles. Celles qui tiennent sont affichées, suivies d’un compte comme **+2** ; survolez-le pour les voir toutes.
 - **Dates** : **Créé** et **Modifié** sont les dates du fichier d’origine au moment de l’import : seul le jour est affiché, sans l’heure. Un tiret les remplace pour les éléments importés avant Pigoune 4.0, ou quand le système de fichiers ne connaît pas la date de création.
 - **Tri** : cliquez sur le titre d’une colonne, sauf la vignette, pour trier selon cette colonne, et cliquez de nouveau pour inverser l’ordre. Le bouton de tri fait la même chose. Les éléments sans tag, sans collection ou sans date viennent toujours en dernier, et le tri par favori place les favoris en premier.
-- **Taille des vignettes et hauteur des lignes** : **Taille des vignettes** et **Densité des lignes** se règlent dans les [Préférences](#affichage). <kbd>Ctrl</kbd>+<kbd>+</kbd> et <kbd>Ctrl</kbd>+<kbd>-</kbd> passent d’une taille de vignette à l’autre.
+- **Taille des vignettes et hauteur des lignes** : **Taille des vignettes** et **Densité des lignes** se règlent dans les [Préférences](#affichage). <kbd>Ctrl</kbd>+<kbd>+</kbd> et <kbd>Ctrl</kbd>+<kbd>-</kbd>, ou la molette de la souris avec <kbd>Ctrl</kbd> enfoncée, passent d’une taille de vignette à l’autre.
 - **Les lignes se comportent comme les vignettes** : sélectionnez avec <kbd>Ctrl</kbd>+clic, <kbd>Maj</kbd>+clic ou <kbd>Ctrl</kbd>+<kbd>A</kbd>, ouvrez l’aperçu avec <kbd>Espace</kbd> ou un double-clic, renommez avec <kbd>F2</kbd>, utilisez le même menu du clic droit, et faites glisser des lignes hors de Pigoune ou sur une collection de la barre latérale. Les images animées s’animent au survol d’une ligne.
 - **Pied de page** : une ligne sous la liste donne le nombre et le poids total des éléments affichés, et de ceux qui sont sélectionnés. Désactivez-le avec **Afficher le pied de page de la liste** dans les **Préférences**.
 - **Clavier** : <kbd>Maj</kbd>+<kbd>Tab</kbd> passe des lignes aux titres de colonnes. Les flèches passent d’un titre à l’autre, <kbd>Entrée</kbd> trie, <kbd>Menu</kbd> ou <kbd>Maj</kbd>+<kbd>F10</kbd> ouvre le menu des colonnes et <kbd>Tab</kbd> revient aux lignes.
@@ -1216,7 +1216,7 @@ Appuyez sur <kbd>Ctrl</kbd>+<kbd>?</kbd> pour voir les raccourcis de Pigoune. La
 | Aperçu détaillé | <kbd>Espace</kbd> ou <kbd>Entrée</kbd> |
 | Tout sélectionner / tout désélectionner | <kbd>Ctrl</kbd>+<kbd>A</kbd> / <kbd>Échap</kbd> |
 | Copier | <kbd>Ctrl</kbd>+<kbd>C</kbd> |
-| Vignettes plus grandes / plus petites | <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> |
+| Vignettes plus grandes / plus petites | <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd>, ou <kbd>Ctrl</kbd>+molette |
 | Grille / mosaïque / liste | <kbd>Ctrl</kbd>+<kbd>1</kbd> / <kbd>Ctrl</kbd>+<kbd>2</kbd> / <kbd>Ctrl</kbd>+<kbd>3</kbd> |
 | Menu contextuel | <kbd>Menu</kbd> ou <kbd>Maj</kbd>+<kbd>F10</kbd> |
 

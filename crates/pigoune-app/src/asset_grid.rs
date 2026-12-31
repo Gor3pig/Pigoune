@@ -110,6 +110,7 @@ mod imp {
         #[property(get, set = Self::set_mosaic_spacing)]
         pub mosaic_spacing: RefCell<String>,
         pub list_look: Rc<crate::list_look::ListLook>,
+        pub size_wheel: RefCell<crate::size_wheel::SizeWheel>,
         pub relations: Rc<crate::list_relations::RelationsLoader>,
         pub footer_pending: std::cell::Cell<bool>,
         pub list_layout: RefCell<Vec<crate::list_layout::ColumnLayout>>,
@@ -174,6 +175,7 @@ mod imp {
                 mosaic_spacing: RefCell::default(),
                 list_density: RefCell::default(),
                 list_look: Rc::default(),
+                size_wheel: RefCell::default(),
                 relations: Rc::default(),
                 list_layout: RefCell::new(crate::list_layout::defaults()),
                 list_layout_changed: RefCell::default(),
@@ -327,7 +329,7 @@ mod imp {
             self.parent_constructed();
             let grid = self.obj();
             grid.set_up_grid();
-            grid.resize_with_control_scroll();
+            grid.resize_with_control_scroll(&self.scrolled_window);
             grid.unselect_on_empty_click();
             grid.mark_inert_names();
             grid.lasso_only_from_empty_space();
@@ -1710,7 +1712,7 @@ impl PigouneAssetGrid {
             .build();
     }
 
-    fn resize_with_control_scroll(&self) {
+    fn resize_with_control_scroll(&self, view: &gtk::ScrolledWindow) {
         let scroll = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::VERTICAL);
         scroll.set_propagation_phase(gtk::PropagationPhase::Capture);
         scroll.connect_scroll(glib::clone!(
@@ -1723,14 +1725,40 @@ impl PigouneAssetGrid {
                     .current_event_state()
                     .contains(gdk::ModifierType::CONTROL_MASK)
                 {
+                    grid.imp().size_wheel.borrow_mut().stopped();
                     return glib::Propagation::Proceed;
                 }
-                let change = whole_pixels(-vertical * PIXELS_PER_SCROLL_STEP);
-                grid.resize_tiles(grid.tile_size() + change);
+                grid.resize_by_scrolling(vertical, controller.unit());
                 glib::Propagation::Stop
             }
         ));
-        self.imp().scrolled_window.add_controller(scroll);
+        scroll.connect_scroll_end(glib::clone!(
+            #[weak(rename_to = grid)]
+            self,
+            move |_| grid.imp().size_wheel.borrow_mut().stopped()
+        ));
+        view.add_controller(scroll);
+    }
+
+    fn resize_by_scrolling(&self, vertical: f64, unit: gdk::ScrollUnit) {
+        if !self.is_mosaic() && !self.is_listing() {
+            let change = whole_pixels(-vertical * PIXELS_PER_SCROLL_STEP);
+            self.resize_tiles(self.tile_size() + change);
+            return;
+        }
+        let steps = self
+            .imp()
+            .size_wheel
+            .borrow_mut()
+            .steps_after(vertical, unit);
+        if steps == 0 {
+            return;
+        }
+        if self.is_mosaic() {
+            self.step_mosaic_rows(steps);
+        } else {
+            self.step_list_thumbnails(steps);
+        }
     }
 }
 
