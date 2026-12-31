@@ -48,10 +48,10 @@ the tip of `dev`, so the two branches hold exactly the same commits and never dr
 ## The launch film
 
 The website plays a launch film, one file per language. Both files are attached to a separate
-pre-release, `launch-film-1`, so that they never enter the Git history. The `Website` workflow
+pre-release, `launch-film-2`, so that they never enter the Git history. The `Website` workflow
 downloads them with `website/film.sh`, which checks them against `website/film.sha256` and stops the
 publication if they are missing or different. A published release cannot be changed: to replace the
-film, attach the new files to a new pre-release such as `launch-film-2`, then update the address in
+film, attach the new files to a new pre-release such as `launch-film-3`, then update the address in
 `website/film.sh`, the checksums, and the poster images `website/film-en.webp` and
 `website/film-fr.webp`. Its tag must not start with `v`, so that it starts neither the release
 workflow nor the publication of the website. Always mark it as a pre-release: the package
