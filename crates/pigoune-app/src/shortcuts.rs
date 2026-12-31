@@ -476,6 +476,7 @@ pub fn display(accelerator: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::editor_tool::EditorTool;
 
     fn none() -> Overrides {
         Overrides::new()
@@ -503,6 +504,22 @@ mod tests {
                 "{} is missing from the shortcuts window or has another title",
                 customizable.action
             );
+        }
+    }
+
+    #[test]
+    fn the_shortcuts_window_lists_the_letter_of_every_tool_in_the_order_of_the_editor() {
+        let section = SHORTCUTS_WINDOW
+            .split("Adw.ShortcutsSection")
+            .find(|section| section.contains("title: _(\"Annotation Tools\");"))
+            .expect("the section of the tools");
+        let listed: Vec<&str> = section.split("Adw.ShortcutsItem").skip(1).collect();
+        assert_eq!(listed.len(), EditorTool::ALL.len());
+        for (item, tool) in listed.into_iter().zip(EditorTool::ALL) {
+            let title = format!("title: _(\"{}\");", tool.label());
+            let letter = format!("accelerator: \"{}\";", tool.shortcut());
+            assert!(item.contains(&title), "{title} in {item}");
+            assert!(item.contains(&letter), "{letter} in {item}");
         }
     }
 

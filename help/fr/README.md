@@ -1263,7 +1263,7 @@ Appuyez sur <kbd>Ctrl</kbd>+<kbd>?</kbd> pour voir les raccourcis de Pigoune. La
 | Ajuster à la fenêtre, taille réelle | <kbd>0</kbd> / <kbd>1</kbd> |
 | Afficher ou masquer le panneau de l’éditeur | <kbd>F9</kbd> |
 
-Les lettres des outils sont listées dans [Annoter](#annoter).
+Les lettres des outils sont dans la même fenêtre, et décrites dans [Annoter](#annoter).
 
 ### Partout
 

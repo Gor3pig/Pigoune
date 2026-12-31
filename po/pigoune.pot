@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pigoune\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-31 10:34+0100\n"
+"POT-Creation-Date: 2026-12-31 12:21+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2540,6 +2540,7 @@ msgstr ""
 #: crates/pigoune-app/src/backdrop_panel.rs:375
 #: crates/pigoune-app/src/editor_tool.rs:140
 #: crates/pigoune-app/src/layers_panel.rs:455
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:428
 msgid "Backdrop"
 msgstr ""
 
@@ -2581,6 +2582,7 @@ msgstr ""
 #: crates/pigoune-app/src/backdrop_panel.rs:442
 #: crates/pigoune-app/src/editor_tool.rs:139
 #: crates/pigoune-app/src/layers_panel.rs:330
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:423
 #: crates/pigoune-app/ui/wallpaper-dialog.blp:397
 msgid "Image"
 msgstr ""
@@ -3008,12 +3010,14 @@ msgstr ""
 
 #: crates/pigoune-app/src/editor.rs:1189
 #: crates/pigoune-app/src/editor_tool.rs:131
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:383
 #: crates/pigoune-app/ui/editor.blp:80
 msgid "Text"
 msgstr ""
 
 #: crates/pigoune-app/src/editor.rs:1221
 #: crates/pigoune-app/src/editor_tool.rs:125
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:353
 msgid "Select"
 msgstr ""
 
@@ -3499,52 +3503,64 @@ msgstr ""
 
 #: crates/pigoune-app/src/editor_tool.rs:126
 #: crates/pigoune-app/src/layers_panel.rs:333
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:358
 #: crates/pigoune-app/ui/editor.blp:311
 msgid "Crop"
 msgstr ""
 
 #: crates/pigoune-app/src/editor_tool.rs:127
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:363
 msgid "Rectangle"
 msgstr ""
 
 #: crates/pigoune-app/src/editor_tool.rs:128
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:368
 msgid "Ellipse"
 msgstr ""
 
 #: crates/pigoune-app/src/editor_tool.rs:129
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:373
 msgid "Line"
 msgstr ""
 
 #: crates/pigoune-app/src/editor_tool.rs:130
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:378
 msgid "Arrow"
 msgstr ""
 
 #: crates/pigoune-app/src/editor_tool.rs:132
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:388
 msgid "Steps"
 msgstr ""
 
 #: crates/pigoune-app/src/editor_tool.rs:133
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:393
 msgid "Pen"
 msgstr ""
 
 #: crates/pigoune-app/src/editor_tool.rs:134
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:398
 msgid "Highlighter"
 msgstr ""
 
 #: crates/pigoune-app/src/editor_tool.rs:135
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:403
 #: crates/pigoune-app/ui/wallpaper-dialog.blp:277
 msgid "Blur"
 msgstr ""
 
 #: crates/pigoune-app/src/editor_tool.rs:136
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:408
 msgid "Pixelate"
 msgstr ""
 
 #: crates/pigoune-app/src/editor_tool.rs:137
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:413
 msgid "Spotlight"
 msgstr ""
 
 #: crates/pigoune-app/src/editor_tool.rs:138
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:418
 msgid "Bubble"
 msgstr ""
 
@@ -5793,14 +5809,14 @@ msgstr ""
 
 #: crates/pigoune-app/ui/asset-preview.blp:13
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:220
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:329
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:334
 #: crates/pigoune-app/ui/editor.blp:118
 msgid "Fit to Window"
 msgstr ""
 
 #: crates/pigoune-app/ui/asset-preview.blp:18
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:225
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:334
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:339
 msgid "Actual Size"
 msgstr ""
 
@@ -5841,7 +5857,7 @@ msgstr ""
 
 #: crates/pigoune-app/ui/asset-preview.blp:128
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:215
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:324
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:329
 #: crates/pigoune-app/ui/editor.blp:109
 #: crates/pigoune-app/ui/wallpaper-dialog.blp:95
 msgid "Zoom Out"
@@ -5849,7 +5865,7 @@ msgstr ""
 
 #: crates/pigoune-app/ui/asset-preview.blp:139
 #: crates/pigoune-app/ui/shortcuts-dialog.blp:210
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:319
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:324
 #: crates/pigoune-app/ui/editor.blp:128
 #: crates/pigoune-app/ui/wallpaper-dialog.blp:121
 msgid "Zoom In"
@@ -7900,7 +7916,7 @@ msgid "Blue"
 msgstr ""
 
 #: crates/pigoune-app/ui/preferences-dialog.blp:9
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:345
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:434
 msgid "General"
 msgstr ""
 
@@ -8367,29 +8383,37 @@ msgstr ""
 msgid "Move the Selected Annotation"
 msgstr ""
 
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:339
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:319
+msgid "Rename the Layer Selected in the List"
+msgstr ""
+
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:344
 msgid "Show or Hide the Editor Panel"
 msgstr ""
 
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:348
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:350
+msgid "Annotation Tools"
+msgstr ""
+
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:437
 msgid "Show Keyboard Shortcuts"
 msgstr ""
 
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:353
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:442
 #: crates/pigoune-app/src/shortcuts.rs:325
 msgid "Help"
 msgstr ""
 
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:358
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:447
 #: crates/pigoune-app/src/shortcuts.rs:324
 msgid "Preferences"
 msgstr ""
 
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:363
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:452
 msgid "Close the Window"
 msgstr ""
 
-#: crates/pigoune-app/ui/shortcuts-dialog.blp:368
+#: crates/pigoune-app/ui/shortcuts-dialog.blp:457
 #: crates/pigoune-app/src/shortcuts.rs:326
 msgid "Quit"
 msgstr ""

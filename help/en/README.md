@@ -1263,7 +1263,7 @@ Press <kbd>Ctrl</kbd>+<kbd>?</kbd> to see the shortcuts of Pigoune. Most of them
 | Fit to window, actual size | <kbd>0</kbd> / <kbd>1</kbd> |
 | Show or hide the editor panel | <kbd>F9</kbd> |
 
-The letters of the tools are listed in [Annotate](#annotate).
+The letters of the tools are in the same window, and described in [Annotate](#annotate).
 
 ### Everywhere
 
