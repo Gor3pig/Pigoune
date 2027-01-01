@@ -86,9 +86,9 @@ Pigoune keeps what the browser gives it: the original file with Chrome or Brave,
 | Topic | Rule |
 |---|---|
 | **Formats** | SVG, PNG, JPEG, WebP, AVIF, HEIC, JPEG XL, GIF, TIFF, BMP, ICO, PSD, Krita (KRA), OpenRaster (ORA), macOS icons (ICNS), compressed SVG (SVGZ), TGA, DDS, QOI, OpenEXR (EXR), Radiance (HDR), GIMP (XCF), PDF, EPS and Adobe Illustrator (AI). |
-| **Checks** | Every image is checked before it is imported. A damaged file, or one that cannot be shown, is listed and refused. |
+| **Checks** | Every image is checked before it is imported. A damaged file, or one that cannot be shown, is listed and refused. Files in other formats are left out, and the import report names them (the first 100) under **Show Files in Other Formats**. |
 | **Duplicates** | A file already in the library is never copied twice. If it is in the trash, importing it takes it out of the trash. |
-| **Folders** | When you import a folder, it becomes a collection, and so do its subfolders that hold images. Hidden files, symbolic links and other Pigoune libraries found inside are left out. |
+| **Folders** | When you import a folder, it becomes a collection, and so do its subfolders that hold images. Hidden files, symbolic links and other Pigoune libraries found inside are left out. So are Eagle libraries: export their images from Eagle, then import the exported folder. |
 
 HEIC photos are shown when the system can decode them. The Flatpak package and the AppImage always can.
 
@@ -149,14 +149,14 @@ Then right-click it to create a sub-collection, rename it (<kbd>F2</kbd>), custo
 
 | To… | Do this |
 |---|---|
-| **Move** assets into a collection | Drag them onto it from the grid, or, inside a collection, use **Move to a Collection…** in the right-click menu. |
-| **Add** them and keep them where they are | Hold <kbd>Ctrl</kbd> while dragging, or use **Add to a Collection…** in the right-click menu. |
+| **Move** assets into a collection | Drag them onto it from the grid, or use **Move to a Collection…** in the right-click menu, from **All**, **Unclassified** or a collection. |
+| **Add** them and keep them where they are | Hold <kbd>Ctrl</kbd> while dragging, or use **Add to a Collection…** in the right-click menu. The collections you used last come first, and typing a new name offers to create the collection with these assets in it. |
 | **Remove** them from the collection you are looking at | Use **Remove from the Collection “…”** in the right-click menu, which shows the name of the collection. |
 | **Remove** them from every collection | Use **Remove from All Collections** in the right-click menu, or drag them onto **Unclassified**. |
 
 An asset can belong to several collections. Removing it from one keeps it in the library and in its other collections.
 
-When you drag an asset from **All** onto a collection, it leaves all its other collections: hold <kbd>Ctrl</kbd> to keep them. When you drag it from a collection, it only leaves that one. From **Favorites**, a tag, a smart collection or a search widened to **Everywhere**, dragging only adds it to the new collection.
+When you move an asset from **All** to a collection, it leaves all its other collections: hold <kbd>Ctrl</kbd> to keep them. When you drag it from a collection, it only leaves that one. From **Favorites**, a tag, a smart collection or a search widened to **Everywhere**, dragging only adds it to the new collection.
 
 While you drag, the pointer shows what you are doing: a plain arrow for a move, a **+** for an addition. It changes as soon as you press or release <kbd>Ctrl</kbd>.
 
@@ -458,6 +458,8 @@ Browse the assets as a grid, a mosaic or a list, then open the detailed preview 
 
 - **Size**: change the thumbnail size with the slider or the - and + buttons above the grid (only the buttons remain when the window is not wide enough), with <kbd>Ctrl</kbd>+<kbd>+</kbd> and <kbd>Ctrl</kbd>+<kbd>-</kbd>, or by turning the mouse wheel while holding <kbd>Ctrl</kbd>. The slider sets the smallest size: thumbnails grow slightly so that each row fills the whole width of the window.
 - **Sort**: use the sort button to order the grid by date added, name, type, dimensions, size, date created, date modified, tags, collections or favorite. **Reverse Order** in the same menu flips it.
+- **Names**: a long name is cut in the middle, so that its beginning and its end stay visible.
+- **Place**: when you come back to a view, Pigoune returns to the place where you left it, as long as nothing is searched or filtered and the order is the same.
 - **Animations**: animated GIF, PNG and WebP images play when you hover over them, unless your system is set to reduce animations.
 
 ### The mosaic
@@ -501,13 +503,14 @@ Press <kbd>Space</kbd> or double-click an asset to open the detailed preview. A 
 | **Fit the window** | Press <kbd>0</kbd>. |
 | **Show the actual size** | Press <kbd>1</kbd>. |
 | **Move a zoomed image** | Drag it to examine any part of it, or use <kbd>Shift</kbd> and the arrow keys. |
-| **Change the background** | Use the **Background** button of the top bar. |
+| **Change the background** | Use the **Background** button of the top bar. **Next Background Behind the Images** can also be given a shortcut in the preferences. |
 
 #### Go from one asset to the next
 
 - Use the arrow keys, the arrow buttons that appear when you move the mouse, or a two-finger swipe. <kbd>Home</kbd> and <kbd>End</kbd> jump to the first and last asset.
 - A strip of thumbnails at the bottom shows the neighboring assets: click one to show it. It is hidden in full screen and in narrow windows. Turn it off with **Show Thumbnail Strip** in the zoom menu.
 - Press <kbd>F11</kbd>, or choose **Full Screen** in the zoom menu, to fill the screen. The top bar comes back when you move the mouse or press <kbd>Tab</kbd>, and <kbd>Esc</kbd> leaves full screen.
+- When you browse several selected images of the same dimensions, the zoom and the place are kept from one to the next, to compare the same detail.
 
 #### Act on the asset
 
@@ -558,7 +561,7 @@ Drag assets from the grid into any application: a text editor, a design tool, a 
 
 With many large assets, or on a slow disk, the pointer may show that Pigoune is busy preparing the copies: keep the button pressed until it changes, then drop.
 
-To copy assets instead, press <kbd>Ctrl</kbd>+<kbd>C</kbd> and paste them elsewhere.
+To copy assets instead, press <kbd>Ctrl</kbd>+<kbd>C</kbd> and paste them elsewhere. A small SVG drawing is copied as an image of at least 512 pixels, so that it stays sharp.
 
 <details>
 <summary>If a move pointer appears</summary>
@@ -814,7 +817,7 @@ A new image opens without a backdrop, and an image saved with one opens with it.
 
 <img src="../../data/screenshots/17.png" alt="Two screenshots in window frames, fanned out on a blue and purple background, with an arrow going from one to the other, two numbered steps, a blurred email address and a caption in the margin" width="720">
 
-- **Styles**: **Plain**, **Tutorial** and **Announcement** set everything at once. The **+** button saves the current settings under a name of your choice, up to 12 styles, and the cross next to it deletes the style. **Surprise Me** tries another look; **Undo** brings the previous one back.
+- **Styles**: **Plain**, **Tutorial** and **Announcement** set everything at once. The **+** button saves the current settings under a name of your choice, up to 12 styles, and the cross next to it deletes the style. When the background follows the colors of the image, **Keep this background, whatever the colors of the image** saves it as it is. **Surprise Me** tries another look; **Undo** brings the previous one back.
 - **Background**: **Matched** offers six gradients made from the colors of your image, **Image** uses a picture of your library, **Color** offers plain colors or a transparent background, and **Blur** uses your own image, enlarged and blurred, without the annotations you added to it. What you masked with **Blur** or **Pixelate** stays masked, but a filled shape is left out like the other annotations: if you used one to hide something, choose another background.
 - **Frame** opens a menu of 33 frames with a preview of each: **Windows** (window, browser, code editor, video player…), **Devices** (laptop, tablet, phone, retro television, handheld console…), **Paper and Objects** (instant photo, notebook, cork board, chalkboard…) and **Effects** (glass, stack of cards, neon, comic…). A check marks the chosen one. The menu stays open while you try them; with the keyboard, the arrow keys move between frames and <kbd>Tab</kbd> closes the menu and goes to the next setting. The frame goes around the image and does not cover it; the tablet, the phone and the television only round its corners. The console puts its buttons at the sides of a wide image and below a tall one.
 - **Margin**, **Rounded Corners** and **Shadow** follow the size of the image, so a small and a large screenshot get the same look. Some frames, such as the phone or the stamp, set the corners themselves: **Rounded Corners** is then grayed out.
@@ -911,7 +914,7 @@ Pigoune takes this into account:
 
 ### Keep the result
 
-- **Save** adds the annotated image to your library under a name based on the date, with the `capture` tag, and shows it selected. An image that is already in the library is refused, and the message names the existing asset.
+- **Save** adds the annotated image to your library under a name based on the date, with the `capture` tag, and shows it selected. If a collection is open, the capture goes into it and the message names it. An image that is already in the library is refused, and the message names the existing asset.
 - The menu next to **Save** copies the annotated image to the clipboard (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>) or exports it as a PNG (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>). The name offered for the PNG is that of the asset followed by “(annotated)”, so the export never takes the name of your original. A capture that is not saved yet is named after its date and time.
 - If you go back without saving, Pigoune asks what to do first: save, discard or stay in the editor. It also asks when nothing was drawn on the capture.
 - If Pigoune closes while you edit, the capture is kept as a draft, and Pigoune offers to resume it the next time a library opens. Unsaved annotations on an image of your library are kept apart in the same way if Pigoune stops unexpectedly: it offers them the next time you open the library or annotate that image, and the library itself does not change until you save.
@@ -1001,6 +1004,8 @@ The archive holds the original images: what you hid with an annotation can be re
 2. Turn **Include the Trash** on to keep the assets in the trash too (it is off at first).
 3. Leave **Verify the Archive After It Is Created** on to have Pigoune read the archive again and make sure it is intact. It takes a little longer.
 4. Click **Back Up**. A bar shows the progress, and you can cancel. The last page gives the number of files and the size, and **Show in Files** opens the folder. It also says how many assets have no readable file and are not in the archive, if there are any: see [Check the health of your library](#check-the-health-of-your-library).
+
+**Last Backup** gives the date of the last backup of this library made on this computer.
 
 Pigoune does not quit while a backup or a restoration is running: wait for it to finish or cancel it first.
 
@@ -1242,6 +1247,8 @@ Press <kbd>Ctrl</kbd>+<kbd>?</kbd> to see the shortcuts of Pigoune. Most of them
 | Action | Shortcut |
 |---|---|
 | Search | <kbd>Ctrl</kbd>+<kbd>F</kbd> |
+| From the search field, go to the first result | <kbd>Enter</kbd> |
+| Go to a collection or a tag | <kbd>Ctrl</kbd>+<kbd>G</kbd> |
 | Detailed preview | <kbd>Space</kbd> or <kbd>Enter</kbd> |
 | Select all / deselect all | <kbd>Ctrl</kbd>+<kbd>A</kbd> / <kbd>Esc</kbd> |
 | Copy | <kbd>Ctrl</kbd>+<kbd>C</kbd> |
@@ -1257,7 +1264,7 @@ Press <kbd>Ctrl</kbd>+<kbd>?</kbd> to see the shortcuts of Pigoune. Most of them
 | Add to or remove from favorites | <kbd>Ctrl</kbd>+<kbd>D</kbd> |
 | Add a tag | <kbd>Ctrl</kbd>+<kbd>T</kbd> |
 | Add to a collection | <kbd>Ctrl</kbd>+<kbd>K</kbd> |
-| Move to another collection (from inside a collection) | <kbd>Ctrl</kbd>+<kbd>M</kbd> |
+| Move to a collection (from **All**, **Unclassified** or a collection) | <kbd>Ctrl</kbd>+<kbd>M</kbd> |
 | Move to trash | <kbd>Delete</kbd> |
 
 ### Sidebar

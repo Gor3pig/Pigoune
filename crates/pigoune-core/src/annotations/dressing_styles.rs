@@ -182,13 +182,13 @@ impl SavedStyles {
         self.known().count() < MOST_STYLES
     }
 
-    pub fn keep(&mut self, name: &str, dressing: &Dressing, gradients: &[Background]) -> bool {
+    pub fn keep(&mut self, name: &str, settings: DressingMemory) -> bool {
         let Some(name) = style_name(name) else {
             return false;
         };
         let kept = Entry::Known(SavedStyle {
             name: name.clone(),
-            settings: DressingMemory::of(dressing, gradients),
+            settings,
         });
         let former = self
             .entries
@@ -232,7 +232,9 @@ impl SavedStyles {
 
 #[cfg(test)]
 mod tests {
-    use super::{DressingStyle, LONGEST_STYLE_NAME, MOST_STYLES, SavedStyles, style_name};
+    use super::{
+        DressingMemory, DressingStyle, LONGEST_STYLE_NAME, MOST_STYLES, SavedStyles, style_name,
+    };
     use crate::Rgb;
     use crate::annotations::{
         Background, CanvasFormat, CaptureFrame, CaptureLayout, Color, Companion, CompanionFormat,
@@ -339,7 +341,7 @@ mod tests {
         let kept = with_a_second_capture()
             .with_background(red[2])
             .with_frame(CaptureFrame::Browser);
-        assert!(styles.keep("  My   blog ", &kept, &red));
+        assert!(styles.keep("  My   blog ", DressingMemory::of(&kept, &red)));
         let styles = SavedStyles::from_text(&styles.to_text());
         assert_eq!(styles.names(), ["My blog"]);
         let current = Dressing::new(Background::Blur, 1, 1, 1);
@@ -358,14 +360,20 @@ mod tests {
         let gradients = matched_gradients(&[]);
         let look = Dressing::new(gradients[0], 3, 4, 5);
         let mut styles = SavedStyles::default();
-        assert!(!styles.keep("   ", &look, &gradients));
+        assert!(!styles.keep("   ", DressingMemory::of(&look, &gradients)));
         for number in 0..MOST_STYLES {
-            assert!(styles.keep(&format!("Style {number}"), &look, &gradients));
+            assert!(styles.keep(
+                &format!("Style {number}"),
+                DressingMemory::of(&look, &gradients)
+            ));
         }
         assert!(!styles.takes_another());
-        assert!(!styles.keep("One more", &look, &gradients));
+        assert!(!styles.keep("One more", DressingMemory::of(&look, &gradients)));
         assert!(styles.is_known("style 3"));
-        assert!(styles.keep("STYLE 3", &look, &gradients), "replaced");
+        assert!(
+            styles.keep("STYLE 3", DressingMemory::of(&look, &gradients)),
+            "replaced"
+        );
         assert_eq!(styles.names().len(), MOST_STYLES);
         styles.forget("STYLE 3");
         assert_eq!(styles.names().len(), MOST_STYLES - 1);
@@ -382,7 +390,10 @@ mod tests {
         let mut styles = SavedStyles::from_text(text);
         assert!(styles.names().is_empty());
         let gradients = matched_gradients(&[]);
-        assert!(styles.keep("Mine", &Dressing::new(gradients[0], 3, 4, 5), &gradients));
+        assert!(styles.keep(
+            "Mine",
+            DressingMemory::of(&Dressing::new(gradients[0], 3, 4, 5), &gradients)
+        ));
         styles.forget("Mine");
         assert_eq!(styles.to_text(), text);
     }

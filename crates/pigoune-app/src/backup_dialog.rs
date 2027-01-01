@@ -10,6 +10,7 @@ use pigoune_core::{
     BackupError, BackupPlan, BackupProgress, BackupReport, LibraryError, free_backup_path,
 };
 
+use crate::asset_facts;
 use crate::backup_progress;
 use crate::error_messages;
 use crate::host_path;
@@ -47,6 +48,8 @@ mod imp {
         #[template_child]
         pub file_row: TemplateChild<adw::ActionRow>,
         #[template_child]
+        pub last_backup_row: TemplateChild<adw::ActionRow>,
+        #[template_child]
         pub trash_row: TemplateChild<adw::SwitchRow>,
         #[template_child]
         pub verify_row: TemplateChild<adw::SwitchRow>,
@@ -66,6 +69,7 @@ mod imp {
         pub library_name: RefCell<String>,
         pub archive: RefCell<Option<PathBuf>>,
         pub build_plan: RefCell<Option<PlanBuilder>>,
+        pub on_backed_up: RefCell<Option<Box<dyn Fn()>>>,
         pub cancel_requested: Arc<AtomicBool>,
         pub running: Cell<bool>,
     }
@@ -114,6 +118,18 @@ impl PigouneBackupDialog {
         imp.build_plan.replace(Some(Box::new(build_plan)));
         dialog.describe_trash(trashed_assets);
         dialog
+    }
+
+    pub fn show_last_backup(&self, moment_unix_ms: Option<i64>) {
+        if moment_unix_ms.is_some() {
+            self.imp()
+                .last_backup_row
+                .set_subtitle(&asset_facts::file_date_text(moment_unix_ms));
+        }
+    }
+
+    pub fn connect_backed_up(&self, callback: impl Fn() + 'static) {
+        self.imp().on_backed_up.replace(Some(Box::new(callback)));
     }
 
     fn describe_trash(&self, trashed_assets: usize) {
@@ -261,7 +277,12 @@ impl PigouneBackupDialog {
         imp.running.set(false);
         self.set_can_close(true);
         match outcome {
-            Ok(Ok(Some(report))) => self.show_done(&report),
+            Ok(Ok(Some(report))) => {
+                if let Some(on_backed_up) = imp.on_backed_up.borrow().as_ref() {
+                    on_backed_up();
+                }
+                self.show_done(&report);
+            }
             Ok(Ok(None)) => {
                 self.force_close();
             }

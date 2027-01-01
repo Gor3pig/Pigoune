@@ -1,8 +1,13 @@
+use std::ffi::OsStr;
 use std::fs::{self, DirEntry};
 use std::io;
 use std::path::{Path, PathBuf};
 
 use super::layout::{CACHE_DIR_NAME, DATABASE_FILE_NAME, FILES_DIR_NAME};
+
+const EAGLE_EXTENSION: &str = "library";
+const EAGLE_DESCRIPTION: &str = "metadata.json";
+const EAGLE_IMAGES: &str = "images";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlannedFile {
@@ -17,6 +22,7 @@ pub struct ImportPlan {
     pub unreadable_folders: usize,
     pub ignored_links: usize,
     pub ignored_libraries: usize,
+    pub ignored_eagle_libraries: usize,
 }
 
 impl ImportPlan {
@@ -26,6 +32,9 @@ impl ImportPlan {
             match fs::metadata(path) {
                 Ok(metadata) if metadata.is_dir() && is_library_folder(path) => {
                     plan.ignored_libraries += 1;
+                }
+                Ok(metadata) if metadata.is_dir() && is_eagle_library(path) => {
+                    plan.ignored_eagle_libraries += 1;
                 }
                 Ok(metadata) if metadata.is_dir() => {
                     plan.add_folder(path, &folder_chain(&[], root_folder_name(path)));
@@ -77,6 +86,9 @@ impl ImportPlan {
                 Ok(kind) if kind.is_dir() && is_library_folder(&entry.path()) => {
                     self.ignored_libraries += 1;
                 }
+                Ok(kind) if kind.is_dir() && is_eagle_library(&entry.path()) => {
+                    self.ignored_eagle_libraries += 1;
+                }
                 Ok(kind) if kind.is_dir() => {
                     self.add_folder(&entry.path(), &folder_chain(folders, Some(name)));
                 }
@@ -99,7 +111,7 @@ fn root_folder_name(folder: &Path) -> Option<String> {
         .or_else(|| fs::canonicalize(folder).ok()?.file_name().map(lossy))
 }
 
-fn lossy(name: &std::ffi::OsStr) -> String {
+fn lossy(name: &OsStr) -> String {
     name.to_string_lossy().into_owned()
 }
 
@@ -114,6 +126,16 @@ fn is_library_folder(folder: &Path) -> bool {
         && [FILES_DIR_NAME, CACHE_DIR_NAME]
             .iter()
             .any(|name| folder.join(name).is_dir())
+}
+
+fn is_eagle_library(folder: &Path) -> bool {
+    folder.extension() == Some(OsStr::new(EAGLE_EXTENSION))
+        && folder.join(EAGLE_DESCRIPTION).is_file()
+        && folder.join(EAGLE_IMAGES).is_dir()
+}
+
+pub fn comes_from_a_library(file: &Path) -> bool {
+    file.ancestors().skip(1).any(is_library_folder)
 }
 
 fn is_hidden(name: &str) -> bool {

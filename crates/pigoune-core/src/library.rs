@@ -87,7 +87,7 @@ pub use cache_guard::{
     CacheFile, cache_file, create_cache_folder, open_plain_file, write_render_file,
     write_thumbnail_file,
 };
-pub use collection::{Collection, CollectionLook, CollectionPath};
+pub use collection::{Collection, CollectionLook, CollectionPath, is_the_same_collection_name};
 pub use collection_command::{CollectionCommand, CollectionRemoval};
 pub use companions::{CompanionPicture, companion_path};
 pub use deletion::{deletions_are_underway, wait_for_deletions};

@@ -33,12 +33,13 @@ use crate::asset_facts;
 use crate::asset_object::{AssetEntry, PigouneAssetObject};
 use crate::background_import::{self, FinishedImport};
 use crate::backup_dialog::PigouneBackupDialog;
+use crate::backup_memory;
 use crate::batch_rename_dialog::PigouneBatchRenameDialog;
 use crate::capture_draft;
 use crate::clipboard_content;
 use crate::clipboard_install;
 use crate::collection_choice;
-use crate::collection_chooser;
+use crate::collection_chooser::{self, Chosen};
 use crate::collection_drop::{self, CollectionDrop};
 use crate::collection_look_dialog::PigouneCollectionLookDialog;
 use crate::collection_name_dialog::PigouneCollectionNameDialog;
@@ -83,6 +84,7 @@ use crate::new_picture::NewPicture;
 use crate::pasted_content::{self, Pasted};
 use crate::patience;
 use crate::picture_picker;
+use crate::place_chooser;
 use crate::preferences_dialog;
 use crate::preview_flight::Flight;
 use crate::recent_libraries;
@@ -156,6 +158,8 @@ const RENAME_ASSET_ACTION: &str = "win.rename-asset";
 const ADD_TAG_ACTION: &str = "win.add-tag";
 const ADD_TO_COLLECTION_ACTION: &str = "win.add-to-collection";
 const MOVE_TO_COLLECTION_ACTION: &str = "win.move-to-collection";
+const GO_TO_ACTION: &str = "win.go-to";
+const NEXT_BACKGROUND_ACTION: &str = "win.next-background";
 const REMOVE_FROM_COLLECTION_ACTION: &str = "win.remove-from-collection";
 const REMOVE_FROM_ALL_COLLECTIONS_ACTION: &str = "win.remove-from-all-collections";
 const TRASH_SELECTED_ACTION: &str = "win.trash-selected";
@@ -205,7 +209,9 @@ const COLOR_BATCH: usize = 50;
 const ANALYSED_AT_ONCE: usize = 4;
 const CONVERTED_AT_ONCE: usize = 3;
 const MOST_SIMILAR_SHOWN: usize = 50;
-const OPEN_LIBRARY_ACTIONS: [&str; 32] = [
+const OPEN_LIBRARY_ACTIONS: [&str; 34] = [
+    NEXT_BACKGROUND_ACTION,
+    GO_TO_ACTION,
     BACK_UP_LIBRARY_ACTION,
     PASTE_AND_ANNOTATE_ACTION,
     ANNOTATE_ACTION,
@@ -352,19 +358,19 @@ mod imp {
         COPY_SELECTED_ACTION, CREATE_LIBRARY_ACTION, CUSTOMIZE_COLLECTION_ACTION,
         DELETE_COLLECTION_ACTION, DELETE_SMART_COLLECTION_ACTION, DELETE_TAG_ACTION,
         EDIT_SMART_COLLECTION_ACTION, EMPTY_TRASH_ACTION, ENLARGE_THUMBNAILS_ACTION,
-        EXPORT_SELECTED_ACTION, EXPORT_SELECTED_AS_ACTION, FIND_SIMILAR_ACTION,
+        EXPORT_SELECTED_ACTION, EXPORT_SELECTED_AS_ACTION, FIND_SIMILAR_ACTION, GO_TO_ACTION,
         IMPORT_FILES_ACTION, IMPORT_FOLDER_ACTION, LIBRARY_INFO_ACTION, MERGE_TAG_ACTION,
         MOVE_COLLECTION_ACTION, MOVE_TAG_ACTION, MOVE_TO_COLLECTION_ACTION, NEW_COLLECTION_ACTION,
         NEW_SMART_COLLECTION_ACTION, NEW_SUB_TAG_ACTION, NEW_SUBCOLLECTION_ACTION,
-        OPEN_LIBRARY_ACTION, OPEN_PREVIEW_ACTION, OPEN_RECENT_LIBRARY_ACTION, OPEN_WITH_ACTION,
-        PASTE_ACTION, PASTE_AND_ANNOTATE_ACTION, PREFERENCES_ACTION, REDO_ACTION,
-        REMOVE_FROM_ALL_COLLECTIONS_ACTION, REMOVE_FROM_COLLECTION_ACTION, RENAME_ASSET_ACTION,
-        RENAME_COLLECTION_ACTION, RENAME_TAG_ACTION, RESTORE_BACKUP_ACTION,
-        RESTORE_SELECTED_ACTION, SEARCH_ACTION, SELECT_ALL_ACTION, SET_WALLPAPER_ACTION,
-        SHOW_GRID_ACTION, SHOW_IN_FILES_ACTION, SHOW_LIST_ACTION, SHOW_MOSAIC_ACTION,
-        SHOW_ORIGINAL_ACTION, SHRINK_THUMBNAILS_ACTION, TOGGLE_DUPLICATE_SKIPPING_ACTION,
-        TOGGLE_FAVORITE_ACTION, TRASH_SELECTED_ACTION, ToastOffer, UNDO_ACTION,
-        collection_parameter, smart_collection_parameter, tag_parameter,
+        NEXT_BACKGROUND_ACTION, OPEN_LIBRARY_ACTION, OPEN_PREVIEW_ACTION,
+        OPEN_RECENT_LIBRARY_ACTION, OPEN_WITH_ACTION, PASTE_ACTION, PASTE_AND_ANNOTATE_ACTION,
+        PREFERENCES_ACTION, REDO_ACTION, REMOVE_FROM_ALL_COLLECTIONS_ACTION,
+        REMOVE_FROM_COLLECTION_ACTION, RENAME_ASSET_ACTION, RENAME_COLLECTION_ACTION,
+        RENAME_TAG_ACTION, RESTORE_BACKUP_ACTION, RESTORE_SELECTED_ACTION, SEARCH_ACTION,
+        SELECT_ALL_ACTION, SET_WALLPAPER_ACTION, SHOW_GRID_ACTION, SHOW_IN_FILES_ACTION,
+        SHOW_LIST_ACTION, SHOW_MOSAIC_ACTION, SHOW_ORIGINAL_ACTION, SHRINK_THUMBNAILS_ACTION,
+        TOGGLE_DUPLICATE_SKIPPING_ACTION, TOGGLE_FAVORITE_ACTION, TRASH_SELECTED_ACTION,
+        ToastOffer, UNDO_ACTION, collection_parameter, smart_collection_parameter, tag_parameter,
     };
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
@@ -451,6 +457,8 @@ mod imp {
         pub unsaved_texts_told: RefCell<Option<UnsavedTexts>>,
         pub warming: RefCell<Option<glib::JoinHandle<()>>>,
         pub update_news: RefCell<Option<UpdateNews>>,
+        pub view_places: RefCell<crate::view_places::ViewPlaces>,
+        pub recent_collections: RefCell<Vec<pigoune_core::CollectionId>>,
         #[template_child]
         pub asset_grid: TemplateChild<PigouneAssetGrid>,
         #[template_child]
@@ -676,6 +684,12 @@ mod imp {
         });
         class.install_action(ADD_TO_COLLECTION_ACTION, None, |window, _, _| {
             window.after_menu_closes(super::PigouneWindow::ask_collection_for_selected);
+        });
+        class.install_action(NEXT_BACKGROUND_ACTION, None, |window, _, _| {
+            window.show_next_background();
+        });
+        class.install_action(GO_TO_ACTION, None, |window, _, _| {
+            window.after_menu_closes(super::PigouneWindow::ask_where_to_go);
         });
         class.install_action(MOVE_TO_COLLECTION_ACTION, None, |window, _, _| {
             window.after_menu_closes(super::PigouneWindow::ask_collection_to_move_selected);
@@ -1202,6 +1216,11 @@ impl PigouneWindow {
                 entry.set_position(-1);
             }
         ));
+        entry.connect_activate(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |entry| window.go_to_the_first_result(&entry.text())
+        ));
         entry.connect_stop_search(glib::clone!(
             #[weak(rename_to = window)]
             self,
@@ -1211,6 +1230,15 @@ impl PigouneWindow {
                 window.imp().asset_grid.focus_later();
             }
         ));
+    }
+
+    fn go_to_the_first_result(&self, typed: &str) {
+        self.search(typed);
+        let grid = &self.imp().asset_grid;
+        if let Some(first) = grid.first_asset() {
+            grid.select_asset(first.id());
+            grid.focus_selected_later();
+        }
     }
 
     fn warm_annotated_renderings(&self, shown: &[PigouneAssetObject]) {
@@ -1735,6 +1763,7 @@ impl PigouneWindow {
 
     fn show_view(&self, view: AssetView) {
         let imp = self.imp();
+        self.keep_place_of_the_view();
         let narrowed = self.note_view_chosen_by_click();
         if imp.current_view.replace(view) == view {
             if narrowed {
@@ -1747,7 +1776,43 @@ impl PigouneWindow {
         let before = self.selected_ids();
         self.refresh_grid();
         imp.asset_grid.start_at_the_top_without_selection();
+        self.return_to_the_place_of(view);
         self.tell_lost_selection(&before);
+    }
+
+    fn keep_place_of_the_view(&self) {
+        let imp = self.imp();
+        if self.current_filter().narrows() || imp.asset_grid.is_returning() {
+            return;
+        }
+        imp.view_places.borrow_mut().leave(
+            imp.current_view.get(),
+            imp.asset_grid.scrolled_fraction(),
+            self.order_of_the_images(),
+        );
+    }
+
+    fn return_to_the_place_of(&self, view: AssetView) {
+        let imp = self.imp();
+        if self.current_filter().narrows() || !self.selected_ids().is_empty() {
+            return;
+        }
+        let place = imp
+            .view_places
+            .borrow()
+            .of(view, &self.order_of_the_images());
+        if let Some(fraction) = place {
+            imp.asset_grid.return_to_fraction(fraction);
+        }
+    }
+
+    fn order_of_the_images(&self) -> String {
+        let settings = self.settings();
+        format!(
+            "{} {}",
+            settings.string(settings::SORT_CRITERION),
+            settings.boolean(settings::SORT_REVERSED)
+        )
     }
 
     fn tell_lost_selection(&self, before: &[AssetId]) {
@@ -2605,10 +2670,11 @@ impl PigouneWindow {
     }
 
     fn show_backup_dialog(&self) {
-        let Some((name, trashed)) = self.imp().library.borrow().as_ref().map(|library| {
+        let Some((name, trashed, root)) = self.imp().library.borrow().as_ref().map(|library| {
             (
                 library.name(),
                 library.view_count(AssetView::Trash).unwrap_or(0),
+                known_everywhere(library.root()),
             )
         }) else {
             return;
@@ -2624,6 +2690,15 @@ impl PigouneWindow {
                 .ok_or_else(|| LibraryError::NotFound(PathBuf::new()))?;
             library.backup_plan(include_trash)
         });
+        dialog.show_last_backup(backup_memory::last(self.settings(), &root));
+        dialog.connect_backed_up(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move || {
+                let now = glib::DateTime::now_utc().map_or(0, |now| now.to_unix() * 1000);
+                backup_memory::remember(window.settings(), &root, now);
+            }
+        ));
         dialog.present(Some(self));
     }
 
@@ -2838,6 +2913,8 @@ impl PigouneWindow {
         imp.library_generation
             .set(imp.library_generation.get().wrapping_add(1));
         self.forget_unread_images();
+        imp.view_places.borrow_mut().forget();
+        imp.recent_collections.borrow_mut().clear();
         self.store_recent_libraries(&recent_libraries::with_opened(
             &self.recent_library_paths(),
             &path,
@@ -3902,7 +3979,7 @@ impl PigouneWindow {
     }
 
     fn append_collection_actions(&self, menu: &gio::Menu, selected: &[PigouneAssetObject]) {
-        if matches!(self.displayed_view(), AssetView::Collection(_)) {
+        if self.offers_to_move_the_selected() {
             menu.append_item(&menu_item(
                 &gettext("Move to a Collection…"),
                 MOVE_TO_COLLECTION_ACTION,
@@ -6098,23 +6175,87 @@ impl PigouneWindow {
             .filter(|shared| shared.held_by == shared.out_of)
             .map(|shared| shared.path.id)
             .collect();
+        let offer = collection_chooser::Offer {
+            title: gettext("Add to a Collection"),
+            all,
+            left_out: held_by_all,
+            recent: self.imp().recent_collections.borrow().clone(),
+            can_create: true,
+            ..collection_chooser::Offer::default()
+        };
         collection_chooser::present(
             self,
-            &gettext("Add to a Collection"),
-            all,
-            held_by_all,
+            offer,
             glib::clone!(
                 #[weak(rename_to = window)]
                 self,
-                move |collection| window.drop_assets_on_collection(collection, &assets, true)
+                move |chosen| match chosen {
+                    Chosen::Existing(collection) => {
+                        window.drop_assets_on_collection(collection, &assets, true);
+                    }
+                    Chosen::New(name) => window.create_collection_with(&name, &assets),
+                    Chosen::TopLevel => {}
+                }
             ),
         );
     }
 
-    fn ask_collection_to_move_selected(&self) {
-        let AssetView::Collection(source) = self.displayed_view() else {
-            return;
+    fn create_collection_with(&self, name: &str, assets: &[AssetId]) {
+        let prepared = self
+            .imp()
+            .library
+            .borrow()
+            .as_ref()
+            .map(|library| library.collection_to_create(name, None));
+        let collection = match prepared {
+            Some(Ok(collection)) => collection,
+            Some(Err(error)) => {
+                self.show_collection_error(&error.into());
+                return;
+            }
+            None => {
+                self.show_toast(&import_in_progress());
+                return;
+            }
         };
+        let id = collection.id;
+        let command = CollectionCommand::Batch(vec![
+            CollectionCommand::Create { collection },
+            CollectionCommand::AddAssets {
+                collection: id,
+                assets: assets.to_vec(),
+            },
+        ]);
+        if self.apply_collection_change(&command, assets) {
+            self.remember_collection(id);
+            self.show_undoable_toast(
+                &ngettext(
+                    "Collection “{name}” created with {count} asset",
+                    "Collection “{name}” created with {count} assets",
+                    u32::try_from(assets.len()).unwrap_or(u32::MAX),
+                )
+                .replace("{count}", &assets.len().to_string())
+                .replace("{name}", name),
+            );
+        }
+    }
+
+    fn remember_collection(&self, used: CollectionId) {
+        collection_choice::remember(&mut self.imp().recent_collections.borrow_mut(), used);
+    }
+
+    fn offers_to_move_the_selected(&self) -> bool {
+        matches!(
+            self.dragged_from_view(),
+            AssetView::All | AssetView::Unclassified | AssetView::Collection(_)
+        )
+    }
+
+    fn ask_collection_to_move_selected(&self) {
+        if !self.offers_to_move_the_selected() {
+            return;
+        }
+        let source = self.dragged_from_view();
         let assets = self.targeted_ids();
         let Some((_, all)) = self.selected_collections() else {
             return;
@@ -6122,20 +6263,94 @@ impl PigouneWindow {
         if assets.is_empty() {
             return;
         }
+        let left_out = match source {
+            AssetView::Collection(source) => vec![source],
+            _ => Vec::new(),
+        };
+        let offer = collection_chooser::Offer {
+            title: gettext("Move to a Collection"),
+            all,
+            left_out,
+            recent: self.imp().recent_collections.borrow().clone(),
+            ..collection_chooser::Offer::default()
+        };
         collection_chooser::present(
             self,
-            &gettext("Move to a Collection"),
-            all,
-            vec![source],
+            offer,
             glib::clone!(
                 #[weak(rename_to = window)]
                 self,
-                move |collection| {
-                    let source = AssetView::Collection(source);
-                    window.place_in_collection(source, collection, &assets, false);
+                move |chosen| {
+                    if let Chosen::Existing(collection) = chosen {
+                        window.place_in_collection(source, collection, &assets, false);
+                    }
                 }
             ),
         );
+    }
+
+    fn ask_where_to_go(&self) {
+        let settings = self.settings();
+        let shows_smart_collections = settings.boolean(settings::SHOW_SMART_COLLECTIONS);
+        let shows_tags = settings.boolean(settings::SHOW_TAGS);
+        let read = self.imp().library.borrow().as_ref().map(|library| {
+            let smart_collections = if shows_smart_collections {
+                library.smart_collections()?
+            } else {
+                Vec::new()
+            };
+            let tags = if shows_tags {
+                library.tags()?
+            } else {
+                Vec::new()
+            };
+            Ok::<_, LibraryError>(place_chooser::places(
+                &library.collection_paths()?,
+                &smart_collections,
+                &tags,
+            ))
+        });
+        let places = match read {
+            Some(Ok(places)) => places,
+            Some(Err(error)) => {
+                self.show_library_error(&error);
+                return;
+            }
+            None => return,
+        };
+        place_chooser::present(
+            self,
+            places,
+            glib::clone!(
+                #[weak(rename_to = window)]
+                self,
+                move |view| window.go_to_place(view)
+            ),
+        );
+    }
+
+    fn show_next_background(&self) {
+        let key = if self.is_previewing() {
+            settings::PREVIEW_BACKGROUND
+        } else {
+            settings::TILE_BACKGROUND
+        };
+        let settings = self.settings();
+        let next = crate::asset_preview::background_after(&settings.string(key));
+        settings::store_string(settings, key, next);
+    }
+
+    fn go_to_place(&self, view: AssetView) {
+        let before = self.selected_ids();
+        match view {
+            AssetView::Collection(id) => self.go_to_collection(id),
+            AssetView::Tag(tag) => {
+                self.open_tag_from_details(tag);
+                return;
+            }
+            _ => self.go_to_view(view, Vec::new()),
+        }
+        self.tell_lost_selection(&before);
     }
 
     fn go_to_collection(&self, id: CollectionId) {
@@ -6313,6 +6528,7 @@ impl PigouneWindow {
 
     fn go_to_view(&self, view: AssetView, reveal: Vec<CollectionId>) {
         let imp = self.imp();
+        self.keep_place_of_the_view();
         self.note_view_chosen_by_click();
         imp.current_view.set(view);
         self.remember_view(view);
@@ -6320,6 +6536,7 @@ impl PigouneWindow {
         self.refresh_sidebar_revealing(reveal);
         self.refresh_grid();
         imp.asset_grid.start_at_the_top_without_selection();
+        self.return_to_the_place_of(view);
         imp.sidebar.point_out(view);
         imp.asset_grid.point_out_selected_next();
     }
@@ -6612,6 +6829,7 @@ impl PigouneWindow {
             }
         };
         if self.apply_collection_change(&command, assets) {
+            self.remember_collection(to);
             self.show_undoable_toast(
                 &message
                     .replace("{count}", &count.to_string())
@@ -7794,9 +8012,15 @@ impl PigouneWindow {
             })
             .and_then(|()| capture_draft::create_private_folder(&folder))
             .and_then(|()| fs::write(&image, &capture.source_png));
+        let collection = self.target_collection();
         let stored = match written {
             Ok(()) => self.imp().library.borrow_mut().as_mut().map(|library| {
-                library.import_with_annotations_and(&image, &capture.document, &capture.pictures)
+                library.import_with_annotations_and(
+                    &image,
+                    &capture.document,
+                    &capture.pictures,
+                    collection,
+                )
             }),
             Err(_) => Some(Err(AnnotatedError::Unreadable(image.clone()))),
         };
@@ -7837,7 +8061,20 @@ impl PigouneWindow {
         let grid = &self.imp().asset_grid;
         grid.select_asset(id);
         grid.reveal_asset(id);
-        self.show_toast(&gettext("Capture saved to the library"));
+        self.show_toast(&self.capture_saved_text(id));
+    }
+
+    fn capture_saved_text(&self, id: AssetId) -> String {
+        let holding = self.imp().library.borrow().as_ref().and_then(|library| {
+            let held = library.collections_held_by(&[id]).ok()?;
+            held.get(&id)?.first().copied()
+        });
+        holding
+            .and_then(|collection| self.collection_name(collection))
+            .map_or_else(
+                || gettext("Capture saved to the library"),
+                |name| gettext("Capture saved to “{name}”").replace("{name}", &name),
+            )
     }
 
     fn show_capture_already_present(&self, existing: AssetId) {
@@ -8276,6 +8513,7 @@ impl PigouneWindow {
         imp.window_stack.set_visible_child_name(PREVIEW_PAGE);
         self.refresh_import_availability();
         imp.asset_preview.set_actionable(!self.is_showing_trash());
+        imp.asset_preview.set_keeps_zoom(browsing_selection);
         imp.asset_preview
             .open(items, position, imp.asset_grid.thumbnails());
         self.give_the_keyboard_to_the_preview();
@@ -8676,16 +8914,24 @@ impl PigouneWindow {
             .any(|collection| collection.id == id && collection.parent.is_some());
         let unavailable = collection_choice::unavailable_destinations(&collections, id);
         let top_level = has_parent.then(|| gettext("Top Level"));
-        collection_chooser::present_with_top_level(
-            self,
-            &gettext("Move the Collection “{name}”").replace("{name}", &name),
-            paths,
-            unavailable,
+        let offer = collection_chooser::Offer {
+            title: gettext("Move the Collection “{name}”").replace("{name}", &name),
+            all: paths,
+            left_out: unavailable,
             top_level,
+            ..collection_chooser::Offer::default()
+        };
+        collection_chooser::present(
+            self,
+            offer,
             glib::clone!(
                 #[weak(rename_to = window)]
                 self,
-                move |parent| window.move_collection(id, parent)
+                move |chosen| match chosen {
+                    Chosen::TopLevel => window.move_collection(id, None),
+                    Chosen::Existing(parent) => window.move_collection(id, Some(parent)),
+                    Chosen::New(_) => {}
+                }
             ),
         );
     }

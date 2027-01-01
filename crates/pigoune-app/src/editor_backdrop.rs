@@ -323,23 +323,40 @@ impl PigouneEditor {
     }
 
     fn ask_for_a_style_name(&self) {
+        let follows_the_image = self
+            .remembered_dressing()
+            .is_some_and(|memory| memory.follows_the_image());
         backdrop_styles::ask_for_a_name(
             self,
             self.saved_styles(),
+            follows_the_image,
             glib::clone!(
                 #[weak(rename_to = editor)]
                 self,
-                move |name| editor.keep_style(name)
+                move |name, same_background| editor.keep_style(name, same_background)
             ),
         );
     }
 
-    pub(super) fn keep_style(&self, name: &str) {
+    fn remembered_dressing(&self) -> Option<DressingMemory> {
+        let current = self.imp().drawing.borrow().session.dressing().cloned()?;
+        if current.background_companion().is_some() {
+            return None;
+        }
+        Some(DressingMemory::of(&current, &self.gradients()))
+    }
+
+    pub(super) fn keep_style(&self, name: &str, same_background: bool) {
         let current = self.imp().drawing.borrow().session.dressing().cloned();
         if let Some(current) = current {
-            let gradients = self.gradients();
+            let memory = DressingMemory::of(&current, &self.gradients());
+            let kept = if same_background {
+                memory.with_the_same_background()
+            } else {
+                memory
+            };
             self.change_styles(|styles| {
-                styles.keep(name, &current, &gradients);
+                styles.keep(name, kept);
             });
         }
     }

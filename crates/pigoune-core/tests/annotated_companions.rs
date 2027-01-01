@@ -205,6 +205,7 @@ fn a_new_capture_enters_the_library_with_its_picture() {
             &source,
             &dressed_with(&chosen),
             std::slice::from_ref(&chosen),
+            None,
         )
         .expect("imported");
     assert_eq!(

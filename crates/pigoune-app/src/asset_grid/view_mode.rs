@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::rc::Rc;
 
 use adw::subclass::prelude::*;
@@ -22,6 +23,9 @@ enum ActiveView {
     List,
     Mosaic,
 }
+
+const FRAMES_TO_SETTLE: u32 = 20;
+const SAME_PLACE: f64 = 1.0;
 
 impl ActiveView {
     fn of_mode(mode: &str) -> Self {
@@ -224,7 +228,7 @@ impl PigouneAssetGrid {
         self.active_scrolled_window().vadjustment()
     }
 
-    fn scrolled_fraction(&self) -> f64 {
+    pub fn scrolled_fraction(&self) -> f64 {
         let adjustment = self.active_scrolled_window().vadjustment();
         let scrollable = adjustment.upper() - adjustment.page_size();
         if scrollable <= 0.0 {
@@ -237,9 +241,105 @@ impl PigouneAssetGrid {
         let nothing_chosen = self
             .selection()
             .is_none_or(|selection| selection.selection().is_empty());
+        self.stop_returning();
         if nothing_chosen {
             self.active_scrolled_window().vadjustment().set_value(0.0);
         }
+    }
+
+    pub(super) fn stop_returning(&self) {
+        let imp = self.imp();
+        imp.returning_turn
+            .set(imp.returning_turn.get().wrapping_add(1));
+        if let Some((adjustment, handlers)) = imp.returning.take() {
+            for handler in handlers {
+                adjustment.disconnect(handler);
+            }
+        }
+    }
+
+    fn has_a_selection(&self) -> bool {
+        self.selection()
+            .is_some_and(|selection| !selection.selection().is_empty())
+    }
+
+    pub fn return_to_fraction(&self, fraction: f64) {
+        self.stop_returning();
+        let adjustment = self.active_scrolled_window().vadjustment();
+        let turn = self.imp().returning_turn.get();
+        let wanted = Rc::new(Cell::new(place_at(&adjustment, fraction)));
+        let place_again = glib::clone!(
+            #[weak(rename_to = grid)]
+            self,
+            move || {
+                glib::idle_add_local_once(move || {
+                    if grid.imp().returning_turn.get() == turn && !grid.has_a_selection() {
+                        place_at(&grid.active_scrolled_window().vadjustment(), fraction);
+                    }
+                });
+            }
+        );
+        let resized = adjustment.connect_upper_notify(glib::clone!(
+            #[strong]
+            wanted,
+            #[strong]
+            place_again,
+            move |adjustment| {
+                wanted.set(fraction * scrollable_height(adjustment));
+                place_again();
+            }
+        ));
+        let moved = adjustment.connect_value_changed(move |adjustment| {
+            if (adjustment.value() - wanted.get()).abs() > SAME_PLACE {
+                wanted.set(fraction * scrollable_height(adjustment));
+                place_again();
+            }
+        });
+        self.imp()
+            .returning
+            .replace(Some((adjustment, [resized, moved])));
+        let frames = Cell::new(0);
+        self.add_tick_callback(move |grid, _| {
+            if grid.imp().returning_turn.get() != turn {
+                return glib::ControlFlow::Break;
+            }
+            frames.set(frames.get() + 1);
+            if frames.get() < FRAMES_TO_SETTLE {
+                return glib::ControlFlow::Continue;
+            }
+            grid.stop_returning();
+            glib::ControlFlow::Break
+        });
+    }
+
+    pub fn is_returning(&self) -> bool {
+        self.imp().returning.borrow().is_some() && !self.has_a_selection()
+    }
+
+    pub(super) fn let_go_of_the_place_by_hand(&self) {
+        let wheel = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::VERTICAL);
+        wheel.set_propagation_phase(gtk::PropagationPhase::Capture);
+        wheel.connect_scroll(glib::clone!(
+            #[weak(rename_to = grid)]
+            self,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, _, _| {
+                grid.stop_returning();
+                glib::Propagation::Proceed
+            }
+        ));
+        self.add_controller(wheel);
+        let press = gtk::GestureClick::builder()
+            .button(0)
+            .propagation_phase(gtk::PropagationPhase::Capture)
+            .build();
+        press.connect_pressed(glib::clone!(
+            #[weak(rename_to = grid)]
+            self,
+            move |_, _, _, _| grid.stop_returning()
+        ));
+        self.add_controller(press);
     }
 
     fn scroll_to_fraction_later(&self, fraction: f64, had_focus: bool) {
@@ -296,4 +396,14 @@ impl PigouneAssetGrid {
             _ => imp.grid_view.scroll_to(row, flags, None),
         }
     }
+}
+
+fn scrollable_height(adjustment: &gtk::Adjustment) -> f64 {
+    (adjustment.upper() - adjustment.page_size()).max(0.0)
+}
+
+fn place_at(adjustment: &gtk::Adjustment, fraction: f64) -> f64 {
+    let wanted = fraction * scrollable_height(adjustment);
+    adjustment.set_value(wanted);
+    wanted
 }

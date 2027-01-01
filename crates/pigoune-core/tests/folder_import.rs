@@ -115,6 +115,10 @@ fn a_folder_tree_becomes_nested_collections() {
     assert_completed(&summary);
     assert_eq!(summary.imported.len(), 3);
     assert_eq!(summary.unsupported, 1);
+    assert_eq!(
+        summary.unsupported_named,
+        [fixture.sources.join("Marques/Docs/notes.txt")]
+    );
     assert!(summary.unreadable.is_empty());
     assert_eq!(
         fixture.collection_paths(),
@@ -250,6 +254,20 @@ fn unreadable_files_are_listed_and_the_rest_is_imported() {
     let mut expected = vec![truncated, missing];
     expected.sort();
     assert_eq!(unreadable, expected);
+}
+
+#[test]
+fn only_a_hundred_files_in_other_formats_are_named() {
+    let mut fixture = Fixture::new();
+    for number in 0..120 {
+        fixture.write(&format!("Films/{number:03}.mp4"), b"a film");
+    }
+
+    let summary = fixture.import(&[fixture.sources.join("Films")], None);
+
+    assert_eq!(summary.unsupported, 120);
+    assert_eq!(summary.unsupported_named.len(), 100);
+    assert!(summary.unsupported_named[0].ends_with("000.mp4"));
 }
 
 #[test]
@@ -721,4 +739,36 @@ fn a_file_named_like_our_database_does_not_hide_its_folder() {
 
     assert_eq!(fixture.placements(), ["Photos/red.png"]);
     assert_eq!(summary.unsupported, 1);
+}
+
+#[test]
+fn an_eagle_library_is_left_out_and_told() {
+    let mut fixture = Fixture::new();
+    fixture.sample("Brands.library/images/A.info/red.png", "red-dot.png");
+    fixture.write("Brands.library/metadata.json", b"{}");
+    fixture.sample("Notes.library/images/blue.png", "blue-photo.jpg");
+
+    let chosen = fixture.import(&[fixture.sources.join("Brands.library")], None);
+    let around = fixture.import(&[fixture.sources.clone()], None);
+
+    assert!(chosen.imported.is_empty());
+    assert_eq!(chosen.ignored_eagle_libraries, 1);
+    assert_eq!(around.ignored_eagle_libraries, 1);
+    assert_eq!(around.imported.len(), 1, "an ordinary folder still enters");
+}
+
+#[test]
+fn what_comes_from_another_library_is_counted() {
+    let mut other = Fixture::new();
+    other.sample("red.png", "red-dot.png");
+    other.import(&[other.sources.join("red.png")], None);
+    let kept = other.library.visible_assets().expect("listed");
+    let stored = other.library.root().join(&kept[0].stored_path);
+    let mut fixture = Fixture::new();
+    fixture.sample("blue.jpg", "blue-photo.jpg");
+
+    let summary = fixture.import(&[stored, fixture.sources.join("blue.jpg")], None);
+
+    assert_eq!(summary.imported.len(), 2);
+    assert_eq!(summary.from_other_libraries, 1);
 }

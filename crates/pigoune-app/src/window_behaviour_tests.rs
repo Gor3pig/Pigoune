@@ -4706,7 +4706,7 @@ fn escape_closes_the_choosers_while_searching() {
 
     crate::tag_chooser::present(window, "Tags", Vec::new(), |_| panic!("nothing is chosen"));
     closes();
-    crate::collection_chooser::present(window, "Collections", Vec::new(), Vec::new(), |_| {
+    crate::collection_chooser::present(window, crate::collection_chooser::Offer::default(), |_| {
         panic!("nothing is chosen")
     });
     closes();
@@ -5004,6 +5004,15 @@ fn the_details_of_a_library_close_with_it() {
         window.visible_dialog().is_none(),
         "the figures of the other library stay"
     );
+}
+
+fn undoable_toast(window: &PigouneWindow) -> String {
+    let offered = window.imp().undo_toast.borrow();
+    offered
+        .as_ref()
+        .and_then(|(toast, _)| toast.title())
+        .map(|title| title.to_string())
+        .unwrap_or_default()
 }
 
 fn last_toast() -> String {
@@ -5496,12 +5505,12 @@ fn the_choosers_say_when_nothing_is_found() {
 
     crate::tag_chooser::present(window, "Tags", Vec::new(), |_| {});
     says_so("No tag found");
-    crate::collection_chooser::present_with_top_level(
+    crate::collection_chooser::present(
         window,
-        "Collections",
-        Vec::new(),
-        Vec::new(),
-        Some("Top".to_owned()),
+        crate::collection_chooser::Offer {
+            top_level: Some("Top".to_owned()),
+            ..crate::collection_chooser::Offer::default()
+        },
         |_| {},
     );
     says_so("No collection found");
@@ -6857,7 +6866,418 @@ fn a_word_left_out_shows_in_the_search() {
     assert_eq!(first_label().as_deref(), Some("without logo"));
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 201] = [
+fn a_capture_goes_into_the_open_collection_and_names_it() {
+    let folder = Folder::new("capture-collection");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.create_collection("Notes", None).expect("created");
+    pump(SHORT);
+    window.annotate_texture(&stripes());
+    pump(SHORT);
+    let editor = window.imp().editor.get();
+    let context = gtk::glib::MainContext::default();
+
+    assert!(context.block_on(async { editor.request_save().await }));
+    pump(SHORT);
+
+    assert_eq!(last_toast(), "Capture saved to “Notes”");
+    let shown = window.imp().asset_grid.visible_assets();
+    assert_eq!(shown.len(), 1, "it is seen where it was made");
+}
+
+fn a_collection_is_created_while_sorting_but_never_by_mistake() {
+    let folder = Folder::new("create-while-sorting");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let chosen = [ids(window)[0], ids(window)[1]];
+    let collections = || {
+        let library = window.imp().library.borrow();
+        let paths = library.as_ref().map(Library::collection_paths);
+        paths
+            .expect("open")
+            .expect("read")
+            .into_iter()
+            .map(|path| path.names.join("/"))
+            .collect::<Vec<_>>()
+    };
+    let dialog_of = || {
+        pump_until(|| window.visible_dialog().is_some());
+        window.visible_dialog().expect("the choices are offered")
+    };
+    window.imp().asset_grid.select_assets(&chosen);
+    pump(SHORT);
+    window.ask_collection_for_selected();
+    let dialog = dialog_of();
+    let search = first_of::<gtk::SearchEntry>(&dialog).expect("a search");
+    let rows = first_of::<gtk::ListBox>(&dialog).expect("a list");
+    search.set_text("Voyages");
+    search.emit_by_name::<()>("activate", &[]);
+    pump(SHORT);
+    assert_eq!(collections(), ["Alpha"], "nothing is created by mistake");
+    assert!(window.visible_dialog().is_some());
+
+    rows.row_at_index(0).expect("the offer").activate();
+    pump_until(|| window.visible_dialog().is_none());
+    assert_eq!(collections(), ["Alpha", "Voyages"]);
+    assert_eq!(
+        undoable_toast(window),
+        "Collection “Voyages” created with 2 assets"
+    );
+
+    window.undo();
+    assert_eq!(collections(), ["Alpha"], "a single undo takes it all back");
+    assert!(
+        undoable_toast(window).contains("Voyages"),
+        "{}",
+        undoable_toast(window)
+    );
+    window.redo();
+    assert_eq!(collections(), ["Alpha", "Voyages"]);
+}
+
+fn the_collections_used_last_come_first() {
+    let folder = Folder::new("recent-collections");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let chosen = ids(window)[0];
+    let made = ["Beta", "Gamma", "Zeta"].map(|name| {
+        let mut library = window.imp().library.borrow_mut();
+        let library = library.as_mut().expect("open");
+        library.create_collection(name, None).expect("created")
+    });
+    window.drop_assets_on_collection(made[2], &[chosen], true);
+    window.imp().asset_grid.select_asset(ids(window)[1]);
+    pump(SHORT);
+
+    window.ask_collection_for_selected();
+    pump_until(|| window.visible_dialog().is_some());
+    let dialog = window.visible_dialog().expect("the choices are offered");
+    let rows = first_of::<gtk::ListBox>(&dialog).expect("a list");
+    let first = rows.row_at_index(0).expect("a collection");
+    let label = first_of::<gtk::Label>(&first).expect("a name");
+    assert_eq!(label.label(), "Zeta");
+    dialog.close();
+    pump(SHORT);
+}
+
+fn assets_move_to_a_collection_from_the_whole_library() {
+    let folder = Folder::new("move-from-all");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let chosen = ids(window)[0];
+    let [old, new] = ["Old", "New"].map(|name| {
+        let mut library = window.imp().library.borrow_mut();
+        let library = library.as_mut().expect("open");
+        library.create_collection(name, None).expect("created")
+    });
+    window.drop_assets_on_collection(old, &[chosen], true);
+    window.imp().asset_grid.select_asset(chosen);
+    pump(SHORT);
+
+    window.ask_collection_to_move_selected();
+    pump_until(|| window.visible_dialog().is_some());
+    let dialog = window.visible_dialog().expect("the choices are offered");
+    let search = first_of::<gtk::SearchEntry>(&dialog).expect("a search");
+    search.set_text("new");
+    search.emit_by_name::<()>("activate", &[]);
+    pump_until(|| window.visible_dialog().is_none());
+
+    let library = window.imp().library.borrow();
+    let held = library
+        .as_ref()
+        .expect("open")
+        .collections_held_by(&[chosen])
+        .expect("read");
+    assert_eq!(held.get(&chosen), Some(&vec![new]));
+    drop(library);
+
+    window.go_to_view(AssetView::Favorites, Vec::new());
+    assert!(!window.offers_to_move_the_selected());
+}
+
+fn a_collection_or_a_tag_is_reached_by_its_name() {
+    let folder = Folder::new("go-to");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.imp().asset_grid.select_asset(ids(window)[0]);
+    pump(SHORT);
+    window.add_tags_to_selected(vec!["voyage".to_owned()]);
+    let collection = {
+        let mut library = window.imp().library.borrow_mut();
+        let library = library.as_mut().expect("open");
+        library.create_collection("Voyages", None).expect("created")
+    };
+    let go_to = |typed: &str| {
+        gtk::prelude::WidgetExt::activate_action(window, "win.go-to", None).expect("the action");
+        pump_until(|| window.visible_dialog().is_some());
+        let dialog = window.visible_dialog().expect("the choices are offered");
+        let search = first_of::<gtk::SearchEntry>(&dialog).expect("a search");
+        search.set_text(typed);
+        search.emit_by_name::<()>("activate", &[]);
+        pump_until(|| window.visible_dialog().is_none());
+        window.imp().current_view.get()
+    };
+
+    assert_eq!(go_to("voyages"), AssetView::Collection(collection));
+    assert!(matches!(go_to("#voyage"), AssetView::Tag(_)));
+}
+
+fn enter_goes_from_the_search_to_the_first_result() {
+    let folder = Folder::new("search-enter");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    pump(LONG);
+    let header = window.imp().grid_header.get();
+    header.focus_search();
+    let entry = header.search_entry();
+    entry.set_text("blue");
+    entry.emit_by_name::<()>("activate", &[]);
+    let grid = window.imp().asset_grid.get();
+    pump_until(|| grid.holds_focus());
+
+    let shown = grid.visible_assets();
+    assert_eq!(shown.len(), 1);
+    assert_eq!(window.targeted_ids(), [shown[0].id()]);
+    assert!(grid.holds_focus());
+
+    header.focus_search();
+    entry.set_text("nothing like this");
+    entry.emit_by_name::<()>("activate", &[]);
+    pump(SHORT);
+    assert!(!grid.holds_focus(), "the search keeps the keyboard");
+}
+
+fn the_next_background_follows_what_is_shown() {
+    let folder = Folder::new("next-background");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let read = |key: &str| window.settings().string(key).to_string();
+    let press = || {
+        gtk::prelude::WidgetExt::activate_action(window, "win.next-background", None)
+            .expect("the action");
+    };
+    settings::store_string(window.settings(), settings::TILE_BACKGROUND, "transparent");
+    settings::store_string(
+        window.settings(),
+        settings::PREVIEW_BACKGROUND,
+        "checkerboard",
+    );
+    press();
+    assert_eq!(read(settings::TILE_BACKGROUND), "white");
+    window.imp().asset_grid.select_asset(ids(window)[0]);
+    window.open_preview(None);
+    pump(SHORT);
+    press();
+    assert_eq!(read(settings::PREVIEW_BACKGROUND), "transparent");
+    assert_eq!(read(settings::TILE_BACKGROUND), "white");
+}
+
+fn the_zoom_is_kept_between_chosen_images_of_the_same_size() {
+    let folder = Folder::new("kept-zoom");
+    let rig = rig();
+    let window = &rig.window;
+    let source = folder.0.join("source");
+    std::fs::create_dir_all(&source).expect("a folder");
+    for (name, side) in [("a", 300), ("b", 300), ("c", 500)] {
+        let file = source.join(format!("{name}.png"));
+        let picture = stripes_of(side);
+        picture.save_to_png(&file).expect("written");
+        if name == "b" {
+            let mut content = std::fs::read(&file).expect("read");
+            content.extend_from_slice(b"another file");
+            std::fs::write(&file, content).expect("written");
+        }
+    }
+    let mut library = Library::create(&folder.0, "Zoom").expect("library");
+    library
+        .import_paths(
+            &[source],
+            None,
+            |_| true,
+            |_| pigoune_core::ImportControl::Continue,
+        )
+        .expect("imported");
+    window.show_library(library);
+    window.present();
+    pump(LONG);
+    settings::store_string(window.settings(), settings::SORT_CRITERION, "name");
+    let preview = window.imp().asset_preview.get();
+    let zoom_view = preview.imp().zoom_view.get();
+    let step = || {
+        preview.imp().next_button.emit_clicked();
+        pump(LONG);
+    };
+    let all: Vec<AssetId> = window
+        .imp()
+        .asset_grid
+        .visible_assets()
+        .iter()
+        .map(PigouneAssetObject::id)
+        .collect();
+    assert_eq!(all.len(), 3);
+
+    window.imp().asset_grid.select_assets(&all);
+    pump(SHORT);
+    window.open_preview(None);
+    pump(LONG);
+    zoom_view.show_actual_size();
+    zoom_view.zoom_in();
+    zoom_view.zoom_in();
+    let chosen = zoom_view.zoom();
+    step();
+    assert!(
+        (zoom_view.zoom() - chosen).abs() < 1e-6,
+        "same size, same zoom"
+    );
+    step();
+    assert!(
+        (zoom_view.zoom() - chosen).abs() > 1e-6,
+        "another size is fitted"
+    );
+    preview.close();
+    pump(SHORT);
+
+    window.imp().asset_grid.select_asset(all[0]);
+    pump(SHORT);
+    window.open_preview(None);
+    pump(LONG);
+    zoom_view.show_actual_size();
+    zoom_view.zoom_in();
+    zoom_view.zoom_in();
+    step();
+    assert!(
+        (zoom_view.zoom() - chosen).abs() > 1e-6,
+        "ordinary browsing starts afresh"
+    );
+
+    zoom_view.show_image(None, 300, 300, false);
+    zoom_view.show_actual_size();
+    zoom_view.zoom_in();
+    zoom_view.zoom_in();
+    zoom_view.show_next_image(None, (500, 400), false, true);
+    zoom_view.show_loaded_image(&stripes_of(300), (300, 300), false, true);
+    assert!(
+        (zoom_view.zoom() - chosen).abs() < 1e-6,
+        "an edited image only tells its size once it is drawn"
+    );
+}
+
+fn the_place_in_a_view_is_found_again() {
+    let folder = Folder::new("kept-place");
+    let rig = rig();
+    let window = &rig.window;
+    window.show_library(library_of_many(&folder));
+    window.present();
+    pump(LONG);
+    let grid = window.imp().asset_grid.get();
+    let scrolling = || grid.scrolling_of_the_view();
+    pump_until(|| (1.0..20_000.0).contains(&scrolling().upper()));
+    assert!(scrolling().upper() > scrolling().page_size() * 2.0);
+    let middle = (scrolling().upper() - scrolling().page_size()) / 2.0;
+    scrolling().set_value(middle);
+    pump(SHORT);
+
+    window.show_view(AssetView::Favorites);
+    pump(LONG);
+    window.show_view(AssetView::All);
+    pump_until(|| (scrolling().value() - middle).abs() < 2.0);
+    pump(LONG);
+    assert!(
+        (scrolling().value() - middle).abs() < 2.0,
+        "{}",
+        scrolling().value()
+    );
+    assert!(
+        window.targeted_ids().is_empty(),
+        "nothing is selected again"
+    );
+
+    settings::store_string(window.settings(), settings::SORT_CRITERION, "size");
+    window.show_view(AssetView::Favorites);
+    pump(SHORT);
+    settings::store_string(window.settings(), settings::SORT_CRITERION, "name");
+    window.show_view(AssetView::All);
+    pump(LONG);
+    assert!(
+        scrolling().value() < middle / 10.0,
+        "another order starts at the top"
+    );
+}
+
+fn the_last_backup_is_told_for_its_own_library() {
+    let folder = Folder::new("last-backup");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let root = open_root(window);
+    let subtitle = || {
+        window.show_backup_dialog();
+        pump_until(|| window.visible_dialog().is_some());
+        let dialog = window
+            .visible_dialog()
+            .and_downcast::<crate::backup_dialog::PigouneBackupDialog>()
+            .expect("the backup window");
+        let text = dialog.imp().last_backup_row.subtitle();
+        dialog.close();
+        pump_until(|| window.visible_dialog().is_none());
+        text.map(|text| text.to_string()).unwrap_or_default()
+    };
+    assert_eq!(subtitle(), "None recorded on this computer");
+    let moment = 1_750_000_000_000;
+    crate::backup_memory::remember(window.settings(), &root, moment);
+    assert_eq!(subtitle(), crate::asset_facts::file_date_text(Some(moment)));
+}
+
+fn the_place_is_found_again_in_every_kind_of_view() {
+    let folder = Folder::new("kept-place-kinds");
+    let rig = rig();
+    let window = &rig.window;
+    let mut library = library_of_many(&folder);
+    let few = library
+        .create_collection("Few", None)
+        .expect("a collection");
+    let kept: Vec<AssetId> = library
+        .visible_assets_in(AssetView::All)
+        .expect("read")
+        .iter()
+        .take(3)
+        .map(|asset| asset.id)
+        .collect();
+    library
+        .apply_collection_command(&pigoune_core::CollectionCommand::AddAssets {
+            collection: few,
+            assets: kept,
+        })
+        .expect("filed");
+    window.show_library(library);
+    window.present();
+    pump(LONG);
+    let grid = window.imp().asset_grid.get();
+    for mode in ["grid", "mosaic", "list"] {
+        settings::store_string(window.settings(), settings::VIEW_MODE, mode);
+        pump(LONG);
+        let scrolling = || grid.scrolling_of_the_view();
+        pump_until(|| (1.0..20_000.0).contains(&scrolling().upper()));
+        let middle = (scrolling().upper() - scrolling().page_size()) / 2.0;
+        assert!(middle > 100.0, "{mode} scrolls");
+        scrolling().set_value(middle);
+        pump(SHORT);
+        window.show_view(AssetView::Collection(few));
+        pump(LONG);
+        window.show_view(AssetView::All);
+        pump_until(|| (scrolling().value() - middle).abs() < 5.0);
+        pump(LONG);
+        assert!(
+            (scrolling().value() - middle).abs() < 5.0,
+            "{mode}: {} instead of {middle}",
+            scrolling().value()
+        );
+        scrolling().set_value(0.0);
+        pump(SHORT);
+    }
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 212] = [
     (
         "the_unsaved_annotations_of_an_image_survive_a_crash",
         the_unsaved_annotations_of_an_image_survive_a_crash,
@@ -7658,6 +8078,50 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 201] = [
     (
         "what_no_longer_matches_the_search_leaves_the_images",
         what_no_longer_matches_the_search_leaves_the_images,
+    ),
+    (
+        "a_capture_goes_into_the_open_collection_and_names_it",
+        a_capture_goes_into_the_open_collection_and_names_it,
+    ),
+    (
+        "a_collection_is_created_while_sorting_but_never_by_mistake",
+        a_collection_is_created_while_sorting_but_never_by_mistake,
+    ),
+    (
+        "the_collections_used_last_come_first",
+        the_collections_used_last_come_first,
+    ),
+    (
+        "assets_move_to_a_collection_from_the_whole_library",
+        assets_move_to_a_collection_from_the_whole_library,
+    ),
+    (
+        "a_collection_or_a_tag_is_reached_by_its_name",
+        a_collection_or_a_tag_is_reached_by_its_name,
+    ),
+    (
+        "enter_goes_from_the_search_to_the_first_result",
+        enter_goes_from_the_search_to_the_first_result,
+    ),
+    (
+        "the_next_background_follows_what_is_shown",
+        the_next_background_follows_what_is_shown,
+    ),
+    (
+        "the_zoom_is_kept_between_chosen_images_of_the_same_size",
+        the_zoom_is_kept_between_chosen_images_of_the_same_size,
+    ),
+    (
+        "the_place_in_a_view_is_found_again",
+        the_place_in_a_view_is_found_again,
+    ),
+    (
+        "the_last_backup_is_told_for_its_own_library",
+        the_last_backup_is_told_for_its_own_library,
+    ),
+    (
+        "the_place_is_found_again_in_every_kind_of_view",
+        the_place_is_found_again_in_every_kind_of_view,
     ),
 ];
 

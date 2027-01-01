@@ -1,6 +1,9 @@
-use pigoune_core::{Collection, CollectionId, CollectionPath, comparable};
+use pigoune_core::{
+    Collection, CollectionId, CollectionPath, comparable, is_the_same_collection_name,
+};
 
 const PATH_SEPARATOR: &str = " › ";
+const MOST_RECENT: usize = 3;
 
 pub fn path_label(path: &CollectionPath) -> String {
     path.names.join(PATH_SEPARATOR)
@@ -16,6 +19,49 @@ pub fn choices<'a>(
         .filter(|path| !held_by_all.contains(&path.id))
         .filter(|path| comparable(&path_label(path)).contains(&typed))
         .collect()
+}
+
+pub fn recent_ahead<'a>(
+    found: Vec<&'a CollectionPath>,
+    recent: &[CollectionId],
+    typed: &str,
+) -> (Vec<&'a CollectionPath>, Vec<&'a CollectionPath>) {
+    let typed = typed.trim();
+    let is_named = |path: &&CollectionPath| {
+        let name = path.names.last();
+        name.is_some_and(|name| is_the_same_collection_name(name, typed))
+    };
+    let used: Vec<&CollectionPath> = recent
+        .iter()
+        .filter_map(|id| found.iter().find(|path| path.id == *id).copied())
+        .collect();
+    let (mut ahead, others): (Vec<_>, Vec<_>) = used.into_iter().partition(is_named);
+    let named = found
+        .iter()
+        .copied()
+        .filter(is_named)
+        .filter(|path| !recent.contains(&path.id));
+    ahead.extend(named);
+    ahead.extend(others);
+    let listed = found
+        .into_iter()
+        .filter(|path| !ahead.iter().any(|first| first.id == path.id))
+        .collect();
+    (ahead, listed)
+}
+
+pub fn remember(recent: &mut Vec<CollectionId>, used: CollectionId) {
+    recent.retain(|known| *known != used);
+    recent.insert(0, used);
+    recent.truncate(MOST_RECENT);
+}
+
+pub fn name_to_create<'a>(all: &[CollectionPath], typed: &'a str) -> Option<&'a str> {
+    let typed = typed.trim();
+    let is_taken = all.iter().any(
+        |path| matches!(path.names.as_slice(), [name] if is_the_same_collection_name(name, typed)),
+    );
+    (!typed.is_empty() && !is_taken).then_some(typed)
 }
 
 pub fn unavailable_destinations(
@@ -47,7 +93,9 @@ pub fn unavailable_destinations(
 mod tests {
     use pigoune_core::{Collection, CollectionId, CollectionLook, CollectionPath};
 
-    use super::{choices, path_label, unavailable_destinations};
+    use super::{
+        choices, name_to_create, path_label, recent_ahead, remember, unavailable_destinations,
+    };
 
     fn id(number: u8) -> CollectionId {
         CollectionId::parse(&format!("00000000-0000-7000-8000-{number:012}")).expect("id")
@@ -128,6 +176,56 @@ mod tests {
             labels(choices(&all, "", &[all[1].id])),
             ["Icônes", "Marques › Tech"]
         );
+    }
+
+    #[test]
+    fn a_collection_named_in_full_comes_before_the_recent_ones() {
+        let all = [
+            path(1, &["Art"]),
+            path(2, &["Départ"]),
+            path(3, &["Voyages", "art"]),
+        ];
+        let labels =
+            |found: Vec<&CollectionPath>| found.into_iter().map(path_label).collect::<Vec<_>>();
+        let (ahead, listed) = recent_ahead(choices(&all, "Art ", &[]), &[id(2)], "Art ");
+        assert_eq!(labels(ahead), ["Art", "Voyages › art", "Départ"]);
+        assert!(listed.is_empty());
+        let (ahead, listed) = recent_ahead(choices(&all, "ar", &[]), &[id(2)], "ar");
+        assert_eq!(labels(ahead), ["Départ"]);
+        assert_eq!(labels(listed), ["Art", "Voyages › art"]);
+    }
+
+    #[test]
+    fn the_last_three_collections_used_come_first_and_only_once() {
+        let all = [
+            path(1, &["Icônes"]),
+            path(2, &["Marques"]),
+            path(3, &["Papiers"]),
+            path(4, &["Voyages"]),
+        ];
+        let mut recent = Vec::new();
+        for used in [4, 1, 2, 4, 3] {
+            remember(&mut recent, id(used));
+        }
+        assert_eq!(recent, [id(3), id(4), id(2)]);
+
+        let labels =
+            |found: Vec<&CollectionPath>| found.into_iter().map(path_label).collect::<Vec<_>>();
+        let (ahead, listed) = recent_ahead(choices(&all, "", &[id(4)]), &recent, "");
+        assert_eq!(labels(ahead), ["Papiers", "Marques"]);
+        assert_eq!(labels(listed), ["Icônes"]);
+        let (ahead, listed) = recent_ahead(choices(&all, "ic", &[]), &recent, "ic");
+        assert!(ahead.is_empty());
+        assert_eq!(labels(listed), ["Icônes"]);
+    }
+
+    #[test]
+    fn a_name_already_at_the_top_is_never_offered_again() {
+        let all = [path(1, &["Icônes"]), path(2, &["Marques", "Tech"])];
+        assert_eq!(name_to_create(&all, "  "), None);
+        assert_eq!(name_to_create(&all, "ICÔNES "), None);
+        assert_eq!(name_to_create(&all, " icône"), Some("icône"));
+        assert_eq!(name_to_create(&all, "Tech"), Some("Tech"));
     }
 
     #[test]

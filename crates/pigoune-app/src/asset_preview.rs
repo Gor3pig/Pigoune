@@ -21,6 +21,14 @@ use crate::swipe_steps;
 use crate::thumbnails::{self, PreviewProblem, ThumbnailCache};
 
 const BACKGROUNDS: [&str; 5] = ["transparent", "white", "grey", "black", "checkerboard"];
+
+pub fn background_after(shown: &str) -> &'static str {
+    let next = BACKGROUNDS
+        .iter()
+        .position(|known| *known == shown)
+        .map_or(0, |index| index + 1);
+    BACKGROUNDS[next % BACKGROUNDS.len()]
+}
 const SMALLEST_RENDER_PIXELS: u32 = 256;
 const LARGEST_VECTOR_PIXELS: u32 = 4096;
 const SHARPEN_DELAY: Duration = Duration::from_millis(200);
@@ -145,6 +153,7 @@ mod imp {
         pub compare_loading: RefCell<Option<glib::JoinHandle<()>>>,
         pub compare_animation: RefCell<Option<adw::TimedAnimation>>,
         pub compare_window: RefCell<Option<(glib::WeakRef<gtk::Window>, glib::SignalHandlerId)>>,
+        pub keeps_zoom: Cell<bool>,
         pub player: RefCell<Option<AnimationPlayer>>,
         pub paused_frame: RefCell<Option<(gdk::Texture, usize)>>,
         pub on_closed: RefCell<Option<ClosedCallback>>,
@@ -491,6 +500,10 @@ impl PigouneAssetPreview {
         let shown = position.min(items.len().saturating_sub(1));
         imp.position.set(u32::try_from(shown).unwrap_or(0));
         self.show_current();
+    }
+
+    pub fn set_keeps_zoom(&self, keeps_zoom: bool) {
+        self.imp().keeps_zoom.set(keeps_zoom);
     }
 
     pub fn keep_only(&self, belonging: &HashSet<AssetId>) {
@@ -1152,8 +1165,12 @@ impl PigouneAssetPreview {
             .and_then(|thumbnails| thumbnails.remembered(asset.id()));
         let (width, height) = placeholder_size(&asset, remembered.as_ref());
         let is_vector = asset.asset().format.is_vector();
-        imp.zoom_view
-            .show_image(remembered.as_ref(), width, height, is_vector);
+        imp.zoom_view.show_next_image(
+            remembered.as_ref(),
+            (width, height),
+            is_vector,
+            imp.keeps_zoom.get(),
+        );
         imp.showing.replace(Some(asset.clone()));
         self.forget_sharpening();
         self.reset_comparison(&asset);
@@ -1248,11 +1265,11 @@ impl PigouneAssetPreview {
                     preview.show_approximation();
                 }
                 if first_view {
-                    imp.zoom_view.show_image(
-                        Some(&detailed.texture),
-                        detailed.width,
-                        detailed.height,
+                    imp.zoom_view.show_loaded_image(
+                        &detailed.texture,
+                        (detailed.width, detailed.height),
                         detailed.is_vector,
+                        imp.keeps_zoom.get(),
                     );
                 } else {
                     imp.zoom_view.replace_texture(&detailed.texture);

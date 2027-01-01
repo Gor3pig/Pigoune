@@ -75,6 +75,7 @@ mod imp {
         pub fits: Cell<bool>,
         pub zoom: Cell<f64>,
         pub center: Cell<Point>,
+        pub left_view: Cell<Option<(Size, f64, Point)>>,
         pub pointer: Cell<Option<Point>>,
         pub drag_start: Cell<Point>,
         pub dragging: Cell<bool>,
@@ -109,6 +110,7 @@ mod imp {
                 }),
                 crop_origin: Cell::new(Point { x: 0.0, y: 0.0 }),
                 framing: Cell::default(),
+                left_view: Cell::default(),
                 is_vector: Cell::default(),
                 fits: Cell::new(true),
                 zoom: Cell::new(1.0),
@@ -170,6 +172,13 @@ glib::wrapper! {
     pub struct PigouneZoomView(ObjectSubclass<imp::PigouneZoomView>)
         @extends gtk::Widget,
         @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
+}
+
+fn size_of(width: u32, height: u32) -> Size {
+    Size {
+        width: f64::from(width.max(1)),
+        height: f64::from(height.max(1)),
+    }
 }
 
 impl PigouneZoomView {
@@ -244,16 +253,75 @@ impl PigouneZoomView {
     ) {
         let imp = self.imp();
         imp.texture.replace(texture.cloned());
-        let size = Size {
-            width: f64::from(width.max(1)),
-            height: f64::from(height.max(1)),
-        };
+        let size = size_of(width, height);
         imp.image.set(size);
         imp.full.set(size);
         imp.framing.set(None);
         imp.crop_origin.set(Point { x: 0.0, y: 0.0 });
         imp.is_vector.set(is_vector);
         self.fit_to_view();
+    }
+
+    pub fn show_next_image(
+        &self,
+        texture: Option<&gdk::Texture>,
+        (width, height): (u32, u32),
+        is_vector: bool,
+        keeps_zoom: bool,
+    ) {
+        let imp = self.imp();
+        if !imp.fits.get() {
+            imp.left_view
+                .set(Some((imp.full.get(), imp.zoom.get(), imp.center.get())));
+        }
+        if !keeps_zoom {
+            imp.left_view.set(None);
+        }
+        if !self.swap_for_the_same_size(texture, (width, height), is_vector, keeps_zoom) {
+            self.show_image(texture, width, height, is_vector);
+        }
+    }
+
+    pub fn show_loaded_image(
+        &self,
+        texture: &gdk::Texture,
+        (width, height): (u32, u32),
+        is_vector: bool,
+        keeps_zoom: bool,
+    ) {
+        let imp = self.imp();
+        let left = imp.left_view.take();
+        if self.swap_for_the_same_size(Some(texture), (width, height), is_vector, keeps_zoom) {
+            return;
+        }
+        let was_fitted = imp.fits.get();
+        self.show_image(Some(texture), width, height, is_vector);
+        if let Some((size, zoom, center)) = left.filter(|_| was_fitted && keeps_zoom)
+            && size == size_of(width, height)
+        {
+            imp.fits.set(false);
+            self.apply_zoom(zoom, center);
+        }
+    }
+
+    fn swap_for_the_same_size(
+        &self,
+        texture: Option<&gdk::Texture>,
+        (width, height): (u32, u32),
+        is_vector: bool,
+        keeps_zoom: bool,
+    ) -> bool {
+        let imp = self.imp();
+        if !keeps_zoom || imp.fits.get() || imp.full.get() != size_of(width, height) {
+            return false;
+        }
+        imp.texture.replace(texture.cloned());
+        imp.is_vector.set(is_vector);
+        self.queue_draw();
+        if let Some(on_zoom_changed) = imp.on_zoom_changed.borrow().as_ref() {
+            on_zoom_changed(imp.zoom.get());
+        }
+        true
     }
 
     pub fn set_framing(&self, framing: Option<Framing>) {

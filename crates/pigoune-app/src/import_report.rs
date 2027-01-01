@@ -7,7 +7,7 @@ use pigoune_core::{ImportEnding, ImportError, ImportSummary};
 use crate::error_messages;
 
 const CLOSE_RESPONSE: &str = "close";
-const UNREADABLE_LIST_HEIGHT: i32 = 160;
+const FILE_LIST_HEIGHT: i32 = 160;
 
 pub fn needs_attention(summary: &ImportSummary) -> bool {
     summary.unsupported > 0
@@ -16,6 +16,7 @@ pub fn needs_attention(summary: &ImportSummary) -> bool {
         || summary.known_without_file > 0
         || summary.ignored_links > 0
         || summary.ignored_libraries > 0
+        || summary.ignored_eagle_libraries > 0
         || !matches!(summary.ending, ImportEnding::Completed)
 }
 
@@ -24,7 +25,11 @@ pub fn toast_text(summary: &ImportSummary, collection: Option<&str>) -> String {
     if lines.is_empty() {
         gettext("No images to import were found")
     } else {
-        lines.join(", ")
+        let outcome = lines.join(", ");
+        match left_behind_text(summary) {
+            Some(left_behind) => format!("{outcome}. {left_behind}"),
+            None => outcome,
+        }
     }
 }
 
@@ -34,6 +39,7 @@ pub fn summary_dialog(
     collection: Option<&str>,
 ) -> adw::AlertDialog {
     let mut lines = outcome_lines(summary, collection);
+    lines.extend(left_behind_text(summary));
     lines.extend(problem_lines(summary));
     if lines.is_empty() {
         lines.push(gettext("Nothing was imported."));
@@ -50,9 +56,7 @@ pub fn summary_dialog(
 
     let alert = adw::AlertDialog::new(Some(&heading(&summary.ending)), Some(&lines.join("\n")));
     alert.add_response(CLOSE_RESPONSE, &gettext("_Close"));
-    if !summary.unreadable.is_empty() {
-        alert.set_extra_child(Some(&unreadable_files_list(&summary.unreadable, chosen)));
-    }
+    alert.set_extra_child(file_lists(summary, chosen).as_ref());
     alert
 }
 
@@ -132,6 +136,11 @@ fn outcome_lines(summary: &ImportSummary, collection: Option<&str>) -> Vec<Strin
     .collect()
 }
 
+fn left_behind_text(summary: &ImportSummary) -> Option<String> {
+    (summary.from_other_libraries > 0)
+        .then(|| gettext("Tags, credits and favorites do not follow from one library to another."))
+}
+
 fn problem_lines(summary: &ImportSummary) -> Vec<String> {
     let unreadable = summary
         .unreadable
@@ -179,6 +188,14 @@ fn problem_lines(summary: &ImportSummary) -> Vec<String> {
             ),
         ),
         (
+            summary.ignored_eagle_libraries,
+            ngettext(
+                "{count} Eagle library ignored: export its images from Eagle, then import the exported folder",
+                "{count} Eagle libraries ignored: export their images from Eagle, then import the exported folders",
+                count_for_plural(summary.ignored_eagle_libraries),
+            ),
+        ),
+        (
             summary.unreadable_folders,
             ngettext(
                 "{count} folder could not be read completely: some of its files were not imported",
@@ -221,15 +238,51 @@ fn describe_interruption(error: &ImportError) -> String {
     }
 }
 
-fn unreadable_files_list(unreadable: &[PathBuf], chosen: &[PathBuf]) -> gtk::Widget {
-    let names: Vec<String> = unreadable
+fn file_lists(summary: &ImportSummary, chosen: &[PathBuf]) -> Option<gtk::Box> {
+    let lists = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .spacing(6)
+        .build();
+    if !summary.unsupported_named.is_empty() {
+        lists.append(&file_list(
+            &gettext("Show Files in Other Formats"),
+            &listed_names(&summary.unsupported_named, summary.unsupported, chosen),
+        ));
+    }
+    if !summary.unreadable.is_empty() {
+        lists.append(&file_list(
+            &gettext("Show Unreadable Files"),
+            &listed_names(&summary.unreadable, summary.unreadable.len(), chosen),
+        ));
+    }
+    lists.first_child().is_some().then_some(lists)
+}
+
+fn listed_names(named: &[PathBuf], total: usize, chosen: &[PathBuf]) -> String {
+    let mut lines: Vec<String> = named
         .iter()
         .map(|path| display_path(path, chosen))
         .collect();
+    let unnamed = total.saturating_sub(named.len());
+    if unnamed > 0 {
+        lines.push(
+            ngettext(
+                "and {count} other file",
+                "and {count} other files",
+                count_for_plural(unnamed),
+            )
+            .replace("{count}", &unnamed.to_string()),
+        );
+    }
+    lines.join("\n")
+}
+
+fn file_list(title: &str, names: &str) -> gtk::Expander {
     let list = gtk::Label::builder()
-        .label(names.join("\n"))
+        .label(names)
         .selectable(true)
         .wrap(true)
+        .wrap_mode(gtk::pango::WrapMode::WordChar)
         .xalign(0.0)
         .valign(gtk::Align::Start)
         .build();
@@ -237,13 +290,12 @@ fn unreadable_files_list(unreadable: &[PathBuf], chosen: &[PathBuf]) -> gtk::Wid
         .child(&list)
         .hscrollbar_policy(gtk::PolicyType::Never)
         .propagate_natural_height(true)
-        .max_content_height(UNREADABLE_LIST_HEIGHT)
+        .max_content_height(FILE_LIST_HEIGHT)
         .build();
     gtk::Expander::builder()
-        .label(gettext("Show Unreadable Files"))
+        .label(title)
         .child(&scrolled)
         .build()
-        .upcast()
 }
 
 fn display_path(path: &Path, chosen: &[PathBuf]) -> String {
@@ -276,7 +328,9 @@ mod tests {
 
     use pigoune_core::ImportSummary;
 
-    use super::{display_path, is_heic_path, needs_attention, problem_lines};
+    use super::{
+        display_path, is_heic_path, listed_names, needs_attention, problem_lines, toast_text,
+    };
 
     #[test]
     fn an_image_already_there_without_its_file_is_told_with_the_way_to_repair_it() {
@@ -317,6 +371,35 @@ mod tests {
         };
         assert!(needs_attention(&summary));
         assert!(problem_lines(&summary)[0].contains("Pigoune library"));
+    }
+
+    #[test]
+    fn what_stays_in_the_other_library_is_told() {
+        let mut summary = ImportSummary {
+            already_present: 2,
+            ..ImportSummary::default()
+        };
+        assert!(!toast_text(&summary, None).contains("Tags"));
+        summary.from_other_libraries = 1;
+        assert!(toast_text(&summary, None).contains(". Tags, credits"));
+        assert!(!needs_attention(&summary));
+        summary.ignored_eagle_libraries = 1;
+        assert!(needs_attention(&summary));
+        assert!(problem_lines(&summary)[0].contains("Eagle"));
+    }
+
+    #[test]
+    fn files_in_other_formats_are_named_and_the_rest_is_counted() {
+        let chosen = [PathBuf::from("/photos/Trip")];
+        let named = [
+            PathBuf::from("/photos/Trip/film.mp4"),
+            PathBuf::from("/photos/Trip/notes.odt"),
+        ];
+        assert_eq!(
+            listed_names(&named, 2, &chosen),
+            "Trip/film.mp4\nTrip/notes.odt"
+        );
+        assert!(listed_names(&named, 5, &chosen).ends_with("\nand 3 other files"));
     }
 
     #[test]

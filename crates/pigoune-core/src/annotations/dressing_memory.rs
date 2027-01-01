@@ -50,6 +50,17 @@ impl DressingMemory {
     }
 
     #[must_use]
+    pub fn follows_the_image(&self) -> bool {
+        self.matched.is_some()
+    }
+
+    #[must_use]
+    pub fn with_the_same_background(mut self) -> Self {
+        self.matched = None;
+        self
+    }
+
+    #[must_use]
     pub fn from_text(text: &str) -> Option<Self> {
         let mut memory: Self = serde_json::from_str(text).ok()?;
         memory.dressing = memory.dressing.within_limits();
@@ -99,6 +110,18 @@ mod tests {
             memory.for_image(&green),
             Dressing::new(green[3], 12, 30, 80)
         );
+    }
+
+    #[test]
+    fn a_matched_gradient_can_be_kept_as_it_is() {
+        let red = matched_gradients(&[Rgb::new(224, 27, 36)]);
+        let green = matched_gradients(&[Rgb::new(46, 160, 67)]);
+        let chosen = Dressing::new(red[3], 12, 30, 80);
+        let memory = DressingMemory::of(&chosen, &red);
+        assert!(memory.follows_the_image());
+        let kept = memory.with_the_same_background();
+        assert!(!kept.follows_the_image());
+        assert_eq!(kept.for_image(&green), chosen);
     }
 
     #[test]

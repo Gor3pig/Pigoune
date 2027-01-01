@@ -92,6 +92,12 @@ template $PigouneBackupDialog: Adw.Dialog {
               subtitle: _("Chosen with the folder");
               subtitle-selectable: true;
             }
+
+            Adw.ActionRow last_backup_row {
+              use-markup: false;
+              title: _("Last Backup");
+              subtitle: _("None recorded on this computer");
+            }
           }
 
           ListBox {

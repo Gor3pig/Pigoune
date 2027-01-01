@@ -9,8 +9,8 @@ use super::companions::{self, CompanionPicture};
 use super::import_batch::ImportBatch;
 use super::trash::forget_thumbnails;
 use super::{
-    AnnotatedError, AssetId, ImportOutcome, Library, LibraryError, clock, details_store, import,
-    layout,
+    AnnotatedError, AssetId, CollectionId, ImportOutcome, Library, LibraryError, clock,
+    details_store, import, layout,
 };
 use crate::annotations::AnnotationDocument;
 
@@ -126,7 +126,7 @@ impl Library {
         source: &Path,
         document: &AnnotationDocument,
     ) -> Result<AssetId, AnnotatedError> {
-        self.import_with_annotations_and(source, document, &[])
+        self.import_with_annotations_and(source, document, &[], None)
     }
 
     pub fn import_with_annotations_and(
@@ -134,12 +134,20 @@ impl Library {
         source: &Path,
         document: &AnnotationDocument,
         pictures: &[CompanionPicture],
+        collection: Option<CollectionId>,
     ) -> Result<AssetId, AnnotatedError> {
         let stored_document = document.to_json()?;
         let prepared = import::prepare(source)?;
+        let place = if self.ensure_target_is_usable(collection).is_ok()
+            && !self.is_already_stored(&prepared)?
+        {
+            collection
+        } else {
+            None
+        };
         let mut batch = ImportBatch::begin(&self.connection)?;
         let stored = self
-            .store_prepared(&prepared, |_| Ok(None), &mut batch)
+            .store_prepared(&prepared, |_| Ok(place), &mut batch)
             .map_err(AnnotatedError::from)
             .and_then(|outcome| {
                 if let ImportOutcome::Imported(id) = outcome

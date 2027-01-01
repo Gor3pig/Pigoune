@@ -86,9 +86,9 @@ Pigoune garde ce que le navigateur lui fournit : le fichier d’origine avec Ch
 | Sujet | Règle |
 |---|---|
 | **Formats** | SVG, PNG, JPEG, WebP, AVIF, HEIC, JPEG XL, GIF, TIFF, BMP, ICO, PSD, Krita (KRA), OpenRaster (ORA), icônes macOS (ICNS), SVG compressé (SVGZ), TGA, DDS, QOI, OpenEXR (EXR), Radiance (HDR), GIMP (XCF), PDF, EPS et Adobe Illustrator (AI). |
-| **Contrôles** | Chaque image est vérifiée avant d’être importée. Un fichier endommagé, ou qui ne peut pas être affiché, est signalé et refusé. |
+| **Contrôles** | Chaque image est vérifiée avant d’être importée. Un fichier endommagé, ou qui ne peut pas être affiché, est signalé et refusé. Les fichiers d’un autre format sont laissés de côté, et le rapport d’importation les nomme (les 100 premiers) sous **Voir les fichiers d’un autre format**. |
 | **Doublons** | Un fichier déjà présent n’est jamais copié deux fois. S’il est à la corbeille, l’importer le sort de la corbeille. |
-| **Dossiers** | Quand vous importez un dossier, il devient une collection, comme ses sous-dossiers qui contiennent des images. Les fichiers cachés, les liens symboliques et les autres bibliothèques Pigoune qui s’y trouvent sont laissés de côté. |
+| **Dossiers** | Quand vous importez un dossier, il devient une collection, comme ses sous-dossiers qui contiennent des images. Les fichiers cachés, les liens symboliques et les autres bibliothèques Pigoune qui s’y trouvent sont laissés de côté. Les bibliothèques Eagle aussi : exportez leurs images depuis Eagle, puis importez le dossier exporté. |
 
 Les photos HEIC s’affichent si le système sait les décoder. C’est toujours le cas avec le paquet Flatpak et l’AppImage.
 
@@ -149,14 +149,14 @@ Faites ensuite un clic droit dessus pour y créer une sous-collection, la renomm
 
 | Pour… | Faites ceci |
 |---|---|
-| **Déplacer** des éléments dans une collection | Glissez-les dessus depuis la grille, ou, dans une collection, utilisez **Déplacer vers une collection…** dans le menu du clic droit. |
-| **Ajouter** des éléments sans les retirer de leur place | Maintenez <kbd>Ctrl</kbd> pendant le glisser, ou utilisez **Ajouter à une collection…** dans le menu du clic droit. |
+| **Déplacer** des éléments dans une collection | Glissez-les dessus depuis la grille, ou utilisez **Déplacer vers une collection…** dans le menu du clic droit, depuis **Tout**, **Non classés** ou une collection. |
+| **Ajouter** des éléments sans les retirer de leur place | Maintenez <kbd>Ctrl</kbd> pendant le glisser, ou utilisez **Ajouter à une collection…** dans le menu du clic droit. Les dernières collections utilisées viennent en tête, et taper un nouveau nom propose de créer la collection avec ces éléments dedans. |
 | **Retirer** des éléments de la collection affichée | Utilisez **Retirer de la collection « … »** dans le menu du clic droit, qui affiche le nom de la collection. |
 | **Retirer** des éléments de toutes les collections | Utilisez **Retirer de toutes les collections** dans le menu du clic droit, ou glissez-les sur **Non classés**. |
 
 Un élément peut appartenir à plusieurs collections. Le retirer de l’une le garde dans la bibliothèque et dans ses autres collections.
 
-Quand vous glissez un élément depuis **Tout** sur une collection, il quitte toutes ses autres collections : maintenez <kbd>Ctrl</kbd> pour les garder. Quand vous le glissez depuis une collection, il ne quitte que celle-ci. Depuis **Favoris**, un tag, une collection dynamique ou une recherche étendue à **Partout**, le glisser l’ajoute seulement à la nouvelle collection.
+Quand vous déplacez un élément depuis **Tout** vers une collection, il quitte toutes ses autres collections : maintenez <kbd>Ctrl</kbd> pour les garder. Quand vous le glissez depuis une collection, il ne quitte que celle-ci. Depuis **Favoris**, un tag, une collection dynamique ou une recherche étendue à **Partout**, le glisser l’ajoute seulement à la nouvelle collection.
 
 Pendant le glisser, le pointeur indique ce que vous faites : une flèche simple pour un déplacement, un **+** pour un ajout. Il change dès que vous appuyez sur <kbd>Ctrl</kbd> ou le relâchez.
 
@@ -458,6 +458,8 @@ Parcourez les éléments en grille, en mosaïque ou en liste, puis ouvrez l’ap
 
 - **Taille** : changez la taille des vignettes avec le curseur ou les boutons - et + au-dessus de la grille (seuls les boutons restent quand la fenêtre n’est pas assez large), avec <kbd>Ctrl</kbd>+<kbd>+</kbd> et <kbd>Ctrl</kbd>+<kbd>-</kbd>, ou en tournant la molette de la souris avec <kbd>Ctrl</kbd> enfoncée. Le curseur fixe la taille minimale : les vignettes grandissent légèrement pour que chaque rangée occupe toute la largeur de la fenêtre.
 - **Tri** : le bouton de tri ordonne la grille par date d’ajout, nom, type, dimensions, poids, date de création, date de modification, tags, collections ou favori. **Ordre inverse**, dans le même menu, classe dans l’autre sens.
+- **Noms** : un nom trop long est coupé au milieu, pour que son début et sa fin restent visibles.
+- **Place** : quand vous revenez dans une vue, Pigoune retrouve l’endroit où vous l’aviez laissée, tant que rien n’est cherché ni filtré et que l’ordre est le même.
 - **Animations** : les GIF, PNG et WebP animés s’animent au survol, sauf si votre système est réglé pour réduire les animations.
 
 ### La mosaïque
@@ -501,13 +503,14 @@ Appuyez sur <kbd>Espace</kbd> ou double-cliquez sur un élément pour ouvrir l�
 | **Ajuster à la fenêtre** | Appuyez sur <kbd>0</kbd>. |
 | **Voir la taille réelle** | Appuyez sur <kbd>1</kbd>. |
 | **Déplacer une image zoomée** | Faites-la glisser pour en examiner n’importe quelle partie, ou utilisez <kbd>Maj</kbd> et les flèches. |
-| **Changer le fond** | Utilisez le bouton **Fond** de la barre du haut. |
+| **Changer le fond** | Utilisez le bouton **Fond** de la barre du haut. Vous pouvez aussi donner un raccourci à **Fond suivant derrière les images** dans les préférences. |
 
 #### Passer d’un élément à l’autre
 
 - Utilisez les flèches du clavier, les boutons fléchés qui apparaissent quand vous bougez la souris, ou un balayage à deux doigts. <kbd>Début</kbd> et <kbd>Fin</kbd> mènent au premier et au dernier élément.
 - Une bande de vignettes en bas montre les éléments voisins : cliquez sur l’une d’elles pour l’afficher. Elle est masquée en plein écran et dans les fenêtres étroites. Désactivez-la avec **Afficher la bande de vignettes** dans le menu du zoom.
 - Appuyez sur <kbd>F11</kbd>, ou choisissez **Plein écran** dans le menu du zoom, pour occuper tout l’écran. La barre du haut revient quand vous bougez la souris ou appuyez sur <kbd>Tab</kbd>, et <kbd>Échap</kbd> quitte le plein écran.
+- Quand vous parcourez plusieurs images sélectionnées de mêmes dimensions, le zoom et l’endroit regardé sont gardés de l’une à l’autre, pour comparer le même détail.
 
 #### Agir sur l’élément
 
@@ -558,7 +561,7 @@ Glissez des éléments depuis la grille vers n’importe quelle application : u
 
 Avec beaucoup d’éléments lourds, ou sur un disque lent, le pointeur peut montrer que Pigoune prépare les copies : gardez le bouton appuyé jusqu’à ce qu’il change, puis déposez.
 
-Vous pouvez aussi copier des éléments : appuyez sur <kbd>Ctrl</kbd>+<kbd>C</kbd>, puis collez-les dans l’autre application.
+Vous pouvez aussi copier des éléments : appuyez sur <kbd>Ctrl</kbd>+<kbd>C</kbd>, puis collez-les dans l’autre application. Un petit dessin SVG est copié comme une image d’au moins 512 pixels, pour rester net.
 
 <details>
 <summary>Si un pointeur de déplacement apparaît</summary>
@@ -814,7 +817,7 @@ Une nouvelle image s’ouvre sans habillage, et une image enregistrée avec un h
 
 <img src="../../data/screenshots/17.png" alt="Deux captures dans des cadres de fenêtre, en éventail sur un fond bleu et violet, avec une flèche qui va de l’une à l’autre, deux étapes numérotées, une adresse floutée et une légende dans la marge" width="720">
 
-- **Styles** : **Sobre**, **Tutoriel** et **Annonce** règlent tout d’un coup. Le bouton **+** enregistre les réglages du moment sous le nom de votre choix, jusqu’à 12 styles, et la croix à côté de ce nom supprime le style. **Surprends-moi** essaie une autre allure ; **Annuler** rend la précédente.
+- **Styles** : **Sobre**, **Tutoriel** et **Annonce** règlent tout d’un coup. Le bouton **+** enregistre les réglages du moment sous le nom de votre choix, jusqu’à 12 styles, et la croix à côté de ce nom supprime le style. Quand le fond suit les couleurs de l’image, **Garder ce fond, quelles que soient les couleurs de l’image** l’enregistre tel quel. **Surprends-moi** essaie une autre allure ; **Annuler** rend la précédente.
 - **Fond** : **Assorti** propose six dégradés tirés des couleurs de votre image, **Image** utilise une image de votre bibliothèque, **Couleur** propose des couleurs unies ou un fond transparent, et **Flou** reprend votre image, agrandie et floutée, sans les annotations que vous y avez ajoutées. Ce que vous avez masqué avec **Flou** ou **Pixelisation** reste masqué, mais une forme pleine est laissée de côté comme les autres annotations : si vous vous en êtes servi pour cacher quelque chose, choisissez un autre fond.
 - **Cadre** ouvre un menu de 33 cadres avec leur aperçu : **Fenêtres** (fenêtre, navigateur, éditeur de code, lecteur vidéo…), **Appareils** (ordinateur portable, tablette, téléphone, télévision rétro, console de poche…), **Papier et objets** (photo instantanée, carnet, tableau de liège, ardoise…) et **Effets** (verre, pile de cartes, néon, bande dessinée…). Une coche marque celui qui est choisi. Le menu reste ouvert pendant que vous essayez ; au clavier, les flèches passent d’un cadre à l’autre et <kbd>Tab</kbd> ferme le menu et passe au réglage suivant. Le cadre se place autour de l’image et ne la recouvre pas ; la tablette, le téléphone et la télévision arrondissent seulement ses coins. La console place ses boutons sur les côtés d’une image large et sous une image haute.
 - **Marge**, **Coins arrondis** et **Ombre** suivent la taille de l’image : une petite et une grande capture ont ainsi la même allure. Certains cadres, comme le téléphone ou le timbre, fixent eux-mêmes les coins : **Coins arrondis** est alors grisé.
@@ -911,7 +914,7 @@ Pigoune en tient compte :
 
 ### Garder le résultat
 
-- **Enregistrer** ajoute l’image annotée à votre bibliothèque sous un nom qui reprend la date, avec le tag `capture`, et l’affiche sélectionnée. Une image déjà présente dans la bibliothèque est refusée, et le message nomme l’élément existant.
+- **Enregistrer** ajoute l’image annotée à votre bibliothèque sous un nom qui reprend la date, avec le tag `capture`, et l’affiche sélectionnée. Si une collection est ouverte, la capture y est rangée et le message la nomme. Une image déjà présente dans la bibliothèque est refusée, et le message nomme l’élément existant.
 - Le menu à côté d’**Enregistrer** copie l’image annotée dans le presse-papiers (<kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>C</kbd>) ou l’exporte en PNG (<kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>E</kbd>). Le nom proposé pour le PNG est celui de la ressource suivi de « (annoté) » : l’export ne prend donc jamais le nom de votre original. Une capture pas encore enregistrée est nommée avec sa date et son heure.
 - Si vous revenez en arrière sans enregistrer, Pigoune vous demande d’abord quoi faire : enregistrer, abandonner ou rester dans l’éditeur. Il le demande aussi si vous n’avez rien dessiné sur la capture.
 - Si Pigoune se ferme pendant que vous annotez une capture, la capture est gardée en brouillon, et Pigoune propose de la reprendre la prochaine fois qu’une bibliothèque s’ouvre. Les annotations non enregistrées d’une image de votre bibliothèque sont gardées à part de la même façon si Pigoune s’arrête brusquement : il les propose à la prochaine ouverture de la bibliothèque, ou quand vous annotez de nouveau cette image, et la bibliothèque ne change pas tant que vous n’enregistrez pas.
@@ -1001,6 +1004,8 @@ L’archive contient les images d’origine : ce que vous avez caché avec une 
 2. Activez **Inclure la corbeille** pour garder aussi les éléments de la corbeille (désactivé au départ).
 3. Laissez **Vérifier l’archive après sa création** activé pour que Pigoune relise l’archive et s’assure qu’elle est intacte. Cela prend un peu plus de temps.
 4. Cliquez sur **Sauvegarder**. Une barre montre la progression, et vous pouvez annuler. La dernière page donne le nombre de fichiers et le poids, et **Afficher dans Fichiers** ouvre le dossier. Elle indique aussi combien d’éléments n’ont pas de fichier lisible et ne sont pas dans l’archive, s’il y en a : voir [Vérifier la santé de la bibliothèque](#vérifier-la-santé-de-la-bibliothèque).
+
+**Dernière sauvegarde** donne la date de la dernière sauvegarde de cette bibliothèque faite sur cet ordinateur.
 
 Pigoune ne se ferme pas pendant une sauvegarde ou une restauration : attendez qu’elle se termine ou annulez-la d’abord.
 
@@ -1242,6 +1247,8 @@ Appuyez sur <kbd>Ctrl</kbd>+<kbd>?</kbd> pour voir les raccourcis de Pigoune. La
 | Action | Raccourci |
 |---|---|
 | Rechercher | <kbd>Ctrl</kbd>+<kbd>F</kbd> |
+| Depuis le champ de recherche, aller au premier résultat | <kbd>Entrée</kbd> |
+| Aller à une collection ou à un tag | <kbd>Ctrl</kbd>+<kbd>G</kbd> |
 | Aperçu détaillé | <kbd>Espace</kbd> ou <kbd>Entrée</kbd> |
 | Tout sélectionner / tout désélectionner | <kbd>Ctrl</kbd>+<kbd>A</kbd> / <kbd>Échap</kbd> |
 | Copier | <kbd>Ctrl</kbd>+<kbd>C</kbd> |
@@ -1257,7 +1264,7 @@ Appuyez sur <kbd>Ctrl</kbd>+<kbd>?</kbd> pour voir les raccourcis de Pigoune. La
 | Ajouter aux favoris ou en retirer | <kbd>Ctrl</kbd>+<kbd>D</kbd> |
 | Ajouter un tag | <kbd>Ctrl</kbd>+<kbd>T</kbd> |
 | Ajouter à une collection | <kbd>Ctrl</kbd>+<kbd>K</kbd> |
-| Déplacer vers une autre collection (depuis une collection) | <kbd>Ctrl</kbd>+<kbd>M</kbd> |
+| Déplacer vers une collection (depuis **Tout**, **Non classés** ou une collection) | <kbd>Ctrl</kbd>+<kbd>M</kbd> |
 | Mettre à la corbeille | <kbd>Suppr</kbd> |
 
 ### Barre latérale

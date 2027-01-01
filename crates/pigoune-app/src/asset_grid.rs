@@ -58,6 +58,8 @@ pub mod mosaic_tests;
 
 pub const MENU_KEYS: &str = "<Shift>F10|Menu";
 
+type Returning = (gtk::Adjustment, [glib::SignalHandlerId; 2]);
+
 mod imp {
     use std::cell::{Cell, RefCell};
     use std::rc::Rc;
@@ -66,7 +68,7 @@ mod imp {
     use adw::subclass::prelude::*;
     use gtk::{gio, glib};
 
-    use super::{DEFAULT_TILE_SIZE, LARGEST_TILE_SIZE, SMALLEST_TILE_SIZE};
+    use super::{DEFAULT_TILE_SIZE, LARGEST_TILE_SIZE, Returning, SMALLEST_TILE_SIZE};
     use crate::asset_object::PigouneAssetObject;
     use crate::asset_sort::{SortCriterion, SortOrder};
     use crate::thumbnails::ThumbnailCache;
@@ -135,6 +137,8 @@ mod imp {
         pub sort_order: Rc<Cell<SortOrder>>,
         pub sorter: RefCell<Option<gtk::CustomSorter>>,
         pub assets: gio::ListStore,
+        pub returning: RefCell<Option<Returning>>,
+        pub returning_turn: Cell<u32>,
         pub thumbnails: Rc<ThumbnailCache>,
         pub export_copies: RefCell<Option<super::ExportCopies>>,
         pub drag_files: RefCell<crate::drag_files::DragFiles>,
@@ -156,6 +160,8 @@ mod imp {
     impl Default for PigouneAssetGrid {
         fn default() -> Self {
             Self {
+                returning: RefCell::default(),
+                returning_turn: Cell::default(),
                 scrolled_window: TemplateChild::default(),
                 grid_view: TemplateChild::default(),
                 view_stack: TemplateChild::default(),
@@ -335,6 +341,7 @@ mod imp {
             grid.lasso_only_from_empty_space();
             grid.follow_visible_width();
             grid.refocus_after_the_menu();
+            grid.let_go_of_the_place_by_hand();
         }
     }
 
@@ -753,6 +760,7 @@ impl PigouneAssetGrid {
                 .is_some_and(|asset| asset.id() == id)
         });
         if let Some(position) = position {
+            self.stop_returning();
             self.scroll_to_row(position, gtk::ListScrollFlags::FOCUS);
         }
     }
@@ -823,6 +831,10 @@ impl PigouneAssetGrid {
         } else {
             self.scroll_to_row(chosen.minimum(), gtk::ListScrollFlags::FOCUS);
         }
+    }
+
+    pub fn first_asset(&self) -> Option<PigouneAssetObject> {
+        self.selection()?.item(0).and_downcast()
     }
 
     pub fn count(&self) -> usize {

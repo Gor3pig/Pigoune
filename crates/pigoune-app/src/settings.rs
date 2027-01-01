@@ -13,6 +13,7 @@ pub const WINDOW_HEIGHT: &str = "window-height";
 pub const WINDOW_MAXIMIZED: &str = "window-maximized";
 pub const THUMBNAIL_SIZE: &str = "thumbnail-size";
 pub const SHOW_DETAILS: &str = "show-details";
+pub const LAST_BACKUPS: &str = "last-backups";
 pub const SORT_CRITERION: &str = "sort-criterion";
 pub const SORT_REVERSED: &str = "sort-reversed";
 pub const VIEW_MODE: &str = "view-mode";

@@ -2,11 +2,11 @@ use adw::prelude::*;
 use gtk::glib::translate::IntoGlib;
 use gtk::subclass::prelude::*;
 use gtk::{gdk, glib};
-use pigoune_core::AssetId;
 use pigoune_core::annotations::{
     AnnotationDocument, Background, CanvasFormat, CaptureFrame, CaptureLayout, Crop, Dressing,
-    DressingStyle, Geometry, Options, Rect, Shape, definition,
+    DressingStyle, Geometry, Options, Rect, Shape, definition, matched_gradients,
 };
+use pigoune_core::{AssetId, Rgb};
 
 use super::{PictureUse, PigouneEditor};
 use crate::backdrop_panel::{BackdropChange, BackdropEvent, BackdropPanel, COLORS};
@@ -91,6 +91,7 @@ pub fn every_backdrop_test() {
     a_layout_asks_for_a_second_capture_then_shows_it();
     a_style_or_a_surprise_changes_everything_at_once_and_one_undo_takes_it_back();
     a_kept_style_is_offered_again_until_it_is_deleted();
+    a_style_can_keep_its_background_whatever_the_image();
     a_fan_stays_open_while_annotating_and_lies_flat_to_crop();
     a_text_is_typed_straight_over_a_fan();
     every_frame_is_offered_and_can_be_undone();
@@ -276,7 +277,7 @@ fn a_kept_style_is_offered_again_until_it_is_deleted() {
     editor.choose_tool(EditorTool::Backdrop);
     choose_frame(&editor, CaptureFrame::Window);
     let kept = dressing(&editor);
-    editor.keep_style("My blog");
+    editor.keep_style("My blog", false);
     let offered = || panel_does(&editor, |panel| panel.styles().buttons());
     assert_eq!(offered().len(), 5);
     offered()[0].emit_clicked();
@@ -294,6 +295,40 @@ fn a_kept_style_is_offered_again_until_it_is_deleted() {
     );
     next.change_styles(|styles| styles.forget("My blog"));
     assert_eq!(panel_does(&next, |panel| panel.styles().buttons()).len(), 4);
+}
+
+fn a_style_can_keep_its_background_whatever_the_image() {
+    let settings = crate::settings::load_in_memory();
+    let colored = |editor: &PigouneEditor, color| {
+        let gradients = matched_gradients(&[color]);
+        editor.imp().matched_gradients.replace(Some(gradients));
+    };
+    let editor = editor();
+    colored(&editor, Rgb::new(46, 160, 67));
+    editor.bind_settings(&settings);
+    editor.choose_tool(EditorTool::Backdrop);
+    let green = dressing(&editor).expect("a backdrop").background;
+    editor.keep_style("Follows", false);
+    editor.keep_style("Stays", true);
+    let next: PigouneEditor = glib::Object::new();
+    next.open_item(
+        asset(),
+        &picture([224, 27, 36]),
+        AnnotationDocument::default(),
+    );
+    colored(&next, Rgb::new(224, 27, 36));
+    next.bind_settings(&settings);
+    next.choose_tool(EditorTool::Backdrop);
+    let mine = panel_does(&next, |panel| panel.styles().buttons());
+    assert_eq!(mine.len(), 6);
+    let chosen: Vec<bool> = mine[3..5]
+        .iter()
+        .map(|style| {
+            style.emit_clicked();
+            dressing(&next).expect("a backdrop").background == green
+        })
+        .collect();
+    assert_eq!(chosen.iter().filter(|stays| **stays).count(), 1);
 }
 
 fn a_fan_stays_open_while_annotating_and_lies_flat_to_crop() {

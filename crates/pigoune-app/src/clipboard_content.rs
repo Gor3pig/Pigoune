@@ -10,6 +10,7 @@ use crate::picture_provider::offered_picture_of;
 use crate::thumbnails;
 
 const PAGE_PICTURE_PIXELS: u32 = 2048;
+const SMALLEST_DRAWING_PICTURE: u32 = 512;
 const SVG_MIME_TYPE: &str = "image/svg+xml";
 
 pub async fn picture_for(copies: &[PathBuf]) -> Option<gdk::Texture> {
@@ -21,10 +22,20 @@ pub async fn picture_for(copies: &[PathBuf]) -> Option<gdk::Texture> {
         return Some(image.texture);
     }
     let drawing = single.clone();
-    gio::spawn_blocking(move || gdk::Texture::from_filename(drawing).ok())
+    let natural = gio::spawn_blocking(move || gdk::Texture::from_filename(drawing).ok())
         .await
         .ok()
-        .flatten()
+        .flatten()?;
+    if !is_small(&natural) {
+        return Some(natural);
+    }
+    let enlarged = thumbnails::load_detailed(single, SMALLEST_DRAWING_PICTURE).await;
+    Some(enlarged.map_or(natural, |image| image.texture))
+}
+
+fn is_small(picture: &gdk::Texture) -> bool {
+    let longest = picture.width().max(picture.height());
+    u32::try_from(longest).is_ok_and(|longest| longest < SMALLEST_DRAWING_PICTURE)
 }
 
 pub fn provider(
@@ -113,6 +124,24 @@ mod tests {
 
         assert!(formats.contain_mime_type(crate::picture_provider::PNG_MIME_TYPE));
         assert!(formats.contains_type(gtk::gdk::Texture::static_type()));
+    }
+
+    #[test]
+    fn a_small_drawing_is_copied_at_a_useful_size_and_a_large_one_as_it_is() {
+        let small = picture_of(&fixture("dark-circle.svg")).expect("the drawing is read");
+        assert_eq!(small.width().max(small.height()), 512);
+
+        let folder = std::env::temp_dir().join(format!("pigoune-large-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("a scratch folder");
+        let file = folder.join("large.svg");
+        std::fs::write(
+            &file,
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="900" height="300"><rect width="900" height="300" fill="#f00"/></svg>"##,
+        )
+        .expect("a drawing");
+        let large = picture_of(&file).expect("the drawing is read");
+        std::fs::remove_dir_all(&folder).expect("removed");
+        assert_eq!((large.width(), large.height()), (900, 300));
     }
 
     #[test]

@@ -59,19 +59,26 @@ impl Library {
         name: &str,
         parent: Option<CollectionId>,
     ) -> Result<CollectionId, CollectionError> {
-        let id = CollectionId::generate();
-        self.apply_collection_command(&CollectionCommand::Create {
-            collection: Collection {
-                id,
-                name: name.to_owned(),
-                parent,
-                position: next_position(&self.connection, parent)?,
-                created_at_unix_ms: clock::now_unix_ms(),
-                look: CollectionLook::default(),
-                skip_duplicates: false,
-            },
-        })?;
+        let collection = self.collection_to_create(name, parent)?;
+        let id = collection.id;
+        self.apply_collection_command(&CollectionCommand::Create { collection })?;
         Ok(id)
+    }
+
+    pub fn collection_to_create(
+        &self,
+        name: &str,
+        parent: Option<CollectionId>,
+    ) -> Result<Collection, LibraryError> {
+        Ok(Collection {
+            id: CollectionId::generate(),
+            name: name.to_owned(),
+            parent,
+            position: next_position(&self.connection, parent)?,
+            created_at_unix_ms: clock::now_unix_ms(),
+            look: CollectionLook::default(),
+            skip_duplicates: false,
+        })
     }
 
     pub fn collection(&self, id: CollectionId) -> Result<Option<Collection>, LibraryError> {
@@ -306,6 +313,11 @@ pub fn find_child_named(
         }
     }
     Ok(None)
+}
+
+#[must_use]
+pub fn is_the_same_collection_name(name: &str, other: &str) -> bool {
+    comparable_name(name) == comparable_name(other)
 }
 
 pub fn comparable_name(name: &str) -> String {

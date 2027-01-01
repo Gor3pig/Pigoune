@@ -144,7 +144,8 @@ impl BackdropStyles {
 pub fn ask_for_a_name(
     parent: &impl IsA<gtk::Widget>,
     styles: SavedStyles,
-    keep: impl Fn(&str) + 'static,
+    follows_the_image: bool,
+    keep: impl Fn(&str, bool) + 'static,
 ) -> adw::AlertDialog {
     let question = adw::AlertDialog::new(
         Some(&gettext("Save as a Style")),
@@ -160,7 +161,20 @@ pub fn ask_for_a_name(
     entry.update_property(&[gtk::accessible::Property::Label(&gettext(
         "Name of the Style",
     ))]);
-    question.set_extra_child(Some(&entry));
+    let same_background = gtk::CheckButton::with_label(&gettext(
+        "Keep this background, whatever the colors of the image",
+    ));
+    same_background.set_visible(follows_the_image);
+    if let Some(label) = same_background.last_child().and_downcast::<gtk::Label>() {
+        label.set_wrap(true);
+    }
+    let fields = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .spacing(12)
+        .build();
+    fields.append(&entry);
+    fields.append(&same_background);
+    question.set_extra_child(Some(&fields));
     question.add_response(CANCEL, &gettext("_Cancel"));
     question.add_response(KEEP, &gettext("_Save"));
     question.set_response_appearance(KEEP, adw::ResponseAppearance::Suggested);
@@ -189,7 +203,9 @@ pub fn ask_for_a_name(
         glib::clone!(
             #[weak]
             entry,
-            move |_, _| keep(&entry.text())
+            #[weak]
+            same_background,
+            move |_, _| keep(&entry.text(), same_background.is_active())
         ),
     );
     question.present(Some(parent));

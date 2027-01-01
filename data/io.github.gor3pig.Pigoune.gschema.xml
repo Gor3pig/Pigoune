@@ -17,6 +17,11 @@
       <summary>Number of recent libraries</summary>
       <description>How many recent libraries the main menu and the welcome page offer. 0 turns the list off.</description>
     </key>
+    <key name="last-backups" type="a{sx}">
+      <default>{}</default>
+      <summary>Last backups</summary>
+      <description>When each library was last backed up, by library path, in milliseconds since 1970.</description>
+    </key>
     <key name="window-width" type="i">
       <default>1100</default>
       <summary>Window width</summary>

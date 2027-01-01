@@ -7,7 +7,8 @@ use pigoune_core::annotations::{
     Options, Rect, Shape,
 };
 use pigoune_core::{
-    AnnotatedError, AssetCommand, AssetId, AssetView, ImportOutcome, Library, TagCommand, TextField,
+    AnnotatedError, AssetCommand, AssetId, AssetView, CollectionCommand, ImportOutcome, Library,
+    TagCommand, TextField,
 };
 use rusqlite::Connection;
 use tempfile::TempDir;
@@ -349,6 +350,56 @@ fn a_new_capture_is_imported_with_its_document_in_one_call() {
     );
     assert_eq!(fixture.files_on_disk().len(), 1);
     assert_eq!(fixture.problems(), 0);
+}
+
+#[test]
+fn a_new_capture_goes_into_the_open_collection_and_a_known_one_stays_where_it_is() {
+    let mut fixture = Fixture::new();
+    let open = fixture
+        .library
+        .create_collection("Notes", None)
+        .expect("created");
+    let known = fixture.import("a.png", 1);
+    let capture = fixture.png("capture.png", 7);
+    let again = fixture.png("b.png", 1);
+    let document = document_with_a_blur(1.0);
+
+    let id = fixture
+        .library
+        .import_with_annotations_and(&capture, &document, &[], Some(open))
+        .expect("imported");
+    let refused = fixture
+        .library
+        .import_with_annotations_and(&again, &document, &[], Some(open));
+
+    assert!(matches!(refused, Err(AnnotatedError::AlreadyPresent(found)) if found == known));
+    let held = fixture
+        .library
+        .collections_held_by(&[id, known])
+        .expect("read");
+    assert_eq!(held.get(&id), Some(&vec![open]));
+    assert!(held.get(&known).is_none_or(Vec::is_empty));
+}
+
+#[test]
+fn a_capture_is_kept_even_when_its_collection_is_gone() {
+    let mut fixture = Fixture::new();
+    let gone = fixture
+        .library
+        .create_collection("Notes", None)
+        .expect("created");
+    fixture
+        .library
+        .apply_collection_command(&CollectionCommand::Trash { id: gone })
+        .expect("trashed");
+    let capture = fixture.png("capture.png", 7);
+
+    fixture
+        .library
+        .import_with_annotations_and(&capture, &document_with_a_blur(1.0), &[], Some(gone))
+        .expect("imported");
+
+    assert_eq!(fixture.asset_count(), 1);
 }
 
 #[test]

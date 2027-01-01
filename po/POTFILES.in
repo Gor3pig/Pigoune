@@ -72,6 +72,7 @@ crates/pigoune-app/src/tag_cloud.rs
 crates/pigoune-app/src/collection_places.rs
 crates/pigoune-app/src/color_chips.rs
 crates/pigoune-app/src/collection_chooser.rs
+crates/pigoune-app/src/place_chooser.rs
 crates/pigoune-app/src/undo_message.rs
 crates/pigoune-app/src/grid_header.rs
 crates/pigoune-app/src/drop_message.rs

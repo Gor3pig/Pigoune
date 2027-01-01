@@ -5,11 +5,12 @@ use rusqlite::Connection;
 
 use super::import::{self, ImportOutcome, PreparedFile};
 use super::import_batch::ImportBatch;
-use super::import_plan::{ImportPlan, PlannedFile};
+use super::import_plan::{ImportPlan, PlannedFile, comes_from_a_library};
 use super::{AssetId, CollectionId, ImportError, Library, LibraryError, collection};
 
 pub const LARGE_FILE_BYTES: u64 = 50_000_000;
 pub const MOST_CHECKED_AT_ONCE: usize = 4;
+const MOST_UNSUPPORTED_NAMED: usize = 100;
 const MOST_PIXELS_AT_ONCE: u64 = 100_000_000;
 const MOST_BYTES_AT_ONCE: u64 = 200_000_000;
 
@@ -43,10 +44,13 @@ pub struct ImportSummary {
     pub restored_from_trash: usize,
     pub known_without_file: usize,
     pub unsupported: usize,
+    pub unsupported_named: Vec<PathBuf>,
     pub unreadable: Vec<PathBuf>,
     pub unreadable_folders: usize,
     pub ignored_links: usize,
     pub ignored_libraries: usize,
+    pub ignored_eagle_libraries: usize,
+    pub from_other_libraries: usize,
     pub ending: ImportEnding,
 }
 
@@ -58,6 +62,7 @@ struct SavedSummary {
     already_present: usize,
     added_to_collection: usize,
     restored_from_trash: usize,
+    from_other_libraries: usize,
 }
 
 impl ImportSummary {
@@ -69,6 +74,7 @@ impl ImportSummary {
             already_present: self.already_present,
             added_to_collection: self.added_to_collection,
             restored_from_trash: self.restored_from_trash,
+            from_other_libraries: self.from_other_libraries,
         }
     }
 
@@ -79,6 +85,7 @@ impl ImportSummary {
         self.already_present = saved.already_present;
         self.added_to_collection = saved.added_to_collection;
         self.restored_from_trash = saved.restored_from_trash;
+        self.from_other_libraries = saved.from_other_libraries;
     }
 
     fn record(&mut self, result: Result<(ImportOutcome, u64), ImportError>) -> Option<ImportError> {
@@ -101,7 +108,12 @@ impl ImportSummary {
                 self.restored_from_trash += 1;
                 self.already_known.push(id);
             }
-            Err(ImportError::UnsupportedFormat(_)) => self.unsupported += 1,
+            Err(ImportError::UnsupportedFormat(path)) => {
+                self.unsupported += 1;
+                if self.unsupported_named.len() < MOST_UNSUPPORTED_NAMED {
+                    self.unsupported_named.push(path);
+                }
+            }
             Err(ImportError::Unreadable(path)) => self.unreadable.push(path),
             Err(serious) => return Some(serious),
         }
@@ -207,6 +219,7 @@ impl Library {
             unreadable_folders: plan.unreadable_folders,
             ignored_links: plan.ignored_links,
             ignored_libraries: plan.ignored_libraries,
+            ignored_eagle_libraries: plan.ignored_eagle_libraries,
             ..ImportSummary::default()
         };
         let mut folders = FolderCollections::new(target);
@@ -221,6 +234,11 @@ impl Library {
             }
             let checked = upcoming.next(self, &plan.files[done..], &mut are_intact);
             let result = self.import_checked(file, checked, &mut folders, &mut batch);
+            if matches!(result, Ok((ImportOutcome::Imported(_), _)))
+                && comes_from_a_library(&file.source)
+            {
+                summary.from_other_libraries += 1;
+            }
             if let Some(serious) = summary.record(result) {
                 summary.ending = ImportEnding::Interrupted(serious);
                 break;

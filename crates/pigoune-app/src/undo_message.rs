@@ -321,14 +321,7 @@ fn describe_collection(
     outcome: Outcome,
 ) -> Option<String> {
     let text = match command {
-        CollectionCommand::Create { collection } => named(
-            &pick(
-                outcome,
-                || gettext("Creating the collection “{name}” undone"),
-                || gettext("Creating the collection “{name}” redone"),
-            ),
-            &collection.name,
-        ),
+        CollectionCommand::Create { collection } => created_text(&collection.name, outcome),
         CollectionCommand::Delete { .. } => return None,
         CollectionCommand::Restyle { id, .. } => named(
             &pick(
@@ -420,6 +413,17 @@ fn describe_collection(
     Some(text)
 }
 
+fn created_text(name: &str, outcome: Outcome) -> String {
+    named(
+        &pick(
+            outcome,
+            || gettext("Creating the collection “{name}” undone"),
+            || gettext("Creating the collection “{name}” redone"),
+        ),
+        name,
+    )
+}
+
 fn moved_text(count: usize, outcome: Outcome) -> String {
     counted(
         count,
@@ -469,6 +473,11 @@ fn describe_arrangement(
                 },
             ),
         ));
+    }
+    if let CollectionCommand::Batch(commands) = command
+        && let Some(CollectionCommand::Create { collection }) = commands.first()
+    {
+        return Some(created_text(&collection.name, outcome));
     }
     if let Some((count, target)) = moved_into(command) {
         return Some(named(

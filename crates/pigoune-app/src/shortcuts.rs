@@ -14,7 +14,7 @@ pub struct Customizable {
     pub locked: bool,
 }
 
-pub const CUSTOMIZABLE: [Customizable; 35] = [
+pub const CUSTOMIZABLE: [Customizable; 37] = [
     Customizable {
         action: "win.create-library",
         defaults: &["<Control>n"],
@@ -86,6 +86,11 @@ pub const CUSTOMIZABLE: [Customizable; 35] = [
         locked: false,
     },
     Customizable {
+        action: "win.go-to",
+        defaults: &["<Control>g"],
+        locked: false,
+    },
+    Customizable {
         action: "win.undo",
         defaults: &["<Control>z"],
         locked: true,
@@ -134,6 +139,11 @@ pub const CUSTOMIZABLE: [Customizable; 35] = [
         action: "app.quit",
         defaults: &["<Control>q"],
         locked: true,
+    },
+    Customizable {
+        action: "win.next-background",
+        defaults: &[],
+        locked: false,
     },
     Customizable {
         action: "win.import-folder",
@@ -314,6 +324,7 @@ pub fn label(action: &str) -> String {
         "win.add-tag" => gettext("Add a Tag"),
         "win.add-to-collection" => gettext("Add to a Collection"),
         "win.move-to-collection" => gettext("Move to a Collection"),
+        "win.go-to" => gettext("Go to a Collection or a Tag"),
         "win.undo" => gettext("Undo"),
         "win.redo" => gettext("Redo"),
         "win.enlarge-thumbnails" => gettext("Enlarge Thumbnails"),
@@ -324,6 +335,7 @@ pub fn label(action: &str) -> String {
         "win.preferences" => gettext("Preferences"),
         "app.help" => gettext("Help"),
         "app.quit" => gettext("Quit"),
+        "win.next-background" => gettext("Next Background Behind the Images"),
         "win.import-folder" => gettext("Import a Folder"),
         "win.export-selected" => gettext("Export Assets"),
         "win.export-selected-as" => gettext("Convert and Export Assets"),
@@ -352,9 +364,19 @@ pub fn accelerators(customizable: &Customizable, overrides: &Overrides) -> Vec<S
         None => customizable
             .defaults
             .iter()
+            .filter(|default| !is_given_to_another_action(default, customizable.action, overrides))
             .map(|default| (*default).to_owned())
             .collect(),
     }
+}
+
+fn is_given_to_another_action(default: &str, action: &str, overrides: &Overrides) -> bool {
+    let wanted = canonical(default);
+    CUSTOMIZABLE
+        .iter()
+        .filter(|other| other.action != action && !other.locked)
+        .filter_map(|other| overrides.get(other.action))
+        .any(|chosen| canonical(chosen) == wanted)
 }
 
 const MODIFIERS: [(&str, &[&str]); 6] = [
@@ -671,6 +693,19 @@ mod tests {
             validate("win.search", "not a shortcut", &none()),
             Err(Refusal::Unreadable)
         );
+    }
+
+    #[test]
+    fn a_default_key_leaves_room_for_the_one_chosen_by_hand() {
+        let go_to = CUSTOMIZABLE
+            .iter()
+            .find(|known| known.action == "win.go-to")
+            .expect("the action");
+        assert_eq!(accelerators(go_to, &none()), ["<Control>g"]);
+        let taken = chosen("win.import-folder", "<Ctrl>g");
+        assert!(accelerators(go_to, &taken).is_empty());
+        let other = chosen("win.import-folder", "<Control>j");
+        assert_eq!(accelerators(go_to, &other), ["<Control>g"]);
     }
 
     #[test]
