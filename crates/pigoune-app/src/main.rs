@@ -86,6 +86,7 @@ mod filter_popover;
 mod finished_analyses;
 mod first_launch;
 mod flatpak_updates;
+mod focus_steps;
 mod fonts;
 mod found_flash;
 mod frame_apps;

@@ -204,7 +204,7 @@ impl Library {
             .collect())
     }
 
-    fn ids_in_view(&self, view: AssetView) -> Result<HashSet<AssetId>, LibraryError> {
+    pub fn ids_in_view(&self, view: AssetView) -> Result<HashSet<AssetId>, LibraryError> {
         if let AssetView::Smart(id) = view {
             return Ok(self
                 .smart_collection_assets(id)?

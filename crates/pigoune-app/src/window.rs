@@ -4640,7 +4640,28 @@ impl PigouneWindow {
         self.refresh_sidebar();
         self.refresh_grid();
         self.refresh_selected_tags();
+        self.settle_preview();
         self.refresh_previewed_asset();
+    }
+
+    fn settle_preview(&self) {
+        if !self.is_previewing() {
+            return;
+        }
+        let place = if self.is_showing_trash() {
+            AssetView::Trash
+        } else {
+            AssetView::All
+        };
+        let belonging = self
+            .imp()
+            .library
+            .borrow()
+            .as_ref()
+            .and_then(|library| library.ids_in_view(place).ok());
+        if let Some(belonging) = belonging {
+            self.imp().asset_preview.keep_only(&belonging);
+        }
     }
 
     fn refresh_previewed_asset(&self) {

@@ -595,7 +595,7 @@ With the padlock closed, each image keeps its proportions. When you export sever
 | **Find the file on disk** | Choose **Show in Files**. Your file manager opens on the file stored in the library. For an annotated image, it opens on a copy of the annotated image. |
 | **Find the untouched original** of an annotated image | Choose **Show Original**. Your file manager opens on the original stored in the library. |
 
-Your library stays untouched: save your changes under a new name and import them if you want to keep them.
+Your library stays untouched: the other application works on a temporary copy. To keep your changes, save them **in another folder**, such as Pictures, then import that file. If you save into the temporary copy by mistake, Pigoune does not delete it, but it does not appear in your library.
 
 > [!WARNING]
 > The file shown by **Show Original**, and by **Show in Files** for an image that is not annotated, is the real file. Do not move, rename or edit it from there: the check in the **Health** tab would point it out. For an annotated image, **Show in Files** shows only a copy, which Pigoune does not use.
@@ -1238,6 +1238,7 @@ Press <kbd>Ctrl</kbd>+<kbd>?</kbd> to see the shortcuts of Pigoune. Most of them
 | Rename or edit the selected entry | <kbd>F2</kbd> |
 | Delete the selected collection, smart collection or tag | <kbd>Delete</kbd> |
 | Move between the entries | <kbd>Up</kbd> / <kbd>Down</kbd> |
+| Move between the tags | The four arrows, <kbd>Home</kbd> / <kbd>End</kbd> |
 | Expand or collapse an entry | <kbd>Right</kbd> / <kbd>Left</kbd> |
 
 ### Annotating

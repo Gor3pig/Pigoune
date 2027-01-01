@@ -2258,6 +2258,92 @@ fn press_with_caps_lock(widget: &gtk::Widget, key: gtk::gdk::Key) -> bool {
         })
 }
 
+fn press_plain(widget: &gtk::Widget, key: gtk::gdk::Key) -> bool {
+    use gtk::glib::translate::IntoGlib;
+    widget
+        .observe_controllers()
+        .iter::<gtk::glib::Object>()
+        .flatten()
+        .filter_map(|controller| controller.downcast::<gtk::EventControllerKey>().ok())
+        .any(|keys| {
+            let nothing_held = gtk::gdk::ModifierType::empty();
+            keys.emit_by_name::<bool>("key-pressed", &[&key.into_glib(), &0_u32, &nothing_held])
+        })
+}
+
+fn the_arrows_reach_every_tag_of_the_sidebar() {
+    use gtk::gdk::Key;
+    let folder = Folder::new("tag-arrows");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.set_default_size(1500, 900);
+    window.present();
+    window.imp().asset_grid.select_assets(&ids(window)[..1]);
+    let mut tags: Vec<String> = (1..=14).map(|rank| format!("t{rank:02}")).collect();
+    tags.push("t03/inside".to_owned());
+    window.add_tags_to_selected(tags);
+    pump(LONG);
+    let sidebar = window.imp().sidebar.get();
+    let cloud = first_of::<crate::sidebar_tag_cloud::PigouneSidebarTagCloud>(&sidebar)
+        .expect("the tags are shown");
+    let pill = |rank: usize| {
+        let pill = cloud.imp().pills.borrow()[rank].1.clone();
+        pill.upcast::<gtk::Widget>()
+    };
+    let focus = || gtk::prelude::GtkWindowExt::focus(window);
+    let more = cloud.imp().more.get().expect("built").clone();
+
+    assert!(cloud.enter(crate::focus_steps::Step::First));
+    assert_eq!(focus(), Some(pill(0)));
+    for rank in 1..12 {
+        assert!(press_plain(cloud.upcast_ref(), Key::Right));
+        assert_eq!(focus(), Some(pill(rank)), "the tag {rank} is skipped");
+    }
+    press_plain(cloud.upcast_ref(), Key::Right);
+    assert_eq!(focus(), Some(more.clone().upcast()));
+    press_plain(cloud.upcast_ref(), Key::Right);
+    assert_eq!(
+        focus(),
+        Some(more.clone().upcast()),
+        "the end stays the end"
+    );
+
+    more.emit_clicked();
+    pump(SHORT);
+    assert_eq!(cloud.imp().pills.borrow().len(), 14);
+    assert_eq!(focus(), Some(more.upcast()), "the keyboard is lost");
+
+    press_plain(cloud.upcast_ref(), Key::Home);
+    press_plain(cloud.upcast_ref(), Key::Down);
+    let below = focus().expect("a tag");
+    let top = |widget: &gtk::Widget| widget.compute_bounds(&cloud).expect("placed").y();
+    assert!(top(&below) > top(&pill(0)), "the row below is not reached");
+
+    press_plain(cloud.upcast_ref(), Key::Home);
+    press_plain(cloud.upcast_ref(), Key::Up);
+    pump(SHORT);
+    let left = focus().expect("the entry above");
+    assert!(!left.is_ancestor(&cloud), "the keyboard cannot leave");
+    assert!(left.is_ancestor(&sidebar));
+
+    let (with_children, button) = cloud.imp().pills.borrow()[2].clone();
+    button.grab_focus();
+    button.emit_clicked();
+    pump(LONG);
+    assert_eq!(cloud.imp().level.get(), Some(with_children));
+    assert!(
+        focus().is_some_and(|focus| focus.is_ancestor(&cloud)),
+        "opening a tag with sub-tags loses the keyboard"
+    );
+    let root = cloud.imp().crumbs.get().expect("built").first_child();
+    let root = root.and_downcast::<gtk::Button>().expect("the way back");
+    root.grab_focus();
+    root.emit_clicked();
+    pump(LONG);
+    assert_eq!(cloud.imp().level.get(), None);
+    assert_eq!(focus(), Some(pill(0)), "the keyboard jumps elsewhere");
+}
+
 fn the_plain_keys_still_work_with_caps_lock() {
     let folder = Folder::new("caps-lock");
     let rig = opened(&folder);
@@ -6479,7 +6565,85 @@ fn files_that_cannot_be_deleted_are_told_even_in_another_library() {
     assert!(last_toast().starts_with(&name), "{}", last_toast());
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 194] = [
+fn undoing_a_removal_in_the_preview_brings_the_image_back_in_its_place() {
+    let folder = Folder::new("undo-in-preview");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    pump(SHORT);
+    let second = window.imp().asset_grid.visible_assets()[1].id();
+    window.imp().asset_grid.select_asset(second);
+    window.open_preview(None);
+    let preview = window.imp().asset_preview.get();
+    let listed = || -> Vec<AssetId> {
+        let items = preview.imp().items.borrow();
+        items
+            .iter()
+            .map(crate::asset_object::PigouneAssetObject::id)
+            .collect()
+    };
+    let shown = || preview.shown_asset().expect("shown").id();
+    let before = listed();
+    assert_eq!(before.len(), 3);
+    assert_eq!(shown(), before[1]);
+
+    window.trash_selected();
+    assert_eq!(listed(), [before[0], before[2]]);
+    window.undo();
+    assert_eq!(
+        listed(),
+        before,
+        "the image does not come back in its place"
+    );
+    assert_eq!(shown(), before[1]);
+
+    window.redo();
+    assert_eq!(listed(), [before[0], before[2]], "the image stays shown");
+    window.undo();
+    assert_eq!(listed(), before);
+
+    window.trash_selected();
+    window.trash_selected();
+    assert_eq!(listed(), [before[0]]);
+    window.undo();
+    window.undo();
+    assert_eq!(listed(), before);
+    assert_eq!(shown(), before[1]);
+
+    window.trash_selected();
+    window.undo();
+    preview.show_position(2);
+    assert_eq!(shown(), before[2]);
+    window.redo();
+    assert_eq!(
+        listed(),
+        [before[0], before[2]],
+        "a hidden one stays listed"
+    );
+    assert_eq!(shown(), before[2], "the image shown is another one");
+    window.undo();
+
+    window.imp().asset_preview.close();
+    window.set_trashed(&before, true);
+    window.undo();
+    window.imp().asset_grid.select_asset(before[0]);
+    window.open_preview(None);
+    window.redo();
+    assert!(!window.is_previewing(), "nothing is left to show");
+    window.undo();
+
+    window.set_trashed(&[before[0], before[1]], true);
+    window.go_to_view(AssetView::Trash, Vec::new());
+    window.open_preview(Some(0));
+    let trashed = listed();
+    window.restore_selected();
+    assert_eq!(listed().len(), 1);
+    window.undo();
+    assert_eq!(listed(), trashed, "the trash behaves the same way");
+    window.imp().asset_preview.close();
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 196] = [
     (
         "the_unsaved_annotations_of_an_image_survive_a_crash",
         the_unsaved_annotations_of_an_image_survive_a_crash,
@@ -7250,8 +7414,16 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 194] = [
         files_that_cannot_be_deleted_are_told_even_in_another_library,
     ),
     (
+        "the_arrows_reach_every_tag_of_the_sidebar",
+        the_arrows_reach_every_tag_of_the_sidebar,
+    ),
+    (
         "the_files_of_an_emptied_trash_are_deleted_in_the_background",
         the_files_of_an_emptied_trash_are_deleted_in_the_background,
+    ),
+    (
+        "undoing_a_removal_in_the_preview_brings_the_image_back_in_its_place",
+        undoing_a_removal_in_the_preview_brings_the_image_back_in_its_place,
     ),
 ];
 

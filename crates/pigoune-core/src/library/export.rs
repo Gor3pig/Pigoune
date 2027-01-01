@@ -845,6 +845,7 @@ pub(super) fn free_name(
 mod tests {
     use std::collections::HashSet;
     use std::fs;
+    use std::path::{Path, PathBuf};
 
     use super::super::{export_lifetime, layout};
     use super::{
@@ -876,13 +877,57 @@ mod tests {
         forget_exports(&root);
         assert!(copies.iter().all(|copy| copy.is_file()), "still being read");
 
-        let operation = copies[0].parent().expect("an operation");
-        let two_days_ago = now_ms() - 48 * 60 * 60 * 1000;
-        let old = layout::export_dir(&root).join(export_lifetime::operation_name(two_days_ago, 7));
-        fs::rename(operation, &old).expect("aged");
+        let old = aged_by_two_days(copies[0].parent().expect("an operation"));
         forget_exports(&root);
         assert!(!old.exists());
         assert!(given.iter().all(|file| file.is_file()));
+    }
+
+    fn aged_by_two_days(operation: &Path) -> PathBuf {
+        let folder = operation.parent().expect("a folder");
+        let name = operation.file_name().expect("a name").to_string_lossy();
+        let aged = export_lifetime::operation_name(now_ms() - 48 * 60 * 60 * 1000, 7);
+        fs::rename(
+            folder.join(export_lifetime::size_name(&name)),
+            folder.join(export_lifetime::size_name(&aged)),
+        )
+        .expect("record aged");
+        fs::rename(operation, folder.join(&aged)).expect("aged");
+        folder.join(aged)
+    }
+
+    #[test]
+    fn work_saved_in_a_copy_is_never_forgotten_wherever_the_copy_was_given() {
+        let workspace = tempfile::tempdir().expect("a folder");
+        let root = workspace.path();
+        let asset = "01a15389-0f99-7438-9ab3-9d143a65c533";
+        for folder in [
+            layout::export_dir(root),
+            layout::clipboard_dir(root),
+            layout::opening_dir(root).join(asset),
+        ] {
+            let prepare = |random| {
+                export_lifetime::secure_root(&folder).expect("root");
+                let name = export_lifetime::operation_name(now_ms(), random);
+                let staging = export_lifetime::create_staging(&folder, &name).expect("staging");
+                fs::write(staging.join("logo.svg"), "logo").expect("copied");
+                let ready = export_lifetime::publish(&folder, &name, 4).expect("published");
+                aged_by_two_days(&ready)
+            };
+            let edited = prepare(1);
+            fs::write(edited.join("logo.svg"), "a longer logo").expect("edited");
+
+            forget_exports(root);
+            assert_eq!(
+                fs::read_to_string(edited.join("logo.svg")).expect("kept"),
+                "a longer logo"
+            );
+            fs::remove_dir_all(&edited).expect("cleared");
+
+            let untouched = prepare(2);
+            forget_exports(root);
+            assert!(!untouched.exists());
+        }
     }
 
     #[test]

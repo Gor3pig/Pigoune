@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -7,7 +8,7 @@ use gettextrs::gettext;
 use gtk::{gdk, gio, glib, graphene};
 
 use pigoune_core::annotations::{AnnotationDocument, Edges};
-use pigoune_core::{Asset, Dimensions, PsdError, XcfError};
+use pigoune_core::{Asset, AssetId, Dimensions, PsdError, XcfError};
 
 use crate::animation_player::{AnimationPlayer, PlaybackState};
 use crate::annotated_files::VECTOR_PIXELS;
@@ -131,6 +132,7 @@ mod imp {
         #[property(get, set = Self::set_show_pixel_grid)]
         pub show_pixel_grid: Cell<bool>,
         pub items: RefCell<Vec<PigouneAssetObject>>,
+        pub departed: RefCell<Vec<(usize, PigouneAssetObject)>>,
         pub position: Cell<u32>,
         pub thumbnails: RefCell<Option<Rc<ThumbnailCache>>>,
         pub loading: RefCell<Option<glib::JoinHandle<()>>>,
@@ -412,6 +414,7 @@ impl PigouneAssetPreview {
         imp.strip.show_items(&items, Rc::clone(&thumbnails));
         imp.thumbnails.replace(Some(thumbnails));
         imp.items.replace(items);
+        imp.departed.take();
         self.reveal_strip();
         imp.position.set(position);
         self.show_current();
@@ -467,7 +470,8 @@ impl PigouneAssetPreview {
         let remaining = {
             let mut items = imp.items.borrow_mut();
             if position < items.len() {
-                items.remove(position);
+                let departed = items.remove(position);
+                imp.departed.borrow_mut().push((position, departed));
             }
             items.clone()
         };
@@ -476,12 +480,55 @@ impl PigouneAssetPreview {
             self.close();
             return;
         }
+        self.show_among(&remaining, position);
+    }
+
+    fn show_among(&self, items: &[PigouneAssetObject], position: usize) {
+        let imp = self.imp();
         if let Some(thumbnails) = imp.thumbnails.borrow().clone() {
-            imp.strip.show_items(&remaining, thumbnails);
+            imp.strip.show_items(items, thumbnails);
         }
-        let next = position.min(remaining.len() - 1);
-        imp.position.set(u32::try_from(next).unwrap_or(0));
+        let shown = position.min(items.len().saturating_sub(1));
+        imp.position.set(u32::try_from(shown).unwrap_or(0));
         self.show_current();
+    }
+
+    pub fn keep_only(&self, belonging: &HashSet<AssetId>) {
+        let imp = self.imp();
+        let (items, shown) = {
+            let mut items = imp.items.borrow_mut();
+            let mut departed = imp.departed.borrow_mut();
+            let mut shown = usize::try_from(imp.position.get()).unwrap_or(0);
+            let (returned, gone): (Vec<_>, Vec<_>) = departed
+                .drain(..)
+                .partition(|(_, asset)| belonging.contains(&asset.id()));
+            *departed = gone;
+            let mut changed = !returned.is_empty();
+            for (position, asset) in returned.into_iter().rev() {
+                shown = position.min(items.len());
+                items.insert(shown, asset);
+            }
+            for position in (0..items.len()).rev() {
+                if belonging.contains(&items[position].id()) {
+                    continue;
+                }
+                departed.push((position, items.remove(position)));
+                changed = true;
+                if position < shown {
+                    shown -= 1;
+                }
+            }
+            if !changed {
+                return;
+            }
+            (items.clone(), shown)
+        };
+        if items.is_empty() {
+            imp.showing.replace(None);
+            self.close();
+        } else {
+            self.show_among(&items, shown);
+        }
     }
 
     pub fn close(&self) {
@@ -1014,7 +1061,7 @@ impl PigouneAssetPreview {
         }
     }
 
-    fn show_position(&self, position: u32) {
+    pub(crate) fn show_position(&self, position: u32) {
         let imp = self.imp();
         if position < self.count() && position != imp.position.get() {
             imp.position.set(position);

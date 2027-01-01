@@ -16,6 +16,7 @@ use crate::collection_skipping::{self, DuplicateSkipping};
 use crate::collection_sort::CollectionTree;
 use crate::drop_action::DropOffer;
 use crate::dropped_content::Dropped;
+use crate::focus_steps::Step;
 use crate::found_flash;
 use crate::held_modifiers::held;
 use crate::sidebar_item::{PigouneSidebarItem, SidebarEntry, SidebarItemData};
@@ -28,6 +29,7 @@ const FAVORITES_ICON: &str = "starred-symbolic";
 const SMART_COLLECTION_ICON: &str = "media-playlist-shuffle-symbolic";
 const TRASH_ICON: &str = "user-trash-symbolic";
 const DRAG_OVER: &str = "drag-over";
+const REVEAL_MARGIN: f64 = 6.0;
 
 type ViewChangedCallback = Box<dyn Fn(AssetView)>;
 type ContentDroppedCallback = Box<dyn Fn(AssetView, Dropped)>;
@@ -687,6 +689,15 @@ impl PigouneSidebar {
                 if !held(modifiers).is_empty() || !sidebar.focus_is_on_an_entry() {
                     return glib::Propagation::Proceed;
                 }
+                if sidebar.focus_is_on_the_tag_cloud()
+                    && matches!(
+                        Step::of_key(key, sidebar.direction() == gtk::TextDirection::Rtl),
+                        Some(Step::Below | Step::Next)
+                    )
+                    && sidebar.enter_tag_cloud(Step::First)
+                {
+                    return glib::Propagation::Stop;
+                }
                 match key {
                     gdk::Key::Up | gdk::Key::KP_Up => sidebar.move_to_next_entry(-1),
                     gdk::Key::Down | gdk::Key::KP_Down => sidebar.move_to_next_entry(1),
@@ -729,7 +740,7 @@ impl PigouneSidebar {
             && self.focused_position() == self.selected_tree_row().map(|row| row.position())
     }
 
-    fn move_to_next_entry(&self, step: i64) {
+    pub fn move_to_next_entry(&self, step: i64) {
         let Some(selection) = self
             .imp()
             .list_view
@@ -756,6 +767,43 @@ impl PigouneSidebar {
             gtk::ListScrollFlags::FOCUS | gtk::ListScrollFlags::SELECT
         };
         self.imp().list_view.scroll_to(target, flags, None);
+        if item.is_tag_cloud() {
+            self.enter_tag_cloud(if step < 0 { Step::Last } else { Step::First });
+        }
+    }
+
+    fn enter_tag_cloud(&self, side: Step) -> bool {
+        self.tag_cloud().is_some_and(|cloud| cloud.enter(side))
+    }
+
+    fn focus_is_on_the_tag_cloud(&self) -> bool {
+        let Some(position) = self.focused_position() else {
+            return false;
+        };
+        self.imp()
+            .list_view
+            .model()
+            .and_then(|model| item_at(model.item(position)))
+            .is_some_and(|item| item.is_tag_cloud())
+    }
+
+    pub fn reveal(&self, widget: &gtk::Widget) {
+        let list_view = self.imp().list_view.get();
+        let Some(scrolled) = list_view
+            .ancestor(gtk::ScrolledWindow::static_type())
+            .and_downcast::<gtk::ScrolledWindow>()
+        else {
+            return;
+        };
+        let Some(bounds) = widget.compute_bounds(&scrolled) else {
+            return;
+        };
+        let bar = scrolled.vadjustment();
+        let top = bar.value() + f64::from(bounds.y());
+        bar.clamp_page(
+            top - REVEAL_MARGIN,
+            top + f64::from(bounds.height()) + REVEAL_MARGIN,
+        );
     }
 
     fn focused_position(&self) -> Option<u32> {

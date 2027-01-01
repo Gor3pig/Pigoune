@@ -309,6 +309,8 @@ fn a_reopening_keeps_recent_exports_and_removes_the_ones_older_than_a_day() {
     for path in [&old, &middle] {
         fs::create_dir(path).expect("operation");
         fs::write(path.join("a.png"), b"a").expect("file");
+        let name = path.file_name().expect("name").to_string_lossy();
+        fs::write(folder.join(format!(".{name}.bytes")), b"1").expect("size");
     }
     let unfinished = folder.join(format!(".{}.partial", operation_name(now_ms(), 9)));
     fs::create_dir(&unfinished).expect("unfinished work");

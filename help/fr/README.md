@@ -595,7 +595,7 @@ Cadenas fermé, chaque image garde ses proportions. Quand vous exportez plusieur
 | **Retrouver le fichier sur le disque** | Choisissez **Afficher dans Fichiers**. Votre gestionnaire de fichiers s’ouvre sur le fichier stocké dans la bibliothèque. Pour une image annotée, il s’ouvre sur une copie de l’image annotée. |
 | **Retrouver l’original intact** d’une image annotée | Choisissez **Afficher l’original**. Votre gestionnaire de fichiers s’ouvre sur l’original stocké dans la bibliothèque. |
 
-Votre bibliothèque reste intacte : enregistrez vos modifications sous un nouveau nom et importez-les si vous voulez les garder.
+Votre bibliothèque reste intacte : l’autre application travaille sur une copie temporaire. Pour garder vos modifications, enregistrez-les **dans un autre dossier**, Images par exemple, puis importez ce fichier. Si vous enregistrez par mégarde dans la copie temporaire, Pigoune ne l’efface pas, mais elle n’apparaît pas dans votre bibliothèque.
 
 > [!WARNING]
 > Le fichier montré par **Afficher l’original**, et par **Afficher dans Fichiers** pour une image non annotée, est le vrai fichier. Ne le déplacez pas, ne le renommez pas et ne le modifiez pas à cet endroit : la vérification de l’onglet **Santé** le signalerait. La copie d’une image annotée que montre **Afficher dans Fichiers** n’est qu’une copie : Pigoune ne l’utilise pas.
@@ -1238,6 +1238,7 @@ Appuyez sur <kbd>Ctrl</kbd>+<kbd>?</kbd> pour voir les raccourcis de Pigoune. La
 | Renommer ou modifier l’entrée sélectionnée | <kbd>F2</kbd> |
 | Supprimer la collection, la collection dynamique ou le tag sélectionné | <kbd>Suppr</kbd> |
 | Passer d’une entrée à l’autre | <kbd>Haut</kbd> / <kbd>Bas</kbd> |
+| Passer d’un tag à l’autre | Les quatre flèches, <kbd>Début</kbd> / <kbd>Fin</kbd> |
 | Déplier ou replier une entrée | <kbd>Droite</kbd> / <kbd>Gauche</kbd> |
 
 ### Annotation

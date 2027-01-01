@@ -4,7 +4,7 @@ use std::io::{self, Write};
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use super::{LibraryError, cache_guard};
 
@@ -21,6 +21,8 @@ const RANDOM_DIGITS: usize = 16;
 const PRIVATE_FOLDER_MODE: u32 = 0o700;
 const STAGING_SUFFIX: &str = ".partial";
 const SIZE_SUFFIX: &str = ".bytes";
+const DATE_TOLERANCE: Duration = Duration::from_secs(2);
+const LONGEST_UNRECORDED_PREPARATION: Duration = Duration::from_mins(1);
 const ROOT_SEPARATOR: char = ':';
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -312,11 +314,63 @@ fn folder_bytes(folder: &Path) -> u64 {
     })
 }
 
-fn recorded_bytes(root: &Path, operation: &str) -> u64 {
+fn size_record(root: &Path, operation: &str) -> Option<u64> {
     fs::read_to_string(root.join(size_name(operation)))
         .ok()
         .and_then(|text| text.trim().parse().ok())
-        .unwrap_or_else(|| folder_bytes(&root.join(operation)))
+}
+
+fn recorded_bytes(root: &Path, operation: &str) -> u64 {
+    size_record(root, operation).unwrap_or_else(|| folder_bytes(&root.join(operation)))
+}
+
+fn prepared_at(root: &Path, operation: &str) -> Option<SystemTime> {
+    fs::symlink_metadata(root.join(size_name(operation)))
+        .and_then(|record| record.modified())
+        .ok()
+        .or_else(|| {
+            let started = Duration::from_millis(started_at(operation)?);
+            UNIX_EPOCH.checked_add(started + LONGEST_UNRECORDED_PREPARATION)
+        })
+        .and_then(|prepared| prepared.checked_add(DATE_TOLERANCE))
+}
+
+fn plain_files_in(folder: &Path) -> Vec<fs::Metadata> {
+    let Ok(children) = fs::read_dir(folder) else {
+        return Vec::new();
+    };
+    let mut files = Vec::new();
+    for child in children.flatten() {
+        match child.metadata() {
+            Ok(metadata) if metadata.is_file() => files.push(metadata),
+            Ok(metadata) if metadata.is_dir() => files.extend(plain_files_in(&child.path())),
+            _ => {}
+        }
+    }
+    files
+}
+
+fn holds_edits(root: &Path, operation: &str) -> bool {
+    let Some(prepared) = prepared_at(root, operation) else {
+        return false;
+    };
+    let files = plain_files_in(&root.join(operation));
+    let changed_since = files
+        .iter()
+        .filter_map(|file| file.modified().ok())
+        .any(|modified| modified > prepared);
+    let present: u64 = files.iter().map(fs::Metadata::len).sum();
+    changed_since || size_record(root, operation).is_some_and(|recorded| present > recorded)
+}
+
+fn located<'a, 'b>(roots: &[&'a Path], name: &'b str) -> Option<(&'a Path, &'b str)> {
+    let (index, name) = name.split_once(ROOT_SEPARATOR)?;
+    Some((*roots.get(index.parse::<usize>().ok()?)?, name))
+}
+
+fn exceeds_the_budget(entries: &[Entry], needed: u64) -> bool {
+    let held: u64 = entries.iter().map(|entry| entry.bytes).sum();
+    held.saturating_add(needed) > BUDGET_BYTES
 }
 
 fn modified_ms(metadata: &fs::Metadata) -> u64 {
@@ -357,15 +411,13 @@ pub fn make_room_across(
             entries.push(entry);
         }
     }
+    if exceeds_the_budget(&entries, needed) {
+        entries.retain(|entry| {
+            located(roots, &entry.name).is_none_or(|(root, name)| !holds_edits(root, name))
+        });
+    }
     make_room(&entries, now_ms, needed, &mut left_for_us, &mut |entry| {
-        let located = entry
-            .name
-            .split_once(ROOT_SEPARATOR)
-            .and_then(|(index, name)| {
-                let root = roots.get(index.parse::<usize>().ok()?)?;
-                Some((*root, name))
-            });
-        let Some((root, name)) = located else {
+        let Some((root, name)) = located(roots, &entry.name) else {
             return Err(io::Error::from(io::ErrorKind::NotFound));
         };
         remove_entry(
@@ -414,6 +466,7 @@ pub fn remove_entry(root: &Path, entry: &Entry) -> io::Result<()> {
     let path = root.join(&entry.name);
     let metadata = fs::symlink_metadata(&path)?;
     match entry.kind {
+        EntryKind::Operation if metadata.is_dir() && holds_edits(root, &entry.name) => Ok(()),
         EntryKind::Operation if metadata.is_dir() => {
             let kept = cache_guard::remove_tree_keeping_links(&path)?;
             let size_file = root.join(size_name(&entry.name));
@@ -1010,5 +1063,101 @@ mod tests {
         assert!(operation.join("sub/b.png").exists());
         assert!(recorded_size_of(&root, &operation).exists());
         assert!(operation.join("link").is_symlink());
+    }
+
+    fn edit_later(file: &std::path::Path, contents: &[u8]) {
+        fs::write(file, contents).expect("edited");
+        let later = std::time::SystemTime::now() + std::time::Duration::from_mins(1);
+        fs::File::options()
+            .write(true)
+            .open(file)
+            .and_then(|file| file.set_modified(later))
+            .expect("dated");
+    }
+
+    #[test]
+    fn a_copy_edited_by_another_application_outlives_every_cleanup() {
+        let workspace = tempfile::tempdir().expect("workspace");
+        let root = workspace.path().join("open");
+        let edited = published(&root, 30, 1);
+        let untouched = published(&root, 31, 1);
+        edit_later(&edited.join("a.png"), b"b");
+
+        tidy(&root, NOW);
+        make_room_across(&[&root], NOW, GIB, 0, &|_| false, &mut roomy).expect("there is room");
+
+        assert_eq!(fs::read(edited.join("a.png")).expect("kept"), b"b");
+        assert!(recorded_size_of(&root, &edited).exists());
+        assert!(!untouched.exists());
+    }
+
+    #[test]
+    fn a_file_saved_beside_the_copy_is_kept_whatever_its_date() {
+        let workspace = tempfile::tempdir().expect("workspace");
+        let root = workspace.path().join("open");
+        let operation = published(&root, 30, 1);
+        fs::create_dir(operation.join("versions")).expect("folder");
+        let beside = operation.join("versions/mine.svg");
+        fs::write(&beside, b"mine").expect("saved beside");
+        fs::File::options()
+            .write(true)
+            .open(&beside)
+            .and_then(|file| file.set_modified(std::time::UNIX_EPOCH))
+            .expect("dated");
+
+        tidy(&root, NOW);
+
+        assert_eq!(fs::read(&beside).expect("kept"), b"mine");
+    }
+
+    #[test]
+    fn a_copy_without_its_size_record_is_kept_once_edited() {
+        let workspace = tempfile::tempdir().expect("workspace");
+        let root = workspace.path().join("open");
+        let operation = published(&root, 30, 1);
+        fs::remove_file(recorded_size_of(&root, &operation)).expect("record removed");
+        edit_later(&operation.join("a.png"), b"b");
+
+        tidy(&root, NOW);
+
+        assert!(operation.join("a.png").exists());
+    }
+
+    #[test]
+    fn edited_copies_are_spared_by_a_full_disk_which_still_frees_the_others() {
+        let workspace = tempfile::tempdir().expect("workspace");
+        let root = workspace.path().join("open");
+        let edited = published(&root, 20, GIB);
+        let untouched = published(&root, 10, GIB);
+        edit_later(&edited.join("a.png"), b"b");
+        let watched = untouched.clone();
+        let mut space = || {
+            Some(VolumeSpace {
+                free: if watched.exists() { 0 } else { 500 * GIB },
+                total: 1000 * GIB,
+            })
+        };
+
+        let result = make_room_across(&[&root], NOW, GIB, 0, &|_| false, &mut space);
+
+        assert_eq!(result, Ok(()));
+        assert!(edited.join("a.png").exists());
+        assert!(!untouched.exists());
+    }
+
+    #[test]
+    fn edited_copies_never_use_up_the_budget_of_the_next_copies() {
+        let workspace = tempfile::tempdir().expect("workspace");
+        let root = workspace.path().join("open");
+        let recent = published(&root, 1, 5 * GIB);
+        let normal = published(&root, 10, 5 * GIB);
+        edit_later(&recent.join("a.png"), b"b");
+        edit_later(&normal.join("a.png"), b"b");
+
+        let result = make_room_across(&[&root], NOW, 7 * GIB, 0, &|_| false, &mut roomy);
+
+        assert_eq!(result, Ok(()));
+        assert!(recent.join("a.png").exists());
+        assert!(normal.join("a.png").exists());
     }
 }

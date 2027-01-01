@@ -739,6 +739,7 @@ fn an_old_ordinary_working_folder_is_still_cleaned_after_an_interruption() {
     fs::create_dir_all(&expired).expect("operation");
     fs::write(expired.join("a.png"), b"a").expect("file");
     old_file(&expired.join("a.png"), 3);
+    fs::write(export.join(".0000000000000-1111111111111111.bytes"), b"1").expect("size");
 
     drop(open(&root).expect("opens"));
 

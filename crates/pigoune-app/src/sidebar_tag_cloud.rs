@@ -10,6 +10,7 @@ use pigoune_core::{AssetView, TagId};
 
 use crate::asset_grid::MENU_KEYS;
 use crate::drag_content::{DraggedAssets, DraggedTag};
+use crate::focus_steps::{Place, Step, target_of};
 use crate::held_modifiers::held;
 use crate::shortened_label::name_label;
 use crate::sidebar::{HoveredDrop, PigouneSidebar};
@@ -27,6 +28,13 @@ const DROP_HIGHLIGHT: &str = "drop-highlight";
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct CloudPlace {
     show_all: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum HeldStop {
+    Tag(TagId),
+    More,
+    Root,
 }
 
 pub type SharedCloudPlace = Rc<Cell<CloudPlace>>;
@@ -304,7 +312,151 @@ impl PigouneSidebarTagCloud {
         }
     }
 
+    pub fn enter(&self, step: Step) -> bool {
+        let stops = self.stops();
+        let entrance = match step {
+            Step::Above | Step::Last => stops.last(),
+            _ => stops.first(),
+        };
+        entrance.is_some_and(|stop| self.focus_stop(stop))
+    }
+
+    fn focus_stop(&self, stop: &gtk::Widget) -> bool {
+        let reached = stop.grab_focus();
+        if let Some(sidebar) = self.sidebar() {
+            sidebar.reveal(stop);
+        }
+        reached
+    }
+
+    fn stops(&self) -> Vec<gtk::Widget> {
+        let imp = self.imp();
+        let crumbs = part(&imp.crumbs);
+        let mut stops = Vec::new();
+        if crumbs.is_visible() {
+            let mut child = crumbs.first_child();
+            while let Some(crumb) = child {
+                child = crumb.next_sibling();
+                if crumb.is::<gtk::Button>() {
+                    stops.push(crumb);
+                }
+            }
+        }
+        stops.extend(
+            imp.pills
+                .borrow()
+                .iter()
+                .map(|(_, pill)| pill.clone().upcast::<gtk::Widget>()),
+        );
+        let more = part(&imp.more);
+        if more.is_visible() {
+            stops.push(more.upcast());
+        }
+        stops
+    }
+
+    fn focused_stop(&self, stops: &[gtk::Widget]) -> Option<usize> {
+        let focus = self.root()?.focus()?;
+        stops
+            .iter()
+            .position(|stop| *stop == focus || focus.is_ancestor(stop))
+    }
+
+    fn step_focus(&self, step: Step) -> bool {
+        let stops = self.stops();
+        let Some(current) = self.focused_stop(&stops) else {
+            return false;
+        };
+        let places: Vec<Place> = stops.iter().map(|stop| self.place_of(stop)).collect();
+        if let Some(target) = target_of(step, &places, current) {
+            self.focus_stop(&stops[target]);
+        } else if let Some(sidebar) = self.sidebar() {
+            match step {
+                Step::Above => sidebar.move_to_next_entry(-1),
+                Step::Below => sidebar.move_to_next_entry(1),
+                _ => {}
+            }
+        }
+        true
+    }
+
+    fn place_of(&self, stop: &gtk::Widget) -> Place {
+        stop.compute_bounds(self).map_or(
+            Place {
+                center_x: 0.0,
+                center_y: 0.0,
+                height: 0.0,
+            },
+            |bounds| Place {
+                center_x: bounds.center().x(),
+                center_y: bounds.center().y(),
+                height: bounds.height(),
+            },
+        )
+    }
+
+    fn step_with_arrows(&self) {
+        let keys = gtk::EventControllerKey::new();
+        keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+        keys.connect_key_pressed(glib::clone!(
+            #[weak(rename_to = cloud)]
+            self,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, key, _, modifiers| {
+                let right_to_left = cloud.direction() == gtk::TextDirection::Rtl;
+                match Step::of_key(key, right_to_left) {
+                    Some(step) if held(modifiers).is_empty() && cloud.step_focus(step) => {
+                        glib::Propagation::Stop
+                    }
+                    _ => glib::Propagation::Proceed,
+                }
+            }
+        ));
+        self.add_controller(keys);
+    }
+
     fn rebuild(&self) {
+        let held = self.held_stop();
+        self.rebuild_content();
+        let Some(held) = held else {
+            return;
+        };
+        let more = part(&self.imp().more);
+        let again = match held {
+            HeldStop::Tag(tag) => self.shown_button_of(tag),
+            HeldStop::More => more.is_visible().then_some(more),
+            HeldStop::Root => None,
+        };
+        let stop = again
+            .map(gtk::Button::upcast)
+            .or_else(|| self.stops().into_iter().next());
+        if let Some(stop) = stop {
+            stop.grab_focus();
+        }
+    }
+
+    fn held_stop(&self) -> Option<HeldStop> {
+        let imp = self.imp();
+        let focus = self.root()?.focus()?;
+        if !focus.is_ancestor(self) {
+            return None;
+        }
+        let holds_focus = |button: &gtk::Button| focus == *button || focus.is_ancestor(button);
+        if holds_focus(&part(&imp.more)) {
+            return Some(HeldStop::More);
+        }
+        let pills = imp.pills.borrow();
+        let crumbs = imp.crumb_buttons.borrow();
+        let tag = pills
+            .iter()
+            .chain(crumbs.iter())
+            .find(|(_, button)| holds_focus(button))
+            .map(|(id, _)| HeldStop::Tag(*id));
+        Some(tag.unwrap_or(HeldStop::Root))
+    }
+
+    fn rebuild_content(&self) {
         let imp = self.imp();
         self.rebuild_crumbs();
         let wrap = part(&imp.wrap);
@@ -764,6 +916,7 @@ impl PigouneSidebarTagCloud {
         set_part(&imp.wrap, wrap);
         set_part(&imp.more, more);
         set_part(&imp.menu, menu);
+        self.step_with_arrows();
     }
 }
 
