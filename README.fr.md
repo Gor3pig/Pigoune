@@ -40,7 +40,7 @@ rangée et agréable à parcourir. Vos fichiers d’origine ne sont jamais touch
 </td>
 <td width="33%" valign="top">
 
-**Organiser**<br>Collections, collections dynamiques, tags imbriqués, favoris, renommage en lot.
+**Organiser**<br>Collections à ranger dans l’ordre de votre choix, collections dynamiques, tags imbriqués, favoris, renommage en lot, et l’auteur et la licence de chaque élément.
 
 </td>
 <td width="33%" valign="top">
@@ -52,12 +52,12 @@ rangée et agréable à parcourir. Vos fichiers d’origine ne sont jamais touch
 <tr>
 <td width="33%" valign="top">
 
-**Réutiliser**<br>Glisser, copier, exporter, convertir, ou en faire un fond d’écran.
+**Réutiliser**<br>Glisser, copier, convertir, en faire un fond d’écran, ou exporter toute une collection avec le tableau de ses crédits.
 
 </td>
 <td width="33%" valign="top">
 
-**Annoter**<br>Faites une capture d’écran ou ouvrez une image, ajoutez flèches, texte, bulles de BD, flou ou un logo de votre bibliothèque, puis un habillage prêt à partager, seule ou à côté d’une seconde image ; l’original n’est jamais touché.
+**Annoter**<br>Faites une capture d’écran ou ouvrez une image, ajoutez flèches, texte, bulles de BD, flou ou un logo de votre bibliothèque, puis donnez-lui un habillage prêt à partager, seule ou à côté d’une seconde image ; l’original n’est jamais touché.
 
 </td>
 <td width="33%" valign="top">
@@ -183,7 +183,7 @@ jour ne sont pas signées, contrairement à celles du dépôt Flatpak.
 
 ### Vérifier un fichier téléchargé
 
-Après la version 4.3.3, chaque paquet joint à une publication porte une attestation : une preuve publique
+Depuis la version 4.4.0, chaque paquet joint à une publication porte une attestation : une preuve publique
 qu’il a été fabriqué par ce dépôt. C’est facultatif, et surtout utile pour le paquet DEB et l’AppImage,
 qui ne sont pas signés eux-mêmes. Avec [GitHub CLI](https://cli.github.com/) installé et connecté à un compte, lancez cette
 commande sur le fichier téléchargé, par exemple :

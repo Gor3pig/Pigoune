@@ -40,7 +40,7 @@ Your original files are never touched.
 </td>
 <td width="33%" valign="top">
 
-**Organize**<br>Collections, smart collections, nested tags, favorites, batch renaming.
+**Organize**<br>Collections you can arrange by hand, smart collections, nested tags, favorites, batch renaming, and the author and license of every asset.
 
 </td>
 <td width="33%" valign="top">
@@ -52,7 +52,7 @@ Your original files are never touched.
 <tr>
 <td width="33%" valign="top">
 
-**Reuse**<br>Drag, copy, export, convert, or set as wallpaper.
+**Reuse**<br>Drag, copy, convert, set as wallpaper, or export a whole collection with a table of its credits.
 
 </td>
 <td width="33%" valign="top">
@@ -180,7 +180,7 @@ those of the Flatpak repository.
 
 ### Check a downloaded file
 
-After version 4.3.3, each package attached to a release carries an attestation: a public proof that it
+Since version 4.4.0, each package attached to a release carries an attestation: a public proof that it
 was built by this repository. It is optional, and useful mostly for the DEB package and the
 AppImage, which are not signed themselves. With the [GitHub CLI](https://cli.github.com/) installed and signed in, run
 this command on the file you downloaded, for example:

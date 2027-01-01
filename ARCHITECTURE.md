@@ -93,10 +93,11 @@ to change it.
   (`assets_filed_under`), outside the texts kept in memory for each asset, so filing assets
   never makes those texts stale.
 - **Choosing a place by its name.** `choice_dialog.rs` is the one window behind "Add to a
-  Collection", "Move to a Collection", "Add a Tag" and "Go To": a field, a list and, when it
-  applies, an offer to create what was typed. That offer always comes last and never answers the
-  first Enter on its own, so a typing mistake cannot create anything. `collection_chooser.rs`,
-  `tag_chooser.rs` and `place_chooser.rs` only say what to list.
+  Collection", "Move to a Collection", "Go To" and the choice of a tag to move or merge another
+  one into: a field, a list and, when it applies, an offer to create what was typed. That offer
+  always comes last and never answers the first Enter on its own, so a typing mistake cannot
+  create anything. `collection_chooser.rs`, `tag_chooser.rs` and `place_chooser.rs` only say what
+  to list.
 - **Returning to a place.** `view_places.rs` remembers, for the open library only, how far each
   view was scrolled and in which order. `asset_grid/view_mode.rs` goes back there once the new
   rows are measured, and gives up as soon as something is selected.

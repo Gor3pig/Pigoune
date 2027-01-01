@@ -19,7 +19,9 @@
       <li>Rename a whole selection in one go, with a preview</li>
       <li>Find anything instantly with search and filters, also from the GNOME search</li>
       <li>Find images by the text they contain, read on your computer only (off by default)</li>
+      <li>Arrange a collection in your own order, and note the author, source and license of your assets</li>
       <li>Reuse assets with drag and drop or the clipboard</li>
+      <li>Export a collection or a whole library as folders, with a table of credits</li>
       <li>Convert assets to PNG, JPEG, WebP, AVIF or ICO, at any size</li>
       <li>Take screenshots or paste images, annotate them and give them a backdrop in the app</li>
       <li>Back up a whole library in one ZIP file and restore it anywhere</li>
