@@ -170,6 +170,46 @@ fn points_of_version_3_2() -> Vec<Point> {
     ]
 }
 
+fn points_of_version_4_5() -> Vec<Point> {
+    vec![
+        Point {
+            icon: "view-sort-ascending-symbolic",
+            title: gettext("Your Own Order"),
+            text: gettext(
+                "Choose Custom Order in the sort menu, then drag the assets of a collection where you want them.",
+            ),
+        },
+        Point {
+            icon: "document-edit-symbolic",
+            title: gettext("Credits for Many Assets"),
+            text: gettext(
+                "Write the source, license and author of several assets at once, and export a collection as folders with a table of its credits.",
+            ),
+        },
+        Point {
+            icon: "find-location-symbolic",
+            title: gettext("Go Anywhere by Name"),
+            text: gettext(
+                "Press Ctrl+G and type a few letters to open a collection, a smart collection or a tag.",
+            ),
+        },
+        Point {
+            icon: "edit-find-symbolic",
+            title: gettext("Sharper Searches"),
+            text: gettext(
+                "Put a hyphen before a word to leave it out, or # before a tag to find exactly that one. New filters show what has no tag or no license yet.",
+            ),
+        },
+        Point {
+            icon: "dialog-information-symbolic",
+            title: gettext("A New Library Format"),
+            text: gettext(
+                "This version converts your libraries when it opens them, and older versions cannot open them afterwards. Update Pigoune on all your computers.",
+            ),
+        },
+    ]
+}
+
 fn points_of_version_4_4() -> Vec<Point> {
     vec![
         Point {
@@ -449,6 +489,7 @@ fn points_of_version_2_12() -> Vec<Point> {
 
 fn points_of(version: &str) -> Vec<Point> {
     match version {
+        "4.5.0" => points_of_version_4_5(),
         "4.4.0" => points_of_version_4_4(),
         "4.3.0" => points_of_version_4_3(),
         "4.2.0" => points_of_version_4_2(),
@@ -785,6 +826,15 @@ mod tests {
     fn the_news_of_version_four_two_are_four_complete_points() {
         let points = points_of("4.2.0");
         assert_eq!(points.len(), 4);
+        for point in &points {
+            assert!(!point.icon.is_empty() && !point.title.is_empty() && !point.text.is_empty());
+        }
+    }
+
+    #[test]
+    fn the_news_of_version_four_five_are_five_complete_points() {
+        let points = points_of("4.5.0");
+        assert_eq!(points.len(), 5);
         for point in &points {
             assert!(!point.icon.is_empty() && !point.title.is_empty() && !point.text.is_empty());
         }
