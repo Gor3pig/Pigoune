@@ -16,13 +16,14 @@ use pigoune_core::annotations::AnnotationDocument;
 use pigoune_core::{
     AdoptError, AnnotatedError, AnnotationRender, AssetCommand, AssetError, AssetFilter, AssetId,
     AssetState, AssetView, ChangeStamp, CollectionCommand, CollectionId, CollectionLook,
-    CollectionPath, CollectionRemoval, ConfirmedRemoval, Dimensions, DiscardedFiles,
+    CollectionPath, CollectionRemoval, ConfirmedRemoval, CreditsTable, Dimensions, DiscardedFiles,
     DuplicateError, DuplicateKind, ExportProgress, FlatFiles, HealthPlan, IgnoreId, IgnoredEntry,
-    ImportError, ImportSummary, InterruptedWrite, Library, LibraryError, LibraryExportReport,
-    OriginalFile, RemovalError, RenameRule, RgbaImage, SIMILAR_DISTANCE, SimilarSearch,
-    SmartCollection, SmartCollectionCommand, SmartCollectionId, TRASH_RETENTION, Tag, TagCommand,
-    TagError, TagId, TextField, TransferPlan, UndoError, VisualAnalysis, VisualDetail,
-    annotated_file_name, batch_command, dominant_colors, library_display_name, visual_analysis,
+    ImportError, ImportSummary, InterruptedWrite, Library, LibraryError, LibraryExportPlan,
+    LibraryExportReport, OriginalFile, RemovalError, RenameRule, RgbaImage, SIMILAR_DISTANCE,
+    SimilarSearch, SmartCollection, SmartCollectionCommand, SmartCollectionId, TRASH_RETENTION,
+    Tag, TagCommand, TagError, TagId, TextField, TransferPlan, UndoError, VisualAnalysis,
+    VisualDetail, annotated_file_name, batch_command, dominant_colors, library_display_name,
+    visual_analysis,
 };
 
 use crate::analysis_pace::{self, LONGEST_UNRECORDED, Work};
@@ -63,7 +64,7 @@ use crate::duplicates_page::{
 };
 use crate::editor::{EditedCapture, PictureUse};
 use crate::error_messages;
-use crate::export_as_dialog::PigouneExportAsDialog;
+use crate::export_as_dialog::{ExportedAssets, PigouneExportAsDialog};
 use crate::export_outcome::{self, Outcome as ExportOutcome};
 use crate::export_progress::ExportRun;
 use crate::file_deletions;
@@ -153,6 +154,7 @@ const OPEN_WITH_ACTION: &str = "win.open-with";
 const SHOW_IN_FILES_ACTION: &str = "win.show-in-files";
 const SET_WALLPAPER_ACTION: &str = "win.set-wallpaper";
 const FIND_SIMILAR_ACTION: &str = "win.find-similar";
+const ADD_VERSION_ACTION: &str = "win.add-version";
 const FALLBACK_SCREEN: (u32, u32) = (1920, 1080);
 const RENAME_ASSET_ACTION: &str = "win.rename-asset";
 const ADD_TAG_ACTION: &str = "win.add-tag";
@@ -175,6 +177,7 @@ const NEW_SMART_COLLECTION_ACTION: &str = "win.new-smart-collection";
 const EDIT_SMART_COLLECTION_ACTION: &str = "win.edit-smart-collection";
 const DELETE_SMART_COLLECTION_ACTION: &str = "win.delete-smart-collection";
 const DELETE_COLLECTION_ACTION: &str = "win.delete-collection";
+const EXPORT_COLLECTION_ACTION: &str = "win.export-collection";
 const UNDO_ACTION: &str = "win.undo";
 const REDO_ACTION: &str = "win.redo";
 const CLOSE_WINDOW_ACTION: &str = "win.close-window";
@@ -209,7 +212,7 @@ const COLOR_BATCH: usize = 50;
 const ANALYSED_AT_ONCE: usize = 4;
 const CONVERTED_AT_ONCE: usize = 3;
 const MOST_SIMILAR_SHOWN: usize = 50;
-const OPEN_LIBRARY_ACTIONS: [&str; 34] = [
+const OPEN_LIBRARY_ACTIONS: [&str; 36] = [
     NEXT_BACKGROUND_ACTION,
     GO_TO_ACTION,
     BACK_UP_LIBRARY_ACTION,
@@ -217,6 +220,7 @@ const OPEN_LIBRARY_ACTIONS: [&str; 34] = [
     ANNOTATE_ACTION,
     SHOW_ORIGINAL_ACTION,
     SET_WALLPAPER_ACTION,
+    ADD_VERSION_ACTION,
     FIND_SIMILAR_ACTION,
     SEARCH_ACTION,
     LIBRARY_INFO_ACTION,
@@ -235,6 +239,7 @@ const OPEN_LIBRARY_ACTIONS: [&str; 34] = [
     TOGGLE_DUPLICATE_SKIPPING_ACTION,
     MOVE_COLLECTION_ACTION,
     DELETE_COLLECTION_ACTION,
+    EXPORT_COLLECTION_ACTION,
     TOGGLE_FAVORITE_ACTION,
     RENAME_TAG_ACTION,
     DELETE_TAG_ACTION,
@@ -353,14 +358,15 @@ mod imp {
     use crate::update_news::UpdateNews;
 
     use super::{
-        ADD_TAG_ACTION, ADD_TO_COLLECTION_ACTION, ANNOTATE_ACTION, BACK_UP_LIBRARY_ACTION,
-        CAPTURE_ACTION, CLEAR_RECENT_LIBRARIES_ACTION, CLOSE_LIBRARY_ACTION, CLOSE_WINDOW_ACTION,
-        COPY_SELECTED_ACTION, CREATE_LIBRARY_ACTION, CUSTOMIZE_COLLECTION_ACTION,
-        DELETE_COLLECTION_ACTION, DELETE_SMART_COLLECTION_ACTION, DELETE_TAG_ACTION,
-        EDIT_SMART_COLLECTION_ACTION, EMPTY_TRASH_ACTION, ENLARGE_THUMBNAILS_ACTION,
-        EXPORT_SELECTED_ACTION, EXPORT_SELECTED_AS_ACTION, FIND_SIMILAR_ACTION, GO_TO_ACTION,
-        IMPORT_FILES_ACTION, IMPORT_FOLDER_ACTION, LIBRARY_INFO_ACTION, MERGE_TAG_ACTION,
-        MOVE_COLLECTION_ACTION, MOVE_TAG_ACTION, MOVE_TO_COLLECTION_ACTION, NEW_COLLECTION_ACTION,
+        ADD_TAG_ACTION, ADD_TO_COLLECTION_ACTION, ADD_VERSION_ACTION, ANNOTATE_ACTION,
+        BACK_UP_LIBRARY_ACTION, CAPTURE_ACTION, CLEAR_RECENT_LIBRARIES_ACTION,
+        CLOSE_LIBRARY_ACTION, CLOSE_WINDOW_ACTION, COPY_SELECTED_ACTION, CREATE_LIBRARY_ACTION,
+        CUSTOMIZE_COLLECTION_ACTION, DELETE_COLLECTION_ACTION, DELETE_SMART_COLLECTION_ACTION,
+        DELETE_TAG_ACTION, EDIT_SMART_COLLECTION_ACTION, EMPTY_TRASH_ACTION,
+        ENLARGE_THUMBNAILS_ACTION, EXPORT_COLLECTION_ACTION, EXPORT_SELECTED_ACTION,
+        EXPORT_SELECTED_AS_ACTION, FIND_SIMILAR_ACTION, GO_TO_ACTION, IMPORT_FILES_ACTION,
+        IMPORT_FOLDER_ACTION, LIBRARY_INFO_ACTION, MERGE_TAG_ACTION, MOVE_COLLECTION_ACTION,
+        MOVE_TAG_ACTION, MOVE_TO_COLLECTION_ACTION, NEW_COLLECTION_ACTION,
         NEW_SMART_COLLECTION_ACTION, NEW_SUB_TAG_ACTION, NEW_SUBCOLLECTION_ACTION,
         NEXT_BACKGROUND_ACTION, OPEN_LIBRARY_ACTION, OPEN_PREVIEW_ACTION,
         OPEN_RECENT_LIBRARY_ACTION, OPEN_WITH_ACTION, PASTE_ACTION, PASTE_AND_ANNOTATE_ACTION,
@@ -511,6 +517,9 @@ mod imp {
     }
 
     fn install_library_actions(class: &mut <PigouneWindow as ObjectSubclass>::Class) {
+        class.install_action_async(ADD_VERSION_ACTION, None, |window, _, _| async move {
+            window.choose_a_new_version().await;
+        });
         class.install_action(LIBRARY_INFO_ACTION, None, |window, _, _| {
             window.show_library_info();
         });
@@ -523,6 +532,15 @@ mod imp {
     }
 
     fn install_collection_actions(class: &mut <PigouneWindow as ObjectSubclass>::Class) {
+        class.install_action_async(
+            EXPORT_COLLECTION_ACTION,
+            Some(glib::VariantTy::STRING),
+            |window, _, parameter| async move {
+                if let Some(id) = collection_parameter(parameter.as_ref()) {
+                    window.export_collection(id).await;
+                }
+            },
+        );
         class.install_action(
             DELETE_COLLECTION_ACTION,
             Some(glib::VariantTy::STRING),
@@ -874,6 +892,14 @@ mod imp {
 enum ImageOrigin {
     Pasted,
     Dropped,
+}
+
+struct ImageToImport<'a> {
+    origin: ImageOrigin,
+    name: &'a str,
+    extension: &'a str,
+    bytes: &'a [u8],
+    address: Option<&'a str>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -4006,6 +4032,13 @@ impl PigouneWindow {
                 REMOVE_FROM_ALL_COLLECTIONS_ACTION,
             ));
         }
+        if selected.len() == 1 {
+            menu.append_item(&menu_item(
+                &gettext("Add a New Version…"),
+                ADD_VERSION_ACTION,
+                None,
+            ));
+        }
     }
 
     fn show_selection(&self, selected: &[PigouneAssetObject]) {
@@ -5129,17 +5162,20 @@ impl PigouneWindow {
                 Err(_) => return,
             },
         };
-        self.import_image_bytes(guard, ImageOrigin::Pasted, &name, "png", &png, collection)
-            .await;
+        let image = ImageToImport {
+            origin: ImageOrigin::Pasted,
+            name: &name,
+            extension: "png",
+            bytes: &png,
+            address: None,
+        };
+        self.import_image_bytes(guard, image, collection).await;
     }
 
     async fn import_image_bytes(
         &self,
         guard: &ImportGuard,
-        origin: ImageOrigin,
-        name: &str,
-        extension: &str,
-        bytes: &[u8],
+        image: ImageToImport<'_>,
         collection: Option<CollectionId>,
     ) {
         if !self.is_current(&guard.token) {
@@ -5153,12 +5189,13 @@ impl PigouneWindow {
             .library
             .borrow()
             .as_ref()
-            .map(|library| library.save_pasted_image(name, extension, bytes));
+            .map(|library| library.save_pasted_image(image.name, image.extension, image.bytes));
         match saved {
             Some(Ok(path)) => {
-                self.import_paths_into(guard, vec![path], collection).await;
+                self.import_paths_found_at(guard, vec![path], collection, image.address)
+                    .await;
             }
-            Some(Err(error)) => self.show_image_save_error(origin, &error),
+            Some(Err(error)) => self.show_image_save_error(image.origin, &error),
             None => self.show_toast(&gettext(
                 "The library was changed, so the image was not imported",
             )),
@@ -5288,24 +5325,41 @@ impl PigouneWindow {
 
     async fn export_library(&self) {
         let prepared = self.imp().library.borrow().as_ref().map(|library| {
-            (
-                library_display_name(library.root()),
-                library.library_export_plan(&gettext("Unclassified"), &gettext("(annotated)")),
-            )
+            let plan =
+                library.library_export_plan(&gettext("Unclassified"), &gettext("(annotated)"));
+            (library_display_name(library.root()), plan)
         });
-        let (name, plan) = match prepared {
-            Some((name, Ok(plan))) => (name, plan),
-            Some((_, Err(error))) => {
-                self.show_export_error(&error);
-                return;
-            }
-            None => return,
-        };
+        match prepared {
+            Some((name, Ok(plan))) => self.export_as_folders(&name, plan).await,
+            Some((_, Err(error))) => self.show_export_error(&error),
+            None => {}
+        }
+    }
+
+    async fn export_collection(&self, id: CollectionId) {
+        let prepared = self.imp().library.borrow().as_ref().map(|library| {
+            let plan = library.collection_export_plan(id, &gettext("(annotated)"))?;
+            let collection = library.collection(id)?;
+            Ok::<_, LibraryError>(collection.map(|found| found.name).zip(plan))
+        });
+        match prepared {
+            Some(Ok(Some((name, plan)))) => self.export_as_folders(&name, plan).await,
+            Some(Ok(None)) => {}
+            Some(Err(error)) => self.show_export_error(&error),
+            None => self.show_toast(&import_in_progress()),
+        }
+    }
+
+    async fn export_as_folders(&self, name: &str, plan: LibraryExportPlan) {
         if plan.total() == 0 {
-            let message = gettext("“{name}” has no assets to export").replace("{name}", &name);
-            toasts::announce(&self.imp().toast_overlay, &adw::Toast::new(&message));
+            let message = gettext("“{name}” has no assets to export").replace("{name}", name);
+            self.show_toast(&message);
             return;
         }
+        let Some(expected) = self.library_token() else {
+            self.show_toast(&import_in_progress());
+            return;
+        };
         let dialog = gtk::FileDialog::builder()
             .title(gettext("Export To"))
             .accept_label(gettext("_Export"))
@@ -5317,23 +5371,24 @@ impl PigouneWindow {
         let Some(destination) = folder.path() else {
             return;
         };
-        if !self.confirm_library_export().await {
+        let Some(agreement) = self.confirm_folder_export(name, &plan).await else {
+            return;
+        };
+        if !self.is_current(&expected) {
+            self.show_toast(&gettext("The library was changed, so nothing was exported"));
             return;
         }
+        let plan = if agreement.with_credits {
+            plan.with_credits(credits_table())
+        } else {
+            plan
+        };
         let run = ExportRun::start(
             self,
-            &gettext("Exporting “{name}”…").replace("{name}", &name),
+            &gettext("Exporting “{name}”…").replace("{name}", name),
         );
-        let annotated: Vec<AssetId> = self
-            .imp()
-            .library
-            .borrow()
-            .as_ref()
-            .and_then(|library| library.annotated_ids().ok())
-            .map(|ids| ids.into_iter().collect())
-            .unwrap_or_default();
         let flats = self
-            .flat_files_while(&annotated, || !run.is_canceled())
+            .flat_files_while(&plan.annotated(), || !run.is_canceled())
             .await;
         if run.is_canceled() {
             run.finish();
@@ -5351,39 +5406,66 @@ impl PigouneWindow {
         }
     }
 
-    async fn confirm_library_export(&self) -> bool {
+    async fn confirm_folder_export(
+        &self,
+        name: &str,
+        plan: &LibraryExportPlan,
+    ) -> Option<ExportAgreement> {
         let annotated = self
             .imp()
             .library
             .borrow()
             .as_ref()
             .map(pigoune_core::Library::annotated_ids);
-        match annotated {
-            Some(Ok(ids)) if ids.is_empty() => return true,
-            Some(Ok(_)) => {}
+        let shows_what_is_hidden = match annotated {
+            Some(Ok(ids)) => plan.holds_any_of(&ids),
             Some(Err(error)) => {
                 self.show_export_error(&error);
-                return false;
+                return None;
             }
             None => {
-                self.show_toast(&gettext(
-                    "An import is already in progress. Wait for it to finish, then try again.",
-                ));
-                return false;
+                self.show_toast(&import_in_progress());
+                return None;
             }
+        };
+        if !shows_what_is_hidden && !plan.has_credits() {
+            return Some(ExportAgreement::default());
         }
-        let dialog = adw::AlertDialog::new(
-            Some(&gettext("Export the Library?")),
-            Some(&gettext(
+        let body = shows_what_is_hidden.then(|| {
+            gettext(
                 "The export contains every original image, which may still show what the annotations hide, and a copy of each annotated image with its annotations included.",
-            )),
+            )
+        });
+        let dialog = adw::AlertDialog::new(
+            Some(&gettext("Export “{name}”?").replace("{name}", name)),
+            body.as_deref(),
         );
+        let credits = adw::SwitchRow::builder()
+            .title(gettext("Add a Credits Table"))
+            .subtitle(gettext(
+                "A file that lists the name, author, license and source of each image, without the notes",
+            ))
+            .build();
+        if plan.has_credits() {
+            let list = gtk::ListBox::builder()
+                .selection_mode(gtk::SelectionMode::None)
+                .css_classes(["boxed-list"])
+                .build();
+            list.append(&credits);
+            dialog.set_extra_child(Some(&list));
+        }
         dialog.add_response("cancel", &gettext("_Cancel"));
         dialog.add_response("export", &gettext("_Export"));
         dialog.set_response_appearance("export", adw::ResponseAppearance::Suggested);
-        dialog.set_default_response(Some("cancel"));
+        dialog.set_default_response(Some(if shows_what_is_hidden {
+            "cancel"
+        } else {
+            "export"
+        }));
         dialog.set_close_response("cancel");
-        dialog.choose_future(Some(self)).await == "export"
+        (dialog.choose_future(Some(self)).await == "export").then(|| ExportAgreement {
+            with_credits: credits.is_active(),
+        })
     }
 
     fn finish_library_export(&self, report: &LibraryExportReport) {
@@ -5423,7 +5505,7 @@ impl PigouneWindow {
         let dialog = PigouneExportAsDialog::new(
             conversion_memory::load(self.settings(), natural),
             natural,
-            assets.len(),
+            ExportedAssets::among(&assets),
             screen_size::screen_of(self),
             glib::clone!(
                 #[weak(rename_to = window)]
@@ -5501,8 +5583,8 @@ impl PigouneWindow {
                 break;
             };
             let saved = match converted {
-                Ok(converted) => {
-                    save_converted_copy(asset, &path, frame_number, settings, converted).await
+                Ok(files) => {
+                    save_converted_copies(asset, &path, frame_number, settings, files).await
                 }
                 Err(reason) => Err(reason),
             };
@@ -5542,9 +5624,11 @@ impl PigouneWindow {
         still: Option<gdk::Texture>,
         settings: ConversionSettings,
         turns: &ConversionTurns,
-    ) -> Result<Converted, String> {
+    ) -> Result<Vec<Converted>, String> {
         let (file, is_vector, natural) = self.output_source(asset).await?;
-        let _turn = turns.wait(natural, settings.custom.target(natural)).await;
+        let _turn = turns
+            .wait(natural, settings.target(natural, is_vector))
+            .await;
         let source = image_conversion::Source {
             file: &file,
             is_vector,
@@ -5552,7 +5636,7 @@ impl PigouneWindow {
             drawn_shape: drawn_shape(asset),
             still,
         };
-        image_conversion::convert(&source, settings)
+        image_conversion::convert_to_files(&source, settings)
             .await
             .map_err(conversion_report::reason)
     }
@@ -9758,17 +9842,17 @@ impl PigouneWindow {
                 bytes,
                 name,
                 extension,
+                address,
             }) => {
                 let name = name.unwrap_or_else(pasted_content::image_name);
-                self.import_image_bytes(
-                    guard,
-                    ImageOrigin::Dropped,
-                    &name,
-                    &extension,
-                    &bytes,
-                    collection,
-                )
-                .await;
+                let image = ImageToImport {
+                    origin: ImageOrigin::Dropped,
+                    name: &name,
+                    extension: &extension,
+                    bytes: &bytes,
+                    address: address.as_deref(),
+                };
+                self.import_image_bytes(guard, image, collection).await;
             }
             Dropped::Nothing => self.show_toast(&nothing_to_import_text()),
             Dropped::Unanswered => self.show_toast(&patience::unanswered_text()),
@@ -9837,6 +9921,17 @@ impl PigouneWindow {
         paths: Vec<PathBuf>,
         collection: Option<CollectionId>,
     ) {
+        self.import_paths_found_at(guard, paths, collection, None)
+            .await;
+    }
+
+    async fn import_paths_found_at(
+        &self,
+        guard: &ImportGuard,
+        paths: Vec<PathBuf>,
+        collection: Option<CollectionId>,
+        address: Option<&str>,
+    ) {
         if paths.is_empty() {
             return;
         }
@@ -9848,30 +9943,123 @@ impl PigouneWindow {
                 .and_then(|library| library.collection(id).ok().flatten())
                 .map(|collection| collection.name)
         });
+        let complete = |library: &mut Library, summary: &ImportSummary| {
+            let Some(address) = address else {
+                return;
+            };
+            for id in summary.imported.iter().chain(&summary.already_known) {
+                let _ = library.fill_empty_source(*id, address);
+            }
+        };
+        let result = self
+            .run_import(guard, paths.clone(), collection, complete)
+            .await;
+        if let Some(result) = result {
+            self.report_import(result, &paths, destination_name.as_deref());
+        }
+    }
+
+    async fn run_import(
+        &self,
+        guard: &ImportGuard,
+        paths: Vec<PathBuf>,
+        collection: Option<CollectionId>,
+        complete: impl FnOnce(&mut Library, &ImportSummary),
+    ) -> Option<Result<ImportSummary, ImportError>> {
         self.imp().asset_details.save_texts();
         let Some(library) = self.imp().library.take() else {
             self.show_toast(&gettext(
                 "The library was changed, so the image was not imported",
             ));
-            return;
+            return None;
         };
 
         let cancel = Arc::clone(&self.imp().import_cancel);
-        let finished =
-            background_import::run(self, library, paths.clone(), collection, cancel).await;
+        let finished = background_import::run(self, library, paths, collection, cancel).await;
 
-        if let Some(FinishedImport { library, result }) = finished {
-            if self.restore_after_import(guard, library) {
-                self.refresh_after_import();
-                self.analyse_colors();
-            }
-            self.report_import(result, &paths, destination_name.as_deref());
-        } else {
+        let Some(FinishedImport {
+            mut library,
+            result,
+        }) = finished
+        else {
             if self.is_current(&guard.token) {
                 self.close_library();
             }
             import_report::unexpected_stop_dialog().present(Some(self));
+            return None;
+        };
+        if let Ok(summary) = &result {
+            complete(&mut library, summary);
         }
+        if self.restore_after_import(guard, library) {
+            self.refresh_after_import();
+            self.analyse_colors();
+        }
+        Some(result)
+    }
+
+    async fn choose_a_new_version(&self) {
+        let selected = self.imp().asset_grid.selected_assets();
+        let [older] = selected.as_slice() else {
+            return;
+        };
+        if self.is_showing_trash() {
+            return;
+        }
+        let (older, name) = (older.id(), older.display_name());
+        let expected = self.library_token();
+        let file_dialog = gtk::FileDialog::builder()
+            .title(gettext("New Version of “{name}”").replace("{name}", &name))
+            .accept_label(gettext("_Add"))
+            .modal(true)
+            .filters(&image_filters())
+            .build();
+        let chosen = file_dialog.open_future(Some(self)).await;
+        let Some(path) = chosen.ok().and_then(|file| file.path()) else {
+            return;
+        };
+        let Some(guard) = self.begin_import_expecting(expected.as_ref()) else {
+            return;
+        };
+        self.add_version(&guard, older, path).await;
+    }
+
+    async fn add_version(&self, guard: &ImportGuard, older: AssetId, path: PathBuf) {
+        let chosen = vec![path];
+        let mut followed = Ok(());
+        let complete = |library: &mut Library, summary: &ImportSummary| {
+            if let [newer] = summary.imported[..] {
+                followed = library.take_after_version(newer, older);
+            }
+        };
+        let result = self.run_import(guard, chosen.clone(), None, complete).await;
+        let Some(result) = result else {
+            return;
+        };
+        let Some((newer, origin)) = result.as_ref().ok().and_then(version_found) else {
+            self.report_import(result, &chosen, None);
+            return;
+        };
+        if let Err(error) = followed {
+            self.show_toast(&error_messages::describe_asset(&error));
+            return;
+        }
+        let names = self.imp().library.borrow().as_ref().map(|library| {
+            [newer, older].map(|id| {
+                let asset = library.asset(id).ok().flatten();
+                asset.map(|asset| asset.display_name).unwrap_or_default()
+            })
+        });
+        let [new_name, old_name] = names.unwrap_or_default();
+        let grid = self.imp().asset_grid.get();
+        if grid
+            .visible_assets()
+            .iter()
+            .any(|asset| asset.id() == newer)
+        {
+            grid.select_asset(newer);
+        }
+        self.show_toast(&version_text(&new_name, &old_name, origin));
     }
 
     fn report_import(
@@ -9921,6 +10109,60 @@ impl PigouneWindow {
         settings::store_int(settings, settings::WINDOW_HEIGHT, height);
         settings::store_bool(settings, settings::WINDOW_MAXIMIZED, self.is_maximized());
     }
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+struct ExportAgreement {
+    with_credits: bool,
+}
+
+fn credits_table() -> CreditsTable {
+    CreditsTable {
+        file_name: pgettext("file name", "Credits"),
+        headings: [
+            pgettext("column of the credits table", "File"),
+            pgettext("column of the credits table", "Name"),
+            pgettext("column of the credits table", "Author"),
+            pgettext("column of the credits table", "License"),
+            pgettext("column of the credits table", "Source"),
+        ],
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum VersionOrigin {
+    Imported,
+    AlreadyKnown,
+    TakenOutOfTheTrash,
+}
+
+fn version_found(summary: &ImportSummary) -> Option<(AssetId, VersionOrigin)> {
+    if let Some(imported) = summary.imported.first() {
+        return Some((*imported, VersionOrigin::Imported));
+    }
+    if import_report::needs_attention(summary) {
+        return None;
+    }
+    let origin = if summary.restored_from_trash > 0 {
+        VersionOrigin::TakenOutOfTheTrash
+    } else {
+        VersionOrigin::AlreadyKnown
+    };
+    summary.already_known.first().map(|known| (*known, origin))
+}
+
+fn version_text(new_name: &str, old_name: &str, origin: VersionOrigin) -> String {
+    match origin {
+        VersionOrigin::Imported => {
+            gettext("“{name}” added with the tags, collections and credits of “{old}”")
+                .replace("{old}", old_name)
+        }
+        VersionOrigin::AlreadyKnown => gettext("This file is already in the library: “{name}”"),
+        VersionOrigin::TakenOutOfTheTrash => {
+            gettext("This file was in the trash and is back in the library: “{name}”")
+        }
+    }
+    .replace("{name}", new_name)
 }
 
 fn files_left_behind(count: usize) -> String {
@@ -10286,6 +10528,19 @@ async fn copied_aside(plan: TransferPlan) -> Result<Vec<PathBuf>, LibraryError> 
     gio::spawn_blocking(move || plan.run(&drag_export::volume_space))
         .await
         .unwrap_or_else(|_| Err(std::io::Error::other("the copy stopped").into()))
+}
+
+async fn save_converted_copies(
+    asset: &PigouneAssetObject,
+    folder: &Path,
+    frame_number: Option<usize>,
+    settings: ConversionSettings,
+    files: Vec<Converted>,
+) -> Result<(), String> {
+    for converted in files {
+        save_converted_copy(asset, folder, frame_number, settings, converted).await?;
+    }
+    Ok(())
 }
 
 async fn save_converted_copy(

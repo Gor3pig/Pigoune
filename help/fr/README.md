@@ -79,6 +79,8 @@ Avec **Ouvrir avec**, Pigoune s’ouvre si besoin et affiche le rapport d’impo
 
 Pigoune garde ce que le navigateur lui fournit : le fichier d’origine avec Chrome ou Brave, une copie PNG de l’image avec Firefox. Il nomme l’élément d’après le nom de fichier que le navigateur propose. Si ce que vous glissez ne contient aucune image, un message le dit.
 
+Quand le navigateur donne aussi l’adresse web de l’image, Pigoune l’inscrit dans la **Source** de l’élément, si ce champ est vide. Ce qui suit un `?` dans l’adresse est laissé de côté, car cela peut contenir des informations privées. Rien n’est téléchargé.
+
 </details>
 
 #### Ce que Pigoune accepte
@@ -135,7 +137,7 @@ Les collections fonctionnent comme des dossiers et peuvent contenir d’autres c
 
 Créez une collection avec le bouton **+** à côté de **Collections**, dans la barre latérale.
 
-Faites ensuite un clic droit dessus pour y créer une sous-collection, la renommer (<kbd>F2</kbd>), la personnaliser, la déplacer avec **Déplacer vers…** (dans une autre collection ou au premier niveau) ou la supprimer. Le menu du clic droit d’un tag fonctionne de la même façon, sans **Personnaliser…**.
+Faites ensuite un clic droit dessus pour y créer une sous-collection, la renommer (<kbd>F2</kbd>), la personnaliser, la déplacer avec **Déplacer vers…** (dans une autre collection ou au premier niveau), l’exporter avec **Exporter la collection…** ou la supprimer. Le menu du clic droit d’un tag fonctionne de la même façon, sans **Personnaliser…** ni l’export.
 
 | Pour… | Faites ceci |
 |---|---|
@@ -546,14 +548,16 @@ Sortez vos éléments de Pigoune, ou transformez-les : une copie, un export, un
 | Utiliser un élément dans une autre application | Le glisser depuis la grille | [Glisser et copier](#glisser-et-copier) |
 | Copier un élément | <kbd>Ctrl</kbd>+<kbd>C</kbd>, puis coller | [Glisser et copier](#glisser-et-copier) |
 | Enregistrer des éléments dans un dossier | **Exporter vers…** | [Exporter vers un dossier](#exporter-vers-un-dossier) |
+| Enregistrer une collection en dossiers | **Exporter la collection…**, dans le menu du clic droit de la collection | [Exporter vers un dossier](#exporter-vers-un-dossier) |
 | Enregistrer toute la bibliothèque en dossiers | **Gérer la bibliothèque**, onglet **Export** | [Exporter vers un dossier](#exporter-vers-un-dossier) |
 | Changer le format ou la taille | **Convertir et exporter…** | [Convertir et exporter](#convertir-et-exporter) |
 | Modifier un élément dans une autre application | **Ouvrir avec…** | [Ouvrir et localiser](#ouvrir-et-localiser) |
+| Ajouter la version suivante d’un fichier | **Ajouter une nouvelle version…** | [Ajouter une nouvelle version](#ajouter-une-nouvelle-version) |
 | Voir le fichier sur le disque | **Afficher dans Fichiers** | [Ouvrir et localiser](#ouvrir-et-localiser) |
 | Trouver ce qui se ressemble | **Trouver des éléments similaires…** | [Trouver des éléments similaires](#trouver-des-éléments-similaires) |
 | Faire un fond d’écran | **Cadrer et définir comme fond d’écran…** | [Fonds d’écran](#fonds-décran) |
 
-Hormis le glisser-déposer et l’export de toute la bibliothèque, ces actions sont dans le menu du clic droit d’un élément.
+Hormis le glisser-déposer et l’export d’une collection ou de toute la bibliothèque, ces actions sont dans le menu du clic droit d’un élément.
 
 ### Glisser et copier
 
@@ -574,6 +578,8 @@ Certaines applications, comme Fichiers, peuvent afficher un pointeur de déplace
 
 Choisissez **Exporter vers…** dans le menu du clic droit, puis un dossier. Les fichiers existants ne sont jamais écrasés. Une fenêtre montre l’avancement et permet d’annuler ; les fichiers déjà copiés restent dans le dossier.
 
+Pour exporter une seule collection, faites un clic droit dessus dans la barre latérale et choisissez **Exporter la collection…**. Pigoune crée un dossier à son nom, avec un sous-dossier par sous-collection, et y place les fichiers d’origine, selon les mêmes règles que pour toute la bibliothèque.
+
 Pour exporter toute la bibliothèque en dossiers ordinaires, utilisez l’onglet **Export** de **Gérer la bibliothèque** (voir [Exporter toute la bibliothèque](#exporter-toute-la-bibliothèque)).
 
 ### Convertir et exporter
@@ -593,6 +599,7 @@ Changez le format et la taille pendant l’export. Choisissez **Convertir et exp
 | **Qualité** | JPEG et AVIF proposent un réglage de qualité. |
 | **Fond** | Une couleur de fond remplit les zones transparentes. Le JPEG en utilise toujours une, car il n’a pas de transparence. |
 | **Tailles de l’icône** | Cochez les tailles à inclure (16, 32, 48 et 256 par défaut). Elles vont toutes dans un seul fichier d’icône. Les tailles plus grandes qu’une image en pixels sont ignorées. |
+| **Plusieurs tailles** | Pour le PNG seulement. Donne un fichier pour chaque taille cochée, par exemple `logo-32x32.png` et `logo-256x256.png`. La taille est celle du plus grand côté, et les tailles plus grandes qu’une image en pixels sont ignorées. |
 
 Les autres formats gardent la transparence, sauf si vous désactivez **Garder la transparence** pour utiliser aussi une couleur de fond.
 
@@ -602,11 +609,12 @@ Les autres formats gardent la transparence, sauf si vous désactivez **Garder la
 |---|---|
 | **Largeur et hauteur** | En pixels ou en pourcentage. 100 % garde la taille d’origine. |
 | **Garder les proportions** (le cadenas) | Cadenas fermé, les proportions sont gardées : changer un côté ajuste l’autre. Ouvrez-le pour étirer librement une image. |
+| **Ne pas agrandir les petites images** | Proposé quand vous exportez plusieurs images avec une taille en pixels. Une image plus petite que cette taille garde la sienne au lieu d’être agrandie. Les SVG prennent toujours la taille demandée. |
 | **Taille de mon écran** | Adapte plusieurs images à votre écran d’un coup : chaque image prend exactement la taille de l’écran où se trouve Pigoune, par exemple 1920 × 1080. |
 | **Remplir l’écran** | Centre l’image, couvre tout l’écran et coupe ce qui dépasse. |
 | **Image entière** | Garde toute l’image et remplit les bandes avec la couleur de fond, ou les laisse transparentes quand la transparence est gardée. |
 
-Cadenas fermé, chaque image garde ses proportions. Quand vous exportez plusieurs images avec une taille en pixels, leur côté le plus long prend la même taille pour toutes, même si elles n’ont pas la même forme. La taille affichée au départ est celle de la première image : pour garder la taille de chacune, choisissez **%** et 100. En pourcentage, chaque image est redimensionnée à partir de sa propre taille.
+Cadenas fermé, chaque image garde ses proportions. Quand vous exportez plusieurs images avec une taille en pixels, leur côté le plus long prend la même taille pour toutes, même si elles n’ont pas la même forme, sauf les petites que vous avez choisi de ne pas agrandir. La taille affichée au départ est celle de la première image : pour garder la taille de chacune, choisissez **%** et 100. En pourcentage, chaque image est redimensionnée à partir de sa propre taille.
 
 <details>
 <summary>À savoir</summary>
@@ -631,6 +639,12 @@ Votre bibliothèque reste intacte : l’autre application travaille sur une cop
 
 > [!WARNING]
 > Le fichier montré par **Afficher l’original**, et par **Afficher dans Fichiers** pour une image non annotée, est le vrai fichier. Ne le déplacez pas, ne le renommez pas et ne le modifiez pas à cet endroit : la vérification de l’onglet **Santé** le signalerait. La copie d’une image annotée que montre **Afficher dans Fichiers** n’est qu’une copie : Pigoune ne l’utilise pas.
+
+### Ajouter une nouvelle version
+
+Un logo vous revient corrigé ? Choisissez **Ajouter une nouvelle version…** dans le menu du clic droit de l’ancien, puis le nouveau fichier. Il devient un élément à part entière, avec les tags, les collections, l’auteur, la licence et la source de l’ancien. La note n’est pas recopiée, et l’ancienne version ne change pas.
+
+Si les deux fichiers ont le même nom, le nouvel élément s’appelle `logo (2)`. Si le fichier est déjà dans la bibliothèque, aucune copie n’est ajoutée et un message nomme l’élément qui le contient. Si cet élément était à la corbeille, il en sort.
 
 ### Trouver des éléments similaires
 
@@ -907,7 +921,7 @@ Pigoune en tient compte :
 
 - Si un flou ou une pixelisation est masqué (avec l’œil de son calque), certaines informations peuvent redevenir visibles dans le résultat. Pigoune vous avertit avant de **copier**, d’**exporter**, d’**ouvrir avec une autre application**, de définir comme **fond d’écran**, d’utiliser dans l’**habillage** d’une autre image ou de poser sur une autre image une image qui contient un effet masqué. Pour l’image que vous modifiez, il propose aussi de réafficher cet effet d’abord.
 - Glisser une telle image hors de Pigoune est refusé tant que vous n’avez pas réaffiché les effets masqués : Pigoune ne propose pas de continuer quand même.
-- L’export de toute la bibliothèque donne chaque original **et** une copie de chaque image annotée : les originaux peuvent donc contenir des choses qui ne sont plus visibles sur les copies annotées. Pigoune vous le rappelle et vous demande de confirmer avant d’exporter : les originaux ne peuvent pas être laissés de côté.
+- L’export d’une collection ou de toute la bibliothèque donne chaque original **et** une copie de chaque image annotée : les originaux peuvent donc contenir des choses qui ne sont plus visibles sur les copies annotées. Pigoune vous le rappelle et vous demande de confirmer avant d’exporter : les originaux ne peuvent pas être laissés de côté.
 - Ce que vous retirez avec **Rogner** n’est pas effacé non plus : cela reste dans l’original, et un nouveau rognage peut le faire revenir. Partagez une copie ou un export, jamais l’original.
 - L’**habillage** d’une image peut en montrer une autre, et l’outil **Image** en pose une autre dessus. Les deux gardent une copie de cette image, telle qu’elle était quand vous l’avez choisie : si vous y floutez quelque chose plus tard, la copie la montre toujours sans ce flou. Choisissez-la de nouveau pour la mettre à jour.
 - **Afficher dans Fichiers** ne pose pas cette question : il montre une copie de l’image annotée dans votre gestionnaire de fichiers, où elle peut ensuite être ouverte ou copiée. Vérifiez d’abord les effets masqués si cela compte pour vous.
@@ -1131,6 +1145,7 @@ L’onglet **Export** copie tous les éléments dans un dossier de votre choix.
 - Une image annotée est exportée avec son original **et** une copie de l’image annotée. Voir [Cacher ce qui est privé](#cacher-ce-qui-est-privé).
 - Rien n’est jamais écrasé : si un dossier du même nom existe déjà, l’export est créé sous le nom `Nom (2)`. Le bouton est grisé quand la bibliothèque est vide.
 - Une fenêtre indique le nombre de fichiers déjà copiés et propose **Annuler**. Si vous annulez, les fichiers déjà copiés restent dans le dossier.
+- Quand au moins une image a un auteur, une licence ou une source, Pigoune propose **Ajouter un tableau des crédits**, désactivé au départ. Cela ajoute un fichier `Crédits.csv`, qu’un tableur peut ouvrir, avec le fichier, le nom, l’auteur, la licence et la source de chaque image. Vos notes n’y figurent jamais. L’export d’une seule collection propose la même chose.
 
 > [!NOTE]
 > Les tags, notes et favoris restent dans Pigoune : ce n’est donc pas une sauvegarde complète. Pour cela, utilisez **Sauvegarder la bibliothèque…** (voir [La sauvegarder et la restaurer](#la-sauvegarder-et-la-restaurer)).

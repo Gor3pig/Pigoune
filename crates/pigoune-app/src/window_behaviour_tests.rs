@@ -24,6 +24,7 @@ use crate::asset_preview::redraw_tests::{
 };
 use crate::editor::PictureUse;
 use crate::editor::panel_tests::{draw_a_rectangle, options_and_whole_heights, undo_everything};
+use crate::export_as_dialog::ExportedAssets;
 use crate::new_picture::NewPicture;
 use crate::screenshot::{ScreenshotOutcome, Shot};
 use crate::settings;
@@ -2006,7 +2007,7 @@ fn every_field_has_a_name_for_screen_readers() {
     let dialog = crate::export_as_dialog::PigouneExportAsDialog::new(
         crate::image_conversion::ConversionSettings::default(),
         (100, 100),
-        1,
+        ExportedAssets::default(),
         None,
         |_| {},
     );
@@ -3644,7 +3645,7 @@ fn a_number_still_being_typed_counts_when_the_shortcut_is_used() {
             ..Default::default()
         },
         (1920, 1080),
-        1,
+        ExportedAssets::default(),
         None,
         move |settings| received.set(Some(settings.custom.target((1920, 1080)))),
     );
@@ -4121,8 +4122,18 @@ fn the_library_is_not_exported_while_the_masks_cannot_be_checked() {
     let folder = Folder::new("unknown-library-masks");
     let rig = opened(&folder);
     let window = &rig.window;
+    let plan = window
+        .imp()
+        .library
+        .borrow()
+        .as_ref()
+        .expect("open")
+        .library_export_plan("Unclassified", "(annotated)")
+        .expect("a plan");
     let allowed = |window: &PigouneWindow| {
-        gtk::glib::MainContext::default().block_on(window.confirm_library_export())
+        gtk::glib::MainContext::default()
+            .block_on(window.confirm_folder_export("Essai", &plan))
+            .is_some()
     };
     assert!(allowed(window));
 
@@ -7277,7 +7288,198 @@ fn the_place_is_found_again_in_every_kind_of_view() {
     }
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 212] = [
+fn a_new_version_is_added_next_to_the_older_one() {
+    let folder = Folder::new("new-version");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let older = ids(window)[0];
+    window
+        .imp()
+        .library
+        .borrow_mut()
+        .as_mut()
+        .expect("a library")
+        .apply_tag_command(&TagCommand::Add {
+            assets: vec![older],
+            name: "brand".to_owned(),
+        })
+        .expect("tagged");
+    let before = ids(window).len();
+    let add = |path: PathBuf| {
+        let guard = window.begin_import().expect("an import");
+        gtk::glib::MainContext::default().block_on(window.add_version(&guard, older, path));
+        drop(guard);
+        pump(SHORT);
+    };
+    add(fixture("green-square.webp"));
+    assert_eq!(ids(window).len(), before + 1);
+    let chosen = window.targeted_ids();
+    assert_eq!(chosen.len(), 1, "the new version is selected");
+    assert_ne!(chosen[0], older);
+    assert!(last_toast().contains("green-square"), "{}", last_toast());
+    let tags = {
+        let library = window.imp().library.borrow();
+        let library = library.as_ref().expect("a library");
+        library.tags_of(chosen[0]).expect("read")
+    };
+    assert_eq!(tags.len(), 1);
+
+    add(fixture("green-square.webp"));
+    assert_eq!(ids(window).len(), before + 1);
+    assert_eq!(
+        last_toast(),
+        "This file is already in the library: “green-square”"
+    );
+
+    let newer = chosen[0];
+    window
+        .imp()
+        .library
+        .borrow_mut()
+        .as_mut()
+        .expect("a library")
+        .apply_asset_command(&pigoune_core::AssetCommand::SetTrashed {
+            assets: vec![newer],
+            trashed: true,
+        })
+        .expect("in the trash");
+    window.refresh_assets();
+    add(fixture("green-square.webp"));
+    assert!(ids(window).contains(&newer));
+    assert_eq!(
+        last_toast(),
+        "This file was in the trash and is back in the library: “green-square”"
+    );
+}
+
+fn the_export_window_only_offers_what_applies() {
+    use crate::export_size::{CustomSize, SizeUnit};
+    use crate::image_conversion::{ConversionSettings, TargetFormat};
+
+    let folder = Folder::new("export-offers");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let chosen = Rc::new(Cell::new(None));
+    let dialog = |format, unit, count, made_of_pixels| {
+        let received = Rc::clone(&chosen);
+        let settings = ConversionSettings {
+            format,
+            custom: CustomSize::original(unit, (100, 50)),
+            keeps_small_ones: true,
+            ..ConversionSettings::default()
+        };
+        let exported = ExportedAssets {
+            count,
+            made_of_pixels,
+        };
+        let dialog = crate::export_as_dialog::PigouneExportAsDialog::new(
+            settings,
+            (100, 50),
+            exported,
+            None,
+            move |settings| received.set(Some(settings)),
+        );
+        dialog.present(Some(window));
+        pump(SHORT);
+        dialog
+    };
+    let pixels = SizeUnit::Pixels;
+    for (format, unit, count, made_of_pixels, offered) in [
+        (TargetFormat::Png, pixels, 3, 2, true),
+        (TargetFormat::Jpeg, pixels, 3, 2, true),
+        (TargetFormat::Png, pixels, 1, 1, false),
+        (TargetFormat::Png, pixels, 3, 0, false),
+        (TargetFormat::Png, SizeUnit::Percent, 3, 2, false),
+        (TargetFormat::Ico, pixels, 3, 2, false),
+    ] {
+        let shown = dialog(format, unit, count, made_of_pixels);
+        let imp = shown.imp();
+        assert_eq!(
+            (
+                imp.small_ones_row.get_visible(),
+                imp.several_sizes_row.get_visible()
+            ),
+            (offered, format == TargetFormat::Png),
+            "{format:?} {unit:?} {count} {made_of_pixels} {:?}",
+            imp.custom.get()
+        );
+        shown.close();
+        pump(SHORT);
+    }
+
+    let shown = dialog(TargetFormat::Png, pixels, 3, 2);
+    shown.imp().several_sizes_row.set_active(true);
+    assert!(shown.imp().icon_sides_row.get_visible());
+    assert!(!shown.imp().dimensions_row.get_visible());
+    assert!(!shown.imp().small_ones_row.get_visible());
+    shown.imp().export_button.emit_clicked();
+    let settings = chosen.take().expect("exported");
+    assert!(settings.several_sizes && !settings.keeps_small_ones);
+}
+
+fn the_credits_table_is_offered_only_when_it_would_say_something() {
+    use adw::prelude::*;
+
+    let folder = Folder::new("credits-offer");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    let credited = ids(window)[0];
+    let context = gtk::glib::MainContext::default();
+    let plan = || {
+        let library = window.imp().library.borrow();
+        let library = library.as_ref().expect("open");
+        library
+            .library_export_plan("Unclassified", "(annotated)")
+            .expect("a plan")
+    };
+    let silent = context.block_on(window.confirm_folder_export("Logos", &plan()));
+    assert_eq!(silent, Some(super::ExportAgreement::default()));
+
+    window
+        .imp()
+        .library
+        .borrow_mut()
+        .as_mut()
+        .expect("open")
+        .apply_asset_command(&pigoune_core::AssetCommand::SetText {
+            asset: credited,
+            field: pigoune_core::TextField::Author,
+            value: "Ada".to_owned(),
+        })
+        .expect("credited");
+    let credited_plan = plan();
+    for (wanted, response) in [(true, "export"), (false, "export"), (false, "cancel")] {
+        let asked = window.clone();
+        let plan = credited_plan.clone();
+        let answer = gtk::glib::spawn_future_local(async move {
+            asked.confirm_folder_export("Logos", &plan).await
+        });
+        pump_until(|| window.visible_dialog().is_some());
+        let dialog = window
+            .visible_dialog()
+            .and_downcast::<adw::AlertDialog>()
+            .expect("a question");
+        assert_eq!(dialog.heading().as_deref(), Some("Export “Logos”?"));
+        let row = dialog
+            .extra_child()
+            .and_then(|list| list.first_child())
+            .and_downcast::<adw::SwitchRow>()
+            .expect("the credits");
+        assert!(!row.is_active(), "nothing is added without being asked");
+        row.set_active(wanted);
+        dialog.emit_by_name::<()>("response", &[&response]);
+        dialog.force_close();
+        let agreement = context.block_on(answer).expect("answered");
+        let expected = super::ExportAgreement {
+            with_credits: wanted,
+        };
+        assert_eq!(agreement, (response == "export").then_some(expected));
+        pump(SHORT);
+    }
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 215] = [
     (
         "the_unsaved_annotations_of_an_image_survive_a_crash",
         the_unsaved_annotations_of_an_image_survive_a_crash,
@@ -8122,6 +8324,18 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 212] = [
     (
         "the_place_is_found_again_in_every_kind_of_view",
         the_place_is_found_again_in_every_kind_of_view,
+    ),
+    (
+        "a_new_version_is_added_next_to_the_older_one",
+        a_new_version_is_added_next_to_the_older_one,
+    ),
+    (
+        "the_export_window_only_offers_what_applies",
+        the_export_window_only_offers_what_applies,
+    ),
+    (
+        "the_credits_table_is_offered_only_when_it_would_say_something",
+        the_credits_table_is_offered_only_when_it_would_say_something,
     ),
 ];
 

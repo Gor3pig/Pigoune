@@ -79,6 +79,8 @@ With **Open With**, Pigoune opens if needed and shows the usual import report. I
 
 Pigoune keeps what the browser gives it: the original file with Chrome or Brave, a PNG copy of the image with Firefox. It names the asset after the file name the browser suggests. If the drop holds no image, a message says so.
 
+When the browser also gives the web address of the image, Pigoune writes it in the **Source** of the asset, as long as that field is empty. Whatever follows a `?` in the address is left out, since it can hold private information. Nothing is downloaded.
+
 </details>
 
 #### What Pigoune accepts
@@ -135,7 +137,7 @@ Collections work like folders, and can contain other collections.
 
 Create a collection with the **+** button next to **Collections** in the sidebar.
 
-Then right-click it to create a sub-collection, rename it (<kbd>F2</kbd>), customize it, move it with **Move to…** (into another collection or to the top level) or delete it. The right-click menu of a tag works the same way, without **Customize…**.
+Then right-click it to create a sub-collection, rename it (<kbd>F2</kbd>), customize it, move it with **Move to…** (into another collection or to the top level), export it with **Export the Collection…** or delete it. The right-click menu of a tag works the same way, without **Customize…** and the export.
 
 | To… | Do this |
 |---|---|
@@ -546,14 +548,16 @@ Take your assets out of Pigoune, or turn them into something else: a copy, an ex
 | Use an asset in another application | Drag it from the grid | [Drag and copy](#drag-and-copy) |
 | Copy an asset | <kbd>Ctrl</kbd>+<kbd>C</kbd>, then paste | [Drag and copy](#drag-and-copy) |
 | Save assets in a folder | **Export To…** | [Export to a folder](#export-to-a-folder) |
+| Save a collection as folders | **Export the Collection…**, in the right-click menu of the collection | [Export to a folder](#export-to-a-folder) |
 | Save the whole library as folders | **Manage Library**, **Export** tab | [Export to a folder](#export-to-a-folder) |
 | Change the format or the size | **Convert and Export…** | [Convert and export](#convert-and-export) |
 | Edit an asset in another application | **Open With…** | [Open and locate](#open-and-locate) |
+| Add the next version of a file | **Add a New Version…** | [Add a new version](#add-a-new-version) |
 | See the file on disk | **Show in Files** | [Open and locate](#open-and-locate) |
 | Find look-alikes | **Find Similar…** | [Find similar assets](#find-similar-assets) |
 | Make a wallpaper | **Frame and Set as Wallpaper…** | [Wallpapers](#wallpapers) |
 
-Except for dragging and for exporting the whole library, these actions are in the right-click menu of an asset.
+Except for dragging and for exporting a collection or the whole library, these actions are in the right-click menu of an asset.
 
 ### Drag and copy
 
@@ -574,6 +578,8 @@ Some applications, such as Files, may show a move pointer. Only the copy that Pi
 
 Choose **Export To…** in the right-click menu, then a folder. Existing files are never overwritten. A window shows the progress and lets you cancel; the files already copied stay in the folder.
 
+To export a single collection, right-click it in the sidebar and choose **Export the Collection…**. Pigoune creates a folder named after it, with one subfolder for each sub-collection, and puts the original files inside, by the same rules as for the whole library.
+
 To export the whole library as ordinary folders, use the **Export** tab of **Manage Library** (see [Export the whole library](#export-the-whole-library)).
 
 ### Convert and export
@@ -593,6 +599,7 @@ Change the format and the size while you export. Choose **Convert and Export…*
 | **Quality** | JPEG and AVIF offer a quality setting. |
 | **Background** | A background color fills the transparent areas. JPEG always uses one, since it has no transparency. |
 | **Icon Sizes** | Tick the sizes to include (16, 32, 48 and 256 by default). They all go into a single icon file. Sizes larger than a pixel image are skipped. |
+| **Several Sizes** | For PNG only. Gives one file for each size you tick, such as `logo-32x32.png` and `logo-256x256.png`. The size is that of the longest side, and sizes larger than a pixel image are skipped. |
 
 The other formats keep transparency, unless you turn off **Keep Transparency** to use a background color too.
 
@@ -602,11 +609,12 @@ The other formats keep transparency, unless you turn off **Keep Transparency** t
 |---|---|
 | **Width and height** | In pixels or as a percentage. 100% keeps the original size. |
 | **Keep Proportions** (the padlock) | When the padlock is closed, proportions are kept: changing one side updates the other. Open it to stretch an image freely. |
+| **Keep Small Images as They Are** | Shown when you export several images with a size in pixels. An image smaller than that size keeps its own instead of being enlarged. SVG images always take the size you ask for. |
 | **Size of My Screen** | Fits several images to your screen at once: each image takes exactly the size of the screen Pigoune is shown on, for example 1920 × 1080. |
 | **Fill the Screen** | Centers the image, covers the whole screen and crops what does not fit. |
 | **Whole Image** | Keeps the whole image and fills the empty bands with the background color, or leaves them transparent when transparency is kept. |
 
-With the padlock closed, each image keeps its proportions. When you export several images with a size in pixels, they all get the same longest side, even when they do not all have the same shape. The size shown at first is that of the first image: to keep the size of each one, choose **%** and 100. As a percentage, each image is resized from its own size.
+With the padlock closed, each image keeps its proportions. When you export several images with a size in pixels, they all get the same longest side, even when they do not all have the same shape, except the small ones you chose to keep as they are. The size shown at first is that of the first image: to keep the size of each one, choose **%** and 100. As a percentage, each image is resized from its own size.
 
 <details>
 <summary>Good to know</summary>
@@ -631,6 +639,12 @@ Your library stays untouched: the other application works on a temporary copy. T
 
 > [!WARNING]
 > The file shown by **Show Original**, and by **Show in Files** for an image that is not annotated, is the real file. Do not move, rename or edit it from there: the check in the **Health** tab would point it out. For an annotated image, **Show in Files** shows only a copy, which Pigoune does not use.
+
+### Add a new version
+
+A logo came back corrected? Choose **Add a New Version…** in the right-click menu of the old one, then the new file. It becomes an asset of its own, with the tags, collections, author, license and source of the old one. The note is not copied, and the old version does not change.
+
+If both files have the same name, the new asset is named `logo (2)`. If the file is already in the library, no copy is added and a message names the asset that holds it. If that asset was in the trash, it comes back.
 
 ### Find similar assets
 
@@ -907,7 +921,7 @@ Pigoune takes this into account:
 
 - If a blur or a pixelation is hidden (with the eye of its layer), some information may be visible again in the result. Pigoune warns you before you **copy** or **export** such an image, **open it with another application**, set it as your **wallpaper**, use it in the **backdrop** of another image or place it on one. For the image you are editing, it also offers to show the hidden effect first.
 - Dragging such an image out of Pigoune is refused until you show the hidden effects again, with no option to continue anyway.
-- Exporting the whole library gives every original **and** a copy of each annotated image, so the originals may contain things that are no longer visible on the annotated copies. Pigoune reminds you of this and asks you to confirm before it exports: the originals cannot be left out.
+- Exporting a collection or the whole library gives every original **and** a copy of each annotated image, so the originals may contain things that are no longer visible on the annotated copies. Pigoune reminds you of this and asks you to confirm before it exports: the originals cannot be left out.
 - What you remove with **Crop** is not erased either: it stays in the original, and a new crop can bring it back. Share a copy or an export, never the original.
 - The **backdrop** of an image can show another one, and the **Image** tool places another one on it. Both keep a copy of that picture as it was when you chose it: if you blur something on it later, the copy still shows it without the blur. Choose the picture again to bring it up to date.
 - **Show in Files** does not ask this question: it reveals a copy of the annotated image in your file manager, where it can then be opened or copied. Check the hidden effects first if that matters.
@@ -1131,6 +1145,7 @@ The **Export** tab copies every asset into a folder you choose.
 - An annotated image is exported as its original **and** a copy of the annotated image. See [Hide what is private](#hide-what-is-private).
 - Nothing is ever overwritten: if a folder with that name already exists, the export is created as `Name (2)`. The button is disabled when the library is empty.
 - A window shows how many files are done and has a **Cancel** button. If you cancel, the files already copied stay in the folder.
+- When at least one image has an author, a license or a source, Pigoune offers **Add a Credits Table**, off at first. It adds a `Credits.csv` file, which a spreadsheet can open, with the file, name, author, license and source of each image. Your notes are never in it. The export of a single collection offers the same.
 
 > [!NOTE]
 > Tags, notes and favorites stay in Pigoune, so this is not a full backup. For that, use **Back Up Library…** (see [Back up and restore](#back-up-and-restore)).

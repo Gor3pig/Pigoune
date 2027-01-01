@@ -143,9 +143,25 @@ pub struct ConversionSettings {
     pub screen: Option<ScreenSize>,
     pub keep_transparency: bool,
     pub icon_sides: IconSides,
+    pub several_sizes: bool,
+    pub keeps_small_ones: bool,
 }
 
 impl ConversionSettings {
+    pub fn target(&self, natural: (u32, u32), is_vector: bool) -> (u32, u32) {
+        let target = self.custom.target(natural);
+        let is_enlarged = target.0 > natural.0 || target.1 > natural.1;
+        if self.keeps_small_ones && is_enlarged && !is_vector {
+            natural
+        } else {
+            target
+        }
+    }
+
+    fn makes_several_files(&self) -> bool {
+        self.several_sizes && self.format == TargetFormat::Png && self.screen.is_none()
+    }
+
     fn is_transparent(&self) -> bool {
         self.format.keeps_transparency() && self.keep_transparency
     }
@@ -161,6 +177,8 @@ impl Default for ConversionSettings {
             screen: None,
             keep_transparency: true,
             icon_sides: IconSides::default(),
+            several_sizes: false,
+            keeps_small_ones: false,
         }
     }
 }
@@ -212,6 +230,24 @@ pub struct Converted {
     pub name_suffix: Option<String>,
 }
 
+pub async fn convert_to_files(
+    source: &Source<'_>,
+    settings: ConversionSettings,
+) -> Result<Vec<Converted>, ConversionError> {
+    if !settings.makes_several_files() {
+        return Ok(vec![convert(source, settings).await?]);
+    }
+    let mut files = Vec::new();
+    for (_, image) in pictures_of_each_side(source, settings).await? {
+        let name_suffix = Some(format!("{}x{}", image.width(), image.height()));
+        files.push(Converted {
+            bytes: encode(image, settings).await?,
+            name_suffix,
+        });
+    }
+    Ok(files)
+}
+
 pub async fn convert(
     source: &Source<'_>,
     settings: ConversionSettings,
@@ -240,7 +276,7 @@ pub async fn convert(
             (screen.width, screen.height),
         )
     } else {
-        let target = settings.custom.target(natural);
+        let target = settings.target(natural, source.is_vector);
         if export_size::exceeds_limit(target, natural) {
             return Err(ConversionError::TooLarge);
         }
@@ -253,10 +289,10 @@ pub async fn convert(
     })
 }
 
-async fn icon(
+async fn pictures_of_each_side(
     source: &Source<'_>,
     settings: ConversionSettings,
-) -> Result<Vec<u8>, ConversionError> {
+) -> Result<Vec<(u32, RgbaImage)>, ConversionError> {
     let original = if source.is_vector {
         None
     } else {
@@ -272,14 +308,25 @@ async fn icon(
             Some(original) => shrunk(original.clone(), side).await?,
             None => load(source, side).await?,
         };
+        pictures.push((side, image));
+    }
+    if pictures.is_empty() {
+        return Err(ConversionError::TooSmallForIcon);
+    }
+    Ok(pictures)
+}
+
+async fn icon(
+    source: &Source<'_>,
+    settings: ConversionSettings,
+) -> Result<Vec<u8>, ConversionError> {
+    let mut pictures = Vec::new();
+    for (side, image) in pictures_of_each_side(source, settings).await? {
         let png = icon_png(image.centered_on_square(side), settings).await?;
         pictures.push((
             Dimensions::new(side, side).ok_or(ConversionError::EncodingFailed)?,
             png,
         ));
-    }
-    if pictures.is_empty() {
-        return Err(ConversionError::TooSmallForIcon);
     }
     let parts: Vec<(Dimensions, &[u8])> = pictures
         .iter()
@@ -842,7 +889,8 @@ mod tests {
 
     use super::{
         ConversionError, ConversionSettings, Converted, Lifetime, Source, TargetFormat, convert,
-        flattened, mosaic, png_bytes, quick_png_bytes, straight_rgba, undistorted_size, wallpaper,
+        convert_to_files, flattened, mosaic, png_bytes, quick_png_bytes, straight_rgba,
+        undistorted_size, wallpaper,
     };
     use crate::desktop_frame::Frame;
     use crate::export_size::{CustomSize, Framing, ScreenSize, SizeUnit};
@@ -966,6 +1014,60 @@ mod tests {
             TargetFormat::Avif => bytes.get(4..12) == Some(b"ftypavif"),
             TargetFormat::Ico => bytes.starts_with(&[0, 0, 1, 0]),
         }
+    }
+
+    fn files_of(
+        name: &str,
+        natural: (u32, u32),
+        settings: ConversionSettings,
+    ) -> Result<Vec<Converted>, ConversionError> {
+        let file = fixture(name);
+        let is_vector = file.extension().is_some_and(|extension| extension == "svg");
+        let source = Source {
+            file: &file,
+            is_vector,
+            natural,
+            drawn_shape: is_vector.then_some(natural),
+            still: None,
+        };
+        let context = glib::MainContext::new();
+        context
+            .with_thread_default(|| context.block_on(convert_to_files(&source, settings)))
+            .expect("context available")
+    }
+
+    #[test]
+    fn a_png_can_be_made_in_every_chosen_size() {
+        let several = ConversionSettings {
+            several_sizes: true,
+            ..settings(TargetFormat::Png)
+        };
+        let drawn = files_of("dark-circle.svg", (64, 64), several).expect("converted");
+        let sizes: Vec<_> = drawn.iter().map(|file| png_size(&file.bytes)).collect();
+        assert_eq!(sizes, [(16, 16), (32, 31), (48, 47), (256, 251)]);
+        assert_eq!(drawn[0].name_suffix.as_deref(), Some("16x16"));
+        assert!(matches!(
+            files_of("red-dot.png", (1, 1), several),
+            Err(ConversionError::TooSmallForIcon)
+        ));
+        let jpeg = ConversionSettings {
+            format: TargetFormat::Jpeg,
+            ..several
+        };
+        let single = files_of("dark-circle.svg", (64, 64), jpeg).expect("converted");
+        assert_eq!(single.len(), 1, "only PNG files come in several sizes");
+    }
+
+    #[test]
+    fn small_images_are_kept_as_they_are_when_asked_but_drawings_follow() {
+        let asked = |keeps_small_ones| ConversionSettings {
+            keeps_small_ones,
+            ..sized(TargetFormat::Png, pixels(800.0, 600.0, true))
+        };
+        assert_eq!(asked(false).target((400, 300), false), (800, 600));
+        assert_eq!(asked(true).target((400, 300), false), (400, 300));
+        assert_eq!(asked(true).target((400, 300), true), (800, 600));
+        assert_eq!(asked(true).target((1600, 1200), false), (800, 600));
     }
 
     #[test]

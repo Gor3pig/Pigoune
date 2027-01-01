@@ -825,6 +825,11 @@ fn collection_menu(collection: CollectionId, skipping: &DuplicateSkipping) -> gi
             }
         }),
     );
+    let exporting = gio::Menu::new();
+    exporting.append(
+        Some(&gettext("Export the Collection…")),
+        Some(&format!("win.export-collection::{collection}")),
+    );
     let discarding = gio::Menu::new();
     discarding.append(
         Some(&gettext("Delete…")),
@@ -833,6 +838,7 @@ fn collection_menu(collection: CollectionId, skipping: &DuplicateSkipping) -> gi
     let menu = gio::Menu::new();
     menu.append_section(None, &creating);
     menu.append_section(None, &reorganizing);
+    menu.append_section(None, &exporting);
     menu.append_section(None, &discarding);
     menu
 }

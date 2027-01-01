@@ -4,6 +4,7 @@ use gettextrs::gettext;
 use gtk::{gdk, glib};
 use pigoune_core::Dimensions;
 
+use crate::asset_object::PigouneAssetObject;
 use crate::export_size::{self, CustomSize, Framing, ScreenSize, SizeUnit};
 use crate::icon_sides::ICON_SIDES;
 use crate::image_conversion::{ConversionSettings, TargetFormat};
@@ -15,6 +16,26 @@ const UNLOCKED_ICON: &str = "changes-allow-symbolic";
 const LARGEST_PERCENT: f64 = 1000.0;
 const FIT: &str = "fit";
 
+#[derive(Debug, Default, Clone, Copy)]
+pub struct ExportedAssets {
+    pub count: usize,
+    pub made_of_pixels: usize,
+}
+
+impl ExportedAssets {
+    pub fn among(assets: &[PigouneAssetObject]) -> Self {
+        let in_pixels = |asset: &&PigouneAssetObject| !asset.asset().format.is_vector();
+        Self {
+            count: assets.len(),
+            made_of_pixels: assets.iter().filter(in_pixels).count(),
+        }
+    }
+
+    fn may_hold_small_ones(self) -> bool {
+        self.count > 1 && self.made_of_pixels > 0
+    }
+}
+
 type ExportCallback = Box<dyn Fn(ConversionSettings)>;
 
 mod imp {
@@ -24,7 +45,7 @@ mod imp {
     use gtk::glib;
     use pigoune_core::Dimensions;
 
-    use super::ExportCallback;
+    use super::{ExportCallback, ExportedAssets};
     use crate::export_size::CustomSize;
     use crate::icon_sides::IconSides;
 
@@ -56,7 +77,13 @@ mod imp {
         #[template_child]
         pub unit_dropdown: TemplateChild<gtk::DropDown>,
         #[template_child]
+        pub small_ones_row: TemplateChild<adw::SwitchRow>,
+        #[template_child]
+        pub several_sizes_row: TemplateChild<adw::SwitchRow>,
+        #[template_child]
         pub icon_sides_row: TemplateChild<gtk::ListBoxRow>,
+        #[template_child]
+        pub icon_sides_title: TemplateChild<gtk::Label>,
         #[template_child]
         pub icon_sides_box: TemplateChild<gtk::FlowBox>,
         #[template_child]
@@ -68,6 +95,7 @@ mod imp {
         #[template_child]
         pub background_button: TemplateChild<gtk::ColorDialogButton>,
         pub icon_sides: Cell<IconSides>,
+        pub exported: Cell<ExportedAssets>,
         pub custom: Cell<CustomSize>,
         pub reference: Cell<(u32, u32)>,
         pub screen: Cell<Option<Dimensions>>,
@@ -107,7 +135,7 @@ impl PigouneExportAsDialog {
     pub fn new(
         settings: ConversionSettings,
         reference: (u32, u32),
-        resource_count: usize,
+        exported: ExportedAssets,
         screen: Option<Dimensions>,
         on_export: impl Fn(ConversionSettings) + 'static,
     ) -> Self {
@@ -118,7 +146,10 @@ impl PigouneExportAsDialog {
             imp.screen_row
                 .set_subtitle(&format!("{} × {}", screen.width(), screen.height()));
         }
-        imp.several_hint.set_visible(resource_count > 1);
+        imp.exported.set(exported);
+        imp.small_ones_row.set_active(settings.keeps_small_ones);
+        imp.several_sizes_row.set_active(settings.several_sizes);
+        imp.several_hint.set_visible(exported.count > 1);
         let names: Vec<&str> = TargetFormat::ALL
             .iter()
             .map(|format| format.name())
@@ -162,7 +193,26 @@ impl PigouneExportAsDialog {
             screen: self.chosen_screen(),
             keep_transparency: imp.transparency_row.is_active(),
             icon_sides: imp.icon_sides.get(),
+            several_sizes: self.makes_several_sizes(),
+            keeps_small_ones: self.may_enlarge_small_ones() && imp.small_ones_row.is_active(),
         }
+    }
+
+    fn makes_several_sizes(&self) -> bool {
+        self.format() == TargetFormat::Png
+            && self.chosen_screen().is_none()
+            && self.imp().several_sizes_row.is_active()
+    }
+
+    fn may_enlarge_small_ones(&self) -> bool {
+        let imp = self.imp();
+        let custom = imp.custom.get();
+        imp.exported.get().may_hold_small_ones()
+            && custom.unit == SizeUnit::Pixels
+            && custom.linked
+            && self.format() != TargetFormat::Ico
+            && self.chosen_screen().is_none()
+            && !self.makes_several_sizes()
     }
 
     fn chosen_screen(&self) -> Option<ScreenSize> {
@@ -215,18 +265,33 @@ impl PigouneExportAsDialog {
         let format = self.format();
         let is_icon = format == TargetFormat::Ico;
         let on_screen = self.chosen_screen().is_some();
+        let several_sizes = self.makes_several_sizes();
+        let has_sides = is_icon || several_sizes;
         imp.screen_row
-            .set_visible(!is_icon && imp.screen.get().is_some());
+            .set_visible(!has_sides && imp.screen.get().is_some());
+        imp.several_sizes_row
+            .set_visible(format == TargetFormat::Png && !on_screen);
+        imp.small_ones_row
+            .set_visible(self.may_enlarge_small_ones());
+        imp.icon_sides_title.set_label(&if is_icon {
+            gettext("Icon Sizes")
+        } else {
+            gettext("Longest Side, in Pixels")
+        });
+        imp.several_hint.set_label(&several_text(
+            imp.custom.get(),
+            self.may_enlarge_small_ones() && imp.small_ones_row.is_active(),
+        ));
         imp.framing_row.set_visible(on_screen);
         imp.framing_row.set_subtitle(&framing_text(self.framing()));
-        imp.dimensions_row.set_visible(!is_icon && !on_screen);
-        imp.icon_sides_row.set_visible(is_icon);
+        imp.dimensions_row.set_visible(!has_sides && !on_screen);
+        imp.icon_sides_row.set_visible(has_sides);
         imp.quality_row.set_visible(format.has_quality());
         imp.transparency_row
             .set_visible(format.keeps_transparency());
         imp.background_row
             .set_visible(!format.keeps_transparency() || !imp.transparency_row.is_active());
-        let too_large = !is_icon
+        let too_large = !has_sides
             && !on_screen
             && export_size::exceeds_limit(
                 imp.custom.get().target(imp.reference.get()),
@@ -234,13 +299,12 @@ impl PigouneExportAsDialog {
             );
         imp.too_large_hint.set_visible(too_large);
         imp.export_button
-            .set_sensitive((!is_icon || !imp.icon_sides.get().is_empty()) && !too_large);
+            .set_sensitive((!has_sides || !imp.icon_sides.get().is_empty()) && !too_large);
     }
 
     fn show_custom(&self, custom: CustomSize) {
         let imp = self.imp();
         imp.custom.set(custom);
-        imp.several_hint.set_label(&several_text(custom));
         imp.showing_custom.set(true);
         let largest = match custom.unit {
             SizeUnit::Pixels => LARGEST_PIXELS,
@@ -302,6 +366,16 @@ impl PigouneExportAsDialog {
     }
 
     #[template_callback]
+    fn on_small_ones_changed(&self) {
+        self.refresh_rows();
+    }
+
+    #[template_callback]
+    fn on_several_sizes_changed(&self) {
+        self.refresh_rows();
+    }
+
+    #[template_callback]
     fn on_screen_changed(&self) {
         self.refresh_rows();
     }
@@ -332,9 +406,12 @@ impl PigouneExportAsDialog {
     }
 }
 
-fn several_text(custom: CustomSize) -> String {
+fn several_text(custom: CustomSize, keeps_small_ones: bool) -> String {
     match (custom.unit, custom.linked) {
         (SizeUnit::Percent, _) => gettext("Each asset is resized by this percentage"),
+        (SizeUnit::Pixels, true) if keeps_small_ones => {
+            gettext("Larger images get the same longest side, without being stretched")
+        }
         (SizeUnit::Pixels, true) => {
             gettext("All assets get the same longest side, without being stretched")
         }

@@ -1,11 +1,12 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 
 use super::AssetId;
-use super::delivery::{Delivery, at_destination, delivering};
+use super::credits_table::{self, Credits, CreditsTable};
+use super::delivery::{Delivery, at_destination, deliver, delivering};
 use super::export::{
     FLAT_EXTENSION, FlatFiles, Source, base_name_of, create_free_file, export_base_name,
     flat_unavailable, free_name, original_extension,
@@ -16,6 +17,7 @@ use super::{Asset, AssetView, Collection, CollectionId, Library, LibraryError, O
 
 const OUTLINE_DEPTH: usize = 2;
 const OUTLINE_LINES: usize = 5;
+const CREDITS_EXTENSION: &str = "csv";
 const LIBRARY_FALLBACK: &str = "Library";
 const UNCLASSIFIED_FALLBACK: &str = "Unclassified";
 
@@ -23,6 +25,7 @@ const UNCLASSIFIED_FALLBACK: &str = "Unclassified";
 pub struct LibraryExportPlan {
     root_folder: FolderPlan,
     total: usize,
+    credits: Option<CreditsTable>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,6 +42,8 @@ struct FilePlan {
     extension: Option<String>,
     source: Result<OriginalFile, PathBuf>,
     flat_of: Option<AssetId>,
+    asset: AssetId,
+    credits: Credits,
 }
 
 struct PlanContext {
@@ -115,8 +120,25 @@ impl Library {
             files: Vec::new(),
             folders,
         };
-        let total = root_folder.file_count();
-        Ok(LibraryExportPlan { root_folder, total })
+        Ok(LibraryExportPlan::of(root_folder))
+    }
+
+    pub fn collection_export_plan(
+        &self,
+        collection: CollectionId,
+        annotated_suffix: &str,
+    ) -> Result<Option<LibraryExportPlan>, LibraryError> {
+        let context = PlanContext {
+            annotated: self.annotated_ids()?,
+            suffix: annotated_suffix.to_owned(),
+        };
+        let collections = self.visible_collections()?;
+        collections
+            .iter()
+            .find(|known| known.id == collection)
+            .map(|chosen| self.folder_plan(chosen, &collections, &context))
+            .transpose()
+            .map(|folder| folder.map(LibraryExportPlan::of))
     }
 
     pub fn export_outline(&self, unclassified_name: &str) -> Result<ExportOutline, LibraryError> {
@@ -205,6 +227,8 @@ impl Library {
                 .original_of(asset)
                 .map_err(|_| asset.stored_path.clone()),
             flat_of: None,
+            asset: asset.id,
+            credits: Credits::of(asset),
         };
         if !context.annotated.contains(&asset.id) {
             return vec![original];
@@ -215,15 +239,51 @@ impl Library {
             extension: Some(FLAT_EXTENSION.to_owned()),
             source: Err(PathBuf::new()),
             flat_of: Some(asset.id),
+            asset: asset.id,
+            credits: Credits::of(asset),
         };
         vec![original, flat]
     }
 }
 
 impl LibraryExportPlan {
+    fn of(root_folder: FolderPlan) -> Self {
+        Self {
+            total: root_folder.file_count(),
+            root_folder,
+            credits: None,
+        }
+    }
+
     #[must_use]
     pub fn total(&self) -> usize {
         self.total
+    }
+
+    #[must_use]
+    pub fn holds_any_of(&self, assets: &HashSet<AssetId>) -> bool {
+        self.root_folder
+            .any_file(&|file| assets.contains(&file.asset))
+    }
+
+    #[must_use]
+    pub fn has_credits(&self) -> bool {
+        self.root_folder.any_file(&|file| file.credits.are_known())
+    }
+
+    #[must_use]
+    pub fn annotated(&self) -> Vec<AssetId> {
+        let mut found = HashSet::new();
+        self.root_folder.collect_annotated(&mut found);
+        found.into_iter().collect()
+    }
+
+    #[must_use]
+    pub fn with_credits(self, table: CreditsTable) -> Self {
+        Self {
+            credits: Some(table),
+            ..self
+        }
     }
 
     pub fn run(
@@ -248,6 +308,7 @@ impl LibraryExportPlan {
             folder: folder.clone(),
             ..LibraryExportReport::default()
         };
+        let mut credits = Vec::new();
         let (flow, refused) = delivering(self.total, |deliver| {
             let mut run = Run {
                 flats,
@@ -256,11 +317,23 @@ impl LibraryExportPlan {
                 deliver,
                 done: 0,
                 total: self.total,
+                credits: &mut credits,
             };
             write_folder(&self.root_folder, &folder, &mut run)
         });
         report.canceled = flow.is_break();
         report.exported -= refused.len();
+        if let Some(table) = &self.credits {
+            let refused: HashSet<&Path> = refused.iter().map(|file| file.path.as_path()).collect();
+            credits.retain(|(path, _)| !refused.contains(path.as_path()));
+            if let Err(error) = write_credits(table, &folder, credits) {
+                report.failures.push(ExportFailure {
+                    name: table.file_name.clone(),
+                    annotated_copy: false,
+                    error: error.into(),
+                });
+            }
+        }
         report
             .failures
             .extend(refused.into_iter().map(|refused| ExportFailure {
@@ -272,7 +345,55 @@ impl LibraryExportPlan {
     }
 }
 
+fn write_credits(
+    table: &CreditsTable,
+    folder: &Path,
+    written: Vec<(PathBuf, Credits)>,
+) -> io::Result<()> {
+    if written.is_empty() {
+        return Ok(());
+    }
+    let lines: Vec<(String, Credits)> = written
+        .into_iter()
+        .map(|(path, credits)| {
+            let inside = path.strip_prefix(folder).unwrap_or(&path);
+            let file = inside.to_string_lossy();
+            let file = if file.starts_with(['=', '+', '-', '@']) {
+                format!("./{file}")
+            } else {
+                file.into_owned()
+            };
+            (file, credits)
+        })
+        .collect();
+    let contents = credits_table::written(&table.headings, &lines);
+    let (mut file, path) = create_free_file(
+        folder,
+        &table.file_name,
+        Some(CREDITS_EXTENSION),
+        &mut HashSet::new(),
+    )
+    .map_err(at_destination)?;
+    if let Err(error) = file.write_all(contents.as_bytes()) {
+        drop(file);
+        let _ = fs::remove_file(&path);
+        return Err(at_destination(error));
+    }
+    deliver(file, &path, contents.len() as u64)
+}
+
 impl FolderPlan {
+    fn any_file(&self, holds: &dyn Fn(&FilePlan) -> bool) -> bool {
+        self.files.iter().any(holds) || self.folders.iter().any(|folder| folder.any_file(holds))
+    }
+
+    fn collect_annotated(&self, found: &mut HashSet<AssetId>) {
+        found.extend(self.files.iter().filter_map(|file| file.flat_of));
+        for folder in &self.folders {
+            folder.collect_annotated(found);
+        }
+    }
+
     fn file_count(&self) -> usize {
         self.files.len()
             + self
@@ -295,6 +416,7 @@ struct Run<'a> {
     deliver: &'a dyn Fn(Delivery<Named>),
     done: usize,
     total: usize,
+    credits: &'a mut Vec<(PathBuf, Credits)>,
 }
 
 impl Run<'_> {
@@ -313,6 +435,8 @@ fn write_folder(plan: &FolderPlan, path: &Path, run: &mut Run<'_>) -> ControlFlo
         match copy_file(file, path, run.flats, &mut taken) {
             Ok(delivery) => {
                 run.report.exported += 1;
+                run.credits
+                    .push((delivery.path.clone(), file.credits.clone()));
                 (run.deliver)(delivery);
             }
             Err(error) => run.report.failures.push(ExportFailure {

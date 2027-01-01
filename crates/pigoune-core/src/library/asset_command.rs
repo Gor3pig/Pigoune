@@ -73,6 +73,19 @@ impl Library {
         Ok(inverse)
     }
 
+    pub fn fill_empty_source(&mut self, asset: AssetId, address: &str) -> Result<bool, AssetError> {
+        let known = self.asset(asset)?.ok_or(AssetError::NotFound(asset))?;
+        if !known.source_url.trim().is_empty() {
+            return Ok(false);
+        }
+        self.run_asset_command(&AssetCommand::SetText {
+            asset,
+            field: TextField::SourceUrl,
+            value: address.to_owned(),
+        })?;
+        Ok(true)
+    }
+
     pub(super) fn run_asset_command(
         &mut self,
         command: &AssetCommand,

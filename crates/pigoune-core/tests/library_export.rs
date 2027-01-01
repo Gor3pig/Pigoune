@@ -6,8 +6,8 @@ use pigoune_core::annotations::{
     AnnotationDocument, AnnotationObject, BLUR, Geometry, Options, Rect, Shape,
 };
 use pigoune_core::{
-    AssetCommand, AssetId, CollectionCommand, CollectionId, ExportProgress, FlatFiles,
-    ImportOutcome, Library, annotated_file_name,
+    AssetCommand, AssetId, CollectionCommand, CollectionId, CreditsTable, ExportProgress,
+    FlatFiles, ImportOutcome, Library, TextField, annotated_file_name,
 };
 
 fn sample(name: &str) -> PathBuf {
@@ -703,4 +703,115 @@ fn an_annotated_image_is_offered_under_its_own_name() {
         .apply_asset_command(&renamed)
         .expect("renamed");
     assert_eq!(offered(&setup.library), "Team - May (annotated).png");
+}
+
+fn credits_table() -> CreditsTable {
+    CreditsTable {
+        file_name: "Credits".to_owned(),
+        headings: ["File", "Name", "Author", "License", "Source"].map(str::to_owned),
+    }
+}
+
+#[test]
+fn one_collection_is_exported_with_its_sub_collections_and_nothing_else() {
+    let mut setup = Setup::new();
+    let logos = setup.collection("Logos", None);
+    let clients = setup.collection("Clients", Some(logos));
+    let icons = setup.collection("Icons", None);
+    import(&mut setup.library, "red-dot.png", Some(logos));
+    import(&mut setup.library, "blue-photo.jpg", Some(clients));
+    import(&mut setup.library, "green-square.webp", Some(icons));
+    import(&mut setup.library, "dark-circle.svg", None);
+    fs::create_dir(setup.destination.path().join("Logos")).expect("already there");
+
+    let plan = setup
+        .library
+        .collection_export_plan(logos, "(annoté)")
+        .expect("read")
+        .expect("the collection is known");
+    assert_eq!(plan.total(), 2);
+    let report = plan
+        .run(setup.destination.path(), &FlatFiles::new())
+        .expect("exported");
+
+    assert_eq!(report.exported, 2);
+    assert_eq!(
+        report.folder,
+        setup.destination.path().join("Logos (2)"),
+        "nothing is overwritten"
+    );
+    assert_eq!(names_in(&report.folder), ["Clients", "red-dot.png"]);
+    assert_eq!(names_in(&report.folder.join("Clients")), ["blue-photo.jpg"]);
+}
+
+#[test]
+fn a_collection_that_is_gone_has_no_plan() {
+    let mut setup = Setup::new();
+    let gone = setup.collection("Gone", None);
+    setup
+        .library
+        .apply_collection_command(&CollectionCommand::Delete { id: gone })
+        .expect("deleted");
+    let plan = setup.library.collection_export_plan(gone, "(annoté)");
+    assert_eq!(plan.expect("read"), None);
+}
+
+#[test]
+fn the_credits_table_lists_each_file_and_never_the_notes() {
+    let mut setup = Setup::new();
+    let logos = setup.collection("Logos", None);
+    let clients = setup.collection("Clients", Some(logos));
+    let dot = import(&mut setup.library, "red-dot.png", Some(logos));
+    import(&mut setup.library, "blue-photo.jpg", Some(clients));
+    assert!(!setup.plan().has_credits());
+    for (field, value) in [
+        (TextField::Author, "Ada, Bob"),
+        (TextField::License, "CC0"),
+        (TextField::Note, "private words"),
+    ] {
+        setup
+            .library
+            .apply_asset_command(&AssetCommand::SetText {
+                asset: dot,
+                field,
+                value: value.to_owned(),
+            })
+            .expect("written");
+    }
+    let plan = setup.plan();
+    assert!(plan.has_credits());
+    let report = plan
+        .with_credits(credits_table())
+        .run(setup.destination.path(), &FlatFiles::new())
+        .expect("exported");
+
+    assert_eq!(report.exported, 2, "the table is not counted as an image");
+    assert_eq!(names_in(&report.folder), ["Credits.csv", "Logos"]);
+    let table = fs::read_to_string(report.folder.join("Credits.csv")).expect("read");
+    assert_eq!(
+        table,
+        "\u{feff}File,Name,Author,License,Source\r\n\
+         Logos/red-dot.png,red-dot,\"Ada, Bob\",CC0,\r\n\
+         Logos/Clients/blue-photo.jpg,blue-photo,,,\r\n"
+    );
+}
+
+#[test]
+fn a_missing_file_is_not_listed_in_the_credits_table() {
+    let mut setup = Setup::new();
+    let logos = setup.collection("Logos", None);
+    let dot = import(&mut setup.library, "red-dot.png", Some(logos));
+    import(&mut setup.library, "blue-photo.jpg", Some(logos));
+    let asset = setup.library.asset(dot).expect("read").expect("known");
+    fs::remove_file(setup.library.root().join(&asset.stored_path)).expect("removed");
+
+    let report = setup
+        .plan()
+        .with_credits(credits_table())
+        .run(setup.destination.path(), &FlatFiles::new())
+        .expect("exported");
+
+    assert_eq!((report.exported, report.failures.len()), (1, 1));
+    let table = fs::read_to_string(report.folder.join("Credits.csv")).expect("read");
+    assert!(table.contains("blue-photo.jpg") && !table.contains("red-dot"));
 }

@@ -290,6 +290,7 @@ pub fn the_pasting_chain_takes_the_guard_once_and_a_second_paste_is_refused() {
             bytes,
             name: Some("Pasted".to_owned()),
             extension: "webp".to_owned(),
+            address: Some("https://example.org/green.webp".to_owned()),
         });
         running.import_content(&held, image, None).await;
     });
@@ -308,6 +309,18 @@ pub fn the_pasting_chain_takes_the_guard_once_and_a_second_paste_is_refused() {
     drop(guard);
 
     assert_eq!(root_of(window), Some(first_root));
+    let found_on_the_web = {
+        let library = window.imp().library.borrow();
+        let known = library.as_ref().expect("a library").visible_assets();
+        let kept =
+            |asset: &pigoune_core::Asset| asset.source_url == "https://example.org/green.webp";
+        known
+            .expect("read")
+            .iter()
+            .filter(|asset| kept(asset))
+            .count()
+    };
+    assert_eq!(found_on_the_web, 1, "the address is kept as the source");
     assert_eq!(asset_count(window), before + 1);
     assert!(actions_enabled(window));
     assert!(

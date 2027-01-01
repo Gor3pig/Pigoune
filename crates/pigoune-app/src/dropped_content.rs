@@ -4,19 +4,23 @@ use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 
 use crate::patience::{Unanswered, answered};
+use crate::web_address;
 
 const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 const PNG_MIME_TYPE: &str = "image/png";
+const HTML_MIME_TYPE: &str = "text/html";
 const ORIGINAL_FILE_PREFIX: &str = "application/octet-stream;name=";
 const SUGGESTED_NAME_MIME_TYPE: &str = "application/x-moz-file-promise-dest-filename";
 const CHUNK_BYTES: usize = 1 << 16;
 const LARGEST_IMAGE_BYTES: usize = 256 << 20;
+const LARGEST_HTML_BYTES: usize = 256 << 10;
 const PNG_EXTENSION: &str = "png";
 
 pub struct DroppedImage {
     pub bytes: Vec<u8>,
     pub name: Option<String>,
     pub extension: String,
+    pub address: Option<String>,
 }
 
 pub enum Dropped {
@@ -31,7 +35,7 @@ pub fn formats() -> gdk::ContentFormats {
         .add_type(gdk::FileList::static_type())
         .add_mime_type("text/uri-list")
         .add_mime_type(PNG_MIME_TYPE)
-        .add_mime_type("text/html")
+        .add_mime_type(HTML_MIME_TYPE)
         .add_mime_type("text/plain")
         .add_mime_type("text/x-moz-url")
         .build()
@@ -57,13 +61,23 @@ async fn read_what_is_given(drop: &gdk::Drop) -> Result<Dropped, Unanswered> {
             return Ok(Dropped::Files(paths));
         }
     }
-    if let Some(image) = original_file(drop, &available).await? {
-        return Ok(Dropped::Image(image));
+    let found = match original_file(drop, &available).await? {
+        Some(image) => Some(image),
+        None => png_copy(drop, &available).await?,
+    };
+    let Some(image) = found else {
+        return Ok(Dropped::Nothing);
+    };
+    let address = address_of_the_image(drop, &available).await;
+    Ok(Dropped::Image(DroppedImage { address, ..image }))
+}
+
+async fn address_of_the_image(drop: &gdk::Drop, available: &gdk::ContentFormats) -> Option<String> {
+    if !available.contain_mime_type(HTML_MIME_TYPE) {
+        return None;
     }
-    if let Some(image) = png_copy(drop, &available).await? {
-        return Ok(Dropped::Image(image));
-    }
-    Ok(Dropped::Nothing)
+    let html = read_at_most(drop, HTML_MIME_TYPE, LARGEST_HTML_BYTES);
+    web_address::of_the_image_in(&html.await.ok()??)
 }
 
 fn original_file_mime_type(available: &gdk::ContentFormats) -> Option<String> {
@@ -93,6 +107,7 @@ async fn original_file(
             bytes,
             name,
             extension,
+            address: None,
         }
     }))
 }
@@ -123,6 +138,7 @@ async fn png_copy(
         bytes,
         name,
         extension: PNG_EXTENSION.to_owned(),
+        address: None,
     }))
 }
 
@@ -140,6 +156,14 @@ async fn local_files(drop: &gdk::Drop) -> Result<Vec<PathBuf>, Unanswered> {
 }
 
 async fn read_all(drop: &gdk::Drop, mime_type: &str) -> Result<Option<Vec<u8>>, Unanswered> {
+    read_at_most(drop, mime_type, LARGEST_IMAGE_BYTES).await
+}
+
+async fn read_at_most(
+    drop: &gdk::Drop,
+    mime_type: &str,
+    largest: usize,
+) -> Result<Option<Vec<u8>>, Unanswered> {
     let opening = drop.read_future(&[mime_type], glib::Priority::DEFAULT);
     let Ok((stream, _)) = answered(opening).await? else {
         return Ok(None);
@@ -154,7 +178,7 @@ async fn read_all(drop: &gdk::Drop, mime_type: &str) -> Result<Option<Vec<u8>>, 
             return Ok(Some(bytes));
         }
         bytes.extend_from_slice(&chunk);
-        if bytes.len() > LARGEST_IMAGE_BYTES {
+        if bytes.len() > largest {
             return Ok(None);
         }
     }

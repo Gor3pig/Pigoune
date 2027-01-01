@@ -1,10 +1,13 @@
 use std::path::{Path, PathBuf};
 
-use pigoune_core::{AssetCommand, AssetError, AssetId, ImportOutcome, Library, TextField};
+use pigoune_core::{
+    AssetCommand, AssetError, AssetId, CollectionCommand, ImportOutcome, Library, TagCommand,
+    TextField,
+};
 use tempfile::TempDir;
 
 struct Fixture {
-    _workspace: TempDir,
+    workspace: TempDir,
     library: Library,
     asset: AssetId,
 }
@@ -20,7 +23,7 @@ impl Fixture {
             panic!("the fixture is new");
         };
         Self {
-            _workspace: workspace,
+            workspace,
             library,
             asset,
         }
@@ -119,4 +122,85 @@ fn a_field_can_be_emptied_again() {
     });
 
     assert_eq!(fixture.read().author, "");
+}
+
+#[test]
+fn an_empty_source_is_filled_but_a_chosen_one_is_kept() {
+    let mut fixture = Fixture::new();
+    let filled = |fixture: &mut Fixture, address: &str| {
+        let asset = fixture.asset;
+        fixture
+            .library
+            .fill_empty_source(asset, address)
+            .expect("filled")
+    };
+    assert!(filled(&mut fixture, "https://example.org/a.png"));
+    assert!(!filled(&mut fixture, "https://example.org/b.png"));
+    assert_eq!(fixture.read().source_url, "https://example.org/a.png");
+}
+
+#[test]
+fn a_new_version_takes_after_the_one_it_replaces_and_leaves_it_alone() {
+    let mut fixture = Fixture::new();
+    let older = fixture.asset;
+    let collection = fixture
+        .library
+        .create_collection("Logos", None)
+        .expect("a collection");
+    fixture
+        .library
+        .apply_collection_command(&CollectionCommand::AddAssets {
+            collection,
+            assets: vec![older],
+        })
+        .expect("filed");
+    fixture
+        .library
+        .apply_tag_command(&TagCommand::Add {
+            assets: vec![older],
+            name: "brand".to_owned(),
+        })
+        .expect("tagged");
+    for (field, value) in [
+        (TextField::Author, "Ada"),
+        (TextField::License, "CC0"),
+        (TextField::SourceUrl, "https://example.org"),
+        (TextField::Note, "first draft"),
+    ] {
+        fixture.apply(&AssetCommand::SetText {
+            asset: older,
+            field,
+            value: value.to_owned(),
+        });
+    }
+    let before = fixture.read();
+    let drawing = std::fs::read_to_string(fixture.file()).expect("read");
+    let source = fixture.workspace.path().join("dark-circle.svg");
+    std::fs::write(&source, format!("{drawing}<!-- v2 -->")).expect("written");
+    let Ok(ImportOutcome::Imported(newer)) = fixture.library.import_file(&source, None) else {
+        panic!("the new version is another file");
+    };
+
+    fixture
+        .library
+        .take_after_version(newer, older)
+        .expect("handed on");
+
+    assert_eq!(fixture.read(), before, "the older version does not change");
+    let asset = fixture.library.asset(newer).expect("read").expect("known");
+    assert_eq!(asset.display_name, "dark-circle (2)");
+    assert_eq!(
+        (asset.author, asset.license, asset.source_url, asset.note),
+        (
+            "Ada".to_owned(),
+            "CC0".to_owned(),
+            "https://example.org".to_owned(),
+            String::new()
+        )
+    );
+    let held = |id| fixture.library.collections_of(id).expect("read");
+    assert_eq!(held(newer), held(older));
+    let tags = |id| fixture.library.tags_of(id).expect("read");
+    assert_eq!(tags(newer), tags(older));
+    assert_eq!(tags(newer).len(), 1);
 }

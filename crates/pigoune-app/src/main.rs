@@ -218,6 +218,7 @@ mod wallpaper_framing;
 mod wallpaper_progress_dialog;
 mod wallpaper_stage;
 mod wallpaper_swatches;
+mod web_address;
 mod whats_new;
 mod window;
 #[cfg(test)]

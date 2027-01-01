@@ -27,6 +27,8 @@ pub fn load(stored: &gio::Settings, natural: (u32, u32)) -> ConversionSettings {
         screen: None,
         keep_transparency: stored.boolean(settings::EXPORT_KEEP_TRANSPARENCY),
         icon_sides: icon_sides_of(&stored.get::<Vec<i32>>(settings::EXPORT_ICON_SIZES)),
+        several_sizes: false,
+        keeps_small_ones: true,
     }
 }
 

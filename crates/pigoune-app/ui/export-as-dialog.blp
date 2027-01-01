@@ -82,6 +82,12 @@ template $PigouneExportAsDialog: Adw.Dialog {
           }
         }
 
+        Adw.SwitchRow several_sizes_row {
+          title: _("Several Sizes");
+          subtitle: _("One file for each chosen size");
+          notify::active => $on_several_sizes_changed() swapped;
+        }
+
         ListBoxRow dimensions_row {
           activatable: false;
 
@@ -233,6 +239,13 @@ template $PigouneExportAsDialog: Adw.Dialog {
           };
         }
 
+        Adw.SwitchRow small_ones_row {
+          title: _("Keep Small Images as They Are");
+          subtitle: _("An image smaller than this size is not enlarged");
+          active: true;
+          notify::active => $on_small_ones_changed() swapped;
+        }
+
         ListBoxRow icon_sides_row {
           activatable: false;
 
@@ -244,7 +257,7 @@ template $PigouneExportAsDialog: Adw.Dialog {
             margin-start: 12;
             margin-end: 12;
 
-            Label {
+            Label icon_sides_title {
               label: _("Icon Sizes");
               xalign: 0;
             }

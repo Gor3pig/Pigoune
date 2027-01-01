@@ -14,6 +14,7 @@ mod collection;
 mod collection_command;
 mod companions;
 mod content;
+mod credits_table;
 mod deletion;
 mod delivery;
 mod details_store;
@@ -59,6 +60,7 @@ mod tag_command;
 mod thumbnail_cache;
 mod trash;
 mod typed_text_merging;
+mod version;
 mod view;
 
 use std::fs::{self, File, TryLockError};
@@ -90,6 +92,7 @@ pub use cache_guard::{
 pub use collection::{Collection, CollectionLook, CollectionPath, is_the_same_collection_name};
 pub use collection_command::{CollectionCommand, CollectionRemoval};
 pub use companions::{CompanionPicture, companion_path};
+pub use credits_table::CreditsTable;
 pub use deletion::{deletions_are_underway, wait_for_deletions};
 pub use delivery::write_new_file;
 pub use drag_out::DragOutCheck;

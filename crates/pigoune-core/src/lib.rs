@@ -23,7 +23,7 @@ pub use library::{
     BackupReport, CACHE_DIR_NAME, CURRENT_FORMAT_VERSION, CacheFile, Change, ChangeStamp,
     ClipboardInstall, Collection, CollectionCommand, CollectionError, CollectionId, CollectionLook,
     CollectionPath, CollectionRemoval, ColorShare, CompanionPicture, ConfirmedRemoval, CopyFailure,
-    CopyReport, DATABASE_FILE_NAME, DUPLICATE_DISTANCE, DiscardedFiles, DragOutCheck,
+    CopyReport, CreditsTable, DATABASE_FILE_NAME, DUPLICATE_DISTANCE, DiscardedFiles, DragOutCheck,
     DuplicateCommand, DuplicateError, DuplicateGroup, DuplicateKind, DuplicatePlan,
     DuplicateProgress, ExportFailure, ExportOutline, ExportProgress, FILES_DIR_NAME, FlatFiles,
     FormatShare, GroupMember, HISTORY_LIMIT, HealthIssue, HealthPlan, HealthProgress, HealthReport,
