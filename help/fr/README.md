@@ -167,6 +167,8 @@ Pendant le glisser, le pointeur indique ce que vous faites : une flèche simple
 
 #### Ranger une collection dans l’ordre voulu
 
+<img src="../../data/screenshots/18.png" alt="Une illustration de renard glissée entre deux autres dans une collection, avec un trait bleu qui montre où elle ira" width="720">
+
 1. Ouvrez une collection, puis choisissez **Ordre personnalisé** dans le menu du bouton de tri. L’ordre affiché sert de point de départ.
 2. Glissez les éléments à l’endroit voulu, dans la grille, la mosaïque ou la liste : un trait bleu montre où ils iront. Plusieurs éléments sélectionnés se déplacent ensemble.
 

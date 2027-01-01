@@ -748,6 +748,7 @@ footer nav {
 
 .carousel .toggle {
   display: grid;
+  flex-shrink: 0;
   place-items: center;
   width: 2rem;
   height: 2rem;

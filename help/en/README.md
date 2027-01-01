@@ -167,6 +167,8 @@ While you drag, the pointer shows what you are doing: a plain arrow for a move, 
 
 #### Put a collection in your own order
 
+<img src="../../data/screenshots/18.png" alt="A fox illustration dragged between two others in a collection, with a blue line showing where it will go" width="720">
+
 1. Open a collection, then choose **Custom Order** in the menu of the sort button. The order on screen is kept as a starting point.
 2. Drag the assets where you want them, in the grid, the mosaic or the list: a blue line shows where they will go. Several selected assets move together.
 
