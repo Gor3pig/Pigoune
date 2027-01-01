@@ -3,6 +3,7 @@ mod animation_recheck;
 mod annotated;
 mod asset;
 mod asset_command;
+mod asset_order;
 mod backup;
 mod backup_io;
 mod backup_restore;
@@ -52,6 +53,7 @@ mod schema;
 mod search;
 mod smart_collection;
 mod smart_collection_command;
+mod smart_criteria;
 mod staging;
 mod storage;
 mod storage_guard;
@@ -79,6 +81,7 @@ use staging::StagingDir;
 pub use annotated::{AnnotationRender, Annotations, RENDER_VERSION};
 pub use asset::Asset;
 pub use asset_command::{AssetCommand, AssetError, TextField};
+pub use asset_order::{Beside, placed_beside};
 pub use backup::{BACKUP_EXTENSION, BackupError, BackupPlan, BackupReport, free_backup_path};
 pub use backup_io::{BackupPhase, BackupProgress};
 pub use backup_restore::{RestoreReport, restore_backup};
@@ -140,7 +143,7 @@ pub use search::{
     AddedPeriod, AssetFilter, AssetState, MAX_QUERY_WORDS, comparable, query_groups, query_text,
     query_word_count,
 };
-pub use smart_collection::SmartCollection;
+pub use smart_collection::{SmartCollection, SmartObstacle};
 pub use smart_collection_command::{SmartCollectionCommand, SmartCollectionError};
 pub use storage::{ColorShare, FormatShare, StorageUse};
 pub use storage_guard::OriginalFile;

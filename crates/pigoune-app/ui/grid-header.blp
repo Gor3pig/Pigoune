@@ -267,6 +267,13 @@ menu sort_menu {
       action: "win.sort-criterion";
       target: "favorite";
     }
+
+    item {
+      label: _("Custom Order");
+      action: "win.sort-by-hand";
+      target: "by-hand";
+      hidden-when: "action-disabled";
+    }
   }
 
   section {

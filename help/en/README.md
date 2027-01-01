@@ -165,6 +165,15 @@ While you drag, the pointer shows what you are doing: a plain arrow for a move, 
 > [!WARNING]
 > When you delete a collection, its sub-collections are deleted too, and the assets that only belonged to them go to the trash. Assets that also belong to another collection stay there.
 
+#### Put a collection in your own order
+
+1. Open a collection, then choose **Custom Order** in the menu of the sort button. The order on screen is kept as a starting point.
+2. Drag the assets where you want them, in the grid, the mosaic or the list: a blue line shows where they will go. Several selected assets move together.
+
+Without the mouse, use **Move Earlier** and **Move Later** in the right-click menu, or <kbd>Alt</kbd>+<kbd>←</kbd> and <kbd>Alt</kbd>+<kbd>→</kbd>.
+
+Each collection has its own order, and the other views keep theirs. New assets go to the end. Choosing another sort puts your order aside without losing it: choose **Custom Order** again to find it back. Every move can be undone.
+
 ### Tags
 
 A tag is a keyword that describes an asset. Tags can be nested, like *Subject › Animals › Goat*.
@@ -429,7 +438,7 @@ Look at **Collections** in the **Organization** section of the details panel. Cl
 
 A smart collection is a saved search that keeps itself up to date: it always shows the assets that match its criteria, including the ones you import later. For example, *all my favorite SVG files* or *every landscape image that fits my screen*.
 
-It always searches the whole library, except the trash. Assets cannot be dropped onto a smart collection, since its content follows its criteria.
+It searches the whole library, or one collection if you prefer, and never the trash. Assets cannot be dropped onto a smart collection, since its content follows its criteria.
 
 <img src="../../data/screenshots/07.png" alt="The window to create a smart collection, with a name, the words to find as pills and the filters" width="720">
 
@@ -437,9 +446,12 @@ It always searches the whole library, except the trash. Assets cannot be dropped
 
 1. Click the **+** button next to **Smart Collections** in the sidebar. The window is filled in with the search and the filters in use, and with **Favorites Only** when **Favorites** is open.
 2. Give it a name.
-3. Choose at least one criterion: words to find, types, orientations, colors, **Fits My Screen** or **Favorites Only**.
+3. Under **Search In**, choose **The Whole Library** or one collection. The collection on screen is already chosen, and its sub-collections are searched too.
+4. Choose at least one criterion: words to find, or any filter of the **Filters** button, such as a type, a color, **Without Tag** or an import period.
 
 **Words to Find** works like the search field: spaces and commas, and pills whose **and** and **or** split or join the groups. **Fits My Screen** follows the screen Pigoune is shown on when you open the smart collection.
+
+If you delete the collection it searches in, the smart collection stays but shows nothing, and says why. Undo the deletion, or choose another place with **Edit…**.
 
 #### Use and manage
 
@@ -459,7 +471,7 @@ Browse the assets as a grid, a mosaic or a list, then open the detailed preview 
 ### The grid
 
 - **Size**: change the thumbnail size with the slider or the - and + buttons above the grid (only the buttons remain when the window is not wide enough), with <kbd>Ctrl</kbd>+<kbd>+</kbd> and <kbd>Ctrl</kbd>+<kbd>-</kbd>, or by turning the mouse wheel while holding <kbd>Ctrl</kbd>. The slider sets the smallest size: thumbnails grow slightly so that each row fills the whole width of the window.
-- **Sort**: use the sort button to order the grid by date added, name, type, dimensions, size, date created, date modified, tags, collections or favorite. **Reverse Order** in the same menu flips it.
+- **Sort**: use the sort button to order the grid by date added, name, type, dimensions, size, date created, date modified, tags, collections or favorite. **Reverse Order** in the same menu flips it. In a collection, **Custom Order** lets you [arrange the assets yourself](#put-a-collection-in-your-own-order).
 - **Names**: a long name is cut in the middle, so that its beginning and its end stay visible.
 - **Place**: when you come back to a view, Pigoune returns to the place where you left it, as long as nothing is searched or filtered and the order is the same.
 - **Animations**: animated GIF, PNG and WebP images play when you hover over them, unless your system is set to reduce animations.
@@ -1280,6 +1292,7 @@ Press <kbd>Ctrl</kbd>+<kbd>?</kbd> to see the shortcuts of Pigoune. Most of them
 | Add a tag | <kbd>Ctrl</kbd>+<kbd>T</kbd> |
 | Add to a collection | <kbd>Ctrl</kbd>+<kbd>K</kbd> |
 | Move to a collection (from **All**, **Unclassified** or a collection) | <kbd>Ctrl</kbd>+<kbd>M</kbd> |
+| Move earlier or later in a custom order | <kbd>Alt</kbd>+<kbd>←</kbd> or <kbd>Alt</kbd>+<kbd>→</kbd> |
 | Move to trash | <kbd>Delete</kbd> |
 
 ### Sidebar

@@ -402,6 +402,14 @@ fn describe_collection(
                 &names.collection(*collection)?,
             )
         }
+        CollectionCommand::ArrangeAssets { collection, .. } => named(
+            &pick(
+                outcome,
+                || gettext("Changing the order of “{name}” undone"),
+                || gettext("Changing the order of “{name}” redone"),
+            ),
+            &names.collection(*collection)?,
+        ),
         CollectionCommand::MoveAssets { to, assets, .. } => {
             named(&moved_text(assets.len(), outcome), &names.collection(*to)?)
         }

@@ -86,6 +86,7 @@ fn a_new_library_contains_every_table_of_the_format() {
             "asset_collections",
             "asset_tags",
             "assets",
+            "collection_orders",
             "collections",
             "ignored_duplicate_actions",
             "ignored_duplicate_members",

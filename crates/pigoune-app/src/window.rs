@@ -20,10 +20,10 @@ use pigoune_core::{
     DuplicateError, DuplicateKind, ExportProgress, FlatFiles, HealthPlan, IgnoreId, IgnoredEntry,
     ImportError, ImportSummary, InterruptedWrite, Library, LibraryError, LibraryExportPlan,
     LibraryExportReport, OriginalFile, RemovalError, RenameRule, RgbaImage, SIMILAR_DISTANCE,
-    SimilarSearch, SmartCollection, SmartCollectionCommand, SmartCollectionId, TRASH_RETENTION,
-    Tag, TagCommand, TagError, TagId, TextField, TransferPlan, UndoError, VisualAnalysis,
-    VisualDetail, annotated_file_name, batch_command, dominant_colors, library_display_name,
-    visual_analysis,
+    SimilarSearch, SmartCollection, SmartCollectionCommand, SmartCollectionId, SmartObstacle,
+    TRASH_RETENTION, Tag, TagCommand, TagError, TagId, TextField, TransferPlan, UndoError,
+    VisualAnalysis, VisualDetail, annotated_file_name, batch_command, dominant_colors,
+    library_display_name, visual_analysis,
 };
 
 use crate::analysis_pace::{self, LONGEST_UNRECORDED, Work};
@@ -139,6 +139,7 @@ const VIEW_MODE_ACTION: &str = "view-mode";
 const SHOW_GRID_ACTION: &str = "win.show-grid";
 const SHOW_LIST_ACTION: &str = "win.show-list";
 const SHOW_MOSAIC_ACTION: &str = "win.show-mosaic";
+const SORT_KEYS: [&str; 2] = [settings::SORT_CRITERION, settings::SORT_REVERSED];
 const VIEW_ACTIONS: [&str; 3] = [SHOW_GRID_ACTION, SHOW_MOSAIC_ACTION, SHOW_LIST_ACTION];
 const SHRINK_THUMBNAILS_ACTION: &str = "win.shrink-thumbnails";
 const NEW_COLLECTION_ACTION: &str = "win.new-collection";
@@ -346,6 +347,7 @@ mod imp {
 
     use crate::asset_details::{PigouneAssetDetails, UnsavedTexts};
     use crate::asset_grid::PigouneAssetGrid;
+    use crate::hand_order::{MOVE_EARLIER_ACTION, MOVE_LATER_ACTION};
     use std::rc::Rc;
 
     use crate::asset_preview::PigouneAssetPreview;
@@ -452,6 +454,7 @@ mod imp {
         pub texts_to_show: Cell<bool>,
         pub library_generation: Cell<u32>,
         pub library_actions_enabled: Cell<bool>,
+        pub sort_actions: RefCell<Option<crate::hand_order::SortActions>>,
         pub importing: Cell<bool>,
         pub capturing: Cell<bool>,
         pub copy_requests: Cell<u32>,
@@ -519,6 +522,12 @@ mod imp {
     fn install_library_actions(class: &mut <PigouneWindow as ObjectSubclass>::Class) {
         class.install_action_async(ADD_VERSION_ACTION, None, |window, _, _| async move {
             window.choose_a_new_version().await;
+        });
+        class.install_action(MOVE_EARLIER_ACTION, None, |window, _, _| {
+            window.move_selected_by_hand(false);
+        });
+        class.install_action(MOVE_LATER_ACTION, None, |window, _, _| {
+            window.move_selected_by_hand(true);
         });
         class.install_action(LIBRARY_INFO_ACTION, None, |window, _, _| {
             window.show_library_info();
@@ -967,7 +976,6 @@ impl PigouneWindow {
             .transform_to(|_, mode: String| Some(mode == crate::asset_grid::MOSAIC_MODE))
             .sync_create()
             .build();
-        window.follow_sort_label(&settings);
         settings
             .bind(
                 settings::SHOW_DETAILS,
@@ -988,7 +996,9 @@ impl PigouneWindow {
             settings
                 .bind(key, &*window.imp().asset_grid, property)
                 .build();
-            window.add_action(&settings.create_action(key));
+            if !SORT_KEYS.contains(&key) {
+                window.add_action(&settings.create_action(key));
+            }
         }
         settings
             .bind(
@@ -1026,6 +1036,7 @@ impl PigouneWindow {
             .settings
             .set(settings)
             .expect("settings are set only once, at construction");
+        window.add_sort_actions();
         window.follow_recent_libraries_limit(window.settings());
         window.follow_image_text_settings(window.settings());
         window.follow_power_saver();
@@ -1061,34 +1072,6 @@ impl PigouneWindow {
                 }
             }
         ));
-    }
-
-    fn follow_sort_label(&self, settings: &gio::Settings) {
-        self.label_sort_button(settings);
-        settings.connect_changed(
-            Some(settings::SORT_CRITERION),
-            glib::clone!(
-                #[weak(rename_to = window)]
-                self,
-                move |settings, _| window.label_sort_button(settings)
-            ),
-        );
-    }
-
-    fn label_sort_button(&self, settings: &gio::Settings) {
-        let label = match settings.string(settings::SORT_CRITERION).as_str() {
-            "name" => gettext("Name"),
-            "type" => gettext("Type"),
-            "dimensions" => gettext("Dimensions"),
-            "size" => gettext("Size"),
-            "created" => pgettext("file date", "Created"),
-            "modified" => pgettext("file date", "Modified"),
-            "tags" => gettext("Tags"),
-            "collections" => gettext("Collections"),
-            "favorite" => gettext("Favorite"),
-            _ => gettext("Date Added"),
-        };
-        self.imp().grid_header.show_sort_criterion(&label);
     }
 
     fn follow_details_panel(&self) {
@@ -1835,9 +1818,10 @@ impl PigouneWindow {
     fn order_of_the_images(&self) -> String {
         let settings = self.settings();
         format!(
-            "{} {}",
+            "{} {} {}",
             settings.string(settings::SORT_CRITERION),
-            settings.boolean(settings::SORT_REVERSED)
+            settings.boolean(settings::SORT_REVERSED),
+            self.imp().asset_grid.is_hand_ordered()
         )
     }
 
@@ -4000,6 +3984,7 @@ impl PigouneWindow {
         menu.append_section(None, &viewing);
         menu.append_section(None, &sharing);
         menu.append_section(None, &organizing);
+        self.append_hand_moves(&menu);
         menu.append_section(None, &discarding);
         menu.upcast()
     }
@@ -4495,7 +4480,7 @@ impl PigouneWindow {
         });
     }
 
-    fn change_library<R>(&self, change: impl FnOnce(&mut Library) -> R) -> Option<R> {
+    pub(crate) fn change_library<R>(&self, change: impl FnOnce(&mut Library) -> R) -> Option<R> {
         let imp = self.imp();
         if imp.importing.get() && imp.library.borrow().is_none() {
             self.show_toast(&import_in_progress());
@@ -6000,7 +5985,7 @@ impl PigouneWindow {
         imp.asset_grid.selected_assets()
     }
 
-    fn is_previewing(&self) -> bool {
+    pub(crate) fn is_previewing(&self) -> bool {
         self.imp().window_stack.visible_child_name().as_deref() == Some(PREVIEW_PAGE)
     }
 
@@ -6015,7 +6000,7 @@ impl PigouneWindow {
             .collect()
     }
 
-    fn selected_ids(&self) -> Vec<AssetId> {
+    pub(crate) fn selected_ids(&self) -> Vec<AssetId> {
         self.imp()
             .asset_grid
             .selected_assets()
@@ -6754,12 +6739,7 @@ impl PigouneWindow {
         match applied {
             Some(Ok(_)) => {}
             Some(Err(error)) => {
-                let alert = adw::AlertDialog::new(
-                    Some(&gettext("Unable to Change the Collections")),
-                    Some(&error_messages::describe_collection(&error)),
-                );
-                alert.add_response(CLOSE_RESPONSE, &gettext("_Close"));
-                alert.present(Some(self));
+                self.show_collection_error(&error);
                 return false;
             }
             None => return false,
@@ -7231,13 +7211,19 @@ impl PigouneWindow {
         self.remove_from_grid(&leaving);
     }
 
+    fn smart_filter_on_screen(&self) -> Option<AssetFilter> {
+        let AssetView::Smart(id) = self.displayed_view() else {
+            return None;
+        };
+        let library = self.imp().library.borrow();
+        let collection = library.as_ref()?.smart_collection(id).ok()??;
+        Some(collection.filter)
+    }
+
     fn drop_assets_just_tagged(&self) {
-        let wants_untagged = self
-            .imp()
-            .filters
-            .borrow()
-            .states
-            .contains(&AssetState::Untagged);
+        let asks = |filter: &AssetFilter| filter.states.contains(&AssetState::Untagged);
+        let wants_untagged = asks(&self.imp().filters.borrow())
+            || self.smart_filter_on_screen().is_some_and(|f| asks(&f));
         if !wants_untagged || self.is_previewing() {
             return;
         }
@@ -7423,6 +7409,10 @@ impl PigouneWindow {
 
     fn ask_new_smart_collection(&self) {
         let filter = self.current_filter();
+        let within = match self.displayed_view() {
+            AssetView::Collection(id) => Some(id),
+            _ => None,
+        };
         let filter = match self.imp().current_view.get() {
             AssetView::Trash | AssetView::Smart(_) => AssetFilter::default(),
             AssetView::Favorites => AssetFilter {
@@ -7452,13 +7442,16 @@ impl PigouneWindow {
                 confirm_label: &gettext("_Create"),
                 name: &name,
                 filter: &filter,
+                within,
+                collections: &self.collection_paths(),
+                has_unknown_criteria: false,
             },
             glib::clone!(
                 #[weak(rename_to = window)]
                 self,
                 #[upgrade_or]
                 Ok(()),
-                move |name, filter| window.create_smart_collection(name, filter)
+                move |name, filter, within| window.create_smart_collection(name, filter, within)
             ),
         );
         dialog.present(Some(self));
@@ -7482,8 +7475,20 @@ impl PigouneWindow {
         }
     }
 
-    fn create_smart_collection(&self, name: &str, filter: &AssetFilter) -> Result<(), String> {
-        let created = self.change_library(|library| library.create_smart_collection(name, filter));
+    fn collection_paths(&self) -> Vec<CollectionPath> {
+        let library = self.imp().library.borrow();
+        let paths = library.as_ref().map(Library::collection_paths);
+        paths.and_then(Result::ok).unwrap_or_default()
+    }
+
+    fn create_smart_collection(
+        &self,
+        name: &str,
+        filter: &AssetFilter,
+        within: Option<CollectionId>,
+    ) -> Result<(), String> {
+        let created = self
+            .change_library(|library| library.create_smart_collection_within(name, filter, within));
         match created {
             Some(Ok(id)) => {
                 self.reset_search();
@@ -7508,28 +7513,29 @@ impl PigouneWindow {
         else {
             return;
         };
-        let created_at_unix_ms = collection.created_at_unix_ms;
-        let position = collection.position;
+        let edited = collection.clone();
         let dialog = PigouneSmartCollectionDialog::new(
             &SmartCollectionDraft {
                 title: &gettext("Edit Smart Collection"),
                 confirm_label: &gettext("_Save"),
                 name: &collection.name,
                 filter: &collection.filter,
+                within: collection.within,
+                collections: &self.collection_paths(),
+                has_unknown_criteria: !collection.unknown_criteria.is_empty(),
             },
             glib::clone!(
                 #[weak(rename_to = window)]
                 self,
                 #[upgrade_or]
                 Ok(()),
-                move |name, filter| {
+                move |name, filter, within| {
                     window.change_smart_collection(&SmartCollectionCommand::Update {
                         collection: SmartCollection {
-                            id,
                             name: name.to_owned(),
                             filter: filter.clone(),
-                            position,
-                            created_at_unix_ms,
+                            within,
+                            ..edited.clone()
                         },
                     })
                 }
@@ -8531,7 +8537,7 @@ impl PigouneWindow {
         }
     }
 
-    fn is_editing(&self) -> bool {
+    pub(crate) fn is_editing(&self) -> bool {
         self.imp().window_stack.visible_child_name().as_deref() == Some(EDITOR_PAGE)
     }
 
@@ -8974,7 +8980,7 @@ impl PigouneWindow {
         }
     }
 
-    fn show_collection_error(&self, error: &pigoune_core::CollectionError) {
+    pub(crate) fn show_collection_error(&self, error: &pigoune_core::CollectionError) {
         let alert = adw::AlertDialog::new(
             Some(&gettext("Unable to Change the Collections")),
             Some(&error_messages::describe_collection(error)),
@@ -9318,7 +9324,7 @@ impl PigouneWindow {
         displayed_view::drop_source(self.imp().current_view.get(), self.displayed_view())
     }
 
-    fn displayed_view(&self) -> AssetView {
+    pub(crate) fn displayed_view(&self) -> AssetView {
         self.searched_view(self.imp().current_view.get(), &self.current_filter())
     }
 
@@ -9362,10 +9368,11 @@ impl PigouneWindow {
                 asset_objects(library, view, &filter)?,
                 library.view_count(AssetView::All)?,
                 view_name(library, view),
+                hand_order_of(library, view)?,
             ))
         });
         match read {
-            Some(Ok((assets, library_total, view_name))) => {
+            Some(Ok((assets, library_total, view_name, hand_order))) => {
                 let page = if library_total == 0 && view != AssetView::Trash {
                     EMPTY_PAGE
                 } else {
@@ -9382,7 +9389,12 @@ impl PigouneWindow {
                 imp.query_pills
                     .show_result_count(searching.then_some(assets.len()), &place);
                 self.announce_search_place();
+                let reordered = imp.asset_grid.follow_hand_order(hand_order.as_deref());
                 imp.asset_grid.show_assets(&assets);
+                if reordered {
+                    imp.asset_grid.resort_as_arranged();
+                }
+                self.show_sort_state();
                 if !previously_selected.is_empty() {
                     match follow {
                         FollowSelection::Yes => {
@@ -9474,7 +9486,12 @@ impl PigouneWindow {
                 Some(view_name.to_owned())
             }
         };
+        let obstacle = match view {
+            AssetView::Smart(id) => self.what_stops_a_smart_collection(id),
+            _ => None,
+        };
         let description = match scope {
+            _ if obstacle.is_some() => obstacle.unwrap_or_default(),
             _ if filter.chosen_filters() > 0 => {
                 gettext("No asset matches the chosen filters. Clear them to see more assets.")
             }
@@ -9524,12 +9541,10 @@ impl PigouneWindow {
                     "Add this tag to assets from the details panel, or drag assets onto it.",
                 )));
             }
-        } else if let AssetView::Smart(_) = view {
+        } else if let AssetView::Smart(id) = view {
             page.set_icon_name(Some("media-playlist-shuffle-symbolic"));
             page.set_title(&gettext("No Asset in “{name}”").replace("{name}", view_name));
-            page.set_description(Some(&gettext(
-                "No asset matches this smart collection yet. Matching assets appear here by themselves.",
-            )));
+            page.set_description(Some(&self.why_a_smart_collection_is_empty(id)));
         } else if view == AssetView::Favorites {
             page.set_title(&gettext("No Favorites"));
             page.set_description(Some(
@@ -9549,6 +9564,28 @@ impl PigouneWindow {
         }
     }
 
+    fn why_a_smart_collection_is_empty(&self, id: SmartCollectionId) -> String {
+        self.what_stops_a_smart_collection(id).unwrap_or_else(|| {
+            gettext(
+                "No asset matches this smart collection yet. Matching assets appear here by themselves.",
+            )
+        })
+    }
+
+    fn what_stops_a_smart_collection(&self, id: SmartCollectionId) -> Option<String> {
+        let library = self.imp().library.borrow();
+        let library = library.as_ref()?;
+        let collection = library.smart_collection(id).ok()??;
+        Some(match library.smart_obstacle(&collection).ok()?? {
+            SmartObstacle::UnknownCriterion => gettext(
+                "This smart collection uses a filter that this version of Pigoune does not know. Update Pigoune to see its assets.",
+            ),
+            SmartObstacle::CollectionGone => gettext(
+                "The collection it searches in no longer exists. Right-click this smart collection in the sidebar, then choose “Edit…” to search somewhere else.",
+            ),
+        })
+    }
+
     fn show_image_save_error(&self, origin: ImageOrigin, error: &LibraryError) {
         glib::g_warning!("pigoune", "Unable to save the image to import: {error}");
         let title = match origin {
@@ -9563,7 +9600,7 @@ impl PigouneWindow {
         alert.present(Some(self));
     }
 
-    fn show_library_error(&self, error: &LibraryError) {
+    pub(crate) fn show_library_error(&self, error: &LibraryError) {
         #[cfg(test)]
         import_tests::ALERTS.with(|shown| {
             shown.borrow_mut().push((
@@ -9614,6 +9651,7 @@ impl PigouneWindow {
         for action in VIEW_ACTIONS {
             self.action_set_enabled(action, views_available);
         }
+        self.offer_hand_moves();
         imp.import_button.set_sensitive(available);
         imp.import_button
             .set_tooltip_text(Some(&if self.import_is_possible_here() {
@@ -10328,7 +10366,7 @@ fn folder_name(folder: &gio::File) -> String {
         .unwrap_or_default()
 }
 
-fn import_in_progress() -> String {
+pub(crate) fn import_in_progress() -> String {
     gettext("An import is already in progress. Wait for it to finish, then try again.")
 }
 
@@ -10484,7 +10522,14 @@ fn view_name(library: &Library, view: AssetView) -> String {
     }
 }
 
-fn asset_objects(
+fn hand_order_of(library: &Library, view: AssetView) -> Result<Option<Vec<AssetId>>, LibraryError> {
+    match view {
+        AssetView::Collection(id) => library.hand_order(id),
+        _ => Ok(None),
+    }
+}
+
+pub(crate) fn asset_objects(
     library: &Library,
     view: AssetView,
     filter: &AssetFilter,

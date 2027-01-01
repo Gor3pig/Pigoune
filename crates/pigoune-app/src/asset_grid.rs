@@ -22,6 +22,7 @@ use crate::host_path;
 use crate::list_diff;
 use crate::thumbnails::ThumbnailCache;
 
+mod hand_order;
 mod list_behaviour;
 mod list_footer_view;
 mod mosaic_panel;
@@ -136,6 +137,12 @@ mod imp {
         pub sort_reversed: Cell<bool>,
         pub sort_order: Rc<Cell<SortOrder>>,
         pub sorter: RefCell<Option<gtk::CustomSorter>>,
+        pub places: Rc<RefCell<Option<super::hand_order::Places>>>,
+        pub arranged: RefCell<Option<super::hand_order::ArrangedCallback>>,
+        pub hand_order_left: RefCell<Option<Rc<dyn Fn()>>>,
+        pub marked_gap: RefCell<Option<super::hand_order::Gap>>,
+        pub arranging_at: Cell<Option<(f64, f64)>>,
+        pub arranging_scroll: RefCell<Option<gtk::TickCallbackId>>,
         pub assets: gio::ListStore,
         pub returning: RefCell<Option<Returning>>,
         pub returning_turn: Cell<u32>,
@@ -161,6 +168,12 @@ mod imp {
         fn default() -> Self {
             Self {
                 returning: RefCell::default(),
+                places: Rc::default(),
+                arranged: RefCell::default(),
+                hand_order_left: RefCell::default(),
+                marked_gap: RefCell::default(),
+                arranging_at: Cell::default(),
+                arranging_scroll: RefCell::default(),
                 returning_turn: Cell::default(),
                 scrolled_window: TemplateChild::default(),
                 grid_view: TemplateChild::default(),
@@ -342,6 +355,7 @@ mod imp {
             grid.follow_visible_width();
             grid.refocus_after_the_menu();
             grid.let_go_of_the_place_by_hand();
+            grid.accept_arranging(&self.scrolled_window.get());
         }
     }
 
@@ -609,6 +623,11 @@ impl PigouneAssetGrid {
     pub fn resort(&self) {
         self.sort_again();
         self.follow_selection_later();
+    }
+
+    pub fn resort_as_arranged(&self) {
+        self.load_relations_when_sorting_by_them();
+        self.sort_again();
     }
 
     pub fn resort_once_released(&self) {
@@ -1649,6 +1668,7 @@ impl PigouneAssetGrid {
 
         imp.grid_view.set_factory(Some(&factory));
         let sort_order = Rc::clone(&imp.sort_order);
+        let places = Rc::clone(&imp.places);
         let sorter = gtk::CustomSorter::new(move |first, second| {
             let (Some(first), Some(second)) = (
                 first.downcast_ref::<PigouneAssetObject>(),
@@ -1656,6 +1676,9 @@ impl PigouneAssetGrid {
             ) else {
                 return gtk::Ordering::Equal;
             };
+            if let Some(places) = places.borrow().as_ref() {
+                return hand_order::compare(places, first.asset(), second.asset()).into();
+            }
             let (first_key, second_key) = (first.name_key(), second.name_key());
             let (first_tags, second_tags) = (first.tags_key(), second.tags_key());
             let (first_collections, second_collections) =

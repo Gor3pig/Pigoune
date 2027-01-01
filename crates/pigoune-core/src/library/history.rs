@@ -297,6 +297,7 @@ impl CollectionCommand {
             | Self::SkipDuplicates { .. }
             | Self::Move { .. }
             | Self::Arrange { .. }
+            | Self::ArrangeAssets { .. }
             | Self::Trash { .. } => false,
             Self::Batch(commands) => commands.iter().all(Self::changes_nothing),
         }

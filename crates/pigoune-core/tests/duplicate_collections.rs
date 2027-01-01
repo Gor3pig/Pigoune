@@ -442,8 +442,8 @@ fn a_format_13_library_gains_the_setting_switched_off() {
 }
 
 #[test]
-fn the_current_format_is_18() {
-    assert_eq!(CURRENT_FORMAT_VERSION, 18);
+fn the_current_format_is_19() {
+    assert_eq!(CURRENT_FORMAT_VERSION, 19);
 }
 
 #[test]

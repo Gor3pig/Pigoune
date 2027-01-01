@@ -14,7 +14,7 @@ pub struct Customizable {
     pub locked: bool,
 }
 
-pub const CUSTOMIZABLE: [Customizable; 37] = [
+pub const CUSTOMIZABLE: [Customizable; 39] = [
     Customizable {
         action: "win.create-library",
         defaults: &["<Control>n"],
@@ -88,6 +88,16 @@ pub const CUSTOMIZABLE: [Customizable; 37] = [
     Customizable {
         action: "win.go-to",
         defaults: &["<Control>g"],
+        locked: false,
+    },
+    Customizable {
+        action: "win.move-earlier",
+        defaults: &["<Alt>Left"],
+        locked: false,
+    },
+    Customizable {
+        action: "win.move-later",
+        defaults: &["<Alt>Right"],
         locked: false,
     },
     Customizable {
@@ -325,6 +335,8 @@ pub fn label(action: &str) -> String {
         "win.add-to-collection" => gettext("Add to a Collection"),
         "win.move-to-collection" => gettext("Move to a Collection"),
         "win.go-to" => gettext("Go to a Collection or a Tag"),
+        "win.move-earlier" => gettext("Move Earlier in a Custom Order"),
+        "win.move-later" => gettext("Move Later in a Custom Order"),
         "win.undo" => gettext("Undo"),
         "win.redo" => gettext("Redo"),
         "win.enlarge-thumbnails" => gettext("Enlarge Thumbnails"),

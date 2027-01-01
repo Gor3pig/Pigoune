@@ -86,6 +86,8 @@ mod tests {
             .expect("id"),
             name: name.to_owned(),
             filter: AssetFilter::default(),
+            within: None,
+            unknown_criteria: Vec::new(),
             position: 10 - created_at_unix_ms,
             created_at_unix_ms,
         }

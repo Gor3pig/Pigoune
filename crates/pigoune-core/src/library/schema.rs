@@ -4,7 +4,7 @@ use rusqlite::{Connection, ErrorCode};
 
 use super::{LibraryError, animation_recheck, buckets, details_store, dimension_recheck};
 
-pub const CURRENT_FORMAT_VERSION: u32 = 18;
+pub const CURRENT_FORMAT_VERSION: u32 = 19;
 pub const FORMAT_MOVING_VISUAL_DETAILS: u32 = 12;
 pub const PIGOUNE_APPLICATION_ID: i32 = 0x5049_4755;
 const PAGE_CACHE_KIB: i64 = 65_536;
@@ -23,6 +23,7 @@ enum Migration {
     AnnotationsAndOrientation,
     AddDuplicateSkipping,
     AddFileDates,
+    AddOrdersAndCriteria,
     AcceptPhotoshop,
     AcceptLayeredFormats,
     AcceptGimpAndPageFormats,
@@ -30,7 +31,7 @@ enum Migration {
 
 const FIRST_READING_VERSIONS: [&str; CURRENT_FORMAT_VERSION as usize] = [
     "1.0", "1.4", "1.5", "1.6", "2.0", "2.0", "2.0", "2.2", "2.5", "2.10", "2.11", "2.12", "3.0",
-    "3.1", "3.4", "3.5", "3.6", "4.0",
+    "3.1", "3.4", "3.5", "3.6", "4.0", "4.5",
 ];
 
 #[must_use]
@@ -58,6 +59,7 @@ const MIGRATIONS: [Migration; CURRENT_FORMAT_VERSION as usize] = [
     Migration::AcceptLayeredFormats,
     Migration::AcceptGimpAndPageFormats,
     Migration::AddFileDates,
+    Migration::AddOrdersAndCriteria,
 ];
 
 pub fn configure_connection(connection: &Connection) -> Result<(), LibraryError> {
@@ -167,6 +169,7 @@ fn apply(connection: &Connection, migration: &Migration, root: &Path) -> Result<
         }
         Migration::AddDuplicateSkipping => add_duplicate_skipping(connection),
         Migration::AddFileDates => add_file_dates(connection),
+        Migration::AddOrdersAndCriteria => add_orders_and_criteria(connection),
         Migration::AcceptPhotoshop
         | Migration::AcceptLayeredFormats
         | Migration::AcceptGimpAndPageFormats => Ok(()),
@@ -199,6 +202,30 @@ fn add_file_dates(connection: &Connection) -> Result<(), LibraryError> {
         return Ok(());
     }
     Ok(connection.execute_batch(include_str!("migrations/v18.sql"))?)
+}
+
+fn add_orders_and_criteria(connection: &Connection) -> Result<(), LibraryError> {
+    connection.execute_batch(include_str!("migrations/v19.sql"))?;
+    for (table, column, definition) in [
+        (
+            "collections",
+            "hand_ordered",
+            "INTEGER NOT NULL DEFAULT 0 CHECK (hand_ordered IN (0, 1))",
+        ),
+        ("smart_collections", "criteria", "TEXT NOT NULL DEFAULT ''"),
+    ] {
+        let present: bool = connection.query_row(
+            "SELECT EXISTS (SELECT 1 FROM pragma_table_info(?1) WHERE name = ?2)",
+            [table, column],
+            |row| row.get(0),
+        )?;
+        if !present {
+            connection.execute_batch(&format!(
+                "ALTER TABLE {table} ADD COLUMN {column} {definition};"
+            ))?;
+        }
+    }
+    Ok(())
 }
 
 fn is_not_a_database(error: &rusqlite::Error) -> bool {
@@ -241,6 +268,8 @@ mod tests {
         assert_eq!(oldest_compatible_version(14), Some("3.1"));
         assert_eq!(oldest_compatible_version(15), Some("3.4"));
         assert_eq!(oldest_compatible_version(16), Some("3.5"));
+        assert_eq!(oldest_compatible_version(18), Some("4.0"));
+        assert_eq!(oldest_compatible_version(19), Some("4.5"));
         assert!(oldest_compatible_version(CURRENT_FORMAT_VERSION).is_some());
         assert_eq!(oldest_compatible_version(0), None);
         assert_eq!(oldest_compatible_version(CURRENT_FORMAT_VERSION + 1), None);

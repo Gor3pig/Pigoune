@@ -2,7 +2,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use super::clock::now_unix_ms;
 use super::smart_collection::{self, SmartCollection, normalized};
-use super::{AssetFilter, Change, Library, LibraryError, SmartCollectionId};
+use super::{AssetFilter, Change, CollectionId, Library, LibraryError, SmartCollectionId};
 use crate::media::{Rgb, families_text, shapes_text};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,12 +39,23 @@ impl Library {
         name: &str,
         filter: &AssetFilter,
     ) -> Result<SmartCollectionId, SmartCollectionError> {
+        self.create_smart_collection_within(name, filter, None)
+    }
+
+    pub fn create_smart_collection_within(
+        &mut self,
+        name: &str,
+        filter: &AssetFilter,
+        within: Option<CollectionId>,
+    ) -> Result<SmartCollectionId, SmartCollectionError> {
         let id = SmartCollectionId::generate();
         self.apply_smart_collection_command(&SmartCollectionCommand::Create {
             collection: SmartCollection {
                 id,
                 name: name.to_owned(),
                 filter: filter.clone(),
+                within,
+                unknown_criteria: Vec::new(),
                 position: next_position(&self.connection)?,
                 created_at_unix_ms: now_unix_ms(),
             },
@@ -111,7 +122,7 @@ fn update(
     connection.execute(
         "UPDATE smart_collections
          SET name = ?1, normalized_name = ?2, search_text = ?3, formats = ?4, favorites_only = ?5,
-             colors = ?7, custom_color = ?8, shapes = ?9, fits_screen = ?10
+             colors = ?7, custom_color = ?8, shapes = ?9, fits_screen = ?10, criteria = ?11
          WHERE id = ?6",
         params![
             name,
@@ -124,6 +135,7 @@ fn update(
             collection.filter.custom_color.map(Rgb::hex),
             shapes_text(&collection.filter.shapes),
             collection.filter.fits_screen,
+            collection.criteria(),
         ],
     )?;
     Ok(SmartCollectionCommand::Update {

@@ -174,6 +174,13 @@ impl AssetList {
         self.following_settings.set(false);
     }
 
+    pub fn show_no_sort(&self) {
+        self.following_settings.set(true);
+        self.column_view
+            .sort_by_column(None, gtk::SortType::Ascending);
+        self.following_settings.set(false);
+    }
+
     pub fn connect_sort_requested(&self, callback: impl Fn(SortCriterion, bool) + 'static) {
         let Some(sorter) = self
             .column_view

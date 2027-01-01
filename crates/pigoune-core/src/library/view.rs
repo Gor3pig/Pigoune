@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use rusqlite::params_from_iter;
 
+use super::AssetId;
 use super::query_cache::{Counted, LinkRows};
 use super::{AssetFilter, CollectionId, Library, LibraryError, SmartCollectionId, TagId};
 
@@ -159,6 +160,18 @@ impl Library {
         Ok(usize::try_from(total).unwrap_or(0))
     }
 
+    pub(super) fn ages_in(&self, view: AssetView) -> Result<Vec<(i64, AssetId)>, LibraryError> {
+        let filter = filter(view);
+        let clause = filter.clause();
+        let mut statement = self.connection.prepare(&format!(
+            "{SUBTREE} SELECT added_at_unix_ms, id FROM assets WHERE {clause}"
+        ))?;
+        let ages = statement
+            .query_map([filter.parameter], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        Ok(ages)
+    }
+
     pub fn view_counts(&self) -> Result<ViewCounts, LibraryError> {
         let trashed = self.view_count(AssetView::Trash)?;
         self.counts_with(None, trashed, self.smart_collection_counts()?)
@@ -183,14 +196,7 @@ impl Library {
                 .collect::<Vec<_>>()
                 .join(",")
         );
-        let smart_collections = self
-            .smart_collections()?
-            .iter()
-            .map(|collection| {
-                self.count_among(&collection.filter, assets.iter().copied(), &tags)
-                    .map(|count| (collection.id, count))
-            })
-            .collect::<Result<_, _>>()?;
+        let smart_collections = self.smart_counts_among(&assets, &tags)?;
         self.counts_with(Some(&ids), trashed, smart_collections)
     }
 

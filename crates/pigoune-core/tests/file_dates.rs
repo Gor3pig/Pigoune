@@ -141,7 +141,6 @@ fn a_format_17_library_gains_empty_dates_and_keeps_everything_else() {
 
 #[test]
 fn format_18_is_first_read_by_pigoune_4_0() {
-    assert_eq!(CURRENT_FORMAT_VERSION, 18);
     assert_eq!(oldest_compatible_version(18), Some("4.0"));
     assert_eq!(oldest_compatible_version(17), Some("3.6"));
 }

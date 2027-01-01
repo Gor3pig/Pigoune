@@ -55,6 +55,12 @@ template $PigouneSmartCollectionDialog: Adw.Dialog {
             activates-default: true;
             changed => $on_changed() swapped;
           }
+
+          Adw.ComboRow within_row {
+            title: _("Search In");
+            search-match-mode: substring;
+            notify::selected => $on_changed() swapped;
+          }
         }
 
         Box {
@@ -104,7 +110,7 @@ template $PigouneSmartCollectionDialog: Adw.Dialog {
         }
 
         Label hint_label {
-          label: _("Choose at least one criterion: words to find, a type, an orientation, fitting the screen, a color or favorites only.");
+          label: _("Choose at least one criterion: words to find or a filter.");
           wrap: true;
           xalign: 0;
           margin-start: 6;

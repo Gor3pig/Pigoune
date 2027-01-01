@@ -41,7 +41,6 @@ mod imp {
         pub color_buttons: RefCell<Vec<(AssetColor, gtk::ToggleButton)>>,
         pub color_names: OnceCell<gtk::Label>,
         pub custom_swatch: OnceCell<Rc<CustomColorSwatch>>,
-        pub only_what_is_saved: Cell<bool>,
         pub quiet: Cell<bool>,
         pub on_changed: RefCell<Option<ChangedCallback>>,
     }
@@ -75,35 +74,8 @@ impl PigouneFilterChoices {
         self.imp().on_changed.replace(Some(Rc::new(callback)));
     }
 
-    pub fn offer_only_what_is_saved(&self) {
-        let imp = self.imp();
-        imp.only_what_is_saved.set(true);
-        for (_, check) in imp.state_checks.borrow().iter() {
-            if let Some(child) = check.parent() {
-                child.set_visible(false);
-            }
-        }
-        if let Some(section) = imp.added_section.get() {
-            section.set_visible(false);
-        }
-    }
-
     #[must_use]
     pub fn chosen(&self, text: &str) -> AssetFilter {
-        let imp = self.imp();
-        let chosen = self.chosen_among_all(text);
-        if !imp.only_what_is_saved.get() {
-            return chosen;
-        }
-        AssetFilter {
-            states: Vec::new(),
-            added: None,
-            every_color: false,
-            ..chosen
-        }
-    }
-
-    fn chosen_among_all(&self, text: &str) -> AssetFilter {
         let imp = self.imp();
         AssetFilter {
             text: text.to_owned(),
@@ -498,7 +470,7 @@ impl PigouneFilterChoices {
         label.set_label(&names.join(", "));
         label.set_visible(!names.is_empty());
         if let Some(every) = self.imp().every_color_check.get() {
-            every.set_visible(names.len() > 1 && !self.imp().only_what_is_saved.get());
+            every.set_visible(names.len() > 1);
         }
     }
 

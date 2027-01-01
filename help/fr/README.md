@@ -165,6 +165,15 @@ Pendant le glisser, le pointeur indique ce que vous faites : une flèche simple
 > [!WARNING]
 > Quand vous supprimez une collection, ses sous-collections le sont aussi, et les éléments qui n’appartenaient qu’à elles partent dans la corbeille. Ceux qui appartiennent aussi à une autre collection y restent.
 
+#### Ranger une collection dans l’ordre voulu
+
+1. Ouvrez une collection, puis choisissez **Ordre personnalisé** dans le menu du bouton de tri. L’ordre affiché sert de point de départ.
+2. Glissez les éléments à l’endroit voulu, dans la grille, la mosaïque ou la liste : un trait bleu montre où ils iront. Plusieurs éléments sélectionnés se déplacent ensemble.
+
+Sans la souris, utilisez **Avancer d’une place** et **Reculer d’une place** dans le menu du clic droit, ou <kbd>Alt</kbd>+<kbd>←</kbd> et <kbd>Alt</kbd>+<kbd>→</kbd>.
+
+Chaque collection a son propre ordre, et les autres vues gardent le leur. Les nouveaux éléments vont à la fin. Choisir un autre tri met votre ordre de côté sans le perdre : choisissez de nouveau **Ordre personnalisé** pour le retrouver. Chaque déplacement peut être annulé.
+
 ### Les tags
 
 Un tag est un mot-clé qui décrit un élément. Les tags peuvent être imbriqués, comme *Sujet › Animaux › Chèvre*.
@@ -429,7 +438,7 @@ Regardez **Collections** dans le groupe **Organisation** du panneau de détails.
 
 Une collection dynamique est une recherche enregistrée qui se tient à jour toute seule : elle affiche toujours les éléments qui correspondent à ses critères, y compris ceux que vous importez plus tard. Par exemple, *tous mes SVG favoris* ou *toutes les images en paysage adaptées à mon écran*.
 
-Elle cherche toujours dans toute la bibliothèque, sauf la corbeille. On ne peut pas déposer d’éléments sur une collection dynamique, puisque son contenu suit ses critères.
+Elle cherche dans toute la bibliothèque, ou dans une seule collection si vous préférez, et jamais dans la corbeille. On ne peut pas déposer d’éléments sur une collection dynamique, puisque son contenu suit ses critères.
 
 <img src="../../data/screenshots/07.png" alt="La fenêtre de création d’une collection dynamique, avec un nom, les mots à rechercher en pastilles et les filtres" width="720">
 
@@ -437,9 +446,12 @@ Elle cherche toujours dans toute la bibliothèque, sauf la corbeille. On ne peut
 
 1. Cliquez sur le bouton **+** à côté de **Collections dynamiques** dans la barre latérale. La fenêtre est préremplie avec la recherche et les filtres en cours, et avec **Favoris seulement** quand **Favoris** est ouvert.
 2. Donnez-lui un nom.
-3. Choisissez au moins un critère : des mots à rechercher, des types, des orientations, des couleurs, **Adapté à mon écran** ou **Favoris seulement**.
+3. Sous **Rechercher dans**, choisissez **Toute la bibliothèque** ou une collection. La collection affichée est déjà choisie, et ses sous-collections sont comprises.
+4. Choisissez au moins un critère : des mots à rechercher, ou n’importe quel filtre du bouton **Filtres**, par exemple un type, une couleur, **Sans tag** ou une période d’ajout.
 
 **Mots à rechercher** fonctionne comme le champ de recherche : espaces et virgules, et pastilles dont les **et** et les **ou** coupent ou réunissent les groupes. **Adapté à mon écran** suit l’écran où se trouve Pigoune au moment où vous ouvrez la collection dynamique.
+
+Si vous supprimez la collection dans laquelle elle cherche, la collection dynamique reste mais n’affiche plus rien, et dit pourquoi. Annulez la suppression, ou choisissez un autre endroit avec **Modifier…**.
 
 #### Utiliser et gérer
 
@@ -459,7 +471,7 @@ Parcourez les éléments en grille, en mosaïque ou en liste, puis ouvrez l’ap
 ### La grille
 
 - **Taille** : changez la taille des vignettes avec le curseur ou les boutons - et + au-dessus de la grille (seuls les boutons restent quand la fenêtre n’est pas assez large), avec <kbd>Ctrl</kbd>+<kbd>+</kbd> et <kbd>Ctrl</kbd>+<kbd>-</kbd>, ou en tournant la molette de la souris avec <kbd>Ctrl</kbd> enfoncée. Le curseur fixe la taille minimale : les vignettes grandissent légèrement pour que chaque rangée occupe toute la largeur de la fenêtre.
-- **Tri** : le bouton de tri ordonne la grille par date d’ajout, nom, type, dimensions, poids, date de création, date de modification, tags, collections ou favori. **Ordre inverse**, dans le même menu, classe dans l’autre sens.
+- **Tri** : le bouton de tri ordonne la grille par date d’ajout, nom, type, dimensions, poids, date de création, date de modification, tags, collections ou favori. **Ordre inverse**, dans le même menu, classe dans l’autre sens. Dans une collection, **Ordre personnalisé** permet de [ranger les éléments soi-même](#ranger-une-collection-dans-lordre-voulu).
 - **Noms** : un nom trop long est coupé au milieu, pour que son début et sa fin restent visibles.
 - **Place** : quand vous revenez dans une vue, Pigoune retrouve l’endroit où vous l’aviez laissée, tant que rien n’est cherché ni filtré et que l’ordre est le même.
 - **Animations** : les GIF, PNG et WebP animés s’animent au survol, sauf si votre système est réglé pour réduire les animations.
@@ -1280,6 +1292,7 @@ Appuyez sur <kbd>Ctrl</kbd>+<kbd>?</kbd> pour voir les raccourcis de Pigoune. La
 | Ajouter un tag | <kbd>Ctrl</kbd>+<kbd>T</kbd> |
 | Ajouter à une collection | <kbd>Ctrl</kbd>+<kbd>K</kbd> |
 | Déplacer vers une collection (depuis **Tout**, **Non classés** ou une collection) | <kbd>Ctrl</kbd>+<kbd>M</kbd> |
+| Avancer ou reculer dans un ordre personnalisé | <kbd>Alt</kbd>+<kbd>←</kbd> ou <kbd>Alt</kbd>+<kbd>→</kbd> |
 | Mettre à la corbeille | <kbd>Suppr</kbd> |
 
 ### Barre latérale

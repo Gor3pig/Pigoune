@@ -41,8 +41,8 @@ renaming (`batch_rename.rs`) and backup and restoration (`backup.rs`, `backup_io
   library half changed.
 - **Explicit errors.** Errors are typed (`LibraryError`, `ImportError`, `CollectionError`, ...)
   so that the application can turn each of them into a clear message.
-- **Smart collections** are saved searches over the whole library, the trash left aside: an
-  `AssetFilter` (words, formats, shapes, colors, fitting the screen, favorites only). Their
+- **Smart collections** are saved searches over the whole library or one collection, the trash left
+  aside: an `AssetFilter` (words and every filter), and the collection to look in if any. Their
   content is computed when they are shown, so new imports appear by themselves. `AssetView::Smart` lets the rest of the code treat them like any other view.
 - **Tests** live in `crates/pigoune-core/tests/` and work on real temporary libraries, with
   sample images in `tests/fixtures/`. `random_undo.rs` plays seeded random sequences of changes
@@ -62,8 +62,8 @@ to change it.
   `asset_preview.rs`, ...) and, when it has a fixed layout, a Blueprint file in `ui/`.
 - **Filters are defined once.** `filter_choices.rs` builds the filter checkboxes used both by
   the Filters popover and by the smart collection window. A new filter is added there, to
-  `AssetFilter` in the core, and to the `smart_collections` table, so that smart collections
-  can always save every filter.
+  `AssetFilter` in the core, and to `smart_criteria.rs`, so that smart collections can always
+  save every filter.
 - **Open With.** The launcher lists the image types the library accepts (`MimeType` in the
   desktop entry, kept equal to `AssetFormat::ALL` by a test) and passes the chosen files
   (`%F`); the application has the `HANDLES_OPEN` flag, so GNOME's `Open` call, or a second
@@ -582,7 +582,8 @@ to change it.
   `GtkDragSource` as soon as its drag is dropped, because GTK would otherwise end a drag that
   the receiver has not finished with a null pointer, which stops the application.
 - The count of a single view comes from `Library::view_count`; `view_counts` is kept for the
-  sidebar, where the smart collections are counted in one pass over the library.
+  sidebar, where the smart collections are all counted from the same list of assets, narrowed for
+  those limited to a collection.
 - `build.rs` compiles the Blueprint files, the GResource bundle, the development translations
   and the settings schema, so that `cargo run` works without installing anything. It also
   merges the translations into the metainfo, which the About window reads to show what is new.
@@ -664,6 +665,7 @@ My logos.pigoune/
   The same format 16 also covers five texture and render formats that the image decoder already draws. DDS, QOI, OpenEXR and Radiance HDR have signatures that `media/format.rs` checks completely (the DDS header size, the QOI channels and color space, the Radiance `#?RADIANCE` or `#?RGBE` line) and the sizes come from `imagesize`. TGA has no signature, so `media/tga.rs` only accepts a header that is plausible in every field (type, color map, depth, reserved bits, sizes) together with the TGA 2.0 footer, or the extension `.tga` and a file long enough for its pixels; the test throws 2000 random buffers at it. The files are given to the decoder as they are, and one it cannot read (an uncompressed DDS) is refused at import by the usual decoding check.
   Format 17 adds GIMP (`xcf`), PDF, EPS and Illustrator (`ai`) files, again with no change to the tables. `media/xcf.rs` reads the structure of an XCF file (header, layer properties, groups through the item path, masks, tiles stored raw, run-length or zlib, every sample precision) one layer or one band of rows at a time and never panics on a damaged file. `media/xcf_composite.rs` draws the layers in bands of rows so that memory stays bounded, and `media/xcf_blend.rs` holds the blend functions; each layer is blended in the blend space, composite space and composite mode that GIMP itself records in the file (negative values mean "automatic, resolved as"). The result was compared pixel by pixel with PNG exports made by GIMP 3.2.8 for every blend mode and a range of scenes (`tests/fixtures/gimp-composed`), and agrees within one level of 255; modes that are not reproduced set `GimpRender::approximate`, which the preview shows as a banner. `media/pages.rs` recognizes PDF, encapsulated PostScript and Illustrator files by their content (an Illustrator file is a PDF with Illustrator private data, or old PostScript made by Illustrator) and reads the size of the first page and the page count by scanning the file, compressed object streams included, without running any program. `page_renderer.rs` in the application draws the first page with the bundled Ghostscript (see "Bundled programs").
   Format 18 adds two nullable columns to `assets`, `file_created_at_unix_ms` and `file_modified_at_unix_ms`, which `file_dates.rs` fills at import from the source file (the modification time, and the birth time when the file system gives one). Assets imported before the format keep them empty, since their original dates were not kept, and replacing or re-importing the same content leaves the dates alone. The migration checks `pragma_table_info` first, so an interrupted or repeated run is harmless. Versions 3.x refuse a library of format 18, because `oldest_compatible_version(18)` is 4.0.
+  Format 19 adds the order a user gives to one collection and lets a smart collection save every filter. `collection_orders` holds one position per asset and collection, apart from `asset_collections` because the assets of the sub-collections are ordered too; `collections.hand_ordered` says whether that order is in use, so leaving it does not lose it. `asset_order.rs` reads it back with the assets it does not know yet at the end, oldest first, and each move is a `CollectionCommand::ArrangeAssets`, undoable like the others. `smart_collections.criteria` is a list of words written and read by `smart_criteria.rs` (`untagged`, `added-30-days`, `within:` and the identifier of a collection). A new filter only needs a new word there, not a new format: a version that does not know a word keeps it, shows no asset and says why, instead of showing too many. A smart collection whose collection is in the trash or deleted does the same.
   A library created by a newer version of Pigoune is refused with a clear message.
 - SQLite runs with `journal_mode=DELETE` and `synchronous=FULL`: a library is a single file at
   rest and survives power failures.
@@ -749,7 +751,10 @@ Importing a folder recreates its tree as nested collections.
 - **Sorting** happens in the application rather than the core, to compare names the way Files
   does in the user's language. `asset_sort.rs` orders by every criterion of the list, including the
   tags and collections, whose relations are loaded for all the assets first (the way the rows on
-  screen are), with the assets that have none always last.
+  screen are), with the assets that have none always last. The order given by hand to a collection
+  comes from the core and replaces the criterion while that collection is shown: `hand_order.rs`
+  holds the sort actions of the window, and `asset_grid/hand_order.rs` the drop between two
+  thumbnails, the same for the three views.
 - **Backup and restore.** `PigouneBackupDialog` and `PigouneRestoreDialog` are single windows with
   settings, progress, done and failed pages, sharing `backup_progress.rs`. The work runs on a
   worker thread, can be cancelled, and the main window refuses to close while it runs. The archive

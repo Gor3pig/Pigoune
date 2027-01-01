@@ -996,6 +996,28 @@ textview.annotation-editor {
   background-color: alpha(currentColor, 0.1);
 }
 
+.arranging-area:drop(active) {
+  box-shadow: none;
+}
+
+.arrange-before {
+  border-radius: 0;
+  box-shadow: -5px 0 0 -2px @accent_color;
+}
+
+.arrange-after {
+  border-radius: 0;
+  box-shadow: 5px 0 0 -2px @accent_color;
+}
+
+.arrange-above {
+  box-shadow: inset 0 3px 0 0 @accent_color;
+}
+
+.arrange-below {
+  box-shadow: inset 0 -3px 0 0 @accent_color;
+}
+
 .layers-list row.layer-drop-above {
   box-shadow: inset 0 2px 0 0 @accent_bg_color;
 }

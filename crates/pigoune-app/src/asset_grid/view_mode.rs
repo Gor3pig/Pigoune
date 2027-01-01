@@ -9,7 +9,6 @@ use super::PigouneAssetGrid;
 use crate::analysis_pace::Activity;
 use crate::asset_list::AssetList;
 use crate::asset_object::PigouneAssetObject;
-use crate::asset_sort::SortCriterion;
 
 const GRID_VIEW_PAGE: &str = "grid";
 const LIST_VIEW_PAGE: &str = "list";
@@ -119,6 +118,7 @@ impl PigouneAssetGrid {
             list.show_density(&self.list_density());
             self.link_layout_with(&list);
             self.link_sort_with(&list);
+            self.accept_arranging(list.widget());
             self.attach_list_behaviour(&list);
             self.link_footer();
             list
@@ -186,14 +186,17 @@ impl PigouneAssetGrid {
     }
 
     fn link_sort_with(&self, list: &AssetList) {
-        list.show_sort(
-            SortCriterion::from_setting(&self.sort_criterion()),
-            self.sort_reversed(),
-        );
+        self.show_sort_on(list);
         list.connect_sort_requested(glib::clone!(
             #[weak(rename_to = grid)]
             self,
             move |criterion, reversed| {
+                if !grid.leave_hand_order() {
+                    if let Some(list) = grid.imp().list.get() {
+                        list.show_no_sort();
+                    }
+                    return;
+                }
                 let _settled_together = grid.freeze_notify();
                 grid.set_sort_reversed(reversed);
                 grid.set_sort_criterion(criterion.setting_value().to_owned());
@@ -205,10 +208,7 @@ impl PigouneAssetGrid {
                 glib::clone!(
                     #[strong]
                     list,
-                    move |grid, _| list.show_sort(
-                        SortCriterion::from_setting(&grid.sort_criterion()),
-                        grid.sort_reversed()
-                    )
+                    move |grid, _| grid.show_sort_on(&list)
                 ),
             );
         }

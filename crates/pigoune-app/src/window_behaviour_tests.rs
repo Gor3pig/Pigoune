@@ -11,8 +11,8 @@ use adw::prelude::*;
 use adw::subclass::prelude::*;
 use pigoune_core::annotations::CaptureLayout;
 use pigoune_core::{
-    AddedPeriod, AssetFilter, AssetId, AssetState, AssetView, Dimensions, Library, Tag, TagCommand,
-    TextField,
+    AddedPeriod, AssetFilter, AssetId, AssetState, AssetView, Beside, CollectionCommand,
+    CollectionId, Dimensions, Library, Tag, TagCommand, TextField,
 };
 
 use super::PigouneWindow;
@@ -22,6 +22,7 @@ use crate::asset_object::PigouneAssetObject;
 use crate::asset_preview::redraw_tests::{
     a_redraw_waiting_for_an_image_is_forgotten_with_it, title_of,
 };
+use crate::drag_content::DraggedAssets;
 use crate::editor::PictureUse;
 use crate::editor::panel_tests::{draw_a_rectangle, options_and_whole_heights, undo_everything};
 use crate::export_as_dialog::ExportedAssets;
@@ -7479,7 +7480,352 @@ fn the_credits_table_is_offered_only_when_it_would_say_something() {
     }
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 215] = [
+fn arranged_album(folder: &Folder) -> (Rig, CollectionId) {
+    let rig = opened(folder);
+    let album = {
+        let window = &rig.window;
+        let all = ids(window);
+        let album = {
+            let mut library = window.imp().library.borrow_mut();
+            let library = library.as_mut().expect("open");
+            let album = library.create_collection("Album", None).expect("created");
+            library
+                .apply_collection_command(&CollectionCommand::AddAssets {
+                    collection: album,
+                    assets: all,
+                })
+                .expect("filed");
+            album
+        };
+        window.present();
+        pump(SHORT);
+        window.refresh_assets();
+        album
+    };
+    (rig, album)
+}
+
+fn sorting(window: &PigouneWindow, action: &str, target: &str) {
+    gtk::prelude::WidgetExt::activate_action(window, action, Some(&target.to_variant()))
+        .expect("the action");
+    pump(SHORT);
+}
+
+fn sort_state(window: &PigouneWindow, action: &str) -> (bool, Option<String>) {
+    let action = window.lookup_action(action).expect("the action");
+    let state = action.state();
+    (
+        action.is_enabled(),
+        state.and_then(|state| state.str().map(ToOwned::to_owned)),
+    )
+}
+
+fn shown_ids(window: &PigouneWindow) -> Vec<AssetId> {
+    let shown = window.imp().asset_grid.visible_assets();
+    shown.iter().map(PigouneAssetObject::id).collect()
+}
+
+fn all_of<T: IsA<gtk::Widget>>(root: &impl IsA<gtk::Widget>) -> Vec<T> {
+    let mut found = Vec::new();
+    let mut child = root.as_ref().first_child();
+    while let Some(widget) = child {
+        found.extend(widget.downcast_ref::<T>().cloned());
+        found.extend(all_of::<T>(&widget));
+        child = widget.next_sibling();
+    }
+    found
+}
+
+fn a_collection_is_put_in_the_order_one_wants() {
+    let folder = Folder::new("hand-order");
+    let (rig, album) = arranged_album(&folder);
+    let window = &rig.window;
+    let grid = window.imp().asset_grid.get();
+    settings::store_string(window.settings(), settings::SORT_CRITERION, "name");
+    let by_name = grid_names(window);
+    assert!(by_name.len() >= 3);
+    assert!(
+        !sort_state(window, "sort-by-hand").0,
+        "only in a collection"
+    );
+
+    window.go_to_view(AssetView::Collection(album), Vec::new());
+    pump(SHORT);
+    assert!(sort_state(window, "sort-by-hand").0);
+    assert!(!window.arrange_assets(&[shown_ids(window)[0]], Beside::After(shown_ids(window)[1])));
+
+    sorting(window, "win.sort-by-hand", "by-hand");
+    assert!(grid.is_hand_ordered());
+    assert_eq!(grid_names(window), by_name, "it starts from what was shown");
+    assert_eq!(sort_state(window, "sort-criterion").1.as_deref(), Some(""));
+    assert!(!sort_state(window, "sort-reversed").0);
+
+    let shown = shown_ids(window);
+    grid.select_asset(shown[0]);
+    pump(SHORT);
+    gtk::prelude::WidgetExt::activate_action(window, "win.move-later", None).expect("moved");
+    pump(SHORT);
+    assert_eq!(shown_ids(window)[..2], [shown[1], shown[0]]);
+    assert_eq!(window.selected_ids(), [shown[0]]);
+    gtk::prelude::WidgetExt::activate_action(window, "win.move-later", None).expect("moved");
+    pump(SHORT);
+    assert_eq!(shown_ids(window)[..3], [shown[1], shown[2], shown[0]]);
+    gtk::prelude::WidgetExt::activate_action(window, "win.move-earlier", None).expect("moved");
+    pump(SHORT);
+    assert_eq!(shown_ids(window)[..3], [shown[1], shown[0], shown[2]]);
+    for _ in 0..3 {
+        gtk::prelude::WidgetExt::activate_action(window, "win.undo", None).expect("undone");
+        pump(SHORT);
+    }
+    assert_eq!(shown_ids(window), shown);
+    gtk::prelude::WidgetExt::activate_action(window, "win.redo", None).expect("redone");
+    pump(SHORT);
+    let arranged = shown_ids(window);
+    assert_eq!(arranged[..2], [shown[1], shown[0]]);
+
+    window.go_to_view(AssetView::All, Vec::new());
+    pump(SHORT);
+    assert!(!grid.is_hand_ordered());
+    assert_eq!(
+        grid_names(window),
+        by_name,
+        "the library keeps its own order"
+    );
+    assert_eq!(
+        sort_state(window, "sort-criterion").1.as_deref(),
+        Some("name")
+    );
+
+    window.go_to_view(AssetView::Collection(album), Vec::new());
+    pump(SHORT);
+    assert_eq!(shown_ids(window), arranged);
+    sorting(window, "win.sort-criterion", "name");
+    assert_eq!(grid_names(window), by_name);
+    assert!(!grid.is_hand_ordered());
+    sorting(window, "win.sort-by-hand", "by-hand");
+    assert_eq!(shown_ids(window), arranged, "the order was kept aside");
+}
+
+fn a_search_keeps_the_order_given_by_hand() {
+    let folder = Folder::new("hand-order-search");
+    let (rig, album) = arranged_album(&folder);
+    let window = &rig.window;
+    settings::store_string(window.settings(), settings::SORT_CRITERION, "name");
+    window.go_to_view(AssetView::Collection(album), Vec::new());
+    pump(SHORT);
+    sorting(window, "win.sort-by-hand", "by-hand");
+    let shown = shown_ids(window);
+    let last = *shown.last().expect("assets");
+    assert!(window.arrange_assets(&[last], Beside::Before(shown[0])));
+    window.refresh_grid();
+    let grid = window.imp().asset_grid.get();
+    let name = grid.visible_assets()[0].display_name();
+    window.imp().grid_header.search_entry().set_text(&name);
+    pump_until(|| shown_ids(window).len() < shown.len());
+    assert!(grid.is_hand_ordered());
+    assert_eq!(shown_ids(window)[0], last);
+    window.imp().grid_header.search_entry().set_text("");
+    pump_until(|| shown_ids(window).len() == shown.len());
+    assert_eq!(shown_ids(window)[0], last);
+}
+
+fn a_list_header_leaves_the_order_given_by_hand() {
+    let folder = Folder::new("hand-order-list");
+    let (rig, album) = arranged_album(&folder);
+    let window = &rig.window;
+    settings::store_string(window.settings(), settings::SORT_CRITERION, "size");
+    window.go_to_view(AssetView::Collection(album), Vec::new());
+    let grid = window.imp().asset_grid.get();
+    grid.set_view_mode("list");
+    pump(SHORT);
+    let view = first_of::<gtk::ColumnView>(&grid).expect("a list");
+    let sorter = view
+        .sorter()
+        .and_downcast::<gtk::ColumnViewSorter>()
+        .expect("headers");
+    assert!(sorter.primary_sort_column().is_some());
+    sorting(window, "win.sort-by-hand", "by-hand");
+    assert!(sorter.primary_sort_column().is_none(), "no arrow is shown");
+
+    let name = view
+        .columns()
+        .iter::<gtk::ColumnViewColumn>()
+        .flatten()
+        .find(|column| column.id().as_deref() == Some("name"))
+        .expect("the names");
+    view.sort_by_column(Some(&name), gtk::SortType::Ascending);
+    pump(SHORT);
+    assert!(!grid.is_hand_ordered());
+    assert_eq!(
+        window.settings().string(settings::SORT_CRITERION),
+        "name",
+        "the header decides again"
+    );
+    assert_eq!(sorter.primary_sort_column(), Some(name));
+}
+
+fn an_asset_is_dropped_between_two_others() {
+    let folder = Folder::new("hand-order-drop");
+    let (rig, album) = arranged_album(&folder);
+    let window = &rig.window;
+    let grid = window.imp().asset_grid.get();
+    window.go_to_view(AssetView::Collection(album), Vec::new());
+    sorting(window, "win.sort-by-hand", "by-hand");
+    for (mode, marked) in [
+        ("grid", "arrange-before"),
+        ("mosaic", "arrange-before"),
+        ("list", "arrange-above"),
+    ] {
+        grid.set_view_mode(mode);
+        pump(LONG);
+        let shown = shown_ids(window);
+        let (first, last) = (shown[0], shown[shown.len() - 1]);
+        let area = all_of::<gtk::ScrolledWindow>(&grid)
+            .into_iter()
+            .find(WidgetExt::is_mapped)
+            .expect("an area");
+        let place_at = |x, y| {
+            let gap = grid.gap_at(area.upcast_ref(), x, y);
+            gap.map(|gap| gap.place())
+        };
+        let target = arranging_target(area.upcast_ref());
+        let drop = |asset: AssetId, x: f64, y: f64| {
+            let value = gtk::glib::BoxedValue(DraggedAssets(vec![asset]).to_value());
+            assert!(target.emit_by_name::<bool>("drop", &[&value, &x, &y]));
+            pump(SHORT);
+        };
+
+        pump_until(|| place_at(1.0, 1.0) == Some(Beside::Before(first)));
+        target.emit_by_name::<gtk::gdk::DragAction>("motion", &[&1.0_f64, &1.0_f64]);
+        assert_eq!(with_class(&grid, marked), 1, "{mode}");
+        drop(last, 1.0, 1.0);
+        assert_eq!(with_class(&grid, marked), 0, "{mode}");
+        assert_eq!(shown_ids(window)[0], last, "{mode}");
+        assert_eq!(shown_ids(window)[1..], shown[..shown.len() - 1], "{mode}");
+
+        let at_the_end = shown[shown.len() - 2];
+        let below = f64::from(area.height()) + 2000.0;
+        if mode != "grid" {
+            pump_until(|| place_at(1.0, below) == Some(Beside::After(at_the_end)));
+            drop(last, 1.0, below);
+            assert_eq!(shown_ids(window), shown, "{mode}: back to the end");
+        }
+    }
+}
+
+fn arranging_target(area: &gtk::Widget) -> gtk::DropTarget {
+    let controllers = area.observe_controllers();
+    (0..controllers.n_items())
+        .find_map(|position| controllers.item(position).and_downcast::<gtk::DropTarget>())
+        .expect("a place to drop")
+}
+
+fn with_class(root: &impl IsA<gtk::Widget>, class: &str) -> usize {
+    all_of::<gtk::Widget>(root)
+        .iter()
+        .filter(|widget| widget.has_css_class(class))
+        .count()
+}
+
+fn a_smart_collection_says_where_it_looks_and_why_it_is_empty() {
+    let folder = Folder::new("smart-within");
+    let (rig, album) = arranged_album(&folder);
+    let window = &rig.window;
+    window.go_to_view(AssetView::Collection(album), Vec::new());
+    pump(SHORT);
+    window.ask_new_smart_collection();
+    pump_until(|| window.visible_dialog().is_some());
+    let dialog = window
+        .visible_dialog()
+        .expect("the window of smart collections");
+    let places = first_of::<adw::ComboRow>(&dialog).expect("a place");
+    let chosen = |places: &adw::ComboRow| {
+        let item = places.selected_item().and_downcast::<gtk::StringObject>();
+        item.expect("a place").string().to_string()
+    };
+    assert_eq!(chosen(&places), "Album");
+    dialog.force_close();
+    pump_until(|| window.visible_dialog().is_none());
+
+    let filter = AssetFilter {
+        states: vec![AssetState::Untagged],
+        ..AssetFilter::default()
+    };
+    window
+        .create_smart_collection("Untagged", &filter, Some(album))
+        .expect("created");
+    pump(SHORT);
+    assert!(!shown_ids(window).is_empty());
+    let AssetView::Smart(smart) = window.imp().current_view.get() else {
+        panic!("the new smart collection is shown");
+    };
+    window.ask_smart_collection_changes(smart);
+    pump_until(|| window.visible_dialog().is_some());
+    let dialog = window
+        .visible_dialog()
+        .expect("the window of smart collections");
+    let places = first_of::<adw::ComboRow>(&dialog).expect("a place");
+    assert_eq!(chosen(&places), "Album");
+    dialog.force_close();
+    pump_until(|| window.visible_dialog().is_none());
+
+    window.delete_collection(album, "Album");
+    pump(SHORT);
+    assert!(shown_ids(window).is_empty());
+    let page = window.imp().asset_grid.nothing_page();
+    let said = page.description().expect("an explanation");
+    assert!(said.contains("no longer exists"), "{said}");
+}
+
+fn the_order_given_by_hand_is_safe_during_an_import_and_while_typing() {
+    let folder = Folder::new("hand-order-import");
+    let (rig, album) = arranged_album(&folder);
+    let window = &rig.window;
+    let grid = window.imp().asset_grid.get();
+    settings::store_string(window.settings(), settings::SORT_CRITERION, "name");
+    window.go_to_view(AssetView::Collection(album), Vec::new());
+    pump(SHORT);
+    sorting(window, "win.sort-by-hand", "by-hand");
+    let shown = shown_ids(window);
+
+    let library = window.imp().library.take();
+    sorting(window, "win.sort-criterion", "size");
+    assert!(!window.arrange_assets(&[shown[0]], Beside::After(shown[1])));
+    window.imp().library.replace(library);
+    assert!(grid.is_hand_ordered());
+    assert_eq!(window.settings().string(settings::SORT_CRITERION), "name");
+    assert_eq!(shown_ids(window), shown);
+
+    grid.select_asset(shown[0]);
+    pump(SHORT);
+    window.imp().grid_header.focus_search();
+    pump(SHORT);
+    window.move_selected_by_hand(true);
+    assert_eq!(shown_ids(window), shown, "the keyboard belongs to the text");
+}
+
+fn an_asset_just_tagged_leaves_a_smart_collection_of_untagged_ones() {
+    let folder = Folder::new("smart-untagged");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let filter = AssetFilter {
+        states: vec![AssetState::Untagged],
+        ..AssetFilter::default()
+    };
+    window
+        .create_smart_collection("To tag", &filter, None)
+        .expect("created");
+    pump(SHORT);
+    let first = shown_ids(window)[0];
+    window.imp().asset_grid.select_asset(first);
+    pump(SHORT);
+    window.add_tags_to_selected(vec!["voyage".to_owned()]);
+    window.drop_assets_just_tagged();
+    pump(SHORT);
+    assert!(!shown_ids(window).contains(&first));
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 222] = [
     (
         "the_unsaved_annotations_of_an_image_survive_a_crash",
         the_unsaved_annotations_of_an_image_survive_a_crash,
@@ -8336,6 +8682,34 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 215] = [
     (
         "the_credits_table_is_offered_only_when_it_would_say_something",
         the_credits_table_is_offered_only_when_it_would_say_something,
+    ),
+    (
+        "a_collection_is_put_in_the_order_one_wants",
+        a_collection_is_put_in_the_order_one_wants,
+    ),
+    (
+        "a_search_keeps_the_order_given_by_hand",
+        a_search_keeps_the_order_given_by_hand,
+    ),
+    (
+        "a_list_header_leaves_the_order_given_by_hand",
+        a_list_header_leaves_the_order_given_by_hand,
+    ),
+    (
+        "an_asset_is_dropped_between_two_others",
+        an_asset_is_dropped_between_two_others,
+    ),
+    (
+        "a_smart_collection_says_where_it_looks_and_why_it_is_empty",
+        a_smart_collection_says_where_it_looks_and_why_it_is_empty,
+    ),
+    (
+        "the_order_given_by_hand_is_safe_during_an_import_and_while_typing",
+        the_order_given_by_hand_is_safe_during_an_import_and_while_typing,
+    ),
+    (
+        "an_asset_just_tagged_leaves_a_smart_collection_of_untagged_ones",
+        an_asset_just_tagged_leaves_a_smart_collection_of_untagged_ones,
     ),
 ];
 

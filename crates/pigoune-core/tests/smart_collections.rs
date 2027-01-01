@@ -1,9 +1,10 @@
 use std::path::{Path, PathBuf};
 
 use pigoune_core::{
-    AssetColor, AssetCommand, AssetFilter, AssetFormat, AssetId, AssetShape, AssetView,
-    CollectionCommand, Dimensions, ImportOutcome, Library, Rgb, SmartCollection,
-    SmartCollectionCommand, SmartCollectionError, SmartCollectionId, TagCommand,
+    AddedPeriod, AssetColor, AssetCommand, AssetFilter, AssetFormat, AssetId, AssetShape,
+    AssetState, AssetView, CollectionCommand, Dimensions, ImportOutcome, Library, Rgb,
+    SmartCollection, SmartCollectionCommand, SmartCollectionError, SmartCollectionId,
+    SmartObstacle, TagCommand,
 };
 use tempfile::TempDir;
 
@@ -282,6 +283,8 @@ fn update(
                 id,
                 name: name.to_owned(),
                 filter,
+                within: None,
+                unknown_criteria: Vec::new(),
                 position: 0,
                 created_at_unix_ms: 0,
             },
@@ -549,4 +552,137 @@ fn smart_collections_cannot_share_a_name_written_with_other_accent_forms() {
         fixture.refused("Cafe\u{301}"),
         SmartCollectionError::NameTaken(_)
     ));
+}
+
+#[test]
+fn a_smart_collection_can_look_inside_one_collection_only() {
+    let mut fixture = Fixture::new();
+    let album = fixture
+        .library
+        .create_collection("Album", None)
+        .expect("album");
+    let inner = fixture
+        .library
+        .create_collection("Inner", Some(album))
+        .expect("inner");
+    let inside = fixture.import("red-dot.png");
+    fixture.import("blinking.png");
+    fixture
+        .library
+        .apply_collection_command(&CollectionCommand::AddAssets {
+            collection: inner,
+            assets: vec![inside],
+        })
+        .expect("filed");
+    let id = fixture
+        .library
+        .create_smart_collection_within("Png", &formats(&[AssetFormat::Png]), Some(album))
+        .expect("saved");
+    let everywhere = fixture.save("Every png", &formats(&[AssetFormat::Png]));
+
+    assert_eq!(fixture.shown(AssetView::Smart(id)), [inside]);
+    assert_eq!(fixture.shown(AssetView::Smart(everywhere)).len(), 2);
+    let counts = fixture.library.view_counts().expect("counted");
+    assert_eq!(counts.of(AssetView::Smart(id)), 1);
+    let searched = fixture
+        .library
+        .view_counts_matching(&formats(&[AssetFormat::Png, AssetFormat::Svg]))
+        .expect("counted");
+    assert_eq!(searched.of(AssetView::Smart(id)), 1);
+    assert_eq!(searched.of(AssetView::Smart(everywhere)), 2);
+
+    fixture
+        .library
+        .apply_collection_command(&CollectionCommand::Trash { id: album })
+        .expect("trashed");
+    let saved = |fixture: &Fixture| {
+        let read = fixture.library.smart_collection(id).expect("read");
+        read.expect("kept")
+    };
+    assert_eq!(
+        fixture
+            .library
+            .smart_obstacle(&saved(&fixture))
+            .expect("read"),
+        Some(SmartObstacle::CollectionGone)
+    );
+    let searched = fixture
+        .library
+        .view_counts_matching(&formats(&[AssetFormat::Png]))
+        .expect("counted");
+    assert_eq!(searched.of(AssetView::Smart(id)), 0);
+    assert!(fixture.shown(AssetView::Smart(id)).is_empty());
+
+    fixture.library.undo().expect("undone");
+    assert_eq!(
+        fixture
+            .library
+            .smart_obstacle(&saved(&fixture))
+            .expect("read"),
+        None
+    );
+    assert_eq!(fixture.shown(AssetView::Smart(id)), [inside]);
+}
+
+#[test]
+fn a_smart_collection_keeps_the_newer_filters() {
+    let mut fixture = Fixture::new();
+    let tagged = fixture.import("red-dot.png");
+    let bare = fixture.import("dark-circle.svg");
+    fixture
+        .library
+        .apply_tag_command(&TagCommand::Add {
+            assets: vec![tagged],
+            name: "logo".to_owned(),
+        })
+        .expect("tagged");
+    let filter = AssetFilter {
+        states: vec![AssetState::Untagged],
+        added: Some(AddedPeriod::LastSevenDays),
+        every_color: true,
+        ..AssetFilter::default()
+    };
+    let id = fixture.save("To tag", &filter);
+
+    assert_eq!(fixture.shown(AssetView::Smart(id)), [bare]);
+    let saved = fixture.library.smart_collection(id).expect("read");
+    assert_eq!(saved.expect("kept").filter, filter);
+}
+
+#[test]
+fn a_criterion_from_a_newer_version_is_kept_and_said() {
+    let mut fixture = Fixture::new();
+    fixture.import("red-dot.png");
+    let id = fixture.save("Dark", &AssetFilter::default());
+    let root = fixture.library.root().to_path_buf();
+    drop(fixture.library);
+    rusqlite::Connection::open(root.join(pigoune_core::DATABASE_FILE_NAME))
+        .expect("database")
+        .execute(
+            "UPDATE smart_collections SET criteria = 'untagged,brightness:dark'",
+            [],
+        )
+        .expect("written by a newer version");
+    fixture.library = Library::open(&root).expect("opened");
+
+    let saved = fixture.library.smart_collection(id).expect("read");
+    let saved = saved.expect("kept");
+    assert_eq!(saved.unknown_criteria, ["brightness:dark"]);
+    assert_eq!(
+        fixture.library.smart_obstacle(&saved).expect("read"),
+        Some(SmartObstacle::UnknownCriterion)
+    );
+    assert!(fixture.shown(AssetView::Smart(id)).is_empty());
+
+    fixture
+        .library
+        .apply_smart_collection_command(&SmartCollectionCommand::Update {
+            collection: SmartCollection {
+                name: "Darker".to_owned(),
+                ..saved
+            },
+        })
+        .expect("renamed");
+    let renamed = fixture.library.smart_collection(id).expect("read");
+    assert_eq!(renamed.expect("kept").unknown_criteria, ["brightness:dark"]);
 }

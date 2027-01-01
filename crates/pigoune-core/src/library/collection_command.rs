@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use rusqlite::{Connection, OptionalExtension, params};
 
+use super::asset_order;
 use super::collection::{
     self, Collection, CollectionLook, ensure_name_is_free, find_child_named, is_usable_collection,
     valid_name,
@@ -56,6 +57,10 @@ pub enum CollectionCommand {
         from: CollectionId,
         to: CollectionId,
         assets: Vec<AssetId>,
+    },
+    ArrangeAssets {
+        collection: CollectionId,
+        order: Vec<AssetId>,
     },
     Batch(Vec<CollectionCommand>),
 }
@@ -226,6 +231,9 @@ fn apply(
         }
         CollectionCommand::MoveAssets { from, to, assets } => {
             move_assets(connection, *from, *to, assets)
+        }
+        CollectionCommand::ArrangeAssets { collection, order } => {
+            asset_order::arrange(connection, *collection, order)
         }
         CollectionCommand::Batch(commands) => {
             let mut inverses = commands
@@ -599,7 +607,8 @@ fn changes_only_memberships(command: &CollectionCommand) -> bool {
     match command {
         CollectionCommand::AddAssets { .. }
         | CollectionCommand::RemoveAssets { .. }
-        | CollectionCommand::MoveAssets { .. } => true,
+        | CollectionCommand::MoveAssets { .. }
+        | CollectionCommand::ArrangeAssets { .. } => true,
         CollectionCommand::Batch(commands) => commands.iter().all(changes_only_memberships),
         CollectionCommand::Create { .. }
         | CollectionCommand::Delete { .. }
