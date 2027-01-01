@@ -1,17 +1,20 @@
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::ffi::OsStr;
+use std::path::Path;
 use std::sync::Arc;
 
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
-use super::image_text::ImageWord;
-use super::{Asset, AssetId, AssetView, Library, LibraryError};
+use super::query_terms::Candidate;
+use super::{Asset, AssetId, AssetView, Library, LibraryError, clock};
 use crate::media::{AssetColor, AssetFormat, AssetShape, Dimensions, Rgb};
 
 const FIELD_SEPARATOR: char = '\n';
 const ALTERNATIVE_SEPARATOR: char = ',';
 pub const MAX_QUERY_WORDS: usize = 8;
+const MILLISECONDS_PER_DAY: i64 = 24 * 60 * 60 * 1000;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AssetFilter {
@@ -23,6 +26,37 @@ pub struct AssetFilter {
     pub shapes: Vec<AssetShape>,
     pub fits_screen: bool,
     pub screen: Option<Dimensions>,
+    pub every_color: bool,
+    pub states: Vec<AssetState>,
+    pub added: Option<AddedPeriod>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum AssetState {
+    Annotated,
+    Untagged,
+    Unlicensed,
+}
+
+impl AssetState {
+    pub const ALL: [Self; 3] = [Self::Annotated, Self::Untagged, Self::Unlicensed];
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum AddedPeriod {
+    LastSevenDays,
+    LastThirtyDays,
+    ThisYear,
+}
+
+impl AddedPeriod {
+    pub const ALL: [Self; 3] = [Self::LastSevenDays, Self::LastThirtyDays, Self::ThisYear];
+}
+
+struct Facts<'a> {
+    tags: &'a HashMap<AssetId, Vec<String>>,
+    annotated: HashSet<AssetId>,
+    added_since_unix_ms: Option<i64>,
 }
 
 impl AssetFilter {
@@ -42,15 +76,29 @@ impl AssetFilter {
             + usize::from(self.favorites_only)
             + self.shapes.len()
             + usize::from(self.fits_screen)
+            + self.states.len()
+            + usize::from(self.added.is_some())
+    }
+
+    #[must_use]
+    pub fn chosen_colors(&self) -> usize {
+        self.colors.len() + usize::from(self.custom_color.is_some())
     }
 
     #[must_use]
     pub fn narrows(&self) -> bool {
-        self.chosen_filters() > 0 || !search_groups(&self.text).is_empty()
+        self.chosen_filters() > 0 || !query_groups(&self.text).is_empty()
     }
 
-    fn keeps_apart_from_text(&self, asset: &Asset) -> bool {
-        (self.formats.is_empty() || self.formats.contains(&asset.format))
+    fn keeps_apart_from_text(&self, asset: &Asset, facts: &Facts<'_>) -> bool {
+        self.states.iter().all(|state| match state {
+            AssetState::Annotated => facts.annotated.contains(&asset.id),
+            AssetState::Untagged => facts.tags.get(&asset.id).is_none_or(Vec::is_empty),
+            AssetState::Unlicensed => asset.license.trim().is_empty(),
+        }) && facts
+            .added_since_unix_ms
+            .is_none_or(|since| asset.added_at_unix_ms >= since)
+            && (self.formats.is_empty() || self.formats.contains(&asset.format))
             && (!self.favorites_only || asset.is_favorite)
             && self.keeps_colors_of(asset)
             && self.keeps_shape_of(asset)
@@ -75,15 +123,22 @@ impl AssetFilter {
     }
 
     fn keeps_colors_of(&self, asset: &Asset) -> bool {
-        if self.colors.is_empty() && self.custom_color.is_none() {
+        if self.chosen_colors() == 0 {
             return true;
         }
-        asset.colors.iter().any(|color| {
-            self.colors.contains(&color.family)
-                || self
-                    .custom_color
-                    .is_some_and(|custom| custom.is_close_to(color.average))
-        })
+        let has_family =
+            |family: &AssetColor| asset.colors.iter().any(|color| color.family == *family);
+        let has_custom = |custom: Rgb| {
+            asset
+                .colors
+                .iter()
+                .any(|color| custom.is_close_to(color.average))
+        };
+        if self.every_color {
+            self.colors.iter().all(has_family) && self.custom_color.is_none_or(has_custom)
+        } else {
+            self.colors.iter().any(has_family) || self.custom_color.is_some_and(has_custom)
+        }
     }
 }
 
@@ -100,9 +155,38 @@ impl Library {
         let assets = self.shared_assets(view)?;
         let tags = self.tag_names_by_asset()?;
         Ok(self
-            .matching(assets.iter(), &filter, &tags)
+            .matching(assets.iter(), &filter, &tags)?
             .into_iter()
             .cloned()
+            .collect())
+    }
+
+    pub fn assets_left_out(
+        &self,
+        view: AssetView,
+        filter: &AssetFilter,
+        assets: &[AssetId],
+    ) -> Result<Vec<AssetId>, LibraryError> {
+        if !filter.narrows() {
+            return self.assets_outside_view(view, assets);
+        }
+        let asked: HashSet<AssetId> = assets.iter().copied().collect();
+        let filter = self.with_library_screen(filter);
+        let shared = self.shared_assets(view)?;
+        let tags = self.tag_names_by_asset()?;
+        let found: HashSet<AssetId> = self
+            .matching(
+                shared.iter().filter(|asset| asked.contains(&asset.id)),
+                &filter,
+                &tags,
+            )?
+            .into_iter()
+            .map(|asset| asset.id)
+            .collect();
+        Ok(assets
+            .iter()
+            .copied()
+            .filter(|asset| !found.contains(asset))
             .collect())
     }
 
@@ -111,45 +195,63 @@ impl Library {
         assets: impl IntoIterator<Item = &'a Asset>,
         filter: &AssetFilter,
         tags: &HashMap<AssetId, Vec<String>>,
-    ) -> Vec<&'a Asset> {
-        let groups = search_groups(&filter.text);
+    ) -> Result<Vec<&'a Asset>, LibraryError> {
+        let terms = self.terms_of(&filter.text)?;
+        let facts = Facts {
+            tags,
+            annotated: if filter.states.contains(&AssetState::Annotated) {
+                self.annotated_ids()?
+            } else {
+                HashSet::new()
+            },
+            added_since_unix_ms: filter
+                .added
+                .map(|period| self.beginning_of(period))
+                .transpose()?,
+        };
         let image_texts =
-            (self.searches_image_text && !groups.is_empty()).then(|| self.image_texts_by_asset());
+            (self.searches_image_text && !terms.is_empty()).then(|| self.image_texts_by_asset());
         let mut cache = self.query_cache.lock(self.connection.total_changes());
         let cacheable = self.connection.is_autocommit();
-        let no_tags = Vec::new();
-        let image_words: Vec<Vec<ImageWord>> = groups
-            .iter()
-            .map(|words| words.iter().map(|word| ImageWord::new(word)).collect())
-            .collect();
-        assets
+        Ok(assets
             .into_iter()
             .filter(|asset| {
-                filter.keeps_apart_from_text(asset)
-                    && (groups.is_empty() || {
-                        let tags_of_asset = tags.get(&asset.id).unwrap_or(&no_tags);
+                filter.keeps_apart_from_text(asset, &facts)
+                    && (terms.is_empty() || {
+                        let tags = tags.get(&asset.id).map_or(&[][..], Vec::as_slice);
                         let text = if cacheable {
                             Cow::Borrowed(
                                 cache
                                     .texts
                                     .entry(asset.id)
-                                    .or_insert_with(|| searchable_text(asset, tags_of_asset))
+                                    .or_insert_with(|| searchable_text(asset, tags))
                                     .as_str(),
                             )
                         } else {
-                            Cow::Owned(searchable_text(asset, tags_of_asset))
+                            Cow::Owned(searchable_text(asset, tags))
                         };
-                        let image_text =
-                            image_texts.as_ref().and_then(|texts| texts.get(&asset.id));
-                        groups.iter().zip(&image_words).any(|(words, in_image)| {
-                            words.iter().zip(in_image).all(|(word, in_image)| {
-                                text.contains(word.as_str())
-                                    || image_text.is_some_and(|text| in_image.is_in(text))
-                            })
+                        terms.accept(&Candidate {
+                            asset,
+                            tags,
+                            text: &text,
+                            image_text: image_texts.as_ref().and_then(|texts| texts.get(&asset.id)),
                         })
                     })
             })
-            .collect()
+            .collect())
+    }
+
+    fn beginning_of(&self, period: AddedPeriod) -> Result<i64, LibraryError> {
+        let days_ago = |days: i64| clock::now_unix_ms() - days * MILLISECONDS_PER_DAY;
+        match period {
+            AddedPeriod::LastSevenDays => Ok(days_ago(7)),
+            AddedPeriod::LastThirtyDays => Ok(days_ago(30)),
+            AddedPeriod::ThisYear => Ok(self.connection.query_row(
+                "SELECT unixepoch('now', 'localtime', 'start of year', 'utc') * 1000",
+                [],
+                |row| row.get(0),
+            )?),
+        }
     }
 
     pub(super) fn count_among<'a>(
@@ -157,12 +259,12 @@ impl Library {
         filter: &AssetFilter,
         assets: impl IntoIterator<Item = &'a Asset>,
         tags: &HashMap<AssetId, Vec<String>>,
-    ) -> usize {
+    ) -> Result<usize, LibraryError> {
         if !filter.narrows() {
-            return assets.into_iter().count();
+            return Ok(assets.into_iter().count());
         }
         let filter = self.with_library_screen(filter);
-        self.matching(assets, &filter, tags).len()
+        Ok(self.matching(assets, &filter, tags)?.len())
     }
 
     pub(super) fn with_library_screen(&self, filter: &AssetFilter) -> AssetFilter {
@@ -269,6 +371,7 @@ pub fn query_text(groups: &[Vec<String>]) -> String {
         .join(&format!("{ALTERNATIVE_SEPARATOR} "))
 }
 
+#[cfg(test)]
 fn search_groups(query: &str) -> Vec<Vec<String>> {
     query_groups(query)
         .into_iter()
@@ -295,10 +398,25 @@ fn searchable_text(asset: &Asset, tags: &[String]) -> String {
     let tags = tags.iter().map(String::as_str);
     let mut text = String::new();
     for field in fields.into_iter().chain(tags) {
-        text.push_str(&comparable(field));
-        text.push(FIELD_SEPARATOR);
+        push_field(&mut text, &comparable(field));
+    }
+    let original = comparable(name_without_extension(&asset.original_file_name));
+    if !text.contains(&original) {
+        push_field(&mut text, &original);
     }
     text
+}
+
+fn push_field(text: &mut String, field: &str) {
+    text.push_str(field);
+    text.push(FIELD_SEPARATOR);
+}
+
+fn name_without_extension(file_name: &str) -> &str {
+    Path::new(file_name)
+        .file_stem()
+        .and_then(OsStr::to_str)
+        .unwrap_or(file_name)
 }
 
 #[must_use]

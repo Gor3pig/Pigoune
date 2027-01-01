@@ -44,7 +44,7 @@ const PREVIEW_PIXELS: u32 = 512;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnsavedTexts {
-    asset: AssetId,
+    assets: Vec<AssetId>,
     texts: Vec<(TextField, String)>,
 }
 
@@ -66,6 +66,7 @@ mod imp {
     use crate::asset_object::PigouneAssetObject;
     use crate::collection_places::PigouneCollectionPlaces;
     use crate::color_chips::PigouneColorChips;
+    use crate::group_credits::PigouneGroupCredits;
     use crate::tag_summary::PigouneTagSummary;
 
     #[derive(Default, gtk::CompositeTemplate)]
@@ -120,6 +121,8 @@ mod imp {
         pub collection_places: TemplateChild<PigouneCollectionPlaces>,
         #[template_child]
         pub group_collection_places: TemplateChild<PigouneCollectionPlaces>,
+        #[template_child]
+        pub group_credits: TemplateChild<PigouneGroupCredits>,
         pub favorite_bindings: RefCell<Vec<glib::Binding>>,
         pub followed: RefCell<Option<(PigouneAssetObject, glib::SignalHandlerId)>>,
         #[template_child]
@@ -182,6 +185,7 @@ mod imp {
             PigouneTagSummary::ensure_type();
             PigouneCollectionPlaces::ensure_type();
             PigouneColorChips::ensure_type();
+            PigouneGroupCredits::ensure_type();
             class.bind_template();
             class.bind_template_instance_callbacks();
         }
@@ -330,6 +334,21 @@ impl PigouneAssetDetails {
         self.imp().on_text_changed.replace(Some(Box::new(callback)));
     }
 
+    pub fn connect_group_credits_changed(
+        &self,
+        callback: impl Fn(&[PigouneAssetObject], TextField, &str) + 'static,
+    ) {
+        self.imp().group_credits.connect_changed(callback);
+    }
+
+    pub fn show_group_credits(&self, group: &[PigouneAssetObject]) {
+        self.imp().group_credits.show(group);
+    }
+
+    pub fn holds_settled_credits(&self) -> bool {
+        self.imp().group_credits.holds_settled_focus()
+    }
+
     pub fn start_renaming(&self) {
         let name_label = &self.imp().name_label;
         name_label.start_editing();
@@ -394,6 +413,14 @@ impl PigouneAssetDetails {
             ));
             watch_focus_leave(row.upcast_ref(), self);
         }
+        for row in imp.group_credits.rows() {
+            row.connect_entry_activated(glib::clone!(
+                #[weak(rename_to = details)]
+                self,
+                move |_| details.save_texts()
+            ));
+            watch_focus_leave(row.upcast_ref(), self);
+        }
         watch_focus_leave(imp.note_view.upcast_ref(), self);
         imp.source_row.connect_changed(glib::clone!(
             #[weak(rename_to = details)]
@@ -426,6 +453,7 @@ impl PigouneAssetDetails {
 
     pub(crate) fn save_texts(&self) {
         let imp = self.imp();
+        imp.group_credits.save();
         let Some(object) = imp.showing.borrow().clone() else {
             return;
         };
@@ -444,12 +472,25 @@ impl PigouneAssetDetails {
     }
 
     pub(crate) fn unsaved_texts(&self) -> Option<UnsavedTexts> {
-        let showing = self.imp().showing.borrow();
+        let imp = self.imp();
+        let credits = imp.group_credits.changed_fields();
+        if !credits.is_empty() {
+            return Some(UnsavedTexts {
+                assets: imp
+                    .group_credits
+                    .group()
+                    .iter()
+                    .map(PigouneAssetObject::id)
+                    .collect(),
+                texts: credits,
+            });
+        }
+        let showing = imp.showing.borrow();
         let object = showing.as_ref()?;
         let mut texts = Vec::from(self.typed_texts());
         texts.retain(|(field, typed)| typed.trim() != object.text(*field));
         (!texts.is_empty()).then(|| UnsavedTexts {
-            asset: object.id(),
+            assets: vec![object.id()],
             texts,
         })
     }
@@ -641,6 +682,7 @@ impl PigouneAssetDetails {
         let imp = self.imp();
         self.stop_loading();
         self.save_edits();
+        imp.group_credits.show(&[]);
         imp.showing.replace(None);
         let title = match selected {
             [single] => single.display_name(),
@@ -666,7 +708,10 @@ impl PigouneAssetDetails {
         let assets: Vec<&Asset> = selected.iter().map(PigouneAssetObject::asset).collect();
         imp.group_summary
             .set_label(&asset_facts::group_summary_text(&assets));
-        self.save_edits();
+        if !imp.group_credits.shows(selected) {
+            self.save_edits();
+        }
+        imp.group_credits.show(selected);
         imp.showing.replace(None);
         imp.preview.set_paintable(None::<&gdk::Paintable>);
         let count = selected.len();
@@ -722,6 +767,7 @@ impl PigouneAssetDetails {
         let imp = self.imp();
         self.stop_loading();
         self.save_edits();
+        imp.group_credits.show(&[]);
         imp.showing.replace(selected.cloned());
         self.follow_edits_of(selected);
         imp.page_count.set(None);
@@ -910,7 +956,7 @@ fn organization_summary(tags: usize, collections: usize) -> String {
         .replace("{collections}", &collections)
 }
 
-fn field_name(field: TextField) -> String {
+pub(crate) fn field_name(field: TextField) -> String {
     match field {
         TextField::Note => gettext("Note"),
         TextField::SourceUrl => gettext("Source"),

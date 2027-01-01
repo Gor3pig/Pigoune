@@ -373,7 +373,7 @@ fn smart_collections_survive_reopening_the_library() {
         custom_color: Some(Rgb::new(0xc0, 0x39, 0x2b)),
         shapes: vec![AssetShape::Portrait, AssetShape::Square],
         fits_screen: true,
-        screen: None,
+        ..AssetFilter::default()
     };
     let id = fixture.save("Logos", &filter);
     let saved = fixture.library.smart_collection(id).expect("read");

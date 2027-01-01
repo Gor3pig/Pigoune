@@ -171,9 +171,9 @@ impl Library {
         let filter = self.with_library_screen(filter);
         let tags = self.tag_names_by_asset()?;
         let all = self.shared_assets(AssetView::All)?;
-        let assets = self.matching(all.iter(), &filter, &tags);
+        let assets = self.matching(all.iter(), &filter, &tags)?;
         let trashed = self
-            .matching(self.shared_assets(AssetView::Trash)?.iter(), &filter, &tags)
+            .matching(self.shared_assets(AssetView::Trash)?.iter(), &filter, &tags)?
             .len();
         let ids = format!(
             "[{}]",
@@ -187,12 +187,10 @@ impl Library {
             .smart_collections()?
             .iter()
             .map(|collection| {
-                (
-                    collection.id,
-                    self.count_among(&collection.filter, assets.iter().copied(), &tags),
-                )
+                self.count_among(&collection.filter, assets.iter().copied(), &tags)
+                    .map(|count| (collection.id, count))
             })
-            .collect();
+            .collect::<Result<_, _>>()?;
         self.counts_with(Some(&ids), trashed, smart_collections)
     }
 

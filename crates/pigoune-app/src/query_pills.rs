@@ -4,7 +4,7 @@ use adw::prelude::*;
 use adw::subclass::prelude::*;
 use gettextrs::{gettext, ngettext, pgettext};
 use gtk::glib;
-use pigoune_core::{MAX_QUERY_WORDS, query_groups, query_text, query_word_count};
+use pigoune_core::{MAX_QUERY_WORDS, QueryWord, query_groups, query_text, query_word_count};
 
 use crate::shortened_label::name_label;
 
@@ -99,8 +99,19 @@ impl PigouneQueryPills {
         self.imp().groups.borrow().iter().map(Vec::len).sum()
     }
 
+    fn has_words_to_explain(&self) -> bool {
+        self.word_count() >= MINIMUM_WORDS
+            || self
+                .imp()
+                .groups
+                .borrow()
+                .iter()
+                .flatten()
+                .any(|word| QueryWord::of(word).excluded)
+    }
+
     fn update_visibility(&self) {
-        let shows_words = self.word_count() >= MINIMUM_WORDS;
+        let shows_words = self.has_words_to_explain();
         self.set_visible(shows_words || self.imp().result_count.get().is_some());
     }
 
@@ -121,7 +132,7 @@ impl PigouneQueryPills {
         wrap.remove_all();
         let groups = self.imp().groups.borrow().clone();
         self.update_visibility();
-        if self.word_count() < MINIMUM_WORDS {
+        if !self.has_words_to_explain() {
             return;
         }
         for (group_index, group) in groups.iter().enumerate() {
@@ -157,7 +168,7 @@ impl PigouneQueryPills {
             .spacing(2)
             .css_classes(["query-pill"])
             .build();
-        pill.append(&name_label(word));
+        pill.append(&name_label(&shown_word(word)));
         let remove = gtk::Button::builder()
             .icon_name("window-close-symbolic")
             .tooltip_text(gettext("Remove “{word}” From the Search").replace("{word}", word))
@@ -229,6 +240,14 @@ impl PigouneQueryPills {
 impl Default for PigouneQueryPills {
     fn default() -> Self {
         glib::Object::new()
+    }
+}
+
+fn shown_word(typed: &str) -> String {
+    if QueryWord::of(typed).excluded {
+        gettext("without {word}").replace("{word}", &typed[1..])
+    } else {
+        typed.to_owned()
     }
 }
 

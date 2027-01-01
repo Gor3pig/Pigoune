@@ -50,15 +50,13 @@ impl Library {
         }
         let assets = self.shared_assets(AssetView::All)?;
         let tags = self.tag_names_by_asset()?;
-        Ok(collections
+        collections
             .iter()
             .map(|collection| {
-                (
-                    collection.id,
-                    self.count_among(&collection.filter, assets.iter(), &tags),
-                )
+                self.count_among(&collection.filter, assets.iter(), &tags)
+                    .map(|count| (collection.id, count))
             })
-            .collect())
+            .collect()
     }
 
     pub(super) fn smart_collection_assets(
@@ -128,7 +126,7 @@ fn smart_collection_from_row(row: &Row<'_>) -> rusqlite::Result<SmartCollection>
                 .and_then(|text| Rgb::from_hex(&text)),
             shapes: shapes_from_text(&row.get::<_, String>(9)?),
             fits_screen: row.get(10)?,
-            screen: None,
+            ..AssetFilter::default()
         },
         position: row.get(5)?,
         created_at_unix_ms: row.get(6)?,

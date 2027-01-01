@@ -86,6 +86,12 @@ to change it.
 - **Search pills.** `query_pills.rs` shows a query as words joined by "and" or "or", under the
   search field and in the smart collection window. It relies on `query_groups` and
   `query_text` from the core, which also drive the search, so both always agree.
+- **Signs in the search.** `query_terms.rs` in the core reads each word once (`QueryWord`): a
+  leading `-` leaves out what contains it, a leading `#` asks for an exact tag, and falls back to
+  plain text when no tag has that name. They live in the search text, so a smart collection
+  keeps them without a new library format. The names of collections are compared on their own
+  (`assets_filed_under`), outside the texts kept in memory for each asset, so filing assets
+  never makes those texts stale.
 - Almost every symbolic icon of the interface comes from the GNOME icon theme, Adwaita. The
   exceptions are the icons of collections and of the annotation tools, described below, and the
   mosaic view button, `view-mosaic-symbolic.svg`, drawn for Pigoune on the same 16 px grid. `icon_theme.rs`

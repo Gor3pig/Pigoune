@@ -12,6 +12,7 @@ pub(super) struct QueryCache {
     pub trash: Option<Arc<Vec<Asset>>>,
     pub tags: Option<Arc<HashMap<AssetId, Vec<String>>>>,
     pub texts: HashMap<AssetId, String>,
+    pub filed: HashMap<String, Arc<HashSet<AssetId>>>,
     pub image_texts: Option<Arc<HashMap<AssetId, String>>>,
     pub tag_counts: Option<Arc<Counted<TagId>>>,
     pub collection_counts: Option<Arc<Counted<CollectionId>>>,
@@ -101,6 +102,7 @@ impl SharedQueryCache {
             cache.stamp = Some(after);
             cache.tag_counts = None;
             cache.collection_counts = None;
+            cache.filed.clear();
         }
     }
 
@@ -147,6 +149,7 @@ impl SharedQueryCache {
         {
             cache.collection_counts = None;
         }
+        cache.filed.clear();
         cache.stamp = Some(after);
         true
     }

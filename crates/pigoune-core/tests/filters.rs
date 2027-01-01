@@ -1,8 +1,12 @@
 use std::path::{Path, PathBuf};
 
+use pigoune_core::annotations::{
+    AnnotationDocument, AnnotationObject, BLUR, Geometry, Options, Rect, Shape,
+};
 use pigoune_core::{
-    AssetColor, AssetCommand, AssetFilter, AssetFormat, AssetId, AssetShape, AssetView,
-    CollectionId, Dimensions, DominantColor, ImportOutcome, Library, Rgb,
+    AddedPeriod, AssetColor, AssetCommand, AssetFilter, AssetFormat, AssetId, AssetShape,
+    AssetState, AssetView, CollectionId, Dimensions, DominantColor, ImportOutcome, Library, Rgb,
+    TagCommand, TextField,
 };
 use tempfile::TempDir;
 
@@ -174,7 +178,7 @@ fn the_chosen_filters_are_counted_without_the_text() {
         custom_color: Some(Rgb::new(0, 0, 0)),
         shapes: vec![AssetShape::Landscape, AssetShape::Square],
         fits_screen: true,
-        screen: None,
+        ..AssetFilter::default()
     };
 
     assert_eq!(filter.chosen_filters(), 8);
@@ -429,4 +433,180 @@ fn only_images_as_large_as_the_screen_fit_it_never_svg_files() {
         fixture.found(AssetView::All, &fitting(None)),
         sorted(vec![small, exact, larger, too_narrow, vector])
     );
+}
+
+fn kept(fixture: &Fixture, filter: &AssetFilter) -> Vec<AssetId> {
+    let mut kept: Vec<AssetId> = fixture
+        .library
+        .find_assets_in(AssetView::All, filter)
+        .expect("search succeeds")
+        .into_iter()
+        .map(|asset| asset.id)
+        .collect();
+    kept.sort();
+    kept
+}
+
+#[test]
+fn what_is_still_missing_can_be_listed() {
+    let mut fixture = Fixture::new();
+    let complete = fixture.import("red-dot.png", None);
+    let untagged = fixture.import("dark-circle.svg", None);
+    let unlicensed = fixture.import("still.gif", None);
+    fixture
+        .library
+        .apply_tag_command(&TagCommand::Add {
+            assets: vec![complete, unlicensed],
+            name: "logo".to_owned(),
+        })
+        .expect("tags are added");
+    for asset in [complete, untagged] {
+        fixture
+            .library
+            .apply_asset_command(&AssetCommand::SetText {
+                asset,
+                field: TextField::License,
+                value: "CC0".to_owned(),
+            })
+            .expect("license is set");
+    }
+    let without_tag = AssetFilter {
+        states: vec![AssetState::Untagged],
+        ..AssetFilter::default()
+    };
+    let without_license = AssetFilter {
+        states: vec![AssetState::Unlicensed],
+        ..AssetFilter::default()
+    };
+
+    assert_eq!(kept(&fixture, &without_tag), [untagged]);
+    assert_eq!(kept(&fixture, &without_license), [unlicensed]);
+    assert!(
+        kept(
+            &fixture,
+            &AssetFilter {
+                states: vec![AssetState::Untagged, AssetState::Unlicensed],
+                ..AssetFilter::default()
+            }
+        )
+        .is_empty()
+    );
+    let counts = fixture
+        .library
+        .view_counts_matching(&without_tag)
+        .expect("counts");
+    assert_eq!(counts.all, 1);
+    assert_eq!(without_tag.chosen_filters(), 1);
+
+    fixture.library.undo().expect("undone");
+    assert_eq!(
+        kept(&fixture, &without_license),
+        sorted(vec![untagged, unlicensed])
+    );
+}
+
+fn document_with_a_blur() -> AnnotationDocument {
+    let blur = Shape::new(
+        "blur",
+        Geometry::Box(Rect {
+            x: 1.0,
+            y: 2.0,
+            width: 30.0,
+            height: 40.0,
+        }),
+        Options::defaults(BLUR.options),
+    );
+    AnnotationDocument::new(None, vec![AnnotationObject::new(1, blur)])
+}
+
+#[test]
+fn only_annotated_images_can_be_kept() {
+    let mut fixture = Fixture::new();
+    fixture.import("red-dot.png", None);
+    let annotated = fixture.import("blue-photo.jpg", None);
+    let filter = AssetFilter {
+        states: vec![AssetState::Annotated],
+        ..AssetFilter::default()
+    };
+    assert!(kept(&fixture, &filter).is_empty());
+
+    fixture
+        .library
+        .save_annotations(annotated, &document_with_a_blur())
+        .expect("annotations are saved");
+
+    assert_eq!(kept(&fixture, &filter), [annotated]);
+}
+
+#[test]
+fn every_chosen_color_can_be_required() {
+    let mut fixture = Fixture::new();
+    let both = fixture.import("red-dot.png", None);
+    let blue = fixture.import("dark-circle.svg", None);
+    let close = fixture.import("still.gif", None);
+    fixture.color(both, &[AssetColor::Blue, AssetColor::Red]);
+    fixture.color(blue, &[AssetColor::Blue]);
+    fixture.paint(
+        close,
+        &[
+            average(AssetColor::Blue, "0000ff"),
+            average(AssetColor::Red, "c0392b"),
+        ],
+    );
+    let wanted = AssetFilter {
+        every_color: true,
+        ..colors(&[AssetColor::Blue, AssetColor::Red])
+    };
+
+    assert_eq!(kept(&fixture, &wanted), sorted(vec![both, close]));
+    assert_eq!(wanted.chosen_filters(), 2);
+    assert_eq!(
+        kept(
+            &fixture,
+            &AssetFilter {
+                every_color: true,
+                colors: vec![AssetColor::Blue],
+                ..custom("c0392b")
+            }
+        ),
+        [close]
+    );
+}
+
+#[test]
+fn recent_imports_can_be_kept() {
+    const DAY: i64 = 24 * 60 * 60 * 1000;
+    let mut fixture = Fixture::new();
+    let now = fixture.import("red-dot.png", None);
+    let last_week = fixture.import("dark-circle.svg", None);
+    let long_ago = fixture.import("still.gif", None);
+    let added = fixture
+        .library
+        .asset(now)
+        .expect("read")
+        .expect("exists")
+        .added_at_unix_ms;
+    let database = fixture.library.root().join("library.db");
+    let connection = rusqlite::Connection::open(database).expect("database opens");
+    for (asset, days) in [(last_week, 8), (long_ago, 400)] {
+        connection
+            .execute(
+                "UPDATE assets SET added_at_unix_ms = ?2 WHERE id = ?1",
+                rusqlite::params![asset.to_string(), added - days * DAY],
+            )
+            .expect("date changes");
+    }
+    fixture.favorite(now);
+    let since = |period| AssetFilter {
+        added: Some(period),
+        ..AssetFilter::default()
+    };
+
+    assert_eq!(kept(&fixture, &since(AddedPeriod::LastSevenDays)), [now]);
+    assert_eq!(
+        kept(&fixture, &since(AddedPeriod::LastThirtyDays)),
+        sorted(vec![now, last_week])
+    );
+    let this_year = kept(&fixture, &since(AddedPeriod::ThisYear));
+    assert!(this_year.contains(&now) && !this_year.contains(&long_ago));
 }

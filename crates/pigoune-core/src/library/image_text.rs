@@ -4,6 +4,7 @@ use std::sync::Arc;
 use rusqlite::{OptionalExtension, params};
 
 use super::annotated::RENDER_VERSION;
+use super::query_terms::QueryWord;
 use super::search::{comparable, query_groups};
 use super::{AssetId, Library, LibraryError};
 
@@ -39,6 +40,7 @@ fn read_with_these_annotations() -> String {
     )
 }
 
+#[derive(Debug)]
 pub(super) struct ImageWord(Vec<String>);
 
 impl ImageWord {
@@ -93,7 +95,9 @@ pub fn line_with_query<'a>(text: &'a str, query: &str) -> Option<&'a str> {
     let wanted: Vec<ImageWord> = query_groups(query)
         .iter()
         .flatten()
-        .map(|word| ImageWord::new(&comparable(word)))
+        .map(|word| QueryWord::of(word))
+        .filter(|word| !word.excluded)
+        .map(|word| ImageWord::new(&comparable(word.text)))
         .collect();
     text.lines()
         .map(|line| (line, searchable_words(line)))
@@ -358,6 +362,10 @@ mod tests {
         assert_eq!(
             line_with_query(text, "MUSÉE dimanche"),
             Some("Fermeture du musée dimanche")
+        );
+        assert_eq!(
+            line_with_query("Palette\n#ffcc00", "#ffcc00 -palette"),
+            Some("#ffcc00")
         );
         assert_eq!(line_with_query(text, "absent"), None);
         assert_eq!(line_with_query(text, ""), None);

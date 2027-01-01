@@ -160,10 +160,9 @@ fn set_text(
 ) -> Result<AssetCommand, AssetError> {
     let column = field.column();
     let old_value: String = visible_value(connection, asset, column)?;
-    connection.execute(
-        &format!("UPDATE assets SET {column} = ?2 WHERE id = ?1"),
-        params![asset, value.trim()],
-    )?;
+    connection
+        .prepare_cached(&format!("UPDATE assets SET {column} = ?2 WHERE id = ?1"))?
+        .execute(params![asset, value.trim()])?;
     Ok(AssetCommand::SetText {
         asset,
         field,

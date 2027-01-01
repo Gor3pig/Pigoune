@@ -259,6 +259,16 @@ Sélectionnez plusieurs éléments avec <kbd>Ctrl</kbd>+clic, <kbd>Maj</kbd>+cli
 
 Le panneau de détails affiche alors un résumé et permet de changer les favoris et les tags de tous. Le glisser et le menu du clic droit agissent sur toute la sélection.
 
+#### Remplir la source, la licence et l’auteur
+
+Le panneau de détails d’une sélection montre **Source**, **Licence** et **Auteur**. Une valeur commune à tous les éléments s’affiche. Sinon, le champ est vide et son titre indique *valeurs différentes*.
+
+- Tapez une valeur puis appuyez sur <kbd>Entrée</kbd>, ou quittez le champ : elle remplace celle de tous les éléments sélectionnés. Un message le confirme, avec un bouton **Annuler**.
+- Un champ que vous ne touchez pas ne change rien.
+- Pour vider un champ aux valeurs différentes, tapez d’abord une valeur, validez, puis effacez-la.
+
+La note n’y figure pas : elle se remplit élément par élément.
+
 #### Renommer plusieurs éléments
 
 Appuyez sur <kbd>F2</kbd>, ou faites un clic droit et choisissez **Renommer N éléments…**, pour renommer d’un coup tous les éléments sélectionnés. Une fenêtre propose trois modes :
@@ -288,7 +298,7 @@ Cherchez par mots, affinez la grille avec des filtres, et enregistrez une recher
 
 Cliquez dans le champ de recherche, appuyez sur <kbd>Ctrl</kbd>+<kbd>F</kbd>, ou commencez simplement à taper.
 
-Pigoune cherche dans les noms, les tags, les notes, les sources, les licences et les auteurs. Il ignore les majuscules, les accents et les ligatures (*coeur* trouve *cœur*), et un fragment de mot suffit : `chat` trouve aussi *château*.
+Pigoune cherche dans les noms, les tags, les notes, les sources, les licences et les auteurs. Il cherche aussi dans le nom que le fichier portait à l’import, sans son extension, et dans le nom des collections où l’élément est rangé, parents compris : taper le nom d’un client retrouve tout ce que contient sa collection. Il ignore les majuscules, les accents et les ligatures (*coeur* trouve *cœur*), et un fragment de mot suffit : `chat` trouve aussi *château*.
 
 La recherche ne porte pas sur le format. Pour ne garder que les SVG, par exemple, utilisez le bouton **Filtres**.
 
@@ -332,12 +342,17 @@ Dans une fenêtre étroite, le champ laisse la place à une loupe en haut à dro
 | `logo chèvre` | Les éléments qui contiennent *logo* **et** *chèvre*, même à des endroits différents |
 | `logo, chèvre` | Les éléments qui contiennent *logo* **ou** *chèvre* |
 | `logo rouge, chèvre` | Ce qui contient à la fois *logo* et *rouge*, ou bien *chèvre* |
+| `logo -chèvre` | Les éléments qui contiennent *logo*, **sauf** ceux qui contiennent *chèvre* |
+| `#chat` | Les éléments qui portent exactement le tag *chat*, ou un de ses sous-tags, et non *château* |
+| `logo -#chat` | Les éléments qui contiennent *logo*, **sauf** ceux qui portent le tag *chat* |
 
 La **barre d’espace** veut dire *et*, la **virgule** veut dire *ou*. Les virgules découpent la recherche en groupes : un élément est trouvé dès qu’il contient tous les mots d’un groupe, où que ces mots se trouvent. Par exemple, *logo* peut être dans le nom et *chèvre* dans un tag.
 
+Le **tiret** compte seulement quand il est collé au début d’un mot : *porte-clés* reste un mot ordinaire. Si aucun tag ne porte le nom tapé après **#**, Pigoune cherche ce texte tel quel, par exemple un code de couleur comme `#ffcc00`.
+
 #### Les pastilles de mots
 
-À partir de deux mots, les mots apparaissent en pastilles sous le champ de recherche, reliées par **et** ou **ou**.
+À partir de deux mots, les mots apparaissent en pastilles sous le champ de recherche, reliées par **et** ou **ou**. Un mot écarté par un tiret s’affiche toujours, sous la forme *sans chèvre*.
 
 - Cliquez sur un **ou** pour réunir les deux groupes voisins.
 - Cliquez sur un **et** pour couper le groupe en deux à cet endroit.
@@ -349,7 +364,7 @@ Les mêmes pastilles apparaissent sous **Mots à rechercher** dans la fenêtre d
 
 ### Les filtres
 
-Le bouton **Filtres** affine la grille par type, favoris, couleur et orientation. Les filtres s’ajoutent à votre recherche et les uns aux autres.
+Le bouton **Filtres** affine la grille par type, favoris, couleur, orientation et date d’ajout, et montre ce qui reste à compléter. Les filtres s’ajoutent à votre recherche et les uns aux autres.
 
 <img src="../../data/screenshots/02.png" alt="Le menu Filtres ouvert au-dessus de la grille, avec les types, les orientations et une rangée de couleurs" width="720">
 
@@ -365,6 +380,8 @@ La dernière pastille, arc-en-ciel, ouvre le sélecteur de couleur de GNOME pour
 
 Les couleurs s’ajoutent aux types et aux favoris : rouge et SVG montrent les SVG rouges.
 
+Dès que deux couleurs sont choisies, **Avec toutes ces couleurs** ne garde que les éléments qui les ont toutes. Sans cette case, une seule suffit.
+
 > [!NOTE]
 > À la première ouverture d’une ancienne bibliothèque, ses éléments sont analysés en arrière-plan pendant que vous continuez à travailler. Un élément pas encore analysé ne correspond à aucune couleur.
 
@@ -376,6 +393,18 @@ Les couleurs s’ajoutent aux types et aux favoris : rouge et SVG montrent les 
 
 > [!TIP]
 > **Paysage** et **Adapté à mon écran** ensemble trouvent de bons fonds d’écran.
+
+#### Ce qui reste à compléter
+
+| Case | Ce qu’elle garde |
+|---|---|
+| **Sans tag** | Les éléments qui n’ont aucun tag. Quand vous refermez la fenêtre des tags, ceux que vous venez de taguer quittent la liste. |
+| **Sans licence** | Les éléments dont la licence est vide. Un élément complété reste affiché jusqu’au prochain changement de filtre ou de recherche, pour remplir ses autres champs tranquillement. |
+| **Annotées** | Les images que vous avez annotées. |
+
+#### Date d’ajout
+
+Sous **Ajouté**, choisissez **7 jours**, **30 jours** ou **Cette année** pour ne garder que les derniers imports. Un nouveau clic sur la même période l’enlève.
 
 ### Chercher depuis GNOME
 

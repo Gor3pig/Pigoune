@@ -5,7 +5,9 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use gtk::{gdk, gio, glib};
-use pigoune_core::{Asset, AssetFilter, AssetId, AssetView, Library, RgbaImage};
+use pigoune_core::{
+    Asset, AssetFilter, AssetId, AssetView, Library, QueryWord, RgbaImage, query_groups,
+};
 
 use crate::config::APP_ID;
 use crate::settings;
@@ -259,7 +261,15 @@ fn facts_of(library: &Library, identifier: &str) -> Option<ResultFacts> {
 }
 
 fn found_assets(terms: &[String]) -> Vec<Asset> {
-    let filter = AssetFilter::text(&terms.join(" "));
+    let query = terms.join(" ");
+    let asks_for_something = query_groups(&query)
+        .iter()
+        .flatten()
+        .any(|word| !QueryWord::of(word).excluded);
+    if !asks_for_something {
+        return Vec::new();
+    }
+    let filter = AssetFilter::text(&query);
     with_library(|library| {
         library
             .find_assets_in(AssetView::All, &filter)

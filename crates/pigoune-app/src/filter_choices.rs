@@ -2,10 +2,10 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use adw::subclass::prelude::*;
-use gettextrs::gettext;
+use gettextrs::{gettext, pgettext};
 use gtk::glib;
 use gtk::prelude::*;
-use pigoune_core::{AssetColor, AssetFilter, AssetFormat, AssetShape};
+use pigoune_core::{AddedPeriod, AssetColor, AssetFilter, AssetFormat, AssetShape, AssetState};
 
 use crate::custom_color_swatch::{self, CustomColorSwatch};
 use crate::{asset_colors, asset_facts, screen_size};
@@ -22,7 +22,7 @@ mod imp {
 
     use adw::subclass::prelude::*;
     use gtk::glib;
-    use pigoune_core::{AssetColor, AssetFormat, AssetShape};
+    use pigoune_core::{AddedPeriod, AssetColor, AssetFormat, AssetShape, AssetState};
 
     use super::ChangedCallback;
     use crate::custom_color_swatch::CustomColorSwatch;
@@ -31,12 +31,17 @@ mod imp {
     pub struct PigouneFilterChoices {
         pub format_checks: RefCell<Vec<(AssetFormat, gtk::CheckButton)>>,
         pub favorites_check: OnceCell<gtk::CheckButton>,
+        pub state_checks: RefCell<Vec<(AssetState, gtk::CheckButton)>>,
+        pub added_buttons: RefCell<Vec<(AddedPeriod, gtk::ToggleButton)>>,
+        pub added_section: OnceCell<gtk::Box>,
+        pub every_color_check: OnceCell<gtk::CheckButton>,
         pub shape_buttons: RefCell<Vec<(AssetShape, gtk::ToggleButton)>>,
         pub fits_screen_check: OnceCell<gtk::CheckButton>,
         pub screen_label: OnceCell<gtk::Label>,
         pub color_buttons: RefCell<Vec<(AssetColor, gtk::ToggleButton)>>,
         pub color_names: OnceCell<gtk::Label>,
         pub custom_swatch: OnceCell<Rc<CustomColorSwatch>>,
+        pub only_what_is_saved: Cell<bool>,
         pub quiet: Cell<bool>,
         pub on_changed: RefCell<Option<ChangedCallback>>,
     }
@@ -70,8 +75,35 @@ impl PigouneFilterChoices {
         self.imp().on_changed.replace(Some(Rc::new(callback)));
     }
 
+    pub fn offer_only_what_is_saved(&self) {
+        let imp = self.imp();
+        imp.only_what_is_saved.set(true);
+        for (_, check) in imp.state_checks.borrow().iter() {
+            if let Some(child) = check.parent() {
+                child.set_visible(false);
+            }
+        }
+        if let Some(section) = imp.added_section.get() {
+            section.set_visible(false);
+        }
+    }
+
     #[must_use]
     pub fn chosen(&self, text: &str) -> AssetFilter {
+        let imp = self.imp();
+        let chosen = self.chosen_among_all(text);
+        if !imp.only_what_is_saved.get() {
+            return chosen;
+        }
+        AssetFilter {
+            states: Vec::new(),
+            added: None,
+            every_color: false,
+            ..chosen
+        }
+    }
+
+    fn chosen_among_all(&self, text: &str) -> AssetFilter {
         let imp = self.imp();
         AssetFilter {
             text: text.to_owned(),
@@ -83,6 +115,23 @@ impl PigouneFilterChoices {
                 .map(|(format, _)| *format)
                 .collect(),
             favorites_only: self.favorites_check().is_active(),
+            states: imp
+                .state_checks
+                .borrow()
+                .iter()
+                .filter(|(_, check)| check.is_active())
+                .map(|(state, _)| *state)
+                .collect(),
+            added: imp
+                .added_buttons
+                .borrow()
+                .iter()
+                .find(|(_, button)| button.is_active())
+                .map(|(period, _)| *period),
+            every_color: imp
+                .every_color_check
+                .get()
+                .is_some_and(CheckButtonExt::is_active),
             colors: self.chosen_colors(),
             custom_color: self.custom_swatch().color(),
             shapes: imp
@@ -113,6 +162,16 @@ impl PigouneFilterChoices {
                 check.set_active(filter.formats.contains(format));
             }
             self.favorites_check().set_active(filter.favorites_only);
+            let imp = self.imp();
+            for (state, check) in imp.state_checks.borrow().iter() {
+                check.set_active(filter.states.contains(state));
+            }
+            if let Some(check) = imp.every_color_check.get() {
+                check.set_active(filter.every_color);
+            }
+            for (period, button) in imp.added_buttons.borrow().iter() {
+                button.set_active(filter.added == Some(*period));
+            }
             for (color, button) in self.imp().color_buttons.borrow().iter() {
                 button.set_active(filter.colors.contains(color));
             }
@@ -156,16 +215,93 @@ impl PigouneFilterChoices {
         imp.format_checks.replace(checks);
         let favorites = gtk::CheckButton::with_label(&gettext("Favorites Only"));
         self.notify_on_toggle(&favorites);
-        self.append(&favorites);
+        self.build_states(&favorites);
         self.append(&heading);
         self.append(&formats);
         self.build_shapes();
         self.build_fits_screen();
         self.build_colors();
+        self.build_added_periods();
         if imp.favorites_check.set(favorites).is_err() {
             unreachable!("filter choices are built once");
         }
         self.connect_map(Self::show_screen_size);
+    }
+
+    fn build_states(&self, favorites: &gtk::CheckButton) {
+        let states = gtk::FlowBox::builder()
+            .selection_mode(gtk::SelectionMode::None)
+            .min_children_per_line(2)
+            .max_children_per_line(2)
+            .homogeneous(true)
+            .build();
+        states.append(favorites);
+        let checks = AssetState::ALL
+            .into_iter()
+            .map(|state| {
+                let check = gtk::CheckButton::with_label(&state_name(state));
+                self.notify_on_toggle(&check);
+                states.append(&check);
+                (state, check)
+            })
+            .collect();
+        self.imp().state_checks.replace(checks);
+        self.append(&states);
+    }
+
+    fn build_added_periods(&self) {
+        let heading = gtk::Label::builder()
+            .label(pgettext("filter", "Added"))
+            .xalign(0.0)
+            .css_classes(["heading"])
+            .build();
+        let row = gtk::Box::builder()
+            .homogeneous(true)
+            .css_classes(["linked"])
+            .build();
+        let buttons: Vec<(AddedPeriod, gtk::ToggleButton)> = AddedPeriod::ALL
+            .into_iter()
+            .map(|period| {
+                let button = gtk::ToggleButton::with_label(&period_name(period));
+                row.append(&button);
+                (period, button)
+            })
+            .collect();
+        for (_, button) in &buttons {
+            button.connect_toggled(glib::clone!(
+                #[weak(rename_to = choices)]
+                self,
+                move |toggled| choices.keep_one_period(toggled)
+            ));
+        }
+        let section = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(12)
+            .build();
+        section.append(&heading);
+        section.append(&row);
+        self.append(&section);
+        let imp = self.imp();
+        imp.added_buttons.replace(buttons);
+        if imp.added_section.set(section).is_err() {
+            unreachable!("filter choices are built once");
+        }
+    }
+
+    fn keep_one_period(&self, toggled: &gtk::ToggleButton) {
+        if self.imp().quiet.get() {
+            return;
+        }
+        if toggled.is_active() {
+            self.quietly(|| {
+                for (_, button) in self.imp().added_buttons.borrow().iter() {
+                    if button != toggled {
+                        button.set_active(false);
+                    }
+                }
+            });
+        }
+        self.changed();
     }
 
     fn build_shapes(&self) {
@@ -308,6 +444,15 @@ impl PigouneFilterChoices {
         self.append(&heading);
         self.append(&swatches);
         self.append(&names);
+        let every = gtk::CheckButton::builder()
+            .label(gettext("With All These Colors"))
+            .visible(false)
+            .build();
+        self.notify_on_toggle(&every);
+        self.append(&every);
+        if imp.every_color_check.set(every).is_err() {
+            unreachable!("filter choices are built once");
+        }
         if imp.color_names.set(names).is_err() {
             unreachable!("filter choices are built once");
         }
@@ -352,6 +497,9 @@ impl PigouneFilterChoices {
         }
         label.set_label(&names.join(", "));
         label.set_visible(!names.is_empty());
+        if let Some(every) = self.imp().every_color_check.get() {
+            every.set_visible(names.len() > 1 && !self.imp().only_what_is_saved.get());
+        }
     }
 
     fn custom_swatch(&self) -> Rc<CustomColorSwatch> {
@@ -402,6 +550,22 @@ impl PigouneFilterChoices {
         if let Some(callback) = callback {
             callback();
         }
+    }
+}
+
+fn state_name(state: AssetState) -> String {
+    match state {
+        AssetState::Annotated => pgettext("filter", "Annotated"),
+        AssetState::Untagged => pgettext("filter", "Without Tag"),
+        AssetState::Unlicensed => pgettext("filter", "Without License"),
+    }
+}
+
+fn period_name(period: AddedPeriod) -> String {
+    match period {
+        AddedPeriod::LastSevenDays => gettext("7 Days"),
+        AddedPeriod::LastThirtyDays => gettext("30 Days"),
+        AddedPeriod::ThisYear => gettext("This Year"),
     }
 }
 

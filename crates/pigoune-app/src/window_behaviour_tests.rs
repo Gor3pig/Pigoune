@@ -11,12 +11,14 @@ use adw::prelude::*;
 use adw::subclass::prelude::*;
 use pigoune_core::annotations::CaptureLayout;
 use pigoune_core::{
-    AssetFilter, AssetId, AssetView, Dimensions, Library, Tag, TagCommand, TextField,
+    AddedPeriod, AssetFilter, AssetId, AssetState, AssetView, Dimensions, Library, Tag, TagCommand,
+    TextField,
 };
 
 use super::PigouneWindow;
 use super::opening_tests::{Folder, Rig, fixture, library_with, pump, rig};
 use crate::asset_details::playing_tests::is_playing;
+use crate::asset_object::PigouneAssetObject;
 use crate::asset_preview::redraw_tests::{
     a_redraw_waiting_for_an_image_is_forgotten_with_it, title_of,
 };
@@ -6643,7 +6645,219 @@ fn undoing_a_removal_in_the_preview_brings_the_image_back_in_its_place() {
     window.imp().asset_preview.close();
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 196] = [
+fn the_credits_of_several_assets_are_written_together_and_undone_at_once() {
+    let folder = Folder::new("shared-credits");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let chosen = [ids(window)[0], ids(window)[1]];
+    let stored = |id: AssetId| {
+        let library = window.imp().library.borrow();
+        let asset = library.as_ref().and_then(|open| open.asset(id).ok());
+        let asset = asset.flatten().expect("the asset is stored");
+        (asset.license, asset.author, asset.source_url)
+    };
+    window.imp().asset_grid.select_asset(chosen[0]);
+    let first = window.imp().asset_grid.selected_asset().expect("selected");
+    window.change_asset_text(&first, TextField::License, "CC0");
+    let before = chosen.map(stored);
+    window.imp().asset_grid.select_assets(&chosen);
+    pump(SHORT);
+    let details = window.imp().asset_details.get();
+    let credits = details.imp().group_credits.get();
+    let [source, license, author] = credits.rows();
+    assert_ne!(license.title(), source.title());
+    assert_eq!(license.text(), "", "different values are not shown");
+
+    details.save_texts();
+    assert_eq!(chosen.map(stored), before, "nothing typed, nothing written");
+
+    author.set_text("Ada");
+    details.save_texts();
+    for id in chosen {
+        assert_eq!(stored(id).1, "Ada");
+    }
+    assert_eq!(
+        chosen.map(|id| stored(id).0),
+        before.clone().map(|asset| asset.0),
+        "the differing licenses are kept"
+    );
+    license.set_text("MIT");
+    window.imp().asset_grid.select_asset(chosen[0]);
+    pump(SHORT);
+    assert_eq!(chosen.map(|id| stored(id).0), ["MIT", "MIT"]);
+
+    window.undo();
+    assert_eq!(
+        chosen.map(|id| stored(id).0),
+        before.clone().map(|asset| asset.0)
+    );
+    window.undo();
+    assert_eq!(chosen.map(stored), before);
+}
+
+fn the_credits_shown_follow_undo_and_never_bring_an_old_text_back() {
+    let folder = Folder::new("undone-credits");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let chosen = [ids(window)[0], ids(window)[1]];
+    let licenses = || {
+        chosen.map(|id| {
+            let library = window.imp().library.borrow();
+            let asset = library.as_ref().and_then(|open| open.asset(id).ok());
+            asset.flatten().expect("the asset is stored").license
+        })
+    };
+    window.imp().asset_grid.select_asset(chosen[0]);
+    let first = window.imp().asset_grid.selected_asset().expect("selected");
+    window.change_asset_text(&first, TextField::License, "CC0");
+    put_the_details_beside_the_images(window);
+    window.imp().asset_grid.select_assets(&chosen);
+    pump(SHORT);
+    let details = window.imp().asset_details.get();
+    let license = details.imp().group_credits.rows()[1].clone();
+    let mixed = license.title();
+    license.grab_focus();
+    pump_until(|| details.holds_focus());
+    let text = gtk::prelude::GtkWindowExt::focus(window)
+        .and_downcast::<gtk::Text>()
+        .expect("the keyboard is in the field");
+
+    text.emit_by_name::<()>("insert-at-cursor", &[&"GPL"]);
+    window.undo();
+    assert_eq!(license.text(), "", "only the typing is undone");
+    text.emit_by_name::<()>("insert-at-cursor", &[&"GPL"]);
+    license.emit_by_name::<()>("entry-activated", &[]);
+    details.save_texts();
+    assert_eq!(licenses(), ["GPL", "GPL"]);
+    assert_ne!(license.title(), mixed);
+
+    window.undo();
+    pump(SHORT);
+    assert_eq!(licenses(), ["CC0", ""]);
+    assert_eq!(license.text(), "");
+    assert_eq!(license.title(), mixed);
+    details.save_texts();
+    assert_eq!(licenses(), ["CC0", ""], "leaving the field writes nothing");
+
+    window.redo();
+    pump(SHORT);
+    assert_eq!(licenses(), ["GPL", "GPL"]);
+    assert_eq!(license.text(), "GPL");
+    window.undo();
+    pump(SHORT);
+    license.set_text("GPL");
+    details.save_texts();
+    assert_eq!(
+        licenses(),
+        ["GPL", "GPL"],
+        "the same text can be typed again"
+    );
+}
+
+fn what_no_longer_matches_the_search_leaves_the_images() {
+    let folder = Folder::new("leaves-the-search");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let chosen = ids(window)[0];
+    let client = {
+        let mut library = window.imp().library.borrow_mut();
+        let library = library.as_mut().expect("open");
+        library.create_collection("Client", None).expect("created")
+    };
+    let shown = || -> Vec<AssetId> {
+        let assets = window.imp().asset_grid.visible_assets();
+        assets.iter().map(PigouneAssetObject::id).collect()
+    };
+    window.imp().grid_header.search_entry().set_text("-client");
+    pump(LONG);
+    assert!(shown().contains(&chosen));
+
+    window.drop_assets_on_collection(client, &[chosen], true);
+    pump(SHORT);
+
+    assert!(!shown().contains(&chosen), "it is now in that collection");
+    assert!(!shown().is_empty());
+}
+
+fn the_filters_list_what_is_still_missing() {
+    let folder = Folder::new("missing-filters");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    let shown = || -> Vec<AssetId> {
+        let assets = window.imp().asset_grid.visible_assets();
+        assets.iter().map(PigouneAssetObject::id).collect()
+    };
+    let all = shown();
+    let popover = window.imp().grid_header.filter_popover();
+    let choices = popover.imp().choices.get();
+    let state = |wanted| {
+        let checks = choices.imp().state_checks.borrow();
+        let check = checks.iter().find(|(state, _)| *state == wanted);
+        check.expect("the filter offers this state").1.clone()
+    };
+    window.imp().asset_grid.select_assets(&all[..1]);
+    pump(SHORT);
+    window.add_tags_to_selected(vec!["logo".to_owned()]);
+
+    state(AssetState::Untagged).set_active(true);
+    pump(SHORT);
+    assert_eq!(shown(), all[1..]);
+    window.imp().asset_grid.select_assets(&all[1..2]);
+    pump(SHORT);
+    window.add_tags_to_selected(vec!["logo".to_owned()]);
+    window.drop_assets_just_tagged();
+    assert_eq!(shown(), all[2..]);
+
+    state(AssetState::Untagged).set_active(false);
+    state(AssetState::Annotated).set_active(true);
+    pump(SHORT);
+    assert!(shown().is_empty());
+    popover.clear();
+
+    let periods: Vec<gtk::ToggleButton> = choices
+        .imp()
+        .added_buttons
+        .borrow()
+        .iter()
+        .map(|(_, button)| button.clone())
+        .collect();
+    periods[0].set_active(true);
+    periods[2].set_active(true);
+    assert_eq!(popover.choice().added, Some(AddedPeriod::ThisYear));
+    periods[2].set_active(false);
+    assert_eq!(popover.choice().added, None);
+
+    let every = choices
+        .imp()
+        .every_color_check
+        .get()
+        .expect("built")
+        .clone();
+    assert!(!every.get_visible());
+    for (_, button) in choices.imp().color_buttons.borrow().iter().take(2) {
+        button.set_active(true);
+    }
+    assert!(every.get_visible());
+}
+
+fn a_word_left_out_shows_in_the_search() {
+    let folder = Folder::new("word-left-out");
+    let rig = opened(&folder);
+    let pills = rig.window.imp().query_pills.get();
+    let first_label = || {
+        let wrap = &pills.imp().wrap;
+        let pill = wrap.first_child().and_then(|pill| pill.first_child());
+        pill.and_downcast::<gtk::Label>().map(|label| label.label())
+    };
+
+    rig.window.search("logo");
+    assert_eq!(first_label(), None);
+    rig.window.search("-logo");
+    assert!(pills.get_visible());
+    assert_eq!(first_label().as_deref(), Some("without logo"));
+}
+
+const BEHAVIOUR_TESTS: [(&str, fn()); 201] = [
     (
         "the_unsaved_annotations_of_an_image_survive_a_crash",
         the_unsaved_annotations_of_an_image_survive_a_crash,
@@ -7424,6 +7638,26 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 196] = [
     (
         "undoing_a_removal_in_the_preview_brings_the_image_back_in_its_place",
         undoing_a_removal_in_the_preview_brings_the_image_back_in_its_place,
+    ),
+    (
+        "the_credits_of_several_assets_are_written_together_and_undone_at_once",
+        the_credits_of_several_assets_are_written_together_and_undone_at_once,
+    ),
+    (
+        "the_filters_list_what_is_still_missing",
+        the_filters_list_what_is_still_missing,
+    ),
+    (
+        "a_word_left_out_shows_in_the_search",
+        a_word_left_out_shows_in_the_search,
+    ),
+    (
+        "the_credits_shown_follow_undo_and_never_bring_an_old_text_back",
+        the_credits_shown_follow_undo_and_never_bring_an_old_text_back,
+    ),
+    (
+        "what_no_longer_matches_the_search_leaves_the_images",
+        what_no_longer_matches_the_search_leaves_the_images,
     ),
 ];
 

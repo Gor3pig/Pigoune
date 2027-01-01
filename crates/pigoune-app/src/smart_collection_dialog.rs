@@ -89,7 +89,7 @@ impl PigouneSmartCollectionDialog {
         imp.text_row.set_text(&draft.filter.text);
         imp.search_help.set_label(
             &gettext(
-                "Words joined by “and” must all be found, words joined by “or” are alternatives: click between two words to switch. Up to {max} words are searched in the name, tags, note, source, license, author and the text read in images, whatever the case and accents.",
+                "Words joined by “and” must all be found, words joined by “or” are alternatives: click between two words to switch. A hyphen before a word leaves out what contains it, and # before a word looks for that exact tag. Up to {max} words are searched in the name, original file name, tags, collections, note, source, license, author and the text read in images, whatever the case and accents.",
             )
             .replace("{max}", &MAX_QUERY_WORDS.to_string()),
         );
@@ -103,6 +103,7 @@ impl PigouneSmartCollectionDialog {
                 text_row.set_position(-1);
             }
         ));
+        imp.choices.offer_only_what_is_saved();
         imp.choices.choose(draft.filter);
         imp.choices.connect_changed(glib::clone!(
             #[weak]

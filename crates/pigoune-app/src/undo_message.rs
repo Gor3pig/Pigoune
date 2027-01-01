@@ -170,10 +170,102 @@ fn describe_asset(command: &AssetCommand, names: &Names, outcome: Outcome) -> Op
             named(&text_change(*field, outcome), &names.asset(*asset)?)
         }
         AssetCommand::Batch(commands) => {
-            return single(commands, |command| describe_asset(command, names, outcome));
+            return single(commands, |command| describe_asset(command, names, outcome))
+                .or_else(|| describe_shared_text(commands, outcome));
         }
     };
     Some(text)
+}
+
+fn describe_shared_text(commands: &[AssetCommand], outcome: Outcome) -> Option<String> {
+    let field_of = |command: &AssetCommand| match command {
+        AssetCommand::SetText { field, .. } => Some(*field),
+        _ => None,
+    };
+    let field = field_of(commands.first()?)?;
+    commands
+        .iter()
+        .all(|command| field_of(command) == Some(field))
+        .then(|| {
+            counted(
+                commands.len(),
+                &shared_text_change(field, commands.len(), outcome),
+            )
+        })
+}
+
+fn shared_text_change(field: TextField, count: usize, outcome: Outcome) -> String {
+    let count = plural(count);
+    match field {
+        TextField::Note => pick(
+            outcome,
+            || {
+                ngettext(
+                    "Note change on {count} asset undone",
+                    "Note change on {count} assets undone",
+                    count,
+                )
+            },
+            || {
+                ngettext(
+                    "Note change on {count} asset redone",
+                    "Note change on {count} assets redone",
+                    count,
+                )
+            },
+        ),
+        TextField::SourceUrl => pick(
+            outcome,
+            || {
+                ngettext(
+                    "Source change on {count} asset undone",
+                    "Source change on {count} assets undone",
+                    count,
+                )
+            },
+            || {
+                ngettext(
+                    "Source change on {count} asset redone",
+                    "Source change on {count} assets redone",
+                    count,
+                )
+            },
+        ),
+        TextField::License => pick(
+            outcome,
+            || {
+                ngettext(
+                    "License change on {count} asset undone",
+                    "License change on {count} assets undone",
+                    count,
+                )
+            },
+            || {
+                ngettext(
+                    "License change on {count} asset redone",
+                    "License change on {count} assets redone",
+                    count,
+                )
+            },
+        ),
+        TextField::Author => pick(
+            outcome,
+            || {
+                ngettext(
+                    "Author change on {count} asset undone",
+                    "Author change on {count} assets undone",
+                    count,
+                )
+            },
+            || {
+                ngettext(
+                    "Author change on {count} asset redone",
+                    "Author change on {count} assets redone",
+                    count,
+                )
+            },
+        ),
+    }
 }
 
 fn text_change(field: TextField, outcome: Outcome) -> String {

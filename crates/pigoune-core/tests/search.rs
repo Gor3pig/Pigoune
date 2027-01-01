@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use pigoune_core::{
-    AssetCommand, AssetFilter, AssetId, AssetView, CollectionId, ImportOutcome, Library,
-    TagCommand, TextField,
+    AssetCommand, AssetFilter, AssetId, AssetView, CollectionCommand, CollectionId, ImportOutcome,
+    Library, TagCommand, TextField,
 };
 use tempfile::TempDir;
 
@@ -287,4 +287,131 @@ fn search_results_follow_every_change_made_after_a_search() {
         .expect("undo runs")
         .expect("something is undone");
     assert_eq!(fixture.found(AssetView::All, "ocean"), [navy]);
+}
+
+fn rename(fixture: &mut Fixture, asset: AssetId, name: &str) {
+    fixture.apply(&AssetCommand::Rename {
+        asset,
+        name: name.to_owned(),
+    });
+}
+
+#[test]
+fn the_original_file_name_is_searched_without_its_extension() {
+    let mut fixture = Fixture::new();
+    let dot = fixture.import("red-dot.png", None);
+    fixture.import("still.gif", None);
+    rename(&mut fixture, dot, "Point");
+
+    assert_eq!(fixture.found(AssetView::All, "red-dot"), [dot]);
+    assert_eq!(fixture.found(AssetView::All, "point"), [dot]);
+    assert!(fixture.found(AssetView::All, "png").is_empty());
+}
+
+#[test]
+fn the_names_of_the_collections_and_of_their_parents_are_searched() {
+    let mut fixture = Fixture::new();
+    let client = fixture
+        .library
+        .create_collection("Studio Lumen", None)
+        .expect("collection");
+    let logos = fixture
+        .library
+        .create_collection("Élans", Some(client))
+        .expect("collection");
+    let filed = fixture.import("red-dot.png", Some(logos));
+    let loose = fixture.import("dark-circle.svg", None);
+
+    assert_eq!(fixture.found(AssetView::All, "lumen"), [filed]);
+    assert_eq!(fixture.found(AssetView::All, "elan dot"), [filed]);
+    assert!(fixture.found(AssetView::All, "elan circle").is_empty());
+    assert_eq!(fixture.found(AssetView::All, "-lumen"), [loose]);
+
+    fixture
+        .library
+        .apply_collection_command(&CollectionCommand::AddAssets {
+            collection: logos,
+            assets: vec![loose],
+        })
+        .expect("filed");
+    assert_eq!(
+        fixture.found(AssetView::All, "lumen"),
+        sorted(vec![filed, loose])
+    );
+    fixture
+        .library
+        .apply_collection_command(&CollectionCommand::Rename {
+            id: client,
+            name: "Atelier".to_owned(),
+        })
+        .expect("renamed");
+    assert!(fixture.found(AssetView::All, "lumen").is_empty());
+    assert_eq!(fixture.found(AssetView::All, "atelier").len(), 2);
+
+    let imported = fixture.import("still.gif", Some(logos));
+    assert!(fixture.found(AssetView::All, "atelier").contains(&imported));
+}
+
+#[test]
+fn a_hyphen_before_a_word_leaves_out_what_contains_it() {
+    let mut fixture = Fixture::new();
+    let dot = fixture.import("red-dot.png", None);
+    let circle = fixture.import("dark-circle.svg", None);
+    fixture.tag(dot, "brouillon");
+
+    assert_eq!(fixture.found(AssetView::All, "-brouillon"), [circle]);
+    assert_eq!(fixture.found(AssetView::All, "-Circle"), [dot]);
+    assert!(fixture.found(AssetView::All, "dot -brouillon").is_empty());
+    assert_eq!(fixture.found(AssetView::All, "red-dot"), [dot]);
+    assert_eq!(
+        fixture.found(AssetView::All, "dot, -brouillon"),
+        sorted(vec![dot, circle])
+    );
+}
+
+#[test]
+fn a_number_sign_looks_for_that_exact_tag() {
+    let mut fixture = Fixture::new();
+    let english = fixture.import("red-dot.png", None);
+    let pencil = fixture.import("dark-circle.svg", None);
+    let coded = fixture.import("still.gif", None);
+    fixture.tag(english, "en");
+    fixture.tag(pencil, "encre");
+    rename(&mut fixture, coded, "fond #ffcc00");
+
+    assert_eq!(fixture.found(AssetView::All, "#en"), [english]);
+    assert_eq!(fixture.found(AssetView::All, "#EN"), [english]);
+    assert_eq!(
+        fixture.found(AssetView::All, "-#en"),
+        sorted(vec![pencil, coded])
+    );
+    assert_eq!(fixture.found(AssetView::All, "#ffcc"), [coded]);
+    assert!(fixture.found(AssetView::All, "#absent").is_empty());
+}
+
+#[test]
+fn an_exact_tag_also_finds_its_sub_tags() {
+    let mut fixture = Fixture::new();
+    let asset = fixture.import("red-dot.png", None);
+    fixture.tag(asset, "chat");
+    fixture.tag(asset, "animal");
+    let tags = fixture.library.tags().expect("tags");
+    let id = |name: &str| tags.iter().find(|tag| tag.name == name).expect("tag").id;
+    let (animal, cat) = (id("animal"), id("chat"));
+    fixture
+        .library
+        .apply_tag_command(&TagCommand::Unlink {
+            tag: animal,
+            assets: vec![asset],
+        })
+        .expect("removed");
+    fixture
+        .library
+        .apply_tag_command(&TagCommand::Move {
+            tag: cat,
+            parent: Some(animal),
+        })
+        .expect("moved");
+
+    assert_eq!(fixture.found(AssetView::All, "#animal"), [asset]);
 }

@@ -259,6 +259,16 @@ Select several assets with <kbd>Ctrl</kbd>+click, <kbd>Shift</kbd>+click, a rect
 
 The details panel then shows a summary and lets you change favorites and tags for all of them. Dragging and the right-click menu work on the whole selection.
 
+#### Fill in the source, license and author
+
+The details panel of a selection shows **Source**, **License** and **Author**. A value shared by all the assets is displayed. Otherwise the field is empty and its title says *different values*.
+
+- Type a value and press <kbd>Enter</kbd>, or leave the field: it replaces the one of every selected asset. A message confirms it, with an **Undo** button.
+- A field you do not touch changes nothing.
+- To empty a field with different values, first type a value, confirm it, then erase it.
+
+The note is not there: it is filled in asset by asset.
+
 #### Rename several assets
 
 Press <kbd>F2</kbd>, or right-click and choose **Rename N Assets…**, to rename all the selected assets at once. A window offers three modes:
@@ -288,7 +298,7 @@ Search by words, narrow the grid with filters, and save a search that keeps itse
 
 Click the search field, press <kbd>Ctrl</kbd>+<kbd>F</kbd>, or simply start typing.
 
-Pigoune searches names, tags, notes, sources, licenses and authors. It ignores case, accents and ligatures (*coeur* finds *cœur*), and a word can match just part of a longer word: `cat` also finds *category*.
+Pigoune searches names, tags, notes, sources, licenses and authors. It also searches the name the file had when you imported it, without its extension, and the names of the collections that hold the asset, parents included: typing the name of a client finds everything in their collection. It ignores case, accents and ligatures (*coeur* finds *cœur*), and a word can match just part of a longer word: `cat` also finds *category*.
 
 The search does not look at the format. To keep only SVG files, for example, use the **Filters** button.
 
@@ -332,12 +342,17 @@ In a narrow window, the field gives way to a magnifier button at the top right. 
 | `logo goat` | Assets containing *logo* **and** *goat*, even in different places |
 | `logo, goat` | Assets containing *logo* **or** *goat* |
 | `red logo, goat` | Assets containing both *red* and *logo*, or else *goat* |
+| `logo -goat` | Assets containing *logo*, **except** those containing *goat* |
+| `#cat` | Assets with exactly the tag *cat*, or one of its sub-tags, and not *category* |
+| `logo -#cat` | Assets containing *logo*, **except** those with the tag *cat* |
 
 A **space** means *and*, a **comma** means *or*. Commas split the search into groups: an asset is found as soon as it contains all the words of one group, wherever those words are. For example, *logo* can be in the name and *goat* in a tag.
 
+The **hyphen** only counts right at the beginning of a word: *key-ring* stays an ordinary word. If no tag has the name typed after **#**, Pigoune searches that text as it is, for example a color code such as `#ffcc00`.
+
 #### Word pills
 
-With two words or more, the words appear as pills under the search field, joined by **and** or **or**.
+With two words or more, the words appear as pills under the search field, joined by **and** or **or**. A word left out by a hyphen always shows, as *without goat*.
 
 - Click an **or** to join the two neighboring groups.
 - Click an **and** to split the group in two at that point.
@@ -349,7 +364,7 @@ The same pills appear under **Words to Find** in the smart collection window. A 
 
 ### Filters
 
-The **Filters** button narrows the grid by type, favorites, color and orientation. Filters combine with your search and with each other.
+The **Filters** button narrows the grid by type, favorites, color, orientation and import date, and shows what is still incomplete. Filters combine with your search and with each other.
 
 <img src="../../data/screenshots/02.png" alt="The Filters menu open over the grid, with the types, the orientations and a row of colors" width="720">
 
@@ -365,6 +380,8 @@ The last, rainbow swatch opens the GNOME color chooser to pick any color, for ex
 
 Colors combine with types and favorites: red and SVG together show only the red SVG files.
 
+Once two colors are chosen, **With All These Colors** keeps only the assets that have all of them. Without it, any one is enough.
+
 > [!NOTE]
 > When an older library is opened for the first time, its assets are analyzed in the background while you keep working. An asset not analyzed yet matches no color.
 
@@ -376,6 +393,18 @@ Colors combine with types and favorites: red and SVG together show only the red 
 
 > [!TIP]
 > **Landscape** and **Fits My Screen** together find good wallpapers.
+
+#### What is still incomplete
+
+| Box | What it keeps |
+|---|---|
+| **Without Tag** | Assets that have no tag. When you close the tag window, the ones you just tagged leave the list. |
+| **Without License** | Assets with an empty license. A completed asset stays visible until the next change of filter or search, so that you can fill in its other fields in peace. |
+| **Annotated** | Images you have annotated. |
+
+#### Import date
+
+Under **Added**, choose **7 Days**, **30 Days** or **This Year** to keep only the latest imports. Click the same period again to remove it.
 
 ### Search from GNOME
 

@@ -15,14 +15,14 @@ use gtk::{gdk, gio, glib, graphene};
 use pigoune_core::annotations::AnnotationDocument;
 use pigoune_core::{
     AdoptError, AnnotatedError, AnnotationRender, AssetCommand, AssetError, AssetFilter, AssetId,
-    AssetView, ChangeStamp, CollectionCommand, CollectionId, CollectionLook, CollectionPath,
-    CollectionRemoval, ConfirmedRemoval, Dimensions, DiscardedFiles, DuplicateError, DuplicateKind,
-    ExportProgress, FlatFiles, HealthPlan, IgnoreId, IgnoredEntry, ImportError, ImportSummary,
-    InterruptedWrite, Library, LibraryError, LibraryExportReport, OriginalFile, RemovalError,
-    RenameRule, RgbaImage, SIMILAR_DISTANCE, SimilarSearch, SmartCollection,
-    SmartCollectionCommand, SmartCollectionId, TRASH_RETENTION, Tag, TagCommand, TagError, TagId,
-    TextField, TransferPlan, UndoError, VisualAnalysis, VisualDetail, annotated_file_name,
-    batch_command, dominant_colors, library_display_name, visual_analysis,
+    AssetState, AssetView, ChangeStamp, CollectionCommand, CollectionId, CollectionLook,
+    CollectionPath, CollectionRemoval, ConfirmedRemoval, Dimensions, DiscardedFiles,
+    DuplicateError, DuplicateKind, ExportProgress, FlatFiles, HealthPlan, IgnoreId, IgnoredEntry,
+    ImportError, ImportSummary, InterruptedWrite, Library, LibraryError, LibraryExportReport,
+    OriginalFile, RemovalError, RenameRule, RgbaImage, SIMILAR_DISTANCE, SimilarSearch,
+    SmartCollection, SmartCollectionCommand, SmartCollectionId, TRASH_RETENTION, Tag, TagCommand,
+    TagError, TagId, TextField, TransferPlan, UndoError, VisualAnalysis, VisualDetail,
+    annotated_file_name, batch_command, dominant_colors, library_display_name, visual_analysis,
 };
 
 use crate::analysis_pace::{self, LONGEST_UNRECORDED, Work};
@@ -3521,6 +3521,12 @@ impl PigouneWindow {
             self,
             move |asset, field, value| window.change_asset_text(asset, field, &value)
         ));
+        imp.asset_details
+            .connect_group_credits_changed(glib::clone!(
+                #[weak(rename_to = window)]
+                self,
+                move |group, field, value| window.change_group_text(group, field, value)
+            ));
         imp.asset_grid.connect_context_menu_requested(glib::clone!(
             #[weak(rename_to = window)]
             self,
@@ -3572,7 +3578,10 @@ impl PigouneWindow {
                 glib::idle_add_local_once(glib::clone!(
                     #[weak]
                     window,
-                    move || window.imp().asset_preview.leave_hidden_details()
+                    move || {
+                        window.imp().asset_preview.leave_hidden_details();
+                        window.drop_assets_just_tagged();
+                    }
                 ));
             }
         ));
@@ -4693,7 +4702,9 @@ impl PigouneWindow {
             }
         }
         if targeted.len() > 1 {
-            self.imp().asset_details.describe_favorites_of(&targeted);
+            let details = &self.imp().asset_details;
+            details.describe_favorites_of(&targeted);
+            details.show_group_credits(&targeted);
         }
     }
 
@@ -5801,6 +5812,9 @@ impl PigouneWindow {
     }
 
     fn redo_typing(&self) -> bool {
+        if self.imp().asset_details.holds_settled_credits() {
+            return false;
+        }
         GtkWindowExt::focus(self).is_some_and(|focus| {
             (focus.is::<gtk::Text>() || focus.is::<gtk::TextView>())
                 && focus.activate_action("text.redo", None).is_ok()
@@ -5808,6 +5822,9 @@ impl PigouneWindow {
     }
 
     fn undo_typing(&self) -> bool {
+        if self.imp().asset_details.holds_settled_credits() {
+            return false;
+        }
         GtkWindowExt::focus(self).is_some_and(|focus| {
             (focus.is::<gtk::Text>() || focus.is::<gtk::TextView>())
                 && focus.activate_action("text.undo", None).is_ok()
@@ -5876,6 +5893,34 @@ impl PigouneWindow {
         if self.apply_asset_command(&command) {
             asset.set_text(field, value.trim());
             self.refresh_smart_collection_counts();
+        }
+    }
+
+    fn change_group_text(&self, group: &[PigouneAssetObject], field: TextField, value: &str) {
+        if self.imp().library.borrow().is_none() {
+            return;
+        }
+        let changed: Vec<&PigouneAssetObject> = group
+            .iter()
+            .filter(|asset| asset.text(field) != value)
+            .collect();
+        let command = AssetCommand::Batch(
+            changed
+                .iter()
+                .map(|asset| AssetCommand::SetText {
+                    asset: asset.id(),
+                    field,
+                    value: value.to_owned(),
+                })
+                .collect(),
+        );
+        if self.apply_asset_command(&command) {
+            for asset in &changed {
+                asset.set_text(field, value);
+            }
+            self.imp().asset_details.show_group_credits(group);
+            self.refresh_smart_collection_counts();
+            self.show_undoable_toast(&credits_changed_text(field, changed.len()));
         }
     }
 
@@ -6867,13 +6912,14 @@ impl PigouneWindow {
     fn drop_assets_leaving_view(&self, assets: &[AssetId]) {
         let imp = self.imp();
         let view = self.displayed_view();
+        let filter = self.current_filter();
         let leaving: Vec<AssetId> = imp
             .library
             .borrow()
             .as_ref()
             .map(|library| {
                 library
-                    .assets_outside_view(view, assets)
+                    .assets_left_out(view, &filter, assets)
                     .unwrap_or_default()
             })
             .unwrap_or_default();
@@ -6881,6 +6927,37 @@ impl PigouneWindow {
             return;
         }
         self.remove_from_grid(&leaving);
+    }
+
+    fn drop_assets_just_tagged(&self) {
+        let wants_untagged = self
+            .imp()
+            .filters
+            .borrow()
+            .states
+            .contains(&AssetState::Untagged);
+        if !wants_untagged || self.is_previewing() {
+            return;
+        }
+        let targeted = self.targeted_ids();
+        let counts = self.tag_counts_of(&targeted);
+        let tagged: Vec<AssetId> = targeted
+            .into_iter()
+            .zip(counts)
+            .filter(|(_, count)| *count > 0)
+            .map(|(id, _)| id)
+            .collect();
+        if tagged.is_empty() {
+            return;
+        }
+        let had_the_keyboard_in_details = self.imp().asset_details.holds_focus();
+        self.remove_from_grid(&tagged);
+        if had_the_keyboard_in_details
+            && !self.do_the_details_cover_the_images()
+            && self.targeted_ids().is_empty()
+        {
+            self.give_the_keyboard_to_the_images();
+        }
     }
 
     fn remove_from_grid(&self, leaving: &[AssetId]) {
@@ -9654,6 +9731,33 @@ fn tags_added_text(single_name: Option<&str>, count: usize) -> String {
         )
         .replace("{count}", &count.to_string()),
     }
+}
+
+fn credits_changed_text(field: TextField, count: usize) -> String {
+    let plural = u32::try_from(count).unwrap_or(u32::MAX);
+    match field {
+        TextField::Note => ngettext(
+            "Note changed on {count} asset",
+            "Note changed on {count} assets",
+            plural,
+        ),
+        TextField::SourceUrl => ngettext(
+            "Source changed on {count} asset",
+            "Source changed on {count} assets",
+            plural,
+        ),
+        TextField::License => ngettext(
+            "License changed on {count} asset",
+            "License changed on {count} assets",
+            plural,
+        ),
+        TextField::Author => ngettext(
+            "Author changed on {count} asset",
+            "Author changed on {count} assets",
+            plural,
+        ),
+    }
+    .replace("{count}", &count.to_string())
 }
 
 fn recent_removal_text(count: usize) -> String {

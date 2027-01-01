@@ -104,6 +104,7 @@ mod frame_windows;
 mod gesture_slider;
 mod grid_columns;
 mod grid_header;
+mod group_credits;
 mod group_mosaic;
 mod group_name;
 mod handed_files;

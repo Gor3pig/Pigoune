@@ -42,6 +42,7 @@ mod live_transfer;
 mod overview;
 mod portable_name;
 mod query_cache;
+mod query_terms;
 mod records;
 mod relations;
 mod remove_record;
@@ -126,13 +127,15 @@ pub use library_export::{
 };
 pub use live_transfer::ClipboardInstall;
 pub use overview::LibraryOverview;
+pub use query_terms::QueryWord;
 pub use records::LibraryRecords;
 pub use relations::AssetRelations;
 #[cfg(feature = "migration-stops")]
 pub use schema::MigrationStop;
 pub use schema::{CURRENT_FORMAT_VERSION, oldest_compatible_version};
 pub use search::{
-    AssetFilter, MAX_QUERY_WORDS, comparable, query_groups, query_text, query_word_count,
+    AddedPeriod, AssetFilter, AssetState, MAX_QUERY_WORDS, comparable, query_groups, query_text,
+    query_word_count,
 };
 pub use smart_collection::SmartCollection;
 pub use smart_collection_command::{SmartCollectionCommand, SmartCollectionError};
