@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::future::Future;
@@ -48,6 +49,7 @@ use crate::collection_places::SharedCollection;
 use crate::collection_skipping::{self, LeftOutEntry};
 use crate::collection_sort::{CollectionCriterion, CollectionOrder, CollectionTree};
 use crate::companion_pictures::CompanionPictures;
+use crate::context_menu;
 use crate::conversion_memory;
 use crate::conversion_report;
 use crate::conversion_turns::ConversionTurns;
@@ -701,13 +703,9 @@ mod imp {
             window.after_menu_closes(super::PigouneWindow::start_renaming_selected);
         });
         class.install_action(ADD_TAG_ACTION, None, |window, _, _| {
-            if !window.can_organize_selection() {
-                return;
+            if window.can_organize_selection() {
+                window.after_menu_closes(super::PigouneWindow::start_adding_a_tag);
             }
-            window.after_menu_closes(|window| {
-                window.imp().grid_header.details_button().set_active(true);
-                window.imp().asset_details.focus_tag_entry();
-            });
         });
         class.install_action(ADD_TO_COLLECTION_ACTION, None, |window, _, _| {
             window.after_menu_closes(super::PigouneWindow::ask_collection_for_selected);
@@ -3398,7 +3396,7 @@ impl PigouneWindow {
             .iter()
             .zip(recent_libraries::labels(&host_path::shown_paths(&paths)))
         {
-            let item = gio::MenuItem::new(Some(&label), None);
+            let item = gio::MenuItem::new(Some(&context_menu::shown_as_typed(&label)), None);
             item.set_action_and_target_value(
                 Some(OPEN_RECENT_LIBRARY_ACTION),
                 Some(&path.to_variant()),
@@ -3666,7 +3664,7 @@ impl PigouneWindow {
                     #[weak]
                     window,
                     move || {
-                        window.imp().asset_preview.leave_hidden_details();
+                        window.imp().asset_preview.leave_details_after_the_tags();
                         window.drop_assets_just_tagged();
                     }
                 ));
@@ -3809,13 +3807,55 @@ impl PigouneWindow {
             self.open_batch_rename();
         } else if imp.asset_grid.selected_asset().is_some() {
             let was_in_the_images = imp.asset_grid.holds_focus();
-            imp.grid_header.details_button().set_active(true);
+            self.reveal_details_panel();
             if was_in_the_images && !imp.details_split.is_collapsed() {
                 self.rename_and_come_back_to_the_images();
             } else {
                 imp.asset_details.start_renaming();
             }
         }
+    }
+
+    fn start_adding_a_tag(&self) {
+        if self.is_previewing() {
+            self.imp().asset_preview.come_back_after_the_tags();
+        }
+        self.reveal_details_panel();
+        self.once_the_details_show(|window| window.imp().asset_details.focus_tag_entry());
+    }
+
+    fn reveal_details_panel(&self) {
+        let imp = self.imp();
+        if self.is_previewing() {
+            imp.asset_preview.reveal_details_panel();
+        } else {
+            imp.grid_header.details_button().set_active(true);
+        }
+    }
+
+    fn once_the_details_show(&self, action: impl FnOnce(&Self) + 'static) {
+        let details = self.imp().asset_details.get();
+        if details.is_mapped() {
+            action(self);
+            return;
+        }
+        let waiting = Rc::new(RefCell::new(None::<glib::SignalHandlerId>));
+        let action = RefCell::new(Some(action));
+        let shown = details.connect_map(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            #[strong]
+            waiting,
+            move |details| {
+                if let Some(handler) = waiting.take() {
+                    details.disconnect(handler);
+                }
+                if let Some(action) = action.take() {
+                    window.after_menu_closes(action);
+                }
+            }
+        ));
+        waiting.replace(Some(shown));
     }
 
     fn rename_and_come_back_to_the_images(&self) {
@@ -4002,7 +4042,10 @@ impl PigouneWindow {
         {
             let name = self.collection_name(id).unwrap_or_default();
             let item = gio::MenuItem::new(
-                Some(&gettext("Remove from the Collection “{name}”").replace("{name}", &name)),
+                Some(
+                    &gettext("Remove from the Collection “{name}”")
+                        .replace("{name}", &context_menu::shown_as_typed(&name)),
+                ),
                 None,
             );
             item.set_action_and_target_value(

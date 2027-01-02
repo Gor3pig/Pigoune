@@ -6,6 +6,7 @@ use gtk::prelude::*;
 use gtk::{gdk, gio, glib, graphene};
 use pigoune_core::annotations::LayerMove;
 
+use crate::context_menu;
 use crate::held_modifiers::held;
 use crate::rename_click::{NameClick, starts_renaming};
 use crate::shown_name;
@@ -703,8 +704,6 @@ impl LayersPanel {
     fn attach_menu(&self, row: &gtk::ListBoxRow, id: u32, state: RowState) {
         let popover = gtk::PopoverMenu::from_model(Some(&menu_for(id, state)));
         popover.set_parent(row);
-        popover.set_has_arrow(false);
-        popover.set_halign(gtk::Align::Start);
         let unparent = popover.clone();
         row.connect_destroy(move |_| unparent.unparent());
         let click = gtk::GestureClick::new();
@@ -719,13 +718,7 @@ impl LayersPanel {
                 if !row.is_selected() {
                     list.select_row(Some(&row));
                 }
-                popover.set_pointing_to(Some(&gdk::Rectangle::new(
-                    whole_pixels(x),
-                    whole_pixels(y),
-                    1,
-                    1,
-                )));
-                popover.popup();
+                context_menu::open_beside(&popover, whole_pixels(x), whole_pixels(y));
             }
         ));
         row.add_controller(click);

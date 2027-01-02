@@ -21,6 +21,7 @@ use crate::capture_draft;
 use crate::capture_frame::capture_outline;
 use crate::color_sampler;
 use crate::companion_pictures::{CompanionPictures, HeldPicture};
+use crate::context_menu;
 use crate::custom_color_swatch::ask_for_a_color;
 use crate::editor_options::{self, Notify, OptionEvent, OptionRow};
 use crate::editor_tool::EditorTool;
@@ -1213,7 +1214,7 @@ impl PigouneEditor {
             let Some(row) = view.rows.iter().find(|row| row.id == *id) else {
                 continue;
             };
-            let item = gio::MenuItem::new(Some(&row.label.replace('_', "__")), None);
+            let item = gio::MenuItem::new(Some(&context_menu::shown_as_typed(&row.label)), None);
             item.set_action_and_target_value(Some("layer.select"), Some(&id.to_variant()));
             choices.append_item(&item);
         }
@@ -1233,15 +1234,11 @@ impl PigouneEditor {
         }
         let popover = gtk::PopoverMenu::from_model(Some(&menu));
         popover.set_parent(&*imp.zoom_view);
-        popover.set_has_arrow(false);
-        popover.set_halign(gtk::Align::Start);
-        popover.set_pointing_to(Some(&gdk::Rectangle::new(
+        context_menu::open_beside(
+            &popover,
             rounded_margin(point_to_f32(x)),
             rounded_margin(point_to_f32(y)),
-            1,
-            1,
-        )));
-        popover.popup();
+        );
         imp.canvas_menu.replace(Some(popover));
     }
 

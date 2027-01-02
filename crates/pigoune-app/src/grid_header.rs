@@ -1,6 +1,7 @@
 use adw::subclass::prelude::*;
 use gettextrs::gettext;
 
+use crate::context_menu;
 use crate::filter_popover::PigouneFilterPopover;
 use gtk::gio;
 use gtk::glib;
@@ -312,7 +313,7 @@ impl PigouneGridHeader {
 fn scope_menu(name: &str) -> gio::Menu {
     let menu = gio::Menu::new();
     menu.append(
-        Some(&gettext("In “{name}”").replace("{name}", name)),
+        Some(&gettext("In “{name}”").replace("{name}", &context_menu::shown_as_typed(name))),
         Some("win.search-scope::here"),
     );
     menu.append(

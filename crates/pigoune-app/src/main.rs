@@ -47,6 +47,7 @@ mod color_sampler;
 mod companion_pictures;
 mod compare_hold;
 mod config;
+mod context_menu;
 mod conversion_memory;
 mod conversion_report;
 mod conversion_turns;

@@ -6,6 +6,7 @@ use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 
 use crate::asset_list::AssetList;
+use crate::context_menu;
 use crate::held_modifiers::held;
 use crate::list_layout;
 
@@ -29,8 +30,6 @@ pub fn attach(list: &AssetList) {
 
     let popover = gtk::PopoverMenu::from_model(Some(&menu_model(list)));
     popover.set_parent(view);
-    popover.set_has_arrow(false);
-    popover.set_halign(gtk::Align::Start);
     view.connect_destroy(glib::clone!(
         #[weak]
         popover,
@@ -54,8 +53,7 @@ pub fn attach(list: &AssetList) {
             }
             gesture.set_state(gtk::EventSequenceState::Claimed);
             show_current_state(&list, &actions);
-            popover.set_pointing_to(Some(&pixel_at(x, y)));
-            popover.popup();
+            context_menu::open_on(&popover, &pixel_at(x, y));
         }
     ));
     view.add_controller(click);

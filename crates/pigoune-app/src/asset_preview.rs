@@ -15,6 +15,7 @@ use crate::annotated_files::VECTOR_PIXELS;
 use crate::asset_facts;
 use crate::asset_object::PigouneAssetObject;
 use crate::compare_hold::{Comparison, NO_INSET, Original, PressOutcome, Region, region_of};
+use crate::context_menu;
 use crate::page_renderer::PageProblem;
 use crate::shortcuts;
 use crate::swipe_steps;
@@ -94,6 +95,7 @@ mod imp {
         pub show_strip: Cell<bool>,
         #[property(get, set = Self::set_show_details)]
         pub show_details: Cell<bool>,
+        pub returns_after_the_tags: Cell<bool>,
         pub on_shown: RefCell<Option<ShownCallback>>,
         #[template_child]
         pub surface: TemplateChild<gtk::Box>,
@@ -756,13 +758,11 @@ impl PigouneAssetPreview {
         ) else {
             return;
         };
-        let pointing_to = gdk::Rectangle::new(inside.x() as i32, inside.y() as i32, 1, 1);
         imp.context_menu.set_menu_model(Some(&context_menu_model(
             asset.favorite(),
             imp.actionable.get(),
         )));
-        imp.context_menu.set_pointing_to(Some(&pointing_to));
-        imp.context_menu.popup();
+        context_menu::open_beside(&imp.context_menu, inside.x() as i32, inside.y() as i32);
     }
 
     fn reveal_controls_on_tab(&self) {
@@ -917,7 +917,26 @@ impl PigouneAssetPreview {
         imp.details_split.set_show_sidebar(shown);
     }
 
-    pub fn leave_hidden_details(&self) {
+    pub fn reveal_details_panel(&self) {
+        self.set_fullscreen(false);
+        self.set_show_details(true);
+    }
+
+    pub fn come_back_after_the_tags(&self) {
+        if !self.details_hold_focus() {
+            self.imp().returns_after_the_tags.set(true);
+        }
+    }
+
+    pub fn leave_details_after_the_tags(&self) {
+        if self.imp().returns_after_the_tags.take() {
+            self.leave_panel_controls();
+        } else {
+            self.leave_hidden_details();
+        }
+    }
+
+    fn leave_hidden_details(&self) {
         if !self.imp().details_split.shows_sidebar() && self.details_hold_focus() {
             self.grab_focus();
         }
@@ -1008,7 +1027,7 @@ impl PigouneAssetPreview {
             return;
         };
         let in_panel = self.focus_is_in_details();
-        let typing = focus.is::<gtk::Text>() || focus.is::<gtk::TextView>();
+        let typing = focus.is_mapped() && (focus.is::<gtk::Text>() || focus.is::<gtk::TextView>());
         if in_panel && !typing {
             self.grab_focus();
         }

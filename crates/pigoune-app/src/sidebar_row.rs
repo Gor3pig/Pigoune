@@ -7,6 +7,7 @@ use pigoune_core::{AssetView, CollectionId};
 use crate::collection_drop::{self, CollectionDrop, DropZone};
 use crate::collection_look_dialog;
 use crate::collection_skipping::{self, DuplicateSkipping};
+use crate::context_menu;
 use crate::drag_content::{DraggedAssets, DraggedCollection, DraggedSmartCollection};
 use crate::drop_action::{self, DropOffer};
 use crate::drop_places;
@@ -211,7 +212,7 @@ impl PigouneSidebarRow {
                 .css_classes(["flat", "sidebar-header-button"])
                 .build(),
         );
-        let menu = gtk::PopoverMenu::builder().has_arrow(false).build();
+        let menu = gtk::PopoverMenu::builder().build();
         self.append(&fold_arrow);
         self.append(&icon);
         self.append(&hash);
@@ -712,8 +713,7 @@ impl PigouneSidebarRow {
         };
         let menu = part(&self.imp().menu);
         menu.set_menu_model(Some(&model));
-        menu.set_pointing_to(Some(&gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
-        menu.popup();
+        context_menu::open_beside(&menu, x as i32, y as i32);
         true
     }
 }

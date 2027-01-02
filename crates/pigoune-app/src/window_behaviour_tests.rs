@@ -4053,7 +4053,7 @@ fn tag_field_opened(window: &PigouneWindow) -> gtk::Text {
     panic!("the tag field never had the keyboard");
 }
 
-fn tags_closed_over_hidden_details_give_the_keyboard_to_the_preview() {
+fn tags_closed_in_the_preview_give_it_the_keyboard_back() {
     let folder = Folder::new("preview-tags");
     let rig = opened(&folder);
     let window = &rig.window;
@@ -4721,6 +4721,32 @@ fn escape_closes_the_choosers_while_searching() {
         panic!("nothing is chosen")
     });
     closes();
+}
+
+fn the_tag_shortcut_opens_the_panel_of_the_preview() {
+    let folder = Folder::new("tag-shortcut-preview");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.set_default_size(1500, 900);
+    window.present();
+    pump(LONG);
+    window.imp().grid_header.details_button().set_active(false);
+    window.imp().asset_grid.select_assets(&ids(window)[..1]);
+    window.activate_asset(Some(0));
+    let preview = window.imp().asset_preview.get();
+    preview.set_show_details(false);
+    pump(LONG);
+    let details = window.imp().asset_details.get();
+
+    gtk::prelude::WidgetExt::activate_action(window, "win.add-tag", None).expect("offered");
+    pump_until(|| details.is_mapped() && focus_is_in(window, &details));
+
+    assert!(preview.show_details(), "the panel beside the image opens");
+    assert!(!window.imp().grid_header.details_button().is_active());
+    assert!(focus_is_in(window, &details), "the tag can be typed");
+    preview.set_show_details(false);
+    preview.close();
+    pump(SHORT);
 }
 
 fn clicks_at(dialog: &adw::Dialog, pressed: (f64, f64), released: (f64, f64)) {
@@ -7907,7 +7933,7 @@ fn an_asset_just_tagged_leaves_a_smart_collection_of_untagged_ones() {
     assert!(!shown_ids(window).contains(&first));
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 224] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 225] = [
     (
         "the_unsaved_annotations_of_an_image_survive_a_crash",
         the_unsaved_annotations_of_an_image_survive_a_crash,
@@ -8133,8 +8159,8 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 224] = [
         a_collection_receives_the_images_it_was_asked_for,
     ),
     (
-        "tags_closed_over_hidden_details_give_the_keyboard_to_the_preview",
-        tags_closed_over_hidden_details_give_the_keyboard_to_the_preview,
+        "tags_closed_in_the_preview_give_it_the_keyboard_back",
+        tags_closed_in_the_preview_give_it_the_keyboard_back,
     ),
     (
         "the_tag_shortcut_gives_the_keyboard_to_the_tags_during_a_renaming",
@@ -8556,6 +8582,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 224] = [
     (
         "escape_closes_the_choosers_while_searching",
         escape_closes_the_choosers_while_searching,
+    ),
+    (
+        "the_tag_shortcut_opens_the_panel_of_the_preview",
+        the_tag_shortcut_opens_the_panel_of_the_preview,
     ),
     (
         "a_click_outside_closes_the_choosers",

@@ -3,6 +3,8 @@ use std::collections::HashMap;
 use gettextrs::{gettext, ngettext};
 use pigoune_core::{Collection, CollectionId};
 
+use crate::context_menu::shown_as_typed;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DuplicateSkipping {
     Included,
@@ -39,7 +41,7 @@ pub fn menu_label(state: &DuplicateSkipping) -> String {
         DuplicateSkipping::Included => gettext("Leave Out of Duplicate Search"),
         DuplicateSkipping::Skipped => gettext("Include in Duplicate Search"),
         DuplicateSkipping::SkippedBy(parent) => {
-            gettext("Left Out Through “{name}”").replace("{name}", parent)
+            gettext("Left Out Through “{name}”").replace("{name}", &shown_as_typed(parent))
         }
     }
 }
@@ -281,6 +283,8 @@ mod tests {
         assert!(menu_label(&DuplicateSkipping::Skipped).starts_with("Include"));
         let inherited = menu_label(&DuplicateSkipping::SkippedBy("Logos".to_owned()));
         assert!(inherited.starts_with("Left Out Through") && inherited.contains("“Logos”"));
+        let typed = menu_label(&DuplicateSkipping::SkippedBy("logos_2026".to_owned()));
+        assert!(typed.contains("“logos__2026”"));
     }
 
     #[test]

@@ -12,6 +12,7 @@ use pigoune_core::AssetId;
 use crate::asset_object::PigouneAssetObject;
 use crate::asset_sort::{SortCriterion, SortedAsset};
 use crate::asset_tile::{PigouneAssetTile, favorite_badge_size};
+use crate::context_menu;
 use crate::drag_content;
 use crate::drag_files::{Cleared, DragFiles, Preparation};
 use crate::drag_icon;
@@ -1322,8 +1323,7 @@ impl PigouneAssetGrid {
         }
         let menu = &self.imp().context_menu;
         menu.set_menu_model(Some(&menu_model()));
-        menu.set_pointing_to(Some(pointing_to));
-        menu.popup();
+        context_menu::open_on(menu, pointing_to);
     }
 
     fn make_draggable(&self, tile: &PigouneAssetTile) {
