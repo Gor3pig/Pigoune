@@ -725,6 +725,21 @@ impl PigouneSidebarTagCloud {
             }
         ));
         pill.add_controller(click);
+        let long_press = gtk::GestureLongPress::builder()
+            .touch_only(true)
+            .propagation_phase(gtk::PropagationPhase::Capture)
+            .build();
+        long_press.connect_pressed(glib::clone!(
+            #[weak(rename_to = cloud)]
+            self,
+            #[weak]
+            pill,
+            move |gesture, _, _| {
+                gesture.set_state(gtk::EventSequenceState::Claimed);
+                cloud.show_menu(&pill, id);
+            }
+        ));
+        pill.add_controller(long_press);
         let keys = gtk::ShortcutController::new();
         keys.add_shortcut(gtk::Shortcut::new(
             gtk::ShortcutTrigger::parse_string(MENU_KEYS),

@@ -6,6 +6,7 @@ use gtk::prelude::*;
 use gtk::{gdk, gio, glib, graphene};
 use pigoune_core::annotations::LayerMove;
 
+use crate::asset_grid::MENU_KEYS;
 use crate::context_menu;
 use crate::held_modifiers::held;
 use crate::rename_click::{NameClick, starts_renaming};
@@ -130,23 +131,57 @@ pub struct LayersPanel {
     last_name_click: Cell<Option<NameClick>>,
 }
 
-pub fn menu_for(id: u32, state: RowState) -> gio::Menu {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MenuPlace {
+    List,
+    Image,
+}
+
+pub fn menu_for(id: u32, state: RowState, place: MenuPlace) -> gio::Menu {
     let target = id.to_variant();
     let item = |label: String, action: &str| {
         let item = gio::MenuItem::new(Some(&label), None);
         item.set_action_and_target_value(Some(action), Some(&target));
         item
     };
+    let with_key = |label: String, action: &str, key: &str| {
+        let item = item(label, action);
+        item.set_attribute_value("accel", Some(&key.to_variant()));
+        item
+    };
     let menu = gio::Menu::new();
     let first = gio::Menu::new();
-    first.append_item(&item(gettext("Rename"), "layer.rename"));
-    first.append_item(&item(gettext("Duplicate"), "layer.duplicate"));
+    first.append_item(&match place {
+        MenuPlace::List => with_key(gettext("Rename"), "layer.rename", "F2"),
+        MenuPlace::Image => item(gettext("Rename"), "layer.rename"),
+    });
+    first.append_item(&with_key(
+        gettext("Duplicate"),
+        "layer.duplicate",
+        "<Control><Shift>d",
+    ));
     menu.append_section(None, &first);
     let order = gio::Menu::new();
-    order.append_item(&item(gettext("Bring to Front"), "layer.front"));
-    order.append_item(&item(gettext("Bring Forward"), "layer.forward"));
-    order.append_item(&item(gettext("Send Backward"), "layer.backward"));
-    order.append_item(&item(gettext("Send to Back"), "layer.back"));
+    order.append_item(&with_key(
+        gettext("Bring to Front"),
+        "layer.front",
+        "<Control><Shift>bracketright",
+    ));
+    order.append_item(&with_key(
+        gettext("Bring Forward"),
+        "layer.forward",
+        "<Control>bracketright",
+    ));
+    order.append_item(&with_key(
+        gettext("Send Backward"),
+        "layer.backward",
+        "<Control>bracketleft",
+    ));
+    order.append_item(&with_key(
+        gettext("Send to Back"),
+        "layer.back",
+        "<Control><Shift>bracketleft",
+    ));
     menu.append_section(None, &order);
     let visibility = gio::Menu::new();
     if state.hidden {
@@ -161,7 +196,7 @@ pub fn menu_for(id: u32, state: RowState) -> gio::Menu {
     }
     menu.append_section(None, &visibility);
     let last = gio::Menu::new();
-    last.append_item(&item(gettext("Delete"), "layer.delete"));
+    last.append_item(&with_key(gettext("Delete"), "layer.delete", "Delete"));
     menu.append_section(None, &last);
     menu
 }
@@ -702,26 +737,55 @@ impl LayersPanel {
     }
 
     fn attach_menu(&self, row: &gtk::ListBoxRow, id: u32, state: RowState) {
-        let popover = gtk::PopoverMenu::from_model(Some(&menu_for(id, state)));
+        let popover = gtk::PopoverMenu::from_model(Some(&menu_for(id, state, MenuPlace::List)));
         popover.set_parent(row);
         let unparent = popover.clone();
         row.connect_destroy(move |_| unparent.unparent());
-        let click = gtk::GestureClick::new();
-        click.set_button(gdk::BUTTON_SECONDARY);
-        click.set_propagation_phase(gtk::PropagationPhase::Capture);
         let list = self.list.clone();
-        click.connect_pressed(glib::clone!(
+        let open = Rc::new(glib::clone!(
             #[weak]
             row,
-            move |gesture, _, x, y| {
-                gesture.set_state(gtk::EventSequenceState::Claimed);
+            move |x: i32, y: i32| {
                 if !row.is_selected() {
                     list.select_row(Some(&row));
                 }
-                context_menu::open_beside(&popover, whole_pixels(x), whole_pixels(y));
+                context_menu::open_beside(&popover, x, y);
+            }
+        ));
+        let click = gtk::GestureClick::new();
+        click.set_button(gdk::BUTTON_SECONDARY);
+        click.set_propagation_phase(gtk::PropagationPhase::Capture);
+        click.connect_pressed(glib::clone!(
+            #[strong]
+            open,
+            move |gesture, _, x, y| {
+                gesture.set_state(gtk::EventSequenceState::Claimed);
+                open(whole_pixels(x), whole_pixels(y));
             }
         ));
         row.add_controller(click);
+        let long_press = gtk::GestureLongPress::builder()
+            .touch_only(true)
+            .propagation_phase(gtk::PropagationPhase::Capture)
+            .build();
+        long_press.connect_pressed(glib::clone!(
+            #[strong]
+            open,
+            move |gesture, x, y| {
+                gesture.set_state(gtk::EventSequenceState::Claimed);
+                open(whole_pixels(x), whole_pixels(y));
+            }
+        ));
+        row.add_controller(long_press);
+        let keys = gtk::ShortcutController::new();
+        keys.add_shortcut(gtk::Shortcut::new(
+            gtk::ShortcutTrigger::parse_string(MENU_KEYS),
+            Some(gtk::CallbackAction::new(move |row, _| {
+                open(row.width() / 2, row.height() / 2);
+                glib::Propagation::Stop
+            })),
+        ));
+        row.add_controller(keys);
     }
 
     fn watch_name_clicks(
@@ -994,7 +1058,7 @@ pub mod tests {
 
     #[test]
     fn every_action_of_the_menu_is_one_the_editor_registers() {
-        let menu = menu_for(7, RowState::default());
+        let menu = menu_for(7, RowState::default(), MenuPlace::List);
         let mut seen = Vec::new();
         for section in 0..menu.n_items() {
             let Some(link) = menu.item_link(section, "section") else {
@@ -1017,8 +1081,39 @@ pub mod tests {
         assert_eq!(seen.len(), 9);
     }
 
+    fn key_shown_for(action: &str, place: MenuPlace) -> Option<String> {
+        let menu = menu_for(7, RowState::default(), place);
+        (0..menu.n_items())
+            .filter_map(|section| menu.item_link(section, "section"))
+            .find_map(|section| {
+                (0..section.n_items()).find_map(|item| {
+                    let value = |name| {
+                        section
+                            .item_attribute_value(item, name, None)
+                            .and_then(|value| value.get::<String>())
+                    };
+                    (value("action").as_deref() == Some(action)).then(|| value("accel"))
+                })
+            })
+            .flatten()
+    }
+
+    #[test]
+    fn the_menu_shows_only_the_keys_that_act_where_it_was_opened() {
+        let shown = |place| key_shown_for("layer.rename", place);
+        assert_eq!(shown(MenuPlace::List).as_deref(), Some("F2"));
+        assert_eq!(shown(MenuPlace::Image), None, "F2 edits the text there");
+        for place in [MenuPlace::List, MenuPlace::Image] {
+            assert_eq!(
+                key_shown_for("layer.delete", place).as_deref(),
+                Some("Delete")
+            );
+            assert_eq!(key_shown_for("layer.hide", place), None);
+        }
+    }
+
     fn actions_of(state: RowState) -> Vec<String> {
-        let menu = menu_for(3, state);
+        let menu = menu_for(3, state, MenuPlace::Image);
         let mut names = Vec::new();
         for section in 0..menu.n_items() {
             let Some(link) = menu.item_link(section, "section") else {

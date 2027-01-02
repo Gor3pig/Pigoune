@@ -761,6 +761,7 @@ impl PigouneAssetPreview {
         imp.context_menu.set_menu_model(Some(&context_menu_model(
             asset.favorite(),
             imp.actionable.get(),
+            imp.annotate_button.is_sensitive(),
         )));
         context_menu::open_beside(&imp.context_menu, inside.x() as i32, inside.y() as i32);
     }
@@ -1719,7 +1720,7 @@ fn shown_region(document: &AnnotationDocument, original: &gdk::Texture) -> Optio
     Some((region, inset))
 }
 
-fn context_menu_model(favorite: bool, editing: bool) -> gio::MenuModel {
+fn context_menu_model(favorite: bool, editing: bool, annotatable: bool) -> gio::MenuModel {
     let viewing = gio::Menu::new();
     viewing.append_item(&shortcuts::menu_item(
         &gettext("Open With…"),
@@ -1747,6 +1748,11 @@ fn context_menu_model(favorite: bool, editing: bool) -> gio::MenuModel {
     }
     let menu = gio::Menu::new();
     menu.append_section(None, &viewing);
+    if editing && annotatable {
+        let creating = gio::Menu::new();
+        creating.append_item(&shortcuts::menu_item(&gettext("Annotate…"), "win.annotate"));
+        menu.append_section(None, &creating);
+    }
     menu.append_section(None, &sharing);
     if editing {
         let organizing = gio::Menu::new();
@@ -1755,7 +1761,14 @@ fn context_menu_model(favorite: bool, editing: bool) -> gio::MenuModel {
         } else {
             gettext("Add to Favorites")
         };
-        organizing.append(Some(&favorite_label), Some("win.toggle-favorite"));
+        organizing.append_item(&shortcuts::menu_item(
+            &favorite_label,
+            "win.toggle-favorite",
+        ));
+        organizing.append_item(&shortcuts::menu_item(
+            &gettext("Add to a Collection…"),
+            "win.add-to-collection",
+        ));
         let discarding = gio::Menu::new();
         let trash = gio::MenuItem::new(Some(&gettext("Move to Trash")), Some("win.trash-selected"));
         trash.set_attribute_value("accel", Some(&"Delete".to_variant()));

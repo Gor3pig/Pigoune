@@ -66,7 +66,7 @@ Il y a cinq façons de faire entrer des éléments.
 |---|---|
 | **Menu d’importation** | Cliquez sur **+** en haut de la barre latérale, puis choisissez **Importer des fichiers…** ou **Importer un dossier…**. <kbd>Ctrl</kbd>+<kbd>I</kbd> ouvre directement **Importer des fichiers…**. |
 | **Glisser-déposer** | Glissez des fichiers ou des dossiers depuis Fichiers, le gestionnaire de fichiers de GNOME, sur la fenêtre, ou sur **Tout**, **Non classés** ou une collection de la barre latérale. |
-| **Copier-coller** | Copiez des fichiers dans Fichiers, ou une image (une capture d’écran, une image d’une page web), puis appuyez sur <kbd>Ctrl</kbd>+<kbd>V</kbd>. |
+| **Copier-coller** | Copiez des fichiers dans Fichiers, ou une image (une capture d’écran, une image d’une page web), puis appuyez sur <kbd>Ctrl</kbd>+<kbd>V</kbd> ou choisissez **Coller** dans le menu **+**. |
 | **Depuis une page web** | Glissez une image d’une page web sur la fenêtre, ou sur une collection de la barre latérale. |
 | **Ouvrir avec** | Dans Fichiers, faites un clic droit sur une ou plusieurs images, puis choisissez **Ouvrir avec Pigoune**. Elles entrent dans la bibliothèque, hors de toute collection, dans **Non classés**. |
 
@@ -151,10 +151,10 @@ Faites ensuite un clic droit dessus pour y créer une sous-collection, la renomm
 
 | Pour… | Faites ceci |
 |---|---|
-| **Déplacer** des éléments dans une collection | Glissez-les dessus depuis la grille, ou utilisez **Déplacer vers une collection…** dans le menu du clic droit, depuis **Tout**, **Non classés** ou une collection. |
+| **Déplacer** des éléments dans une collection | Glissez-les dessus depuis la grille, ou utilisez **Collections**, puis **Déplacer vers une collection…** dans le menu du clic droit, depuis **Tout**, **Non classés** ou une collection. |
 | **Ajouter** des éléments sans les retirer de leur place | Maintenez <kbd>Ctrl</kbd> pendant le glisser, ou utilisez **Ajouter à une collection…** dans le menu du clic droit. Les dernières collections utilisées viennent en tête, et taper un nouveau nom propose de créer la collection avec ces éléments dedans. |
-| **Retirer** des éléments de la collection affichée | Utilisez **Retirer de la collection « … »** dans le menu du clic droit, qui affiche le nom de la collection. |
-| **Retirer** des éléments de toutes les collections | Utilisez **Retirer de toutes les collections** dans le menu du clic droit, ou glissez-les sur **Non classés**. |
+| **Retirer** des éléments de la collection affichée | Utilisez **Collections**, puis **Retirer de la collection « … »** dans le menu du clic droit, qui affiche le nom de la collection. |
+| **Retirer** des éléments de toutes les collections | Utilisez **Collections**, puis **Retirer de toutes les collections** dans le menu du clic droit, ou glissez-les sur **Non classés**. |
 
 Un élément peut appartenir à plusieurs collections. Le retirer de l’une le garde dans la bibliothèque et dans ses autres collections.
 
@@ -172,7 +172,7 @@ Pendant le glisser, le pointeur indique ce que vous faites : une flèche simple
 1. Ouvrez une collection, puis choisissez **Ordre personnalisé** dans le menu du bouton de tri. L’ordre affiché sert de point de départ.
 2. Glissez les éléments à l’endroit voulu, dans la grille, la mosaïque ou la liste : un trait bleu montre où ils iront. Plusieurs éléments sélectionnés se déplacent ensemble.
 
-Sans la souris, utilisez **Avancer d’une place** et **Reculer d’une place** dans le menu du clic droit, ou <kbd>Alt</kbd>+<kbd>←</kbd> et <kbd>Alt</kbd>+<kbd>→</kbd>.
+Sans la souris, utilisez **Avancer d’une place** et **Reculer d’une place**, sous **Collections** dans le menu du clic droit, ou <kbd>Alt</kbd>+<kbd>←</kbd> et <kbd>Alt</kbd>+<kbd>→</kbd>.
 
 Chaque collection a son propre ordre, et les autres vues gardent le leur. Les nouveaux éléments vont à la fin. Choisir un autre tri met votre ordre de côté sans le perdre : choisissez de nouveau **Ordre personnalisé** pour le retrouver. Chaque déplacement peut être annulé.
 
@@ -231,7 +231,7 @@ La pastille de recherche et les messages nomment un tag avec son chemin complet,
 
 #### Réorganiser les tags
 
-Le clic droit sur un tag propose **Nouveau sous-tag…**, **Déplacer vers…**, **Fusionner dans…** et **Supprimer…**. Vous pouvez aussi glisser une pastille sur un autre tag, sur un niveau du chemin ou sur **Tags** pour la déplacer.
+Le clic droit sur un tag, ou un appui long sur un écran tactile, propose **Nouveau sous-tag…**, **Déplacer vers…**, **Fusionner dans…** et **Supprimer…**. Vous pouvez aussi glisser une pastille sur un autre tag, sur un niveau du chemin ou sur **Tags** pour la déplacer.
 
 Chaque changement s’annule. Quand vous supprimez un tag qui a des sous-tags, vous choisissez de les supprimer aussi ou de les remonter d’un niveau.
 
@@ -539,7 +539,7 @@ Appuyez sur <kbd>Espace</kbd> ou double-cliquez sur un élément pour ouvrir l�
 - L’étoile à côté du bouton de retour ajoute l’élément à vos favoris.
 - <kbd>Suppr</kbd> envoie l’élément à la corbeille, et l’aperçu passe au suivant.
 
-Un clic droit sur l’image propose **Ouvrir avec…**, **Afficher dans Fichiers**, **Copier**, **Exporter vers…**, **Convertir et exporter…**, **Cadrer et définir comme fond d’écran…**, **Ajouter aux favoris** et **Mettre à la corbeille**.
+Un clic droit sur l’image propose **Ouvrir avec…**, **Afficher dans Fichiers**, **Annoter…**, **Copier**, **Exporter vers…**, **Convertir et exporter…**, **Cadrer et définir comme fond d’écran…**, **Ajouter aux favoris**, **Ajouter à une collection…** et **Mettre à la corbeille**.
 
 #### Vérifier icônes et pixels
 
@@ -916,7 +916,7 @@ Chaque annotation est un calque. Le panneau **Calques** les liste de l’avant v
 | **Renommer** | Double-cliquez sur le nom, cliquez-y de nouveau après une pause sur le calque sélectionné, ou faites un clic droit sur la ligne. |
 | **Dupliquer, supprimer** | Utilisez les boutons au-dessus de la liste, ou faites un clic droit sur une ligne. |
 
-<kbd>Ctrl</kbd>+<kbd>]</kbd> et <kbd>Ctrl</kbd>+<kbd>[</kbd> changent aussi l’ordre, avec <kbd>Maj</kbd> pour passer tout devant ou tout derrière.
+<kbd>Ctrl</kbd>+<kbd>]</kbd> et <kbd>Ctrl</kbd>+<kbd>[</kbd> changent aussi l’ordre, avec <kbd>Maj</kbd> pour passer tout devant ou tout derrière. Un clic droit sur une ligne ou sur une annotation de l’image, un appui long sur une ligne ou la touche <kbd>Menu</kbd> réunissent toutes ces actions.
 
 Un calque masqué disparaît de l’éditeur et du résultat, mais n’est pas supprimé : vous pouvez le réafficher à tout moment.
 

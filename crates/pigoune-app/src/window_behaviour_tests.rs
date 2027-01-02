@@ -4749,6 +4749,82 @@ fn the_tag_shortcut_opens_the_panel_of_the_preview() {
     pump(SHORT);
 }
 
+fn labels_of(menu: &gtk::gio::MenuModel) -> Vec<Vec<String>> {
+    (0..menu.n_items())
+        .filter_map(|position| menu.item_link(position, "section"))
+        .map(|section| {
+            (0..section.n_items())
+                .filter_map(|item| section.item_attribute_value(item, "label", None))
+                .filter_map(|label| label.get::<String>())
+                .collect()
+        })
+        .collect()
+}
+
+fn collections_submenu(menu: &gtk::gio::MenuModel) -> Option<gtk::gio::MenuModel> {
+    (0..menu.n_items())
+        .filter_map(|position| menu.item_link(position, "section"))
+        .find_map(|section| {
+            (0..section.n_items()).find_map(|item| section.item_link(item, "submenu"))
+        })
+}
+
+fn the_menu_of_an_image_keeps_its_places_in_a_submenu() {
+    const FROM_ALL: &str = "Remove from All Collections";
+    let folder = Folder::new("image-menu");
+    let rig = rig();
+    let window = &rig.window;
+    window.show_library(library_with(&folder, "Menu", "logos_2026", &PICTURES));
+    window.present();
+    pump(SHORT);
+    let image = ids(window)[0];
+    let (logos, other) = {
+        let mut library = window.imp().library.borrow_mut();
+        let library = library.as_mut().expect("open");
+        let logos = library.visible_collections().expect("collections")[0].id;
+        let other = library.create_collection("Other", None).expect("created");
+        (logos, other)
+    };
+    window.go_to_view(AssetView::Collection(logos), Vec::new());
+    window.imp().asset_grid.select_assets(&[image]);
+    pump(LONG);
+
+    let menu = window.asset_menu();
+    let groups = labels_of(&menu);
+    assert_eq!(groups[0].len(), 3, "{groups:?}");
+    assert_eq!(
+        groups[1],
+        ["Annotate…", "Add a New Version…", "Find Similar…"]
+    );
+    assert_eq!(groups[3].last().map(String::as_str), Some("Collections"));
+    assert_eq!(groups[4], ["Move to Trash"]);
+    let places = collections_submenu(&menu).expect("a submenu");
+    assert_eq!(
+        labels_of(&places),
+        [[
+            "Move to a Collection…",
+            "Remove from the Collection “logos__2026”"
+        ]],
+        "removing from everywhere would do the same"
+    );
+
+    {
+        let mut library = window.imp().library.borrow_mut();
+        let library = library.as_mut().expect("open");
+        library
+            .apply_collection_command(&pigoune_core::CollectionCommand::AddAssets {
+                collection: other,
+                assets: vec![image],
+            })
+            .expect("added");
+    }
+    let places = collections_submenu(&window.asset_menu()).expect("a submenu");
+    assert_eq!(
+        labels_of(&places)[0].last().map(String::as_str),
+        Some(FROM_ALL)
+    );
+}
+
 fn clicks_at(dialog: &adw::Dialog, pressed: (f64, f64), released: (f64, f64)) {
     let click = controllers_of(dialog)
         .into_iter()
@@ -7933,7 +8009,7 @@ fn an_asset_just_tagged_leaves_a_smart_collection_of_untagged_ones() {
     assert!(!shown_ids(window).contains(&first));
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 225] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 226] = [
     (
         "the_unsaved_annotations_of_an_image_survive_a_crash",
         the_unsaved_annotations_of_an_image_survive_a_crash,
@@ -8586,6 +8662,10 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 225] = [
     (
         "the_tag_shortcut_opens_the_panel_of_the_preview",
         the_tag_shortcut_opens_the_panel_of_the_preview,
+    ),
+    (
+        "the_menu_of_an_image_keeps_its_places_in_a_submenu",
+        the_menu_of_an_image_keeps_its_places_in_a_submenu,
     ),
     (
         "a_click_outside_closes_the_choosers",

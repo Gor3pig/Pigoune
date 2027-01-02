@@ -3418,7 +3418,7 @@ impl PigouneWindow {
         if !paths.is_empty() {
             section.insert_submenu(
                 RECENT_LIBRARIES_POSITION,
-                Some(&gettext("_Recent Libraries")),
+                Some(&gettext("Recent _Libraries")),
                 &imp.recent_menu,
             );
         }
@@ -3948,14 +3948,6 @@ impl PigouneWindow {
                 &gettext("Show in Files"),
                 SHOW_IN_FILES_ACTION,
             ));
-            self.append_annotation_items(&viewing);
-            if !in_trash {
-                viewing.append_item(&menu_item(
-                    &gettext("Find Similar…"),
-                    FIND_SIMILAR_ACTION,
-                    None,
-                ));
-            }
         }
         let sharing = gio::Menu::new();
         sharing.append_item(&menu_item(
@@ -4013,7 +4005,10 @@ impl PigouneWindow {
             ADD_TO_COLLECTION_ACTION,
             shortcuts::current(ADD_TO_COLLECTION_ACTION).as_deref(),
         ));
-        self.append_collection_actions(&organizing, &selected);
+        let collections = self.collections_menu(&selected);
+        if collections.n_items() > 0 {
+            organizing.append_submenu(Some(&gettext("Collections")), &collections);
+        }
         let discarding = gio::Menu::new();
         discarding.append_item(&menu_item(
             &gettext("Move to Trash"),
@@ -4022,24 +4017,46 @@ impl PigouneWindow {
         ));
         let menu = gio::Menu::new();
         menu.append_section(None, &viewing);
+        if selected.len() == 1 {
+            menu.append_section(None, &self.creating_menu());
+        }
         menu.append_section(None, &sharing);
         menu.append_section(None, &organizing);
-        self.append_hand_moves(&menu);
         menu.append_section(None, &discarding);
         menu.upcast()
     }
 
-    fn append_collection_actions(&self, menu: &gio::Menu, selected: &[PigouneAssetObject]) {
+    fn creating_menu(&self) -> gio::Menu {
+        let menu = gio::Menu::new();
+        self.append_annotation_items(&menu);
+        menu.append_item(&menu_item(
+            &gettext("Add a New Version…"),
+            ADD_VERSION_ACTION,
+            None,
+        ));
+        menu.append_item(&menu_item(
+            &gettext("Find Similar…"),
+            FIND_SIMILAR_ACTION,
+            None,
+        ));
+        menu
+    }
+
+    fn collections_menu(&self, selected: &[PigouneAssetObject]) -> gio::Menu {
+        let classifying = gio::Menu::new();
         if self.offers_to_move_the_selected() {
-            menu.append_item(&menu_item(
+            classifying.append_item(&menu_item(
                 &gettext("Move to a Collection…"),
                 MOVE_TO_COLLECTION_ACTION,
                 shortcuts::current(MOVE_TO_COLLECTION_ACTION).as_deref(),
             ));
         }
-        if let AssetView::Collection(id) = self.displayed_view()
-            && self.directly_holds_any(id, selected)
-        {
+        let held = self.collections_holding(selected);
+        let shown = match self.displayed_view() {
+            AssetView::Collection(id) if held.contains(&id) => Some(id),
+            _ => None,
+        };
+        if let Some(id) = shown {
             let name = self.collection_name(id).unwrap_or_default();
             let item = gio::MenuItem::new(
                 Some(
@@ -4052,21 +4069,20 @@ impl PigouneWindow {
                 Some(REMOVE_FROM_COLLECTION_ACTION),
                 Some(&id.to_string().to_variant()),
             );
-            menu.append_item(&item);
+            classifying.append_item(&item);
         }
-        if self.holds_any_collection(selected) {
-            menu.append_item(&shortcuts::menu_item(
+        if held.iter().any(|id| Some(*id) != shown) {
+            classifying.append_item(&shortcuts::menu_item(
                 &gettext("Remove from All Collections"),
                 REMOVE_FROM_ALL_COLLECTIONS_ACTION,
             ));
         }
-        if selected.len() == 1 {
-            menu.append_item(&menu_item(
-                &gettext("Add a New Version…"),
-                ADD_VERSION_ACTION,
-                None,
-            ));
+        let menu = gio::Menu::new();
+        if classifying.n_items() > 0 {
+            menu.append_section(None, &classifying);
         }
+        self.append_hand_moves(&menu);
+        menu
     }
 
     fn show_selection(&self, selected: &[PigouneAssetObject]) {
@@ -6706,17 +6722,6 @@ impl PigouneWindow {
         }
     }
 
-    fn holds_any_collection(&self, selected: &[PigouneAssetObject]) -> bool {
-        let library = self.imp().library.borrow();
-        let Some(library) = library.as_ref() else {
-            return false;
-        };
-        let ids: Vec<AssetId> = selected.iter().map(PigouneAssetObject::id).collect();
-        library
-            .unclassify_command(&ids)
-            .is_ok_and(|command| command.is_some())
-    }
-
     fn unclassify_selected(&self) {
         if self.can_organize_selection() {
             self.drop_assets_on_unclassified(&self.targeted_ids());
@@ -6762,19 +6767,15 @@ impl PigouneWindow {
         }
     }
 
-    fn directly_holds_any(
-        &self,
-        collection: CollectionId,
-        selected: &[PigouneAssetObject],
-    ) -> bool {
-        let library = self.imp().library.borrow();
-        let Some(library) = library.as_ref() else {
-            return false;
-        };
+    fn collections_holding(&self, selected: &[PigouneAssetObject]) -> HashSet<CollectionId> {
         let ids: Vec<AssetId> = selected.iter().map(PigouneAssetObject::id).collect();
-        library
-            .collections_held_by(&ids)
-            .is_ok_and(|held| held.values().any(|held| held.contains(&collection)))
+        self.imp()
+            .library
+            .borrow()
+            .as_ref()
+            .and_then(|library| library.collections_held_by(&ids).ok())
+            .map(|held| held.into_values().flatten().collect())
+            .unwrap_or_default()
     }
 
     fn apply_collection_change(&self, command: &CollectionCommand, assets: &[AssetId]) -> bool {

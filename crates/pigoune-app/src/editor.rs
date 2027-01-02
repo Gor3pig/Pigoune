@@ -29,7 +29,9 @@ use crate::held_modifiers::held;
 use crate::image_conversion;
 use crate::item_draft::ItemDraft;
 use crate::layers_model;
-use crate::layers_panel::{self, BackdropState, LayerAction, LayerRow, LayersPanel, LayersView};
+use crate::layers_panel::{
+    self, BackdropState, LayerAction, LayerRow, LayersPanel, LayersView, MenuPlace,
+};
 use crate::mask_alert::{self, MaskChoice, Operation, Scope};
 use crate::new_picture::{self, NewPicture};
 use crate::pasted_content;
@@ -162,7 +164,7 @@ mod imp {
         #[template_child]
         pub sections_stack: TemplateChild<adw::ViewStack>,
         pub layers: RefCell<Option<Rc<LayersPanel>>>,
-        pub canvas_menu: RefCell<Option<gtk::PopoverMenu>>,
+        pub canvas_menu: std::cell::OnceCell<gtk::PopoverMenu>,
         pub chosen_position: Cell<Option<i32>>,
         pub divider_to_restore: Cell<bool>,
         pub last_refusal: Cell<Option<Instant>>,
@@ -1022,6 +1024,15 @@ impl PigouneEditor {
             move |_, _, x, y| editor.show_canvas_menu(x, y)
         ));
         imp.zoom_view.add_controller(menu);
+        let popover = imp
+            .canvas_menu
+            .get_or_init(|| gtk::PopoverMenu::builder().build());
+        popover.set_parent(&*imp.canvas_overlay);
+        imp.canvas_overlay.connect_destroy(glib::clone!(
+            #[weak]
+            popover,
+            move |_| popover.unparent()
+        ));
     }
 
     fn install_layer_actions(&self) {
@@ -1207,8 +1218,8 @@ impl PigouneEditor {
         let Some(top) = found.first().copied() else {
             return;
         };
+        self.layer_action(LayerAction::Select(top));
         let view = self.layers_view();
-        let menu = gio::Menu::new();
         let choices = gio::Menu::new();
         for id in &found {
             let Some(row) = view.rows.iter().find(|row| row.id == *id) else {
@@ -1218,28 +1229,25 @@ impl PigouneEditor {
             item.set_action_and_target_value(Some("layer.select"), Some(&id.to_variant()));
             choices.append_item(&item);
         }
-        if found.len() > 1 {
-            menu.append_section(Some(&gettext("Select")), &choices);
-        }
         let top_state = view
             .rows
             .iter()
             .find(|row| row.id == top)
             .map(LayerRow::state)
             .unwrap_or_default();
-        menu.append_section(None, &layers_panel::menu_for(top, top_state));
-        let previous = imp.canvas_menu.take();
-        if let Some(previous) = previous {
-            previous.unparent();
+        let menu = layers_panel::menu_for(top, top_state, MenuPlace::Image);
+        if found.len() > 1 {
+            menu.insert_section(0, Some(&gettext("Select")), &choices);
         }
-        let popover = gtk::PopoverMenu::from_model(Some(&menu));
-        popover.set_parent(&*imp.zoom_view);
+        let Some(popover) = imp.canvas_menu.get() else {
+            return;
+        };
+        popover.set_menu_model(Some(&menu));
         context_menu::open_beside(
-            &popover,
+            popover,
             rounded_margin(point_to_f32(x)),
             rounded_margin(point_to_f32(y)),
         );
-        imp.canvas_menu.replace(Some(popover));
     }
 
     fn setup_sections(&self) {

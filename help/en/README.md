@@ -66,7 +66,7 @@ There are five ways to bring assets in.
 |---|---|
 | **Import menu** | Click **+** at the top of the sidebar, then choose **Import Files…** or **Import Folder…**. <kbd>Ctrl</kbd>+<kbd>I</kbd> opens **Import Files…** directly. |
 | **Drag and drop** | Drag files or folders from Files, the GNOME file manager, onto the window, or onto **All**, **Unclassified** or a collection in the sidebar. |
-| **Copy and paste** | Copy files in Files, or an image (a screenshot, an image from a web page), then press <kbd>Ctrl</kbd>+<kbd>V</kbd>. |
+| **Copy and paste** | Copy files in Files, or an image (a screenshot, an image from a web page), then press <kbd>Ctrl</kbd>+<kbd>V</kbd> or choose **Paste** in the **+** menu. |
 | **From a web page** | Drag an image from a web page onto the window, or onto a collection in the sidebar. |
 | **Open With** | In Files, right-click one or more images, then choose **Open With Pigoune**. They join the library, outside any collection, in **Unclassified**. |
 
@@ -151,10 +151,10 @@ Then right-click it to create a sub-collection, rename it (<kbd>F2</kbd>), custo
 
 | To… | Do this |
 |---|---|
-| **Move** assets into a collection | Drag them onto it from the grid, or use **Move to a Collection…** in the right-click menu, from **All**, **Unclassified** or a collection. |
+| **Move** assets into a collection | Drag them onto it from the grid, or use **Collections**, then **Move to a Collection…** in the right-click menu, from **All**, **Unclassified** or a collection. |
 | **Add** them and keep them where they are | Hold <kbd>Ctrl</kbd> while dragging, or use **Add to a Collection…** in the right-click menu. The collections you used last come first, and typing a new name offers to create the collection with these assets in it. |
-| **Remove** them from the collection you are looking at | Use **Remove from the Collection “…”** in the right-click menu, which shows the name of the collection. |
-| **Remove** them from every collection | Use **Remove from All Collections** in the right-click menu, or drag them onto **Unclassified**. |
+| **Remove** them from the collection you are looking at | Use **Collections**, then **Remove from the Collection “…”** in the right-click menu, which shows the name of the collection. |
+| **Remove** them from every collection | Use **Collections**, then **Remove from All Collections** in the right-click menu, or drag them onto **Unclassified**. |
 
 An asset can belong to several collections. Removing it from one keeps it in the library and in its other collections.
 
@@ -172,7 +172,7 @@ While you drag, the pointer shows what you are doing: a plain arrow for a move, 
 1. Open a collection, then choose **Custom Order** in the menu of the sort button. The order on screen is kept as a starting point.
 2. Drag the assets where you want them, in the grid, the mosaic or the list: a blue line shows where they will go. Several selected assets move together.
 
-Without the mouse, use **Move Earlier** and **Move Later** in the right-click menu, or <kbd>Alt</kbd>+<kbd>←</kbd> and <kbd>Alt</kbd>+<kbd>→</kbd>.
+Without the mouse, use **Move Earlier** and **Move Later**, under **Collections** in the right-click menu, or <kbd>Alt</kbd>+<kbd>←</kbd> and <kbd>Alt</kbd>+<kbd>→</kbd>.
 
 Each collection has its own order, and the other views keep theirs. New assets go to the end. Choosing another sort puts your order aside without losing it: choose **Custom Order** again to return to it. Every move can be undone.
 
@@ -231,7 +231,7 @@ The search label and the messages name a tag with its full path, for example *su
 
 #### Reorganize tags
 
-Right-click a tag for **New Sub-tag…**, **Move to…**, **Merge into…** and **Delete…**. You can also drag a pill onto another tag, onto a level of the path, or onto **Tags** to move it.
+Right-click a tag, or press and hold it on a touch screen, for **New Sub-tag…**, **Move to…**, **Merge into…** and **Delete…**. You can also drag a pill onto another tag, onto a level of the path, or onto **Tags** to move it.
 
 Every change can be undone. When you delete a tag that has sub-tags, you choose to delete them too or to move them up one level.
 
@@ -539,7 +539,7 @@ Press <kbd>Space</kbd> or double-click an asset to open the detailed preview. A 
 - The star next to the back button adds the asset to your favorites.
 - <kbd>Delete</kbd> moves the asset to the trash, and the preview moves on to the next one.
 
-A right-click on the image offers **Open With…**, **Show in Files**, **Copy**, **Export To…**, **Convert and Export…**, **Frame and Set as Wallpaper…**, **Add to Favorites** and **Move to Trash**.
+A right-click on the image offers **Open With…**, **Show in Files**, **Annotate…**, **Copy**, **Export To…**, **Convert and Export…**, **Frame and Set as Wallpaper…**, **Add to Favorites**, **Add to a Collection…** and **Move to Trash**.
 
 #### Check icons and pixels
 
@@ -916,7 +916,7 @@ Every annotation is a layer. The **Layers** panel lists them from front to back.
 | **Rename** | Double-click the name, click it again after a pause on the selected layer, or right-click the row. |
 | **Duplicate, delete** | Use the buttons above the list, or right-click a row. |
 
-<kbd>Ctrl</kbd>+<kbd>]</kbd> and <kbd>Ctrl</kbd>+<kbd>[</kbd> change the order too. Add <kbd>Shift</kbd> to send the layer all the way to the front or to the back.
+<kbd>Ctrl</kbd>+<kbd>]</kbd> and <kbd>Ctrl</kbd>+<kbd>[</kbd> change the order too. Add <kbd>Shift</kbd> to send the layer all the way to the front or to the back. A right-click on a row or on an annotation of the image, a long press on a row, or the <kbd>Menu</kbd> key gathers all these actions.
 
 A hidden layer disappears from the editor and from the result, but it is not deleted: you can show it again at any time.
 
