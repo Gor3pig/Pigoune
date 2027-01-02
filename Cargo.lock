@@ -1788,7 +1788,7 @@ checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
 
 [[package]]
 name = "pigoune-app"
-version = "4.5.0"
+version = "4.5.1"
 dependencies = [
  "async-channel",
  "gettext-rs",
@@ -1802,7 +1802,7 @@ dependencies = [
 
 [[package]]
 name = "pigoune-core"
-version = "4.5.0"
+version = "4.5.1"
 dependencies = [
  "blake3",
  "imagesize",
