@@ -1208,6 +1208,13 @@ impl PigouneEditor {
         }
     }
 
+    fn aim_the_menu_at(&self, id: u32) {
+        let gathered = self.imp().drawing.borrow().session.selection();
+        if !gathered.contains(&id) {
+            self.layer_action(LayerAction::Select(id));
+        }
+    }
+
     fn show_canvas_menu(&self, x: f64, y: f64) {
         let imp = self.imp();
         if imp.text_edit.get().is_some() || self.is_cropping() {
@@ -1218,7 +1225,7 @@ impl PigouneEditor {
         let Some(top) = found.first().copied() else {
             return;
         };
-        self.layer_action(LayerAction::Select(top));
+        self.aim_the_menu_at(top);
         let view = self.layers_view();
         let choices = gio::Menu::new();
         for id in &found {
@@ -1235,6 +1242,10 @@ impl PigouneEditor {
             .find(|row| row.id == top)
             .map(LayerRow::state)
             .unwrap_or_default();
+        let top_state = layers_panel::RowState {
+            grouped: view.gathered.len() > 1,
+            ..top_state
+        };
         let menu = layers_panel::menu_for(top, top_state, MenuPlace::Image);
         if found.len() > 1 {
             menu.insert_section(0, Some(&gettext("Select")), &choices);

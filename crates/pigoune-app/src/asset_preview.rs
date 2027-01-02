@@ -761,7 +761,7 @@ impl PigouneAssetPreview {
         imp.context_menu.set_menu_model(Some(&context_menu_model(
             asset.favorite(),
             imp.actionable.get(),
-            imp.annotate_button.is_sensitive(),
+            !asset.asset().is_animated,
         )));
         context_menu::open_beside(&imp.context_menu, inside.x() as i32, inside.y() as i32);
     }

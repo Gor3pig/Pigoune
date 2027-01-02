@@ -3846,6 +3846,7 @@ impl PigouneWindow {
         }
         let waiting = Rc::new(RefCell::new(None::<glib::SignalHandlerId>));
         let action = RefCell::new(Some(action));
+        let asked_in_the_preview = self.is_previewing();
         let shown = details.connect_map(glib::clone!(
             #[weak(rename_to = window)]
             self,
@@ -3855,7 +3856,9 @@ impl PigouneWindow {
                 if let Some(handler) = waiting.take() {
                     details.disconnect(handler);
                 }
-                if let Some(action) = action.take() {
+                if let Some(action) = action.take()
+                    && window.is_previewing() == asked_in_the_preview
+                {
                     window.once_the_details_are_in_place(action);
                 }
             }

@@ -12,6 +12,7 @@ use crate::held_modifiers::held;
 use crate::rename_click::{NameClick, starts_renaming};
 use crate::shown_name;
 
+const HANDLE_MARGIN: f64 = 6.0;
 const HANDLE_ICON: &str = "list-drag-handle-symbolic";
 const IMAGE_ICON: &str = "image-x-generic-symbolic";
 const CROP_ICON: &str = "crop-symbolic";
@@ -70,6 +71,7 @@ pub struct LayerRow {
 pub struct RowState {
     pub hidden: bool,
     pub locked: bool,
+    pub grouped: bool,
 }
 
 impl LayerRow {
@@ -78,6 +80,7 @@ impl LayerRow {
         RowState {
             hidden: self.hidden,
             locked: self.locked,
+            grouped: false,
         }
     }
 }
@@ -146,7 +149,9 @@ pub fn menu_for(id: u32, state: RowState, place: MenuPlace) -> gio::Menu {
     };
     let with_key = |label: String, action: &str, key: &str| {
         let item = item(label, action);
-        item.set_attribute_value("accel", Some(&key.to_variant()));
+        if !state.locked && !state.grouped {
+            item.set_attribute_value("accel", Some(&key.to_variant()));
+        }
         item
     };
     let menu = gio::Menu::new();
@@ -199,6 +204,22 @@ pub fn menu_for(id: u32, state: RowState, place: MenuPlace) -> gio::Menu {
     last.append_item(&with_key(gettext("Delete"), "layer.delete", "Delete"));
     menu.append_section(None, &last);
     menu
+}
+
+fn reaches_as_far_as(handle: &gtk::Image, row: &gtk::ListBoxRow, x: f64) -> bool {
+    handle.compute_bounds(row).is_some_and(|bounds| {
+        let (start, end) = (
+            f64::from(bounds.x()),
+            f64::from(bounds.x() + bounds.width()),
+        );
+        (start - HANDLE_MARGIN..=end + HANDLE_MARGIN).contains(&x)
+    })
+}
+
+fn has_a_group(list: &gtk::ListBox) -> bool {
+    let gathered = std::iter::successors(list.first_child(), gtk::Widget::next_sibling)
+        .filter(|row| row.has_css_class("layer-gathered"));
+    gathered.take(2).count() > 1
 }
 
 impl LayersPanel {
@@ -660,7 +681,7 @@ impl LayersPanel {
         row.set_child(Some(&content));
         self.labels.borrow_mut().push((layer.id, label.clone()));
         self.watch_renaming(&label, layer);
-        self.attach_menu(&row, layer.id, layer.state());
+        self.attach_menu(&row, &handle, layer.id, layer.state());
         if movable && !layer.hidden {
             self.gather_with_control(&row, layer.id);
         }
@@ -736,8 +757,8 @@ impl LayersPanel {
         });
     }
 
-    fn attach_menu(&self, row: &gtk::ListBoxRow, id: u32, state: RowState) {
-        let popover = gtk::PopoverMenu::from_model(Some(&menu_for(id, state, MenuPlace::List)));
+    fn attach_menu(&self, row: &gtk::ListBoxRow, handle: &gtk::Image, id: u32, state: RowState) {
+        let popover = gtk::PopoverMenu::from_model(None::<&gio::MenuModel>);
         popover.set_parent(row);
         let unparent = popover.clone();
         row.connect_destroy(move |_| unparent.unparent());
@@ -746,9 +767,12 @@ impl LayersPanel {
             #[weak]
             row,
             move |x: i32, y: i32| {
+                let grouped = row.is_selected() && has_a_group(&list);
                 if !row.is_selected() {
                     list.select_row(Some(&row));
                 }
+                let state = RowState { grouped, ..state };
+                popover.set_menu_model(Some(&menu_for(id, state, MenuPlace::List)));
                 context_menu::open_beside(&popover, x, y);
             }
         ));
@@ -771,7 +795,15 @@ impl LayersPanel {
         long_press.connect_pressed(glib::clone!(
             #[strong]
             open,
+            #[weak]
+            row,
+            #[weak]
+            handle,
             move |gesture, x, y| {
+                if !state.locked && reaches_as_far_as(&handle, &row, x) {
+                    gesture.set_state(gtk::EventSequenceState::Denied);
+                    return;
+                }
                 gesture.set_state(gtk::EventSequenceState::Claimed);
                 open(whole_pixels(x), whole_pixels(y));
             }
@@ -1082,7 +1114,11 @@ pub mod tests {
     }
 
     fn key_shown_for(action: &str, place: MenuPlace) -> Option<String> {
-        let menu = menu_for(7, RowState::default(), place);
+        key_shown_in(RowState::default(), action, place)
+    }
+
+    fn key_shown_in(state: RowState, action: &str, place: MenuPlace) -> Option<String> {
+        let menu = menu_for(7, state, place);
         (0..menu.n_items())
             .filter_map(|section| menu.item_link(section, "section"))
             .find_map(|section| {
@@ -1112,6 +1148,23 @@ pub mod tests {
         }
     }
 
+    #[test]
+    fn no_key_is_shown_when_it_would_not_do_the_same_as_the_entry() {
+        let locked = RowState {
+            locked: true,
+            ..RowState::default()
+        };
+        let grouped = RowState {
+            grouped: true,
+            ..RowState::default()
+        };
+        for state in [locked, grouped] {
+            for action in ["layer.delete", "layer.duplicate", "layer.front"] {
+                assert_eq!(key_shown_in(state, action, MenuPlace::List), None);
+            }
+        }
+    }
+
     fn actions_of(state: RowState) -> Vec<String> {
         let menu = menu_for(3, state, MenuPlace::Image);
         let mut names = Vec::new();
@@ -1138,6 +1191,7 @@ pub mod tests {
         let frozen = actions_of(RowState {
             hidden: true,
             locked: true,
+            grouped: false,
         });
         assert!(frozen.contains(&"show".to_owned()) && frozen.contains(&"unlock".to_owned()));
         assert!(!frozen.contains(&"hide".to_owned()) && !frozen.contains(&"lock".to_owned()));

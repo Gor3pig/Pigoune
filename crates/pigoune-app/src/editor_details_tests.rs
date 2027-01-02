@@ -127,6 +127,33 @@ pub fn every_detail_test() {
     a_resumed_background_is_offered_again();
     the_row_of_the_backdrop_keeps_the_focus_once_it_is_added();
     the_focus_stays_on_the_eye_of_the_same_layer();
+    the_menu_of_an_annotation_keeps_the_group_it_belongs_to();
+}
+
+fn the_menu_of_an_annotation_keeps_the_group_it_belongs_to() {
+    let (window, editor) = shown(document(vec![
+        shape(&RECTANGLE, 10.0),
+        shape(&RECTANGLE, 30.0),
+        shape(&RECTANGLE, 50.0),
+    ]));
+    let ids: Vec<u32> = editor
+        .imp()
+        .drawing
+        .borrow()
+        .session
+        .document()
+        .objects
+        .iter()
+        .map(|object| object.id)
+        .collect();
+    let chosen = || editor.imp().drawing.borrow().session.selection();
+    editor.layer_action(LayerAction::Select(ids[0]));
+    editor.layer_action(LayerAction::Gather(ids[1]));
+    editor.aim_the_menu_at(ids[0]);
+    assert_eq!(chosen().len(), 2, "the group is kept");
+    editor.aim_the_menu_at(ids[2]);
+    assert_eq!(chosen(), [ids[2]], "another annotation is chosen alone");
+    window.destroy();
 }
 
 fn a_long_layer_name_is_shortened_and_leaves_the_panel_as_wide() {

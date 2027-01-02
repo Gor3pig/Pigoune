@@ -154,7 +154,7 @@ Then right-click it to create a sub-collection, rename it (<kbd>F2</kbd>), custo
 | **Move** assets into a collection | Drag them onto it from the grid, or use **Collections**, then **Move to a Collection…** in the right-click menu, from **All**, **Unclassified** or a collection. |
 | **Add** them and keep them where they are | Hold <kbd>Ctrl</kbd> while dragging, or use **Add to a Collection…** in the right-click menu. The collections you used last come first, and typing a new name offers to create the collection with these assets in it. |
 | **Remove** them from the collection you are looking at | Use **Collections**, then **Remove from the Collection “…”** in the right-click menu, which shows the name of the collection. |
-| **Remove** them from every collection | Use **Collections**, then **Remove from All Collections** in the right-click menu, or drag them onto **Unclassified**. |
+| **Remove** them from every collection | Use **Collections**, then **Remove from All Collections** in the right-click menu, or drag them onto **Unclassified**. If the collection on screen is their only one, the menu only offers **Remove from the Collection “…”**. |
 
 An asset can belong to several collections. Removing it from one keeps it in the library and in its other collections.
 
@@ -231,7 +231,7 @@ The search label and the messages name a tag with its full path, for example *su
 
 #### Reorganize tags
 
-Right-click a tag, or press and hold it on a touch screen, for **New Sub-tag…**, **Move to…**, **Merge into…** and **Delete…**. You can also drag a pill onto another tag, onto a level of the path, or onto **Tags** to move it.
+Right-click a tag, or press and hold it on a touch screen, for **New Sub-tag…**, **Rename…**, **Move to…**, **Merge into…** and **Delete…**. You can also drag a pill onto another tag, onto a level of the path, or onto **Tags** to move it.
 
 Every change can be undone. When you delete a tag that has sub-tags, you choose to delete them too or to move them up one level.
 
@@ -432,7 +432,7 @@ Pigoune does not need to be open. It searches the library it opens at startup, t
 
 ### Go to a collection or a tag
 
-Click the target at the top of the sidebar, next to the main menu, or press <kbd>Ctrl</kbd>+<kbd>G</kbd>. Type a few letters of a name, then press <kbd>Enter</kbd>: Pigoune opens that collection, smart collection or tag without searching for it in the sidebar. Type **#** first to see only the tags. Smart collections and tags that you hide in [Preferences](#sidebar-options) are not offered. Under each name, a small gray line tells where it is kept. To close the window without choosing anything, click outside it or press <kbd>Esc</kbd>.
+Click the target at the top of the sidebar, next to the main menu, or press <kbd>Ctrl</kbd>+<kbd>G</kbd>. Type a few letters of a name, then press <kbd>Enter</kbd>: Pigoune opens that collection, smart collection or tag without searching for it in the sidebar. Type **#** first to see only the tags. Smart collections and tags that you hide in [Preferences](#sidebar-options) are not offered. When a collection or a tag is inside another one, a small gray line under its name tells where. To close the window without choosing anything, click outside it or press <kbd>Esc</kbd>.
 
 ### Find where an asset is stored
 
@@ -916,7 +916,7 @@ Every annotation is a layer. The **Layers** panel lists them from front to back.
 | **Rename** | Double-click the name, click it again after a pause on the selected layer, or right-click the row. |
 | **Duplicate, delete** | Use the buttons above the list, or right-click a row. |
 
-<kbd>Ctrl</kbd>+<kbd>]</kbd> and <kbd>Ctrl</kbd>+<kbd>[</kbd> change the order too. Add <kbd>Shift</kbd> to send the layer all the way to the front or to the back. A right-click on a row or on an annotation of the image, a long press on a row, or the <kbd>Menu</kbd> key gathers all these actions.
+<kbd>Ctrl</kbd>+<kbd>]</kbd> and <kbd>Ctrl</kbd>+<kbd>[</kbd> change the order too. Add <kbd>Shift</kbd> to send the layer all the way to the front or to the back. All these actions are also in the right-click menu, on a row or on an annotation of the image. On a row, a long press or the <kbd>Menu</kbd> key opens the same menu.
 
 A hidden layer disappears from the editor and from the result, but it is not deleted: you can show it again at any time.
 

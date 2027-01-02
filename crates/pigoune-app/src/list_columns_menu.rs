@@ -218,9 +218,7 @@ impl HeaderKeys<'_> {
         };
         show_current_state(self.list, self.actions);
         self.opened_from.replace(Some(title.downgrade()));
-        self.popover
-            .set_pointing_to(Some(&bounds_as_rectangle(&bounds)));
-        self.popover.popup();
+        context_menu::open_on(self.popover, &bounds_as_rectangle(&bounds));
         true
     }
 }

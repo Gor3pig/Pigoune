@@ -154,7 +154,7 @@ Faites ensuite un clic droit dessus pour y créer une sous-collection, la renomm
 | **Déplacer** des éléments dans une collection | Glissez-les dessus depuis la grille, ou utilisez **Collections**, puis **Déplacer vers une collection…** dans le menu du clic droit, depuis **Tout**, **Non classés** ou une collection. |
 | **Ajouter** des éléments sans les retirer de leur place | Maintenez <kbd>Ctrl</kbd> pendant le glisser, ou utilisez **Ajouter à une collection…** dans le menu du clic droit. Les dernières collections utilisées viennent en tête, et taper un nouveau nom propose de créer la collection avec ces éléments dedans. |
 | **Retirer** des éléments de la collection affichée | Utilisez **Collections**, puis **Retirer de la collection « … »** dans le menu du clic droit, qui affiche le nom de la collection. |
-| **Retirer** des éléments de toutes les collections | Utilisez **Collections**, puis **Retirer de toutes les collections** dans le menu du clic droit, ou glissez-les sur **Non classés**. |
+| **Retirer** des éléments de toutes les collections | Utilisez **Collections**, puis **Retirer de toutes les collections** dans le menu du clic droit, ou glissez-les sur **Non classés**. Si la collection affichée est leur seule collection, le menu ne propose que **Retirer de la collection « … »**. |
 
 Un élément peut appartenir à plusieurs collections. Le retirer de l’une le garde dans la bibliothèque et dans ses autres collections.
 
@@ -231,7 +231,7 @@ La pastille de recherche et les messages nomment un tag avec son chemin complet,
 
 #### Réorganiser les tags
 
-Le clic droit sur un tag, ou un appui long sur un écran tactile, propose **Nouveau sous-tag…**, **Déplacer vers…**, **Fusionner dans…** et **Supprimer…**. Vous pouvez aussi glisser une pastille sur un autre tag, sur un niveau du chemin ou sur **Tags** pour la déplacer.
+Le clic droit sur un tag, ou un appui long sur un écran tactile, propose **Nouveau sous-tag…**, **Renommer…**, **Déplacer vers…**, **Fusionner dans…** et **Supprimer…**. Vous pouvez aussi glisser une pastille sur un autre tag, sur un niveau du chemin ou sur **Tags** pour la déplacer.
 
 Chaque changement s’annule. Quand vous supprimez un tag qui a des sous-tags, vous choisissez de les supprimer aussi ou de les remonter d’un niveau.
 
@@ -432,7 +432,7 @@ Pigoune n’a pas besoin d’être ouvert. Il cherche dans la bibliothèque qu�
 
 ### Aller à une collection ou à un tag
 
-Cliquez sur la cible en haut de la barre latérale, à côté du menu principal, ou appuyez sur <kbd>Ctrl</kbd>+<kbd>G</kbd>. Tapez quelques lettres d’un nom, puis appuyez sur <kbd>Entrée</kbd> : Pigoune ouvre cette collection, cette collection dynamique ou ce tag, sans avoir à le chercher dans la barre latérale. Tapez d’abord **#** pour ne voir que les tags. Les collections dynamiques et les tags que vous masquez dans les [Préférences](#options-de-la-barre-latérale) ne sont pas proposés. Sous chaque nom, une petite ligne grise indique où il est rangé. Pour fermer la fenêtre sans rien choisir, cliquez en dehors ou appuyez sur <kbd>Échap</kbd>.
+Cliquez sur la cible en haut de la barre latérale, à côté du menu principal, ou appuyez sur <kbd>Ctrl</kbd>+<kbd>G</kbd>. Tapez quelques lettres d’un nom, puis appuyez sur <kbd>Entrée</kbd> : Pigoune ouvre cette collection, cette collection dynamique ou ce tag, sans avoir à le chercher dans la barre latérale. Tapez d’abord **#** pour ne voir que les tags. Les collections dynamiques et les tags que vous masquez dans les [Préférences](#options-de-la-barre-latérale) ne sont pas proposés. Quand une collection ou un tag est rangé dans un autre, une petite ligne grise sous son nom indique où. Pour fermer la fenêtre sans rien choisir, cliquez en dehors ou appuyez sur <kbd>Échap</kbd>.
 
 ### Savoir où est rangé un élément
 
@@ -916,7 +916,7 @@ Chaque annotation est un calque. Le panneau **Calques** les liste de l’avant v
 | **Renommer** | Double-cliquez sur le nom, cliquez-y de nouveau après une pause sur le calque sélectionné, ou faites un clic droit sur la ligne. |
 | **Dupliquer, supprimer** | Utilisez les boutons au-dessus de la liste, ou faites un clic droit sur une ligne. |
 
-<kbd>Ctrl</kbd>+<kbd>]</kbd> et <kbd>Ctrl</kbd>+<kbd>[</kbd> changent aussi l’ordre, avec <kbd>Maj</kbd> pour passer tout devant ou tout derrière. Un clic droit sur une ligne ou sur une annotation de l’image, un appui long sur une ligne ou la touche <kbd>Menu</kbd> réunissent toutes ces actions.
+<kbd>Ctrl</kbd>+<kbd>]</kbd> et <kbd>Ctrl</kbd>+<kbd>[</kbd> changent aussi l’ordre, avec <kbd>Maj</kbd> pour passer tout devant ou tout derrière. Toutes ces actions sont aussi dans le menu du clic droit, sur une ligne ou sur une annotation de l’image. Sur une ligne, un appui long ou la touche <kbd>Menu</kbd> ouvrent ce même menu.
 
 Un calque masqué disparaît de l’éditeur et du résultat, mais n’est pas supprimé : vous pouvez le réafficher à tout moment.
 
