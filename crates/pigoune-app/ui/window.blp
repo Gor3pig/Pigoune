@@ -201,6 +201,10 @@ template $PigouneWindow: Adw.ApplicationWindow {
                   Adw.HeaderBar {
                     title-widget: Adw.WindowTitle window_title {
                       title: "Pigoune";
+
+                      styles [
+                        "library-name",
+                      ]
                     };
 
                     [start]
@@ -243,6 +247,18 @@ template $PigouneWindow: Adw.ApplicationWindow {
                       icon-name: "open-menu-symbolic";
                       tooltip-text: _("Main Menu");
                       menu-model: primary_menu;
+                    }
+
+                    [end]
+                    Button go_to_button {
+                      icon-name: "find-location-symbolic";
+                      action-name: "win.go-to";
+                      focus-on-click: false;
+                      has-tooltip: true;
+
+                      accessibility {
+                        label: _("Go To");
+                      }
                     }
                   }
 

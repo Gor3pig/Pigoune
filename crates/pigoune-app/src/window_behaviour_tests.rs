@@ -7218,6 +7218,55 @@ fn a_collection_or_a_tag_is_reached_by_its_name() {
     assert!(matches!(go_to("#voyage"), AssetView::Tag(_)));
 }
 
+fn the_button_of_the_header_offers_the_places() {
+    let folder = Folder::new("go-to-button");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.set_default_size(700, 700);
+    window.present();
+    let split = window.imp().sidebar_split.get();
+    pump_until(|| split.is_collapsed());
+    {
+        let mut library = window.imp().library.borrow_mut();
+        let library = library.as_mut().expect("open");
+        library.create_collection("Voyages", None).expect("created");
+    }
+    split.set_show_sidebar(true);
+    let button = window.imp().go_to_button.get();
+    pump_until(|| button.is_mapped());
+    button.emit_clicked();
+    pump_until(|| window.visible_dialog().is_some());
+    let dialog = window.visible_dialog().expect("the places are offered");
+    let search = first_of::<gtk::SearchEntry>(&dialog).expect("a search");
+    search.set_text("voyages");
+    search.emit_by_name::<()>("activate", &[]);
+    pump_until(|| window.visible_dialog().is_none() && !split.shows_sidebar());
+    assert!(matches!(
+        window.imp().current_view.get(),
+        AssetView::Collection(_)
+    ));
+    assert!(!split.shows_sidebar(), "the sidebar still hides the images");
+}
+
+fn a_long_name_of_library_is_told_on_hover() {
+    let folder = Folder::new("long-library-name");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.set_default_size(1500, 900);
+    window.present();
+    let title = window.imp().window_title.get();
+    title.set_title("Art");
+    pump_until(|| title.width() > 0);
+    pump(SHORT);
+    assert!(
+        !crate::shown_name::is_cut_in_the_header(&title),
+        "a short name is whole"
+    );
+    title.set_title("A library whose name is far too long for the sidebar");
+    pump_until(|| crate::shown_name::is_cut_in_the_header(&title));
+    assert!(crate::shown_name::is_cut_in_the_header(&title));
+}
+
 fn enter_goes_from_the_search_to_the_first_result() {
     let folder = Folder::new("search-enter");
     let rig = opened(&folder);
@@ -8009,7 +8058,7 @@ fn an_asset_just_tagged_leaves_a_smart_collection_of_untagged_ones() {
     assert!(!shown_ids(window).contains(&first));
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 226] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 228] = [
     (
         "the_unsaved_annotations_of_an_image_survive_a_crash",
         the_unsaved_annotations_of_an_image_survive_a_crash,
@@ -8846,6 +8895,14 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 226] = [
     (
         "a_collection_or_a_tag_is_reached_by_its_name",
         a_collection_or_a_tag_is_reached_by_its_name,
+    ),
+    (
+        "the_button_of_the_header_offers_the_places",
+        the_button_of_the_header_offers_the_places,
+    ),
+    (
+        "a_long_name_of_library_is_told_on_hover",
+        a_long_name_of_library_is_told_on_hover,
     ),
     (
         "enter_goes_from_the_search_to_the_first_result",

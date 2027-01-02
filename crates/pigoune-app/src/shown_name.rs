@@ -21,3 +21,24 @@ pub fn shorten(name: &gtk::EditableLabel) {
 pub fn is_shortened(name: &gtk::EditableLabel) -> bool {
     !name.is_editing() && of(name).is_some_and(|label| label.layout().is_ellipsized())
 }
+
+pub fn is_cut_in_the_header(header: &adw::WindowTitle) -> bool {
+    label_showing(header.upcast_ref(), &header.title())
+        .is_some_and(|label| label.layout().is_ellipsized())
+}
+
+fn label_showing(inside: &gtk::Widget, text: &str) -> Option<gtk::Label> {
+    if let Some(label) = inside.downcast_ref::<gtk::Label>()
+        && label.label() == text
+    {
+        return Some(label.clone());
+    }
+    let mut child = inside.first_child();
+    while let Some(widget) = child {
+        if let Some(found) = label_showing(&widget, text) {
+            return Some(found);
+        }
+        child = widget.next_sibling();
+    }
+    None
+}

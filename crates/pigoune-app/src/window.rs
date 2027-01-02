@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::future::Future;
@@ -97,6 +97,7 @@ use crate::screenshot::Shot;
 use crate::search_provider::Reveal;
 use crate::settings;
 use crate::shortcuts;
+use crate::shown_name;
 use crate::shown_thumbnail::{self, ShownThumbnail};
 use crate::sidebar::{FoldedSections, HoveredDrop, SidebarContent};
 use crate::sidebar_item::SidebarEntry;
@@ -164,6 +165,7 @@ const ADD_TAG_ACTION: &str = "win.add-tag";
 const ADD_TO_COLLECTION_ACTION: &str = "win.add-to-collection";
 const MOVE_TO_COLLECTION_ACTION: &str = "win.move-to-collection";
 const GO_TO_ACTION: &str = "win.go-to";
+const MOST_FRAMES_OF_A_PANEL: u32 = 120;
 const NEXT_BACKGROUND_ACTION: &str = "win.next-background";
 const REMOVE_FROM_COLLECTION_ACTION: &str = "win.remove-from-collection";
 const REMOVE_FROM_ALL_COLLECTIONS_ACTION: &str = "win.remove-from-all-collections";
@@ -395,6 +397,8 @@ mod imp {
         pub primary_menu: TemplateChild<gio::Menu>,
         #[template_child]
         pub library_menu_button: TemplateChild<gtk::MenuButton>,
+        #[template_child]
+        pub go_to_button: TemplateChild<gtk::Button>,
         #[template_child]
         pub welcome_menu_button: TemplateChild<gtk::MenuButton>,
         #[template_child]
@@ -856,6 +860,7 @@ mod imp {
             self.obj().watch_for_updates();
             self.obj().follow_screen();
             self.obj().connect_history_buttons();
+            self.obj().describe_the_header_on_hover();
             self.obj().install_theme_selectors();
             crate::default_answer::hold_the_keyboard(&*self.obj());
             self.obj().take_the_keyboard_back_from_dialogs();
@@ -3836,7 +3841,7 @@ impl PigouneWindow {
     fn once_the_details_show(&self, action: impl FnOnce(&Self) + 'static) {
         let details = self.imp().asset_details.get();
         if details.is_mapped() {
-            action(self);
+            self.once_the_details_are_in_place(action);
             return;
         }
         let waiting = Rc::new(RefCell::new(None::<glib::SignalHandlerId>));
@@ -3851,11 +3856,50 @@ impl PigouneWindow {
                     details.disconnect(handler);
                 }
                 if let Some(action) = action.take() {
-                    window.after_menu_closes(action);
+                    window.once_the_details_are_in_place(action);
                 }
             }
         ));
         waiting.replace(Some(shown));
+    }
+
+    fn once_the_details_are_in_place(&self, action: impl FnOnce(&Self) + 'static) {
+        if self.details_are_in_place() {
+            action(self);
+            return;
+        }
+        let action = RefCell::new(Some(action));
+        let frames = Cell::new(0);
+        self.imp().asset_details.add_tick_callback(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            #[upgrade_or]
+            glib::ControlFlow::Break,
+            move |details, _| {
+                frames.set(frames.get() + 1);
+                if !details.is_mapped() {
+                    return glib::ControlFlow::Break;
+                }
+                if !window.details_are_in_place() && frames.get() < MOST_FRAMES_OF_A_PANEL {
+                    return glib::ControlFlow::Continue;
+                }
+                if let Some(action) = action.take() {
+                    window.after_menu_closes(action);
+                }
+                glib::ControlFlow::Break
+            }
+        ));
+    }
+
+    fn details_are_in_place(&self) -> bool {
+        self.imp()
+            .asset_details
+            .compute_bounds(self)
+            .is_some_and(|bounds| {
+                bounds.width() > 0.0
+                    && bounds.x() >= 0.0
+                    && f64::from(bounds.x() + bounds.width()) <= f64::from(self.width()) + 0.5
+            })
     }
 
     fn rename_and_come_back_to_the_images(&self) {
@@ -4655,6 +4699,24 @@ impl PigouneWindow {
             self,
             move |_| window.redo()
         ));
+    }
+
+    fn describe_the_header_on_hover(&self) {
+        let imp = self.imp();
+        imp.go_to_button
+            .connect_query_tooltip(|_, _, _, _, tooltip| {
+                tooltip.set_text(Some(&shortcut_tooltip(&gettext("Go To"), GO_TO_ACTION)));
+                true
+            });
+        imp.window_title.set_has_tooltip(true);
+        imp.window_title
+            .connect_query_tooltip(|title, _, _, _, tooltip| {
+                let shortened = shown_name::is_cut_in_the_header(title);
+                if shortened {
+                    tooltip.set_text(Some(&title.title()));
+                }
+                shortened
+            });
     }
 
     fn refresh_history_buttons(&self) {
@@ -6452,7 +6514,10 @@ impl PigouneWindow {
             glib::clone!(
                 #[weak(rename_to = window)]
                 self,
-                move |view| window.go_to_place(view)
+                move |view| {
+                    window.close_folded_sidebar();
+                    window.go_to_place(view);
+                }
             ),
         );
     }

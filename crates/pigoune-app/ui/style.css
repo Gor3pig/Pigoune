@@ -1110,3 +1110,8 @@ columnview.asset-list.density-comfortable > listview > row > cell {
   background-color: alpha(#62a0ea, 0.55);
   box-shadow: inset 0 0 0 3px #1c71d8;
 }
+
+windowtitle.library-name .title {
+  padding-left: 0;
+  padding-right: 0;
+}
