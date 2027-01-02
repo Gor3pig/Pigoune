@@ -2,12 +2,13 @@ use adw::prelude::*;
 use gettextrs::gettext;
 use pigoune_core::{Tag, TagId, comparable};
 
-use crate::choice_dialog::{self, Choice, Rank, Wording};
+use crate::choice_dialog::{self, Choice, Rank, TAG_ICON, Wording};
+use crate::shown_path::ShownPath;
 use crate::tag_tree;
 
 pub struct TagChoice {
     pub id: Option<TagId>,
-    pub label: String,
+    pub path: ShownPath,
 }
 
 pub fn destinations(
@@ -25,7 +26,7 @@ pub fn destinations(
     if let (Some(label), Some(_)) = (top_level_label, current_parent) {
         choices.push(TagChoice {
             id: None,
-            label: label.to_owned(),
+            path: ShownPath::alone(label),
         });
     }
     let mut named: Vec<TagChoice> = all
@@ -34,10 +35,10 @@ pub fn destinations(
         .filter(|tag| !(leave_current_parent && Some(tag.id) == current_parent))
         .map(|tag| TagChoice {
             id: Some(tag.id),
-            label: crate::tag_input::path_of(all, tag).replace('/', " › "),
+            path: ShownPath::of_tag(all, tag),
         })
         .collect();
-    named.sort_by_key(|choice| comparable(&choice.label));
+    named.sort_by_cached_key(|choice| comparable(&choice.path.full()));
     choices.extend(named);
     choices
 }
@@ -45,7 +46,7 @@ pub fn destinations(
 pub fn matching<'a>(all: &'a [TagChoice], typed: &str) -> Vec<&'a TagChoice> {
     let typed = comparable(typed.trim());
     all.iter()
-        .filter(|choice| comparable(&choice.label).contains(&typed))
+        .filter(|choice| comparable(&choice.path.full()).contains(&typed))
         .collect()
 }
 
@@ -67,8 +68,8 @@ pub fn present(
             matching(&all, typed)
                 .into_iter()
                 .map(|choice| Choice {
-                    label: choice.label.clone(),
-                    icon: None,
+                    path: choice.path.clone(),
+                    icon: TAG_ICON,
                     rank: Rank::Listed,
                     value: choice.id,
                 })
@@ -82,7 +83,7 @@ pub fn present(
 mod tests {
     use pigoune_core::{Tag, TagId};
 
-    use super::{TagChoice, destinations, matching};
+    use super::{ShownPath, TagChoice, destinations, matching};
 
     fn tag(number: u8, name: &str, parent: Option<u8>) -> Tag {
         let id = |number: u8| {
@@ -98,7 +99,7 @@ mod tests {
     fn choice(label: &str) -> TagChoice {
         TagChoice {
             id: None,
-            label: label.to_owned(),
+            path: ShownPath::alone(label),
         }
     }
 
@@ -113,7 +114,7 @@ mod tests {
         let labels = |found: Vec<&TagChoice>| {
             found
                 .into_iter()
-                .map(|choice| choice.label.clone())
+                .map(|choice| choice.path.full())
                 .collect::<Vec<_>>()
         };
         assert_eq!(labels(matching(&all, "")).len(), 4);
@@ -136,7 +137,7 @@ mod tests {
         let labels = |found: Vec<TagChoice>| {
             found
                 .into_iter()
-                .map(|choice| choice.label)
+                .map(|choice| choice.path.full())
                 .collect::<Vec<_>>()
         };
 

@@ -432,7 +432,7 @@ Pigoune n’a pas besoin d’être ouvert. Il cherche dans la bibliothèque qu�
 
 ### Aller à une collection ou à un tag
 
-Appuyez sur <kbd>Ctrl</kbd>+<kbd>G</kbd>, tapez quelques lettres d’un nom, puis appuyez sur <kbd>Entrée</kbd> : Pigoune ouvre cette collection, cette collection dynamique ou ce tag, sans avoir à le chercher dans la barre latérale. Tapez d’abord **#** pour ne voir que les tags. Les collections dynamiques et les tags que vous masquez dans les [Préférences](#options-de-la-barre-latérale) ne sont pas proposés.
+Appuyez sur <kbd>Ctrl</kbd>+<kbd>G</kbd>, tapez quelques lettres d’un nom, puis appuyez sur <kbd>Entrée</kbd> : Pigoune ouvre cette collection, cette collection dynamique ou ce tag, sans avoir à le chercher dans la barre latérale. Tapez d’abord **#** pour ne voir que les tags. Les collections dynamiques et les tags que vous masquez dans les [Préférences](#options-de-la-barre-latérale) ne sont pas proposés. Sous chaque nom, une petite ligne grise indique où il est rangé. Pour fermer la fenêtre sans rien choisir, cliquez en dehors ou appuyez sur <kbd>Échap</kbd>.
 
 ### Savoir où est rangé un élément
 

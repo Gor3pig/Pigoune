@@ -183,6 +183,7 @@ mod shortcuts;
 mod shortcuts_page;
 mod shortened_label;
 mod shown_name;
+mod shown_path;
 mod shown_thumbnail;
 mod sidebar;
 mod sidebar_item;

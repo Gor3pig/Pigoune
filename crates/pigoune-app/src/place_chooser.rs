@@ -2,18 +2,16 @@ use adw::prelude::*;
 use gettextrs::gettext;
 use pigoune_core::{AssetView, CollectionPath, SmartCollection, Tag, comparable};
 
-use crate::choice_dialog::{self, Choice, Rank, Wording};
-use crate::collection_choice::path_label;
+use crate::choice_dialog::{self, COLLECTION_ICON, Choice, Rank, TAG_ICON, Wording};
+use crate::shown_path::ShownPath;
 
-const COLLECTION_ICON: &str = "folder-symbolic";
 const SMART_COLLECTION_ICON: &str = "media-playlist-shuffle-symbolic";
-const TAG_ICON: &str = "user-bookmarks-symbolic";
 const TAG_SIGN: char = '#';
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Place {
     view: AssetView,
-    label: String,
+    path: ShownPath,
     name: String,
 }
 
@@ -26,25 +24,24 @@ pub fn places(
         .iter()
         .map(|tag| Place {
             view: AssetView::Tag(tag.id),
-            label: crate::tag_input::path_of(tags, tag).replace('/', " › "),
+            path: ShownPath::of_tag(tags, tag),
             name: comparable(&tag.name),
         })
         .collect();
-    named_tags.sort_by_cached_key(|place| comparable(&place.label));
+    named_tags.sort_by_cached_key(|place| comparable(&place.path.full()));
     collections
         .iter()
-        .map(|path| Place {
-            view: AssetView::Collection(path.id),
-            label: path_label(path),
-            name: path
-                .names
-                .last()
-                .map(|name| comparable(name))
-                .unwrap_or_default(),
+        .map(|collection| {
+            let path = ShownPath::of_collection(collection);
+            Place {
+                view: AssetView::Collection(collection.id),
+                name: comparable(path.name()),
+                path,
+            }
         })
         .chain(smart_collections.iter().map(|collection| Place {
             view: AssetView::Smart(collection.id),
-            label: collection.name.clone(),
+            path: ShownPath::alone(&collection.name),
             name: comparable(&collection.name),
         }))
         .chain(named_tags)
@@ -60,7 +57,7 @@ pub fn matching<'a>(all: &'a [Place], typed: &str) -> Vec<&'a Place> {
     let mut found: Vec<&Place> = all
         .iter()
         .filter(|place| !only_tags || matches!(place.view, AssetView::Tag(_)))
-        .filter(|place| comparable(&place.label).contains(&wanted))
+        .filter(|place| comparable(&place.path.full()).contains(&wanted))
         .collect();
     found.sort_by_key(|place| {
         (
@@ -88,8 +85,8 @@ pub fn present(
             matching(&all, typed)
                 .into_iter()
                 .map(|place| Choice {
-                    label: place.label.clone(),
-                    icon: Some(icon_of(place.view)),
+                    path: place.path.clone(),
+                    icon: icon_of(place.view),
                     rank: Rank::Listed,
                     value: place.view,
                 })
@@ -132,7 +129,7 @@ mod tests {
     }
 
     fn labels(found: Vec<&Place>) -> Vec<String> {
-        found.into_iter().map(|place| place.label.clone()).collect()
+        found.into_iter().map(|place| place.path.full()).collect()
     }
 
     fn library() -> Vec<Place> {

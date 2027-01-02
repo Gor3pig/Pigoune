@@ -2,8 +2,9 @@ use adw::prelude::*;
 use gettextrs::gettext;
 use pigoune_core::{CollectionId, CollectionPath, comparable};
 
-use crate::choice_dialog::{self, Choice, Rank, Wording};
-use crate::collection_choice::{self, path_label};
+use crate::choice_dialog::{self, COLLECTION_ICON, Choice, Rank, Wording};
+use crate::collection_choice;
+use crate::shown_path::ShownPath;
 
 const CREATE_ICON: &str = "list-add-symbolic";
 
@@ -54,15 +55,15 @@ fn choices(offer: &Offer, typed: &str) -> Vec<Choice<Chosen>> {
         .iter()
         .filter(|label| comparable(label).contains(&wanted))
         .map(|label| Choice {
-            label: label.clone(),
-            icon: None,
+            path: ShownPath::alone(label),
+            icon: COLLECTION_ICON,
             rank: Rank::Listed,
             value: Chosen::TopLevel,
         });
     let existing = |rank: Rank| {
         move |path: &CollectionPath| Choice {
-            label: path_label(path),
-            icon: None,
+            path: ShownPath::of_collection(path),
+            icon: COLLECTION_ICON,
             rank,
             value: Chosen::Existing(path.id),
         }
@@ -72,8 +73,8 @@ fn choices(offer: &Offer, typed: &str) -> Vec<Choice<Chosen>> {
         .then(|| collection_choice::name_to_create(&offer.all, typed))
         .flatten()
         .map(|name| Choice {
-            label: gettext("Create “{name}”").replace("{name}", name),
-            icon: Some(CREATE_ICON),
+            path: ShownPath::alone(gettext("Create “{name}”").replace("{name}", name)),
+            icon: CREATE_ICON,
             rank: Rank::OnlyOnPurpose,
             value: Chosen::New(name.to_owned()),
         });

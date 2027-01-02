@@ -915,7 +915,7 @@ fn a_name_typed_quickly_chooses_the_place_it_names() {
         .iter()
         .map(|tag| crate::tag_chooser::TagChoice {
             id: Some(tag.id),
-            label: tag.name.clone(),
+            path: crate::shown_path::ShownPath::alone(&tag.name),
         })
         .collect();
     let answer = chosen.clone();
@@ -3913,8 +3913,7 @@ fn the_down_key_goes_to_the_first_place_that_was_typed() {
     let choices = first_of::<gtk::ListBox>(&dialog).expect("the places");
     let first = choices
         .row_at_index(0)
-        .and_then(|row| row.child())
-        .and_downcast::<gtk::Label>()
+        .and_then(|row| first_of::<gtk::Label>(&row))
         .expect("a place");
     assert_eq!(first.label(), "Logos");
 }
@@ -4722,6 +4721,89 @@ fn escape_closes_the_choosers_while_searching() {
         panic!("nothing is chosen")
     });
     closes();
+}
+
+fn clicks_at(dialog: &adw::Dialog, pressed: (f64, f64), released: (f64, f64)) {
+    let click = controllers_of(dialog)
+        .into_iter()
+        .find_map(|controller| controller.downcast::<gtk::GestureClick>().ok())
+        .expect("the clicks around the choices are followed");
+    click.emit_by_name::<()>("pressed", &[&1_i32, &pressed.0, &pressed.1]);
+    click.emit_by_name::<()>("released", &[&1_i32, &released.0, &released.1]);
+}
+
+fn controllers_of(widget: &impl IsA<gtk::Widget>) -> Vec<gtk::EventController> {
+    let controllers = widget.observe_controllers();
+    (0..controllers.n_items())
+        .filter_map(|position| controllers.item(position).and_downcast())
+        .collect()
+}
+
+fn a_click_outside_closes_the_choosers() {
+    let folder = Folder::new("chooser-outside");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    window.present();
+    pump(SHORT);
+    crate::tag_chooser::present(window, "Tags", Vec::new(), |_| panic!("nothing is chosen"));
+    pump_until(|| window.visible_dialog().is_some());
+    let dialog = window.visible_dialog().expect("the choices are offered");
+    let content = dialog.child().expect("a content");
+    pump_until(|| content.width() > 0);
+    pump(LONG);
+    let bounds = content.compute_bounds(&dialog).expect("a place");
+    let inside = (
+        f64::from(bounds.x() + bounds.width() / 2.0),
+        f64::from(bounds.y() + bounds.height() / 2.0),
+    );
+    let outside = (2.0, f64::from(dialog.height()) - 2.0);
+
+    for (pressed, released) in [(inside, inside), (inside, outside), (outside, inside)] {
+        clicks_at(&dialog, pressed, released);
+        pump(SHORT);
+        assert!(window.visible_dialog().is_some(), "only a click around");
+    }
+    clicks_at(&dialog, outside, outside);
+    pump_until(|| window.visible_dialog().is_none());
+    assert!(window.visible_dialog().is_none(), "still open");
+}
+
+fn the_choosers_show_a_name_above_its_parents() {
+    let folder = Folder::new("chooser-paths");
+    let rig = opened(&folder);
+    let window = &rig.window;
+    {
+        let mut library = window.imp().library.borrow_mut();
+        let library = library.as_mut().expect("open");
+        let clients = library.create_collection("Clients", None).expect("created");
+        library
+            .create_collection("A rather long name of collection", Some(clients))
+            .expect("created");
+    }
+    window.present();
+    pump(SHORT);
+    window.ask_where_to_go();
+    pump_until(|| window.visible_dialog().is_some());
+    let dialog = window.visible_dialog().expect("the places are offered");
+    let search = first_of::<gtk::SearchEntry>(&dialog).expect("a search");
+    search.set_text("rather long");
+    let list = first_of::<gtk::ListBox>(&dialog).expect("a list");
+    let shown = || {
+        list.row_at_index(0)
+            .map(|row| all_of::<gtk::Label>(&row))
+            .unwrap_or_default()
+    };
+    let texts = || {
+        shown()
+            .iter()
+            .map(|label| label.label().to_string())
+            .collect::<Vec<_>>()
+    };
+    let expected = ["A rather long name of collection", "Clients"];
+    pump_until(|| texts() == expected && shown()[0].width() > 0);
+    assert_eq!(texts(), expected);
+    assert!(!shown()[0].layout().is_ellipsized(), "the name has room");
+    dialog.close();
 }
 
 fn asset_with_the_keyboard(window: &PigouneWindow) -> Option<AssetId> {
@@ -7825,7 +7907,7 @@ fn an_asset_just_tagged_leaves_a_smart_collection_of_untagged_ones() {
     assert!(!shown_ids(window).contains(&first));
 }
 
-const BEHAVIOUR_TESTS: [(&str, fn()); 222] = [
+const BEHAVIOUR_TESTS: [(&str, fn()); 224] = [
     (
         "the_unsaved_annotations_of_an_image_survive_a_crash",
         the_unsaved_annotations_of_an_image_survive_a_crash,
@@ -8474,6 +8556,14 @@ const BEHAVIOUR_TESTS: [(&str, fn()); 222] = [
     (
         "escape_closes_the_choosers_while_searching",
         escape_closes_the_choosers_while_searching,
+    ),
+    (
+        "a_click_outside_closes_the_choosers",
+        a_click_outside_closes_the_choosers,
+    ),
+    (
+        "the_choosers_show_a_name_above_its_parents",
+        the_choosers_show_a_name_above_its_parents,
     ),
     (
         "another_view_keeps_the_keyboard_on_the_selected_image",

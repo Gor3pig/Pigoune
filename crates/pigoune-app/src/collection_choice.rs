@@ -2,7 +2,7 @@ use pigoune_core::{
     Collection, CollectionId, CollectionPath, comparable, is_the_same_collection_name,
 };
 
-const PATH_SEPARATOR: &str = " › ";
+pub const PATH_SEPARATOR: &str = " › ";
 const MOST_RECENT: usize = 3;
 
 pub fn path_label(path: &CollectionPath) -> String {

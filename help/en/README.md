@@ -432,7 +432,7 @@ Pigoune does not need to be open. It searches the library it opens at startup, t
 
 ### Go to a collection or a tag
 
-Press <kbd>Ctrl</kbd>+<kbd>G</kbd>, type a few letters of a name, then press <kbd>Enter</kbd>: Pigoune opens that collection, smart collection or tag without searching for it in the sidebar. Type **#** first to see only the tags. Smart collections and tags that you hide in [Preferences](#sidebar-options) are not offered.
+Press <kbd>Ctrl</kbd>+<kbd>G</kbd>, type a few letters of a name, then press <kbd>Enter</kbd>: Pigoune opens that collection, smart collection or tag without searching for it in the sidebar. Type **#** first to see only the tags. Smart collections and tags that you hide in [Preferences](#sidebar-options) are not offered. Under each name, a small gray line tells where it is kept. To close the window without choosing anything, click outside it or press <kbd>Esc</kbd>.
 
 ### Find where an asset is stored
 

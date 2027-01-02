@@ -1,11 +1,17 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use adw::prelude::*;
-use gtk::{gdk, glib};
+use gtk::{gdk, glib, graphene, pango};
 
-const WIDTH: i32 = 340;
-const MOST_HEIGHT: i32 = 360;
+use crate::shown_path::ShownPath;
+
+pub const COLLECTION_ICON: &str = "folder-symbolic";
+pub const TAG_ICON: &str = "user-bookmarks-symbolic";
+
+const WIDTH: i32 = 440;
+const MOST_HEIGHT: i32 = 384;
+const ROW_HEIGHT: i32 = 40;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Rank {
@@ -15,8 +21,8 @@ pub enum Rank {
 }
 
 pub struct Choice<T> {
-    pub label: String,
-    pub icon: Option<&'static str>,
+    pub path: ShownPath,
+    pub icon: &'static str,
     pub rank: Rank,
     pub value: T,
 }
@@ -97,11 +103,58 @@ fn dialog_with(title: &str, search: &gtk::SearchEntry, rows: &gtk::ListBox) -> a
     let toolbar = adw::ToolbarView::new();
     toolbar.add_top_bar(&adw::HeaderBar::new());
     toolbar.set_content(Some(&content));
-    adw::Dialog::builder()
+    let dialog = adw::Dialog::builder()
         .title(title)
         .content_width(WIDTH)
         .child(&toolbar)
-        .build()
+        .build();
+    close_on_a_click_outside(&dialog, &toolbar);
+    dialog
+}
+
+fn close_on_a_click_outside(dialog: &adw::Dialog, content: &adw::ToolbarView) {
+    let click = gtk::GestureClick::new();
+    let began_outside = Rc::new(Cell::new(false));
+    click.connect_pressed(glib::clone!(
+        #[weak]
+        dialog,
+        #[weak]
+        content,
+        #[strong]
+        began_outside,
+        move |click, _, x, y| {
+            began_outside
+                .set(is_in_the_window_of(click, &dialog) && is_outside(&content, &dialog, x, y));
+        }
+    ));
+    click.connect_released(glib::clone!(
+        #[weak]
+        dialog,
+        #[weak]
+        content,
+        move |_, _, x, y| {
+            if began_outside.take() && is_outside(&content, &dialog, x, y) {
+                dialog.close();
+            }
+        }
+    ));
+    dialog.add_controller(click);
+}
+
+fn is_in_the_window_of(click: &gtk::GestureClick, dialog: &adw::Dialog) -> bool {
+    let clicked = click.current_event().and_then(|event| event.surface());
+    let shown = dialog.native().and_then(|native| native.surface());
+    clicked.is_none() || clicked == shown
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a point of a window fits in an f32"
+)]
+fn is_outside(content: &adw::ToolbarView, dialog: &adw::Dialog, x: f64, y: f64) -> bool {
+    content
+        .compute_bounds(dialog)
+        .is_some_and(|bounds| !bounds.contains_point(&graphene::Point::new(x as f32, y as f32)))
 }
 
 fn connect<T: Clone + 'static>(chooser: &Rc<Chooser<T>>) {
@@ -227,17 +280,45 @@ impl<T: Clone + 'static> Chooser<T> {
 }
 
 fn row_content<T>(choice: &Choice<T>) -> gtk::Widget {
-    let label = gtk::Label::builder()
-        .label(&choice.label)
-        .xalign(0.0)
-        .wrap(true)
-        .wrap_mode(gtk::pango::WrapMode::WordChar)
+    let texts = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .valign(gtk::Align::Center)
+        .hexpand(true)
         .build();
-    let Some(icon) = choice.icon else {
-        return label.upcast();
-    };
-    let content = gtk::Box::builder().spacing(12).build();
-    content.append(&gtk::Image::from_icon_name(icon));
-    content.append(&label);
+    texts.append(&line(choice.path.name(), pango::EllipsizeMode::End));
+    if let Some(parents) = choice.path.parents() {
+        let parents = line(&parents, pango::EllipsizeMode::Middle);
+        parents.set_css_classes(&["caption", "dim-label"]);
+        texts.append(&parents);
+    }
+    let content = gtk::Box::builder()
+        .spacing(12)
+        .height_request(ROW_HEIGHT)
+        .has_tooltip(true)
+        .build();
+    content.append(&gtk::Image::from_icon_name(choice.icon));
+    content.append(&texts);
+    let full_path = choice.path.full();
+    content.connect_query_tooltip(move |_, _, _, _, tooltip| {
+        let is_shortened = is_shortened(&texts);
+        if is_shortened {
+            tooltip.set_text(Some(&full_path));
+        }
+        is_shortened
+    });
     content.upcast()
+}
+
+fn line(text: &str, shortened_at: pango::EllipsizeMode) -> gtk::Label {
+    gtk::Label::builder()
+        .label(text)
+        .xalign(0.0)
+        .ellipsize(shortened_at)
+        .build()
+}
+
+fn is_shortened(texts: &gtk::Box) -> bool {
+    std::iter::successors(texts.first_child(), gtk::Widget::next_sibling)
+        .filter_map(|text| text.downcast::<gtk::Label>().ok())
+        .any(|label| label.layout().is_ellipsized())
 }
